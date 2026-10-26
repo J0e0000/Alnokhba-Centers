@@ -129,7 +129,7 @@ export function ShareSheet({
                 <Loader2 className="w-6 h-6 animate-spin" />
               </div>
             ) : qrDataUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
+               
               <img src={qrDataUrl} alt={`QR — ${title}`} className="w-56 h-56 rounded-xl" />
             ) : (
               <div className="h-56 grid place-items-center text-muted-foreground">

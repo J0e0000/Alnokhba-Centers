@@ -444,7 +444,7 @@ export function PortalApp() {
             ) : (
               /* لوجو النظام الأساسي */
               <span className="w-9 h-9 rounded-xl bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
               </span>
             )}

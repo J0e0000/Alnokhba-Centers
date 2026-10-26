@@ -75,7 +75,7 @@ export const POST = handler(async (req: Request) => {
   }
   if (Math.abs(egp) > 100000) throw new ApiError("المبلغ ده كبير بشكل غير منطقي — راجعه تاني.");
 
-  const method = ["CASH", "VODAFONE", "INSTAPAY"].includes(body.method ?? "") ? body.method! : "CASH";
+  const method = ["CASH", "VODAFONE", "INSTAPAY", "WALLET"].includes(body.method ?? "") ? body.method! : "CASH";
 
   // ===== idempotency — نفس المفتاح ميعادش يسجل مرتين (spec المرحلة 3) =====
   // المصدر: هيدر Idempotency-Key (الأساسي) أو body.idemKey — وقبل التحقق من الصلاحيات؟

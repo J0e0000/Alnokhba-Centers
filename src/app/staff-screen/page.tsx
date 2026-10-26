@@ -143,7 +143,7 @@ export default function StaffScreenPage() {
         <div className="flex flex-col items-center gap-5 mt-10">
           <div className="relative bg-white rounded-[2rem] p-6 shadow-[0_0_80px_rgba(37,99,235,0.30)]">
             {qrData ? (
-              // eslint-disable-next-line @next/next/no-img-element
+               
               <img src={qrData} alt="كود حضور الموظفين" className="w-[46vmin] h-[46vmin] max-w-[420px] max-h-[420px] object-contain" />
             ) : (
               <div className="w-[46vmin] h-[46vmin] max-w-[420px] max-h-[420px] grid place-items-center">

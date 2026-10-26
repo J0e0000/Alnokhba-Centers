@@ -21,6 +21,9 @@ type MarkBody = {
   studentIds?: string[]; // (bulk) قائمة اختيارية — لو مش موجودة: كل المسجلين النشطين
   // طريقة التسجيل للحوكمة (spec §3): MANUAL افتراضي — شاشة المسح تبعت QR_SCAN
   method?: "MANUAL" | "QR_SCAN" | "SESSION_QR";
+  // C Wallet: خصم صريح من رصيد الطالب (باستر) في نفس ترانزاكشن الحضور —
+  // مية بالمية اختياري: مفيش خصم تلقائي أبداً، والسيرفر بيتحقق من الرصيد جوه الـ tx (concurrent-safe).
+  walletAmount?: number;
 };
 
 /**
@@ -199,19 +202,34 @@ export const POST = handler(async (req: Request) => {
   const price = effectivePrice(registration.priceOverride, null, session.price);
   const charge = status === "EXCUSED" ? 0 : price; // excused attendance is not charged
 
+  // C Wallet: الخصم الصريح — بيتقص على (الرصيد المتاح) و(سعر الحصة) جوه الـ tx نفسه
+  const walletWanted = Math.max(0, Math.floor(Number(body.walletAmount ?? 0)));
+  if (walletWanted > 0 && charge <= 0) {
+    throw new ApiError("مفيش تحميل على الحصة دي — مفيش حاجة تتخصم من المحفظة.");
+  }
+  if (walletWanted > charge) throw new ApiError("مبلغ المحفظة أكبر من سعر الحصة — اقلّله.");
+
   const result = await db.$transaction(async (tx) => {
     // idemKey (مزامنة أوفلاين): نفس المفتاح = نفس الحضور من غير خصم تاني
     if (body.idemKey) {
       const byKey = await tx.attendance.findUnique({ where: { idemKey: String(body.idemKey) } });
       if (byKey && byKey.centerId === user.centerId) {
-        return { alreadyAttended: true, attendance: byKey, charged: byKey.charged ?? 0 };
+        const prevWallet = await tx.studentTransaction.findFirst({
+          where: { studentId, sessionId, type: "PAYMENT", method: "WALLET" },
+          orderBy: { createdAt: "desc" },
+        });
+        return { alreadyAttended: true, attendance: byKey, charged: byKey.charged ?? 0, walletDeducted: prevWallet ? Math.abs(prevWallet.amount) : 0 };
       }
     }
     const existing = await tx.attendance.findUnique({
       where: { sessionId_studentId: { sessionId, studentId } },
     });
     if (existing) {
-      return { alreadyAttended: true, attendance: existing, charged: existing.charged ?? 0 };
+      const prevWallet = await tx.studentTransaction.findFirst({
+        where: { studentId, sessionId, type: "PAYMENT", method: "WALLET" },
+        orderBy: { createdAt: "desc" },
+      });
+      return { alreadyAttended: true, attendance: existing, charged: existing.charged ?? 0, walletDeducted: prevWallet ? Math.abs(prevWallet.amount) : 0 };
     }
     const attendance = await tx.attendance.create({
       data: {
@@ -227,7 +245,39 @@ export const POST = handler(async (req: Request) => {
         },
       });
     }
-    return { alreadyAttended: false, attendance, charged: charge };
+    // ===== خصم C Wallet — نمط تحويل صريح بقيدين:
+    //  ① PAYMENT(+W) على الحصة = سداد جزئي متسجل (الطابور بيحسبه)
+    //  ② ADJUSTMENT(−W) = سحب القيمة من الرصيد القديم (المحفظة)
+    //  الصافي على الرصيد: −charge بس — مفيش مضاعفة، والتاريخ واضح. =====
+    let walletDeducted = 0;
+    if (walletWanted > 0) {
+      const agg = await tx.studentTransaction.aggregate({
+        where: { studentId }, _sum: { amount: true },
+      });
+      // المجموع بيضم CHARGE الحصة اللي كتبناه فوق — الرصيد المتاح للمحفظة
+      // هو الرصيد القديم قبل الحصة = المجموع + التحميل (وبنفس الترتيب السباق
+      // بيتأمّن: الجهاز التاني بيشوف قيود الأول كاملة فبيترفض صح)
+      const available = Math.max((agg._sum.amount ?? 0) + charge, 0);
+      if (walletWanted > available) {
+        throw new ApiError(`رصيد المحفظة ${fmtPi(available)} ج بس — مش كفاية لخصم ${fmtPi(walletWanted)} ج.`, 409);
+      }
+      walletDeducted = walletWanted;
+      await tx.studentTransaction.create({
+        data: {
+          centerId: user.centerId, studentId, sessionId, type: "PAYMENT",
+          amount: walletDeducted, method: "WALLET",
+          reason: `سداد جزئي من محفظة C — حصة ${session.group?.subject.name ?? ""}`, createdBy: user.id,
+        },
+      });
+      await tx.studentTransaction.create({
+        data: {
+          centerId: user.centerId, studentId, sessionId: null, type: "ADJUSTMENT",
+          amount: -walletDeducted, method: "WALLET",
+          reason: `خصم من محفظة C (رصيد سابق) — حصة ${session.group?.subject.name ?? ""}`, createdBy: user.id,
+        },
+      });
+    }
+    return { alreadyAttended: false, attendance, charged: charge, walletDeducted };
   }, { timeout: 15000, maxWait: 10000 });
 
   if (!result.alreadyAttended) {
@@ -262,6 +312,8 @@ export const POST = handler(async (req: Request) => {
   return ok({
     alreadyAttended: result.alreadyAttended,
     charged: result.charged,
+    // C Wallet: اللي اتفعل فعلاً (بيتقص على الرصيد داخل الـ tx) + الرصيد بعد العملية
+    walletDeducted: result.walletDeducted ?? 0,
     balance,
     amountDue: Math.max(-balance, 0),
     studentName: student.name,
@@ -270,6 +322,11 @@ export const POST = handler(async (req: Request) => {
     attendanceId: result.attendance.id,
   });
 });
+
+/** تنسيق بسترات للرسائل */
+function fmtPi(p: number): string {
+  return (p / 100).toFixed(2).replace(/\.00$/, "");
+}
 
 /** DELETE /api/attendance/mark — مسح الرصد (⟲): حذف صف الحضور وعكس التحميل بنفس دقة تسجيله.
  *  دي خطوة «مسح الرصد» في مسار الحصص المنقول من المنصة الأساسية — الطالب بيرجع «لم يُرصد».

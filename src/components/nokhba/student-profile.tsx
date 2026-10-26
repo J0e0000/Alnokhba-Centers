@@ -270,7 +270,7 @@ function CardQr({ studentId }: { studentId: string }) {
       .catch(() => {});
   }, [studentId]);
   if (!src) return <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />;
-  // eslint-disable-next-line @next/next/no-img-element
+   
   return <img src={src} alt="QR" className="w-full h-full object-contain p-1" />;
 }
 

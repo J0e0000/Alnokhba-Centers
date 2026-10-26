@@ -168,7 +168,7 @@ export function OfflineStatusBar({ onSynced }: { onSynced?: () => void }) {
   // مبدئيًا: أول ما النت يرجع، حاول تزامن تلقائي مرة
   useEffect(() => {
     if (online && unsynced > 0) doSync();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [online]);
 
   if (online && unsynced === 0 && pending.length === 0) return null;

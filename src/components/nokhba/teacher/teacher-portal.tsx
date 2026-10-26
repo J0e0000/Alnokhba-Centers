@@ -190,11 +190,11 @@ export function TeacherPortalApp() {
         <div className="mx-auto max-w-lg px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             {t.center.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
+               
               <img src={t.center.logo} alt={t.center.name} className="w-9 h-9 rounded-xl object-cover border border-border bg-card" />
             ) : (
               <span className="w-9 h-9 rounded-xl bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
               </span>
             )}

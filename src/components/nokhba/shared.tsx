@@ -240,7 +240,7 @@ export function AlNokhbaMark({ size = 36, showText = true, light = false, full =
         style={{ width: size, height: size }}
         aria-hidden
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        { }
         <img
           src={full ? "/logo-full.png?v=2" : "/logo.png?v=2"}
           alt=""

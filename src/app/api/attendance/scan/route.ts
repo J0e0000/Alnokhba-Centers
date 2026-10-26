@@ -17,6 +17,13 @@ function cairoNowMin(): number {
   return h * 60 + m;
 }
 
+/** مرشح حصة للـ Smart Detection — لما أكتر من حصة مؤهلة تكون شغالة بالتوازي */
+type CandidateInfo = {
+  sessionId: string; subject: string; groupName: string; grade: string;
+  teacher: string | null; startTime: string; room: string | null;
+  price: number; live: boolean; registered: boolean; alreadyAttended: boolean;
+};
+
 /** تلميح للوحة الحضور الموحدة لما مفيش حصة مفتوحة تناسب الطالب */
 type AutoHint = {
   kind: "CLOSED" | "CANCELLED" | "NONE_TODAY";
@@ -142,10 +149,16 @@ export const POST = handler(async (req: Request) => {
     ? (alreadyAttended ? Math.max(-balance, 0) : amountDueToday(price, balance))
     : null;
 
-  // ==================== اللوحة الموحدة: التوجيه التلقائي ====================
-  // من غير sessionId: دوّر على حصة الطالب المفتوحة دلوقتي بين الحصص الشغالة
-  // (سيناريو «اكتر من حصة شغالة في نفس الوقت» — الموظف يكتب الكود والنظام يوصل مجموعته)
+  // ==================== اللوحة الموحدة: التوجيه التلقائي الذكي ====================
+  // قواعد حتمية قابلة للشرح — النظام ميخمّش أبداً لما ميعرفش:
+  //  1) المرشح = حصة OPEN النهاردة + الطالب مسجل في مجموعتها.
+  //  2) المرشح اللي حضره الطالب فعلاً بيتشال من القايمة لو فيه مرشح تاني متاح
+  //     (طالب مسجل في مجموعتين وحضر واحدة → ميترفضش غلط بـ«متسجل من قبل»).
+  //  3) مرشح واحد → تسجيل تلقائي (UNIQUE). أكتر من واحد → قايمة مرشحين (MULTIPLE)
+  //     مع الأولوية للحصة الجارية دلوقتي. ولا حاجة → شرح السبب (autoHint).
   let autoHint: AutoHint | null = null;
+  let candidates: CandidateInfo[] = [];
+  let routeKind: "UNIQUE" | "MULTIPLE" | "HINT" = "HINT";
   if (body.autoRoute && !body.sessionId) {
     const regGroupIds = [...new Set(student.registrations.map((r) => r.groupId))];
     const today = cairoDateStr(new Date());
@@ -162,25 +175,74 @@ export const POST = handler(async (req: Request) => {
 
     const openSessions = todays.filter((s) => s.status === "OPEN" && s.groupId);
     if (openSessions.length > 0) {
-      // الأولوية: الحصة الجارية دلوقتي (وقتها يشمل الآن) — بعد كده أول مفتوحة
       const nowMin = cairoNowMin();
       const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-      const live = openSessions.find((s) => nowMin >= toMin(s.startTime) && nowMin <= toMin(s.endTime) + 15);
-      const pick = live ?? openSessions[0];
-      const reg = student.registrations.find((r) => r.groupId === pick.groupId);
-      registration = reg ? { groupId: reg.groupId, priceOverride: reg.priceOverride, subject: reg.group.subject.name } : null;
-      session = {
-        id: pick.id, startTime: pick.startTime, endTime: pick.endTime, status: pick.status, date: pick.date,
-        subject: pick.group?.subject.name ?? pick.name ?? "حصة", groupName: pick.group?.name ?? "—",
-        grade: pick.group?.grade.name ?? "—", teacher: pick.group?.teacher?.name ?? null,
-        groupId: pick.groupId!, price: pick.price, room: pick.room,
-      };
-      const att = await db.attendance.findUnique({
-        where: { sessionId_studentId: { sessionId: pick.id, studentId: student.id } },
+      const isLive = (s: typeof openSessions[number]) =>
+        nowMin >= toMin(s.startTime) && nowMin <= toMin(s.endTime) + 15;
+
+      // المرشحون المؤهلون = مسجل في مجموعتها + لسه محضرش فيها
+      const attendedIn = await db.attendance.findMany({
+        where: { sessionId: { in: openSessions.map((s) => s.id) }, studentId: student.id },
+        select: { sessionId: true, status: true },
       });
-      alreadyAttended = !!att;
-      attendanceStatus = att?.status ?? null;
-      autoHint = null;
+      const attendedSet = new Set(attendedIn.map((a) => a.sessionId));
+      const eligible = openSessions.filter((s) => !attendedSet.has(s.id));
+
+      if (eligible.length > 0) {
+        // الأولوية الحتمية: الجارية دلوقتي الأول (الوقت يشمل الآن + هامش 15د) — ثم بترتيب الوقت
+        const ordered = [...eligible].sort((a, b) => {
+          const la = isLive(a) ? 0 : 1, lb = isLive(b) ? 0 : 1;
+          if (la !== lb) return la - lb;
+          return toMin(a.startTime) - toMin(b.startTime);
+        });
+        const liveCount = ordered.filter(isLive).length;
+        const unique = liveCount === 1 || ordered.length === 1;
+        if (unique) {
+          // مرشح واحد (أو جارية واحدة بس) → تسجيل تلقائي قابل للشرح
+          const pick = ordered[0];
+          const reg = student.registrations.find((r) => r.groupId === pick.groupId);
+          registration = reg ? { groupId: reg.groupId, priceOverride: reg.priceOverride, subject: reg.group.subject.name } : null;
+          session = {
+            id: pick.id, startTime: pick.startTime, endTime: pick.endTime, status: pick.status, date: pick.date,
+            subject: pick.group?.subject.name ?? pick.name ?? "حصة", groupName: pick.group?.name ?? "—",
+            grade: pick.group?.grade.name ?? "—", teacher: pick.group?.teacher?.name ?? null,
+            groupId: pick.groupId!, price: pick.price, room: pick.room,
+          };
+          attendanceStatus = attendedIn.find((a) => a.sessionId === pick.id)?.status ?? null;
+          autoHint = null;
+          routeKind = "UNIQUE";
+        } else {
+          // أكتر من حصة مؤهلة بالتوازي → مفيش تخمين: قايمة مرشحين للموظف يختار منها
+          routeKind = "MULTIPLE";
+          candidates = ordered.slice(0, 8).map((s) => {
+            const reg = student.registrations.find((r) => r.groupId === s.groupId);
+            return {
+              sessionId: s.id, subject: s.group?.subject.name ?? s.name ?? "حصة",
+              groupName: s.group?.name ?? "—", grade: s.group?.grade.name ?? "—",
+              teacher: s.group?.teacher?.name ?? null, startTime: s.startTime, room: s.room,
+              price: effectivePrice(reg?.priceOverride ?? null, null, s.price),
+              live: isLive(s), registered: !!reg, alreadyAttended: false,
+            };
+          });
+          // كارت النتيجة يعرض الطالب من غير حصة محددة — الاختيار من candidates
+          registration = null;
+        }
+      } else {
+        // كل حصصه المفتوحة حضرها بالفعل → أول واحدة كحالة «متسجل من قبل» (بدون ازدواج)
+        const pick = openSessions.find((s) => attendedSet.has(s.id)) ?? openSessions[0];
+        const reg = student.registrations.find((r) => r.groupId === pick.groupId);
+        registration = reg ? { groupId: reg.groupId, priceOverride: reg.priceOverride, subject: reg.group.subject.name } : null;
+        session = {
+          id: pick.id, startTime: pick.startTime, endTime: pick.endTime, status: pick.status, date: pick.date,
+          subject: pick.group?.subject.name ?? pick.name ?? "حصة", groupName: pick.group?.name ?? "—",
+          grade: pick.group?.grade.name ?? "—", teacher: pick.group?.teacher?.name ?? null,
+          groupId: pick.groupId!, price: pick.price, room: pick.room,
+        };
+        alreadyAttended = true;
+        attendanceStatus = attendedIn.find((a) => a.sessionId === pick.id)?.status ?? null;
+        autoHint = null;
+        routeKind = "UNIQUE";
+      }
     } else if (todays.length > 0) {
       // حصص ليه النهاردة بس مفيش مفتوحة: خلصت أو اتلغت
       const cancelled = todays.find((s) => s.status === "CANCELLED");
@@ -205,12 +267,16 @@ export const POST = handler(async (req: Request) => {
     }
   }
 
-  const routedStatus = session
-    ? (registration ? "GREEN" : "ORANGE")
-    : (body.autoRoute ? "GREEN" : "ORANGE"); // autoRoute من غير حصة: الطالب معروف بس مفيش حصة
+  const routedStatus = candidates.length > 0
+    ? "GREEN" // مرشحون متعددون: الطالب معروف ومسجل — الاختيار قائمة قرار مش خطأ
+    : session
+      ? (registration ? "GREEN" : "ORANGE")
+      : (body.autoRoute ? "GREEN" : "ORANGE"); // autoRoute من غير حصة: الطالب معروف بس مفيش حصة
 
   return ok({
     status: routedStatus,
+    route: body.autoRoute && !body.sessionId ? routeKind : undefined,
+    candidates: candidates.length > 0 ? candidates : undefined,
     message: registration
       ? "الطالب مسجل في المجموعة دي"
       : "الطالب مش مسجل في المجموعة دي",

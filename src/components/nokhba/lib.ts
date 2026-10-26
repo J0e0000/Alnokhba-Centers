@@ -196,6 +196,7 @@ export const PAY_METHOD_LABEL: Record<string, string> = {
   CASH: "كاش",
   VODAFONE: "فودافون كاش",
   INSTAPAY: "انستاباي",
+  WALLET: "محفظة C",
 };
 
 export const STUDENT_STATUS: Record<string, { label: string; cls: string }> = {
