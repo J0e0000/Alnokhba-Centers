@@ -825,3 +825,19 @@ Work Log:
 Stage Summary:
 - الطابور بقى فاضي: كل ميزات المالك (السبع + home redesign + طابور الريسيبشن) منشورة ومتحقق منها في الإنتاج
 - الحزمة الوحيدة اللي اتعملت الجلسة دي: تنظيف dashboard.tsx اليتيمة — الكودبيس أنضف بـ 926 سطر ميت
+
+---
+Task ID: smart-attendance-cwallet
+Agent: Super Z (main agent)
+Task: طلب المالك الكامل — إعادة تصميم الحضور والدفع و C Wallet (تنفيذ حقيقي: smart detection + wallet أولوية + طابور دفع + نقل حضور + موثوقية)
+
+Work Log:
+- فحص معماري شامل (Explore agent + قراءة الملفات الحرجة): الدفتر StudentTransaction موقّع Int-piastres، idemKey على Attendance/StudentTransaction، refTxnId للتصحيحات، autoRoute في scan، unified-attendance 978 سطر
+- Backend: scan = قواعد حتمية (استبعاد المحضّر لو فيه بديل → UNIQUE لو مرشح واحد/جارية واحدة → MULTIPLE قايمة مرشحين مع شرح — صفر تخمين) · mark = خصم محفظة صريح جوه نفس الـ tx بنمط تحويل قيدين (+PAYMENT للحصة / −ADJUSTMENT من الرصيد القديم) ورصيد متاح = post-charge aggregate + charge (سباق-آمن) · /api/attendance/move جديد (صلاحية EDIT_ATTENDANCE، منع تكرار الوجهة، تسوية فرق السعر بقيود صريحة + audit ATTENDANCE_MOVED) · /api/payments/pending جديد (payload bounded ≤60 مع محفظة كل طالب) · WALLET method مفعّلة في payments
+- Frontend (unified-attendance تطوير مش استبدال): قايمة مرشحين compact · طابور دفع + PayPanel (كاش افتراضي + محفظة toggle/مبلغ صريح + زيادة = قرار رجّع/كريديت + جزئي = دين متبقي) · idemKey ثابت للـ retries + حالة PENDING «غير مؤكد» (timeout ≠ رفض) بـ«اتأكد» يدوي بنفس المفتاح · أوفلاين عبر queueScan الموجودة · زرار نقل في الكشوف + MoveDialog بفرق سعر ظاهر · طالب جديد سريع (QuickRegisterDialog اتنقل لـ quick-register.tsx مشترك)
+- إصلاحات اكتشفها الاختبار: (1) aggregate المحفظة كان بيحسب الـ CHARGE الجديد → خصم صحيح بيترفض غلط (2) الخصم كان قيد سالب إضافي = مضاعفة → نمط التحويل بقيدين (3) رقم موبايل بصيغة 12 خانة في الاختبار
+- اختبارات: attendance-flow.mts جديد 56 فحص يغطي كل الـ 21 سيناريو للمالك — 56/56 ✓ + القديمة 118/118 ✓ + build نظيف + eslint 0 + tsc 0
+
+Stage Summary:
+- ملفات: scan/mark/move/pending routes + unified-attendance.tsx + quick-register.tsx + lib.ts + payments route + spec جديد
+- ملاحظة صادقة: مفيش مفهوم «لغة/مسار» في الدومين — التمييز بالكيانات الموجودة (مادة/صف/مجموعة/معلم/وقت) · الدفع authoritative online-only (الأوفلاين للحضور فقط) · Sync بين الأجهزة polling 30s + DOM events (زي باقي النظام)
