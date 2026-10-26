@@ -29,16 +29,21 @@ type MessagesSection = "portal" | "whatsapp";
 export function MessagesView({ user }: { user: SessionUser }) {
   const [section, setSection] = useState<MessagesSection>("portal");
 
-  const chips: { id: MessagesSection; label: string; icon: string }[] = [
-    { id: "portal", label: "إعلانات البورتال", icon: "📢" },
-    { id: "whatsapp", label: "رسائل واتساب", icon: "💬" },
-  ];
+  // المدرس: إعلانات مجموعاته هو بس — طابور واتساب أولياء الأمور مش من صلاحياته
+  const isTeacher = user.role === "TEACHER";
+
+  const chips: { id: MessagesSection; label: string; icon: string }[] = isTeacher
+    ? [{ id: "portal", label: "إعلانات البورتال", icon: "📢" }]
+    : [
+        { id: "portal", label: "إعلانات البورتال", icon: "📢" },
+        { id: "whatsapp", label: "رسائل واتساب", icon: "💬" },
+      ];
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="الرسائل"
-        subtitle="إعلانات بورتال الطالب + رسائل الواتساب — كله من تاب واحدة"
+        subtitle={isTeacher ? "انشر إعلان لمجموعاتك — بيوصّل لطلاب مجموعتك في البورتال فورًا" : "إعلانات بورتال الطالب + رسائل الواتساب — كله من تاب واحدة"}
       />
 
       {/* قسمين — شيبس */}

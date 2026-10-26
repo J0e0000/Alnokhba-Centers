@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/auth";
 import { db, dbMode } from "@/lib/db";
 import { computeAlerts } from "@/lib/alerts";
 import { todayStr } from "@/lib/normalize";
+import { sweepExpiredAnnouncementImages } from "@/lib/announcements";
 
 export const dynamic = "force-dynamic";
 
@@ -66,5 +67,17 @@ export const GET = handler(async (req: Request) => {
     pushed += managers.length;
   }
 
-  return ok({ ok: true, centers: centers.length, pushed });
+  // ===== تنظيف فيزيائي مجدول: صور الإعلانات اللي صلاحيتها خلصت =====
+  // البايتات نفسها بتفضى (tombstone) — الروابط القديمة كانت بترجع 410 من أول لحظة
+  // انتهاء الصلاحية (فحص الراوت)، وده بيضمن الحذف الفيزيائي حتى لو محدش نشر حاجة.
+  let sweptImages = 0;
+  try {
+    sweptImages = await sweepExpiredAnnouncementImages();
+    if (sweptImages > 0) console.log(`[cron] announcement images swept: ${sweptImages}`);
+  } catch (e) {
+    // التنظيف مش بيبوّظ نجاح الـ cron الأساسي — بس بينسر في اللوج عشان المتابعة
+    console.error("[cron] announcement images sweep failed:", e instanceof Error ? e.message : e);
+  }
+
+  return ok({ ok: true, centers: centers.length, pushed, sweptImages });
 });

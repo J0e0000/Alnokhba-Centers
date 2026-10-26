@@ -841,3 +841,28 @@ Work Log:
 Stage Summary:
 - ملفات: scan/mark/move/pending routes + unified-attendance.tsx + quick-register.tsx + lib.ts + payments route + spec جديد
 - ملاحظة صادقة: مفيش مفهوم «لغة/مسار» في الدومين — التمييز بالكيانات الموجودة (مادة/صف/مجموعة/معلم/وقت) · الدفع authoritative online-only (الأوفلاين للحضور فقط) · Sync بين الأجهزة polling 30s + DOM events (زي باقي النظام)
+
+---
+Task ID: announcements-system
+Agent: Super Z (main agent)
+Task: طلب المالك — Implement Alnokhba Student Portal Announcements (نظام إعلانات بنص وصور مؤقتة 24 ساعة — one-way only بلا شات)
+
+Work Log:
+- فحص معماري أول: نظام الإعلانات النصي كان موجودًا (Announcement + استهداف ALL/GRADE/GROUP/SUBJECT + fan-out إشعارات + Push + Undo + Audit) — اتعاد استخدامه بالكامل بدون تكرار جداول
+- قرار التخزين: Vercel serverless FS مؤقت read-only + المواصفة تمنع خدمات جديدة (Supabase/Vercel Blob) → بايتات الصور في DB (Bytes/bytea) — مناسبة فعليًا: صور مؤقتة مضغوطة ≤2MB×3، تقديم مصادق، حذف تلقائي
+- Schema: AnnouncementImage جديد (data/mimeType/byteSize/expiresAt/deletedAt + فهدين) في الملفين sqlite+postgres — db push نجاح (جدول اتأكد بفحص sqlite_master)
+- Backend: POST /api/announcements بيقبل multipart أو JSON (متوافق رجعيًا) + sniffing هيدر+trailer (بيصطاد PNG مقطوع ونص متخفي) + ttl clamp 1..168h + نشر المدرس لمجموعاته هو بس (teacherRefId) + GET فيه metadata الصور + publisherScope
+- GET /api/announcements/images/[imageId]: مصادقة مزدوجة (موظف نفس السنتر / طالب في جمهور الإعلان) — 401 بلا جلسة · 403 بره الجمهور · 410 منتهي/tombstone · 404 مش موجود — صفر روابط عامة
+- حذف فيزيائي مزدوج: cron اليومي الموجود /api/alerts/cron بقى يعمل sweep (tombstone: data=فاضي + deletedAt — البايتات تموت من TOAST/page) + sweep فرصي عند كل نشر — والراوت كان بيرجع 410 من لحظة الانتهاء قبل أي sweep
+- /api/portal/announcements: بقى فيه الناشر + images meta بحالة expired
+- واجهة النشر: اختيار حتى 3 صور + معاينة + ضغط canvas محلي (JPEG q0.82 أطول ضلع 1600) + شيبس صلاحية (6/24/72/168س افتراضي 24) + رفع FormData + مصغرات في القايمة بشارة انتهاء
+- واجهة المدرس: تاب الرسائل اتفتح له (ROLE_ALLOWED) بإعلانات مجموعاته بس — طابور الواتساب مخفي عنه
+- البورتال: تاب رابع «الإعلانات» (nav 4 أعمدة + ديب-لينك ?tab=announcements) — كروت العنوان/النص/الناشر/التاريخ/الصور + placeholder «الصورة انتهت صلاحيتها» + onError fallback + «آخر إعلان» في الرئيسية بيفتح التاب
+- اختبارات spec جديدة announcements-flow.mts — 38 فحص (نشر/رؤية/صلاحيات/رفع/انتهاء/حذف فيزيائي/cascade) — 38/38 ✓ + ريجنشن كامل 174/174 ✓ (إجمالي 212)
+- إصلاح اكتشفه الاختبار: الـ sniffing الأول كان بيقبل توقيع هيدر بس → بقى هيدر+trailer (IEND/EOI)
+- E2E إنتاج محلي (agent-browser): موبايل 390px بورتال — 4 تابات + كارت بصورة حية بتتحمل + شارة انتهاء ✓ · staff desktop — رفع من الفورم + نشر فعلي + toast + مصغرة حية في القايمة ✓ · الرابط القديم للصورة المنتهية 410 ومفيش auth 401 ✓ · صفر errors في الكونسول/dev.log
+- تنظيف بيانات الفحص بالكامل (dev-clean-announcements.mts) — dev DB رجع فاضي زي ما كان
+
+Stage Summary:
+- ملفات: schema.prisma+schema.postgres.prisma (AnnouncementImage) · src/lib/announcements.ts (جديد) · api/announcements/route.ts · api/announcements/images/[imageId]/route.ts (جديد) · api/alerts/cron/route.ts · api/portal/announcements/route.ts · nokhba/announcements.tsx · message-queue.tsx · shell.tsx · portal/portal.tsx · spec-tests/announcements-flow.mts (جديد) · dev-seed/dev-clean-announcements.mts (أدوات فحص)
+- ملاحظة صادقة: الحذف الفيزيائي موثّق ومُختبَر (tombstone بيفضي البايتات + 410 من لحظة الانتهاء) — الـ tombstone نفسه metadata صغيرة مقصودة عشان البورتال يقدر يوضّح «الصورة انتهت» بدل اختفاء صامت، وأحجام الصور الحية محدودة (3×2MB/إعلان × أقصى أسبوع)

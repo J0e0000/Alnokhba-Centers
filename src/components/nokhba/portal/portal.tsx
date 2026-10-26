@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   Home, CalendarDays, MessageSquareText, LogOut, LogIn, QrCode, ChevronLeft,
   Clock, MapPin, UserRound, Smartphone, CheckCheck, Loader2, BellRing, Wallet, X, RefreshCw,
-  GraduationCap, TrendingUp,
+  GraduationCap, TrendingUp, Megaphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, smartPhoneDigits, formatTime12, dayNameAR, formatDateAR } from "@/lib/normalize";
@@ -78,7 +78,14 @@ type MessagesData = {
   }[];
 };
 
-type TabId = "home" | "schedule" | "messages";
+type TabId = "home" | "schedule" | "messages" | "announcements";
+
+/** إعلانات الطالب — metadata الصور بس، البايتات بتيجي من راوت مصادق */
+type PortalAnnouncementItem = {
+  id: string; title: string; body: string;
+  audienceName: string; createdAt: string; createdByName: string;
+  images: { id: string; byteSize: number; expired: boolean }[];
+};
 
 /** بوب-أب الرسايل الجديدة — نمط فيسبوك/إنستجرام */
 type ToastMsg = {
@@ -131,11 +138,11 @@ export function PortalApp() {
   const [home, setHome] = useState<HomeData | null>(null);
   // قدرات المركز — البورتال بيعرض بس طرق الحضور المفعّلة (والسيرفر بيفرضها على الـ API)
   const caps = home?.capabilities ?? defaultCapabilityMap();
-  // deep-link: /portal?tab=schedule|messages — بتفتح التاب المطلوب على طول
+  // deep-link: /portal?tab=schedule|messages|announcements — بتفتح التاب المطلوب على طول
   const [tab, setTab] = useState<TabId>(() => {
     try {
       const t = new URLSearchParams(window.location.search).get("tab");
-      if (t === "schedule" || t === "messages") return t;
+      if (t === "schedule" || t === "messages" || t === "announcements") return t;
     } catch { /* ignore */ }
     return "home";
   });
@@ -184,7 +191,7 @@ export function PortalApp() {
   const navigateFromUrl = useCallback((url?: string) => {
     try {
       const t = url ? new URL(url, window.location.origin).searchParams.get("tab") : null;
-      if (t === "schedule") setTab(t);
+      if (t === "schedule" || t === "announcements") setTab(t);
       else setTab("messages");
     } catch { setTab("messages"); }
     window.dispatchEvent(new CustomEvent("nk-portal-refresh"));
@@ -503,15 +510,17 @@ export function PortalApp() {
           {tab === "home" && <PortalHome data={home} onGoTab={setTab} onRefresh={refreshHome} refreshing={homeRefreshing} caps={caps} />}
           {tab === "schedule" && <PortalSchedule />}
           {tab === "messages" && <PortalMessages onUnread={setUnread} />}
+          {tab === "announcements" && <PortalAnnouncements />}
         </div>
       </main>
 
-      {/* ===== bottom nav — تابات: الرئيسية / جدولي / الرسائل ===== */}
+      {/* ===== bottom nav — تابات: الرئيسية / جدولي / الإعلانات / الرسائل ===== */}
       <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل الطالب">
-        <div className="mx-auto max-w-lg grid grid-cols-3 h-16">
+        <div className="mx-auto max-w-lg grid grid-cols-4 h-16">
           {([
               { id: "home", label: "الرئيسية", icon: <Home className="w-5 h-5" /> },
               { id: "schedule", label: "جدولي", icon: <CalendarDays className="w-5 h-5" /> },
+              { id: "announcements", label: "الإعلانات", icon: <Megaphone className="w-5 h-5" /> },
               { id: "messages", label: "الرسائل", icon: <MessageSquareText className="w-5 h-5" />, badge: unread },
             ] as { id: TabId; label: string; icon: React.ReactNode; badge?: number }[]
           ).map((t) => (
@@ -797,13 +806,14 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
         <ChevronLeft className="w-4 h-4 text-muted-foreground" />
       </button>
 
-      {/* last announcement */}
+      {/* آخر إعلان */}
       <section className="nk-card nk-anim-lift rounded-2xl p-4">
         <h3 className="text-xs font-extrabold text-muted-foreground mb-2">آخر إعلان</h3>
         {data.lastAnnouncement ? (
-          <button onClick={() => onGoTab("messages")} className="text-start w-full">
+          <button onClick={() => onGoTab("announcements")} className="text-start w-full">
             <p className="font-extrabold text-sm">📢 {data.lastAnnouncement.title}</p>
             <p className="text-xs text-muted-foreground font-semibold mt-1 line-clamp-2 leading-relaxed">{data.lastAnnouncement.body}</p>
+            <p className="text-[10px] font-bold nk-brand-text mt-1.5">شوف كل الإعلانات ←</p>
           </button>
         ) : (
           <p className="text-sm font-bold text-muted-foreground">مفيش إعلانات جديدة.</p>
@@ -1155,6 +1165,94 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h3 className="text-xs font-extrabold text-muted-foreground">{title}</h3>
       {children}
     </section>
+  );
+}
+
+// ============================= Announcements (الإعلانات — قسم مستقل) =============================
+
+function PortalAnnouncements() {
+  const [data, setData] = useState<PortalAnnouncementItem[] | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await papi<{ announcements: PortalAnnouncementItem[] }>("/api/portal/announcements", { silent: true });
+      setData(d.announcements ?? []);
+    } catch { /* ignore — الشاشة بتعيد المحاولة مع أي refresh */ }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- نمط portal القياسي: جلب أولي، setState بيحصل بعد الـ await مش مزامنة
+    load();
+  }, [load]);
+  // إعلان جديد وصل (push أو فحص دوري) → حدّث الفيد فورًا
+  useEffect(() => {
+    const onRefresh = () => load();
+    window.addEventListener("nk-portal-refresh", onRefresh);
+    return () => window.removeEventListener("nk-portal-refresh", onRefresh);
+  }, [load]);
+
+  if (!data) return <CenterSpinner />;
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-xl font-extrabold">الإعلانات</h2>
+      {data.length === 0 ? (
+        <div className="nk-card rounded-2xl p-6 text-center">
+          <Megaphone className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
+          <p className="font-bold text-sm">مفيش إعلانات لسه — إعلانات السنتر بتاعتك هتظهر هنا.</p>
+        </div>
+      ) : (
+        data.map((a) => <AnnouncementCard key={a.id} a={a} />)
+      )}
+    </div>
+  );
+}
+
+/**
+ * كارت إعلان الطالب: العنوان + النص + الصور (لو لسه شغالة) + الناشر + التاريخ.
+ * الصورة المنتهية بتظهر placeholder واضح — النص بيفضل موجود دايمًا.
+ * الصور بتتجيب من راوت مصادق (كوكي البورتال) — مفيش روابط عامة.
+ */
+function AnnouncementCard({ a }: { a: PortalAnnouncementItem }) {
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
+  return (
+    <article className="nk-card rounded-2xl p-4 space-y-2.5">
+      <p className="font-extrabold text-sm leading-snug">📢 {a.title}</p>
+      <p className="text-sm font-semibold text-foreground/80 leading-relaxed whitespace-pre-line">{a.body}</p>
+      {a.images.length > 0 && (
+        <div className={cn("grid gap-2", a.images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+          {a.images.map((im) =>
+            im.expired || broken[im.id] ? (
+              <div
+                key={im.id}
+                className="rounded-xl border border-dashed border-border bg-muted/40 p-3.5 text-center flex flex-col items-center justify-center gap-1"
+                role="img"
+                aria-label={im.expired ? "صورة انتهت صلاحيتها" : "صورة مش متاحة حاليًا"}
+              >
+                <Clock className="w-4 h-4 text-muted-foreground" />
+                <p className="text-[10px] font-bold text-muted-foreground m-0 leading-snug">
+                  {im.expired ? "الصورة انتهت صلاحيتها" : "الصورة مش متاحة حاليًا"}
+                </p>
+              </div>
+            ) : (
+              <img
+                key={im.id}
+                src={`/api/announcements/images/${im.id}`}
+                alt={`صورة مرفقة مع إعلان ${a.title}`}
+                loading="lazy"
+                onError={() => setBroken((b) => ({ ...b, [im.id]: true }))}
+                className="rounded-xl border border-border w-full max-h-72 object-cover bg-muted/30"
+              />
+            ),
+          )}
+        </div>
+      )}
+      <p className="text-[10px] font-bold text-muted-foreground flex items-center gap-1.5 flex-wrap">
+        <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{a.audienceName}</span>
+        <span>· من {a.createdByName}</span>
+        <span>· {timeAgo(a.createdAt)}</span>
+      </p>
+    </article>
   );
 }
 

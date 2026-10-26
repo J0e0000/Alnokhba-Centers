@@ -132,7 +132,8 @@ const TABS: TabDef[] = [
 const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
   MANAGER: TABS.flatMap((t) => t.subs),
   RECEPTIONIST: ["home", "today", "scan", "students", "payments", "books", "messages", "schedule", "teachers", "reports"],
-  TEACHER: ["home", "schedule"],
+  // المدرس: home + جدوله + الإعلانات (لمجموعاته هو بس — السيرفر بيفرض، وواتساب مخفي عنه)
+  TEACHER: ["home", "schedule", "messages"],
 };
 
 function tabsForRole(role: "MANAGER" | "RECEPTIONIST" | "TEACHER"): TabDef[] {

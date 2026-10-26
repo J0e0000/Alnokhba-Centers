@@ -729,8 +729,32 @@ model Announcement {
   createdAt    DateTime @default(now())
   center       Center   @relation(fields: [centerId], references: [id])
   notifications StudentNotification[]
+  images        AnnouncementImage[]
 
   @@index([centerId, createdAt])
+}
+
+// مرفقات صور مؤقتة للإعلانات — التجربة المضبوطة:
+// لا ملفات على ديسك (serverless read-only) ولا خدمات تخزين جديدة —
+// البايتات نفسها في DB (bytea) وتُقدَّم عبر راوت مصادق فقط، وبتموت تلقائيًا:
+// (1) الراوت يرجّع 410 بعد expiresAt (2) الـ cron اليومي بيكتب tombstone
+// (data فاضية + deletedAt) = حذف فيزيائي للـ TOAST storage + بقاء metadata
+// عشان البورتال يقدر يوضّح «الصورة انتهت». نص الإعلان دايمًا موجود.
+model AnnouncementImage {
+  id             String       @id @default(cuid())
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  data           Bytes // البايتات الفعلية — بتفضى عند الانتهاء (tombstone)
+  mimeType       String // image/jpeg | image/png | image/webp — allowlist صارم
+  byteSize       Int // الحجم الأصلي وقت الرفع (للعرض حتى بعد الحذف)
+  width          Int?
+  height         Int?
+  expiresAt      DateTime // createdAt + ttl (افتراضي 24 ساعة — الناشر يختار)
+  deletedAt      DateTime? // اتعمل sweep فيزيائي — بايتات الصورة مش موجودة
+  createdAt      DateTime     @default(now())
+
+  @@index([announcementId])
+  @@index([expiresAt])
 }
 
 // ============================= STUDENT NOTIFICATIONS (إشعارات الطالب) =============================
