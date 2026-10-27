@@ -75,6 +75,7 @@ type MessagesData = {
     id: string; type: string; typeMeta: { icon: string; label: string };
     title: string; body: string; read: boolean; createdAt: string;
     announcement: { audienceName: string; senderName: string } | null;
+    images?: { id: string; expired: boolean }[];
   }[];
 };
 
@@ -86,6 +87,46 @@ type PortalAnnouncementItem = {
   audienceName: string; createdAt: string; createdByName: string;
   images: { id: string; byteSize: number; expired: boolean }[];
 };
+
+type PortalAnnImage = { id: string; expired: boolean };
+
+/**
+ * شبكة صور إعلان مشتركة (تاب الإعلانات + كارت الرسالة في الرسائل) —
+ * الصورة بتتجيب من راوت مصادق بكوكي البورتال (مفيش روابط عامة).
+ * المنتهية أو اللي فشل تحميلها بتظهر placeholder واضح — والنص بيفضل موجود دايمًا.
+ */
+function AnnouncementImages({ images, title }: { images: PortalAnnImage[]; title: string }) {
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
+  if (images.length === 0) return null;
+  return (
+    <div className={cn("grid gap-2", images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+      {images.map((im) =>
+        im.expired || broken[im.id] ? (
+          <div
+            key={im.id}
+            className="rounded-xl border border-dashed border-border bg-muted/40 p-3.5 text-center flex flex-col items-center justify-center gap-1"
+            role="img"
+            aria-label={im.expired ? "صورة انتهت صلاحيتها" : "صورة مش متاحة حاليًا"}
+          >
+            <Clock className="w-4 h-4 text-muted-foreground" />
+            <p className="text-[10px] font-bold text-muted-foreground m-0 leading-snug">
+              {im.expired ? "الصورة انتهت صلاحيتها" : "الصورة مش متاحة حاليًا"}
+            </p>
+          </div>
+        ) : (
+          <img
+            key={im.id}
+            src={`/api/announcements/images/${im.id}`}
+            alt={`صورة مرفقة مع إعلان ${title}`}
+            loading="lazy"
+            onError={() => setBroken((b) => ({ ...b, [im.id]: true }))}
+            className="rounded-xl border border-border w-full max-h-72 object-cover bg-muted/30"
+          />
+        ),
+      )}
+    </div>
+  );
+}
 
 /** بوب-أب الرسايل الجديدة — نمط فيسبوك/إنستجرام */
 type ToastMsg = {
@@ -1144,6 +1185,11 @@ function MessageCard({ n, onOpen }: { n: MessagesData["notifications"][number]; 
           {!n.read && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" aria-label="جديد" />}
         </span>
         <span className="block text-sm font-semibold text-foreground/80 mt-1.5 leading-relaxed whitespace-pre-line">{n.body}</span>
+        {isAnn && n.images && n.images.length > 0 && (
+          <span className="block mt-2.5">
+            <AnnouncementImages images={n.images} title={n.title} />
+          </span>
+        )}
         <span className="block text-[10px] font-bold text-muted-foreground mt-2.5 flex items-center gap-1.5 flex-wrap">
           {isAnn && n.announcement && (
             <>
@@ -1214,39 +1260,11 @@ function PortalAnnouncements() {
  * الصور بتتجيب من راوت مصادق (كوكي البورتال) — مفيش روابط عامة.
  */
 function AnnouncementCard({ a }: { a: PortalAnnouncementItem }) {
-  const [broken, setBroken] = useState<Record<string, boolean>>({});
   return (
     <article className="nk-card rounded-2xl p-4 space-y-2.5">
       <p className="font-extrabold text-sm leading-snug">📢 {a.title}</p>
       <p className="text-sm font-semibold text-foreground/80 leading-relaxed whitespace-pre-line">{a.body}</p>
-      {a.images.length > 0 && (
-        <div className={cn("grid gap-2", a.images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
-          {a.images.map((im) =>
-            im.expired || broken[im.id] ? (
-              <div
-                key={im.id}
-                className="rounded-xl border border-dashed border-border bg-muted/40 p-3.5 text-center flex flex-col items-center justify-center gap-1"
-                role="img"
-                aria-label={im.expired ? "صورة انتهت صلاحيتها" : "صورة مش متاحة حاليًا"}
-              >
-                <Clock className="w-4 h-4 text-muted-foreground" />
-                <p className="text-[10px] font-bold text-muted-foreground m-0 leading-snug">
-                  {im.expired ? "الصورة انتهت صلاحيتها" : "الصورة مش متاحة حاليًا"}
-                </p>
-              </div>
-            ) : (
-              <img
-                key={im.id}
-                src={`/api/announcements/images/${im.id}`}
-                alt={`صورة مرفقة مع إعلان ${a.title}`}
-                loading="lazy"
-                onError={() => setBroken((b) => ({ ...b, [im.id]: true }))}
-                className="rounded-xl border border-border w-full max-h-72 object-cover bg-muted/30"
-              />
-            ),
-          )}
-        </div>
-      )}
+      <AnnouncementImages images={a.images} title={a.title} />
       <p className="text-[10px] font-bold text-muted-foreground flex items-center gap-1.5 flex-wrap">
         <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{a.audienceName}</span>
         <span>· من {a.createdByName}</span>

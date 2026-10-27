@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { ApiError } from "@/lib/auth";
 import { getPortalStudent } from "@/lib/portal-auth";
+import { imageExpired } from "@/lib/announcements";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +28,29 @@ export const GET = handler(async () => {
       orderBy: { createdAt: "desc" },
       take: 80,
       include: {
-        announcement: { select: { audienceName: true, createdByName: true } },
+        announcement: { select: { id: true, audienceName: true, createdByName: true } },
       },
     }),
     db.studentNotification.count({ where: { studentId: student.id, readAt: null } }),
   ]);
+
+  // metadata صور إعلانات الرسائل (id + حالة الصلاحية) — البايتات بتتجيب من الراوت المصادق لوحده.
+  // الإشعار اتبعت أصلًا لجمهور الإعلان بالظبط → مين يشوف metadata غير اللي الإعلان بتاعه أصلاً،
+  // والتقديم نفسه بيراجع الصلاحية لكل طلب — مفيش رابط عام ولا بايتات هنا.
+  const annIds = [...new Set(items.map((n) => n.announcement?.id).filter((x): x is string => !!x))];
+  const imgs = annIds.length
+    ? await db.announcementImage.findMany({
+        where: { announcementId: { in: annIds } },
+        select: { id: true, announcementId: true, expiresAt: true, deletedAt: true },
+        orderBy: { createdAt: "asc" },
+      })
+    : [];
+  const imgsByAnn = new Map<string, { id: string; expired: boolean }[]>();
+  for (const im of imgs) {
+    const arr = imgsByAnn.get(im.announcementId) ?? [];
+    arr.push({ id: im.id, expired: imageExpired(im) });
+    imgsByAnn.set(im.announcementId, arr);
+  }
 
   return ok({
     student: { name: student.name },
@@ -42,6 +61,7 @@ export const GET = handler(async () => {
       announcement: n.announcement
         ? { audienceName: n.announcement.audienceName, senderName: n.announcement.createdByName }
         : null,
+      images: n.announcement ? (imgsByAnn.get(n.announcement.id) ?? []) : [],
     })),
   });
 });
