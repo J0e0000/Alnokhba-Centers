@@ -866,3 +866,24 @@ Work Log:
 Stage Summary:
 - ملفات: schema.prisma+schema.postgres.prisma (AnnouncementImage) · src/lib/announcements.ts (جديد) · api/announcements/route.ts · api/announcements/images/[imageId]/route.ts (جديد) · api/alerts/cron/route.ts · api/portal/announcements/route.ts · nokhba/announcements.tsx · message-queue.tsx · shell.tsx · portal/portal.tsx · spec-tests/announcements-flow.mts (جديد) · dev-seed/dev-clean-announcements.mts (أدوات فحص)
 - ملاحظة صادقة: الحذف الفيزيائي موثّق ومُختبَر (tombstone بيفضي البايتات + 410 من لحظة الانتهاء) — الـ tombstone نفسه metadata صغيرة مقصودة عشان البورتال يقدر يوضّح «الصورة انتهت» بدل اختفاء صامت، وأحجام الصور الحية محدودة (3×2MB/إعلان × أقصى أسبوع)
+
+---
+Task ID: portal-ann-image-visibility
+Agent: Super Z (main agent)
+Task: شكوى المالك — «قدرت ابعت الصورة بس مش عارف اشوها من البورتال» + إصلاح تلوث اكتشف أثناء التشخيص
+
+Work Log:
+- تشخيص: خط الصور كله شغال في الإنتاج — اختبار حي E2E (سكريبت live-ann-images-test.mjs) بإعلان فعلي بصورة PNG على سنتر QAE: نشر 201 ✓ · الموظف يستلم الصورة بايتات مطابقة ✓ · الطالب (QR login) يشوفها في تاب الإعلانات 200 ✓ · بدون جلسة 401 ✓ · حذف → cascade 404 ✓
+- السبب الحقيقي UX: المالك بيقرا الإعلان في تاب «الرسائل» والإشعارات هناك نصية فقط بالتصميم — الصورة كانت في تاب «الإعلانات» المنفصل بس
+- الإصلاح: /api/portal/notifications بقى يرفق metadata صور الإعلانات (id + expired) لإشعارات ANNOUNCEMENT — الإشعار أصلاً بيتبعت لجمهور الإعلان بالظبط والبايتات لسه بتتقدم من الراوت المصادق لكل طلب · portal.tsx: كومبوننت AnnouncementImages مشترك (نفس حماية الراوت + placeholder للمنتهية/المكسورة) بيظهر في تاب الإعلانات وكارت الرسالة معاً
+- تلوث مكتشف بالمناسبة: كوميت 6b40790 (السنابشوت المحلي) كان رجّع 64 ملف academia/exam/assignment ممسوحين في الـ descope + 3 كومبوننتات يتيمة (dashboard/operations/tabs-dashboard) — origin/main (9ca3500 من الجلسة اللي فاتت) كان نضيف أصلاً؛ rebaset الإصلاح فوقه بـ reset --soft واتضح إن الفرق في 9 ملفات تانية mode-only بس
+- تحقق كامل: tsc src = 0 · eslint 0 · clean build (rm -rf .next) والأكاديمية مش في الـ output · 212/212 اختبار (48+27+43+56+38)
+- نشر 9ec6fe2 → Vercel auto-deploy → اختبار حي 13/13 PASS (منهم فحص جديد: إشعار الرسائل شايل metadata الصور)
+- تحقق بصري بمتصفح حقيقي (موبايل 390px — سكرينشوت download/portal-messages-with-image.png + portal-announcements-tab.png): كارت الرسالة في «الرسائل» بيعرض الصورة محملة فعلاً (naturalWidth 900) + تاب «الإعلانات» شغال زي ما هو
+- تنظيف كل بيانات الاختبار من الإنتاج (إعلانات اتمسحت + الطلاب اتأرشفوا)
+
+Stage Summary:
+- الطالب دلوقتي شايف صورة الإعلان في المكانين: تاب «الرسائل» (جوه كارت الإشعار) وتاب «الإعلانات» — نفس الراوت المصادق، مفيش روابط عامة
+- الكودبيس رجع financial-only نضيف (67 ملف قمامة اتشالوا من التاريخ الفعال)
+- سكريبتات متاحة: scripts/live-ann-images-test.mjs (اختبار حي 13 فحص) + scripts/live-visual-setup.mjs (تجهيز اختبار بصري)
+- درس مسجل: الساندبوكس بيرجّع سنابشوتات قديمة — أي git add -A لازم يقترن بمراجعة git status الملفات الجديدة؛ وignoreBuildErrors: true بيخلي البناء مايمسكش الملفات المكسورة — مرشح للإيقاف في تنظيف جاي (tsconfig include scripts/ هيعيقها — محتاج قرار)
