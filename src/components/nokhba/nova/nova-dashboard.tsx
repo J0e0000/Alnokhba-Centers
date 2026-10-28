@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, fmt, type SessionUser } from "../lib";
+import { Voyage } from "./voyage";
 import type { ViewId } from "../shell";
 
 // ─── أنواع البيانات (نفس shapes الرئيسية الكلاسيكية) ───
@@ -268,6 +269,9 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             </button>
           </div>
         </div>
+
+        {/* ═══ رحلة اليوم — أنيميشن مداري (Moorly voyage) بأسلوب الثيم ═══ */}
+        <Voyage />
       </section>
 
       {/* ═══ 2. شريط KPI ═══ */}

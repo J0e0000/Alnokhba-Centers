@@ -2472,3 +2472,123 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
 }
 
 /* orbit-timestamp */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   VOYAGE — «رحلة اليوم التعليمية» (أنيميشن Moorly بمقاس تعليمي)
+   كبسولة طالب بتشرع على مسار مداري مغلق بين ٤ محطات — نفس تقنية المرجع:
+   getPointAtLength + atan2 + easing power2.inOut على rAF (صفر تبعيات).
+   المكوّن بيترندر جوه nv-hero في NovaDashboard فقط — يعني nova + orbit بس،
+   والكلاسيكي مش بيشوفه أصلًا. الألوان من توكنز Nova فبتتحول لوحدها في Orbit
+   (--nv-sage: مريمي → سيان، --nv-navy-deep: كحلي → فضائي).
+   ═══════════════════════════════════════════════════════════════════════════ */
+.nv-voyage {
+  margin-top: 14px;
+  padding: 10px 12px 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.nv-voyage-top {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 2px;
+}
+.nv-voyage-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: rgba(255, 255, 255, .88);
+  font-size: 11px; font-weight: 700; line-height: 1.6;
+}
+.nv-voyage-pause {
+  width: 26px; height: 26px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: rgba(255, 255, 255, .75); cursor: pointer;
+  transition: background .15s, color .15s, transform .15s;
+}
+.nv-voyage-pause:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+.nv-voyage-pause:active { transform: scale(.92); }
+.nv-voyage-pause:focus-visible { outline: 2px solid var(--nv-sage); outline-offset: 2px; }
+
+.nv-voyage-stage { position: relative; width: 100%; aspect-ratio: 640 / 190; max-height: 225px; margin-inline: auto; }
+@media (max-width: 767px) { .nv-voyage-stage { max-height: 128px; } }
+.nv-voyage-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.nv-voyage-route {
+  stroke: rgba(255, 255, 255, .20); stroke-width: 1.5;
+  stroke-dasharray: 3 7; stroke-linecap: round; fill: none;
+}
+.nv-voyage-trail {
+  stroke: url(#nv-voyage-grad); stroke-width: 2.5;
+  stroke-linecap: round; fill: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nv-sage) 55%, transparent));
+}
+
+/* رأس الكبسولة — وهج + نبض ping زي المرجع */
+.nv-voyage-glow {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+  border-radius: 999px; z-index: 2; pointer-events: none;
+  background: var(--nv-sage);
+  box-shadow: 0 0 14px var(--nv-sage), 0 0 4px var(--nv-sage);
+}
+.nv-voyage-glow-live::after {
+  content: ""; position: absolute; inset: -5px; border-radius: 999px;
+  border: 2px solid var(--nv-sage);
+  animation: nk-voyage-ping 1.5s cubic-bezier(0, 0, .2, 1) infinite;
+}
+@keyframes nk-voyage-ping { 75%, 100% { transform: scale(2.1); opacity: 0; } }
+
+/* الكبسولة — نفس لغة زرار المسح في الهيرو (سطح مريمي + حبر كحلي) */
+.nv-voyage-pod {
+  position: absolute; z-index: 3; width: 32px; height: 30px;
+  border-radius: 11px; display: grid; place-items: center;
+  background: var(--nv-sage); color: var(--nv-navy-deep);
+  box-shadow: 0 8px 22px -6px color-mix(in srgb, var(--nv-sage) 60%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .45);
+  will-change: transform; pointer-events: none;
+}
+
+/* المحطات — أزرار حقيقية فوق المسار */
+.nv-voyage-stop {
+  position: absolute; z-index: 4; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: none; border: none; padding: 2px 4px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.nv-voyage-stop-ring {
+  width: 26px; height: 26px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: rgba(13, 21, 38, .72);
+  border: 1px solid rgba(255, 255, 255, .24);
+  color: rgba(255, 255, 255, .78);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  transition: all .18s cubic-bezier(.22, 1, .36, 1);
+}
+.nv-voyage-stop:hover .nv-voyage-stop-ring {
+  border-color: var(--nv-sage); color: #fff; transform: translateY(-1px);
+}
+.nv-voyage-stop.is-active .nv-voyage-stop-ring {
+  background: var(--nv-sage); border-color: transparent; color: var(--nv-navy-deep);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--nv-sage) 25%, transparent),
+    0 0 18px color-mix(in srgb, var(--nv-sage) 45%, transparent);
+}
+.nv-voyage-stop-label {
+  font-size: 10px; font-weight: 700; line-height: 1;
+  color: rgba(255, 255, 255, .55); white-space: nowrap; transition: color .18s;
+}
+.nv-voyage-stop.is-active .nv-voyage-stop-label { color: var(--nv-sage); }
+.nv-voyage-stop:focus-visible { outline: 2px solid var(--nv-sage); outline-offset: 2px; border-radius: 8px; }
+
+/* موبايل صغير — مكوّنات أصغر شوية عشان الزحمة */
+@media (max-width: 480px) {
+  .nv-voyage-pod { width: 28px; height: 26px; border-radius: 10px; }
+  .nv-voyage-stop-ring { width: 24px; height: 24px; }
+}
+
+/* احترام reduced-motion — مفيش نبض ولا حركة (المكوّن بيفضل واقف أصلًا) */
+@media (prefers-reduced-motion: reduce) {
+  .nv-voyage-glow-live::after { animation: none; opacity: 0; }
+  .nv-voyage-stop-ring, .nv-voyage-pause { transition: none; }
+}
