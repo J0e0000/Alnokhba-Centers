@@ -1417,3 +1417,137 @@ button.nk2-stat-gold:active { transform: scale(.985); }
 @media (prefers-reduced-motion: reduce) {
   .nk-receipt { animation: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ALNOKHBA EXECUTIVE — هوية مساحة الحضور (شاشة الحضور الذكي بكل أوضاعها)
+   ═══════════════════════════════════════════════════════════════════════════
+   باليت رسمية موحدة كتوكنز مركزية — ممنوع قيم ألوان مبعثرة في ملفات الواجهة:
+     Primary dark navy  #182436   → الأساسي (أزرار/هيدرات/تركيز)
+     Sage green accent  #A8C8B4   → لمسات وحدود وخلفيات فقط — عمرها ما مؤشر
+                                     نجاح/عملية مالية لوحدها (فاتحة 1.9:1)
+     Soft sage surface  #F0F4F1   → أسطح ثانوية هادئة
+     Main background    #F6F8FB   → خلفية الشاشة
+     Card / input       #FFFFFF   → الأسطح البيضاء
+     Secondary text     #6D7988   → نص ثانوي (وضّحنا درجة AA تحتها للمقاسات الصغيرة)
+   الحالات الدلالية (نجاح/تحذير/خطر/انتظار/غير مؤكد) توكنز مستقلة بلون + أيقونة
+   + نص دايمًا — مفيش لون لوحده أبداً في عمليات الفلوس أو الحضور.
+
+   النطاق: كل جوه .nkx بيورّث توكنز التطبيق المعادة توجيه — فكروت الشيل
+   (nk2-card و nk-brand و nk-pill و nk-att) بتاخد الهوية الجديدة من غير ما
+   نلمس باقي شاشات المنصة (براند اللوجو الرسمي زي ما هو بره النطاق). */
+.nkx {
+  /* ===== توكنز Executive الخام ===== */
+  --nkx-navy: #182436;          /* الكحلي الأساسي */
+  --nkx-navy-deep: #101a29;     /* أغمق — hover/تدرجات */
+  --nkx-navy-soft: #33475f;     /* نهاية التدرج الآمنة مع أبيض (AA) */
+  --nkx-sage: #a8c8b4;          /* أخضر مريمي — حدود/أسطح/نقاط حياة */
+  --nkx-sage-surface: #f0f4f1;  /* سطح مريمي ناعم */
+  --nkx-sage-text: #4a7360;     /* نص مريمي مقروء على فاتح (5.3:1) */
+  --nkx-sage-deep: #3a5c4a;     /* نص/أيقونات مريمي أقوى (6.9:1) */
+  --nkx-bg: #f6f8fb;            /* خلفية الشاشة */
+  --nkx-card: #ffffff;          /* الكروت والحقول */
+  --nkx-ink: #1a2434;           /* النص الأساسي */
+  --nkx-mut: #6d7988;           /* النص الثانوي الرسمي (للعناوين الفرعية الكبيرة) */
+  --nkx-mut-strong: #5d6a7a;    /* نفس الدرجة مظبوطة AA للمقاسات الصغيرة (5.1:1) */
+  --nkx-line: #e3e8ee;          /* حدود هادئة */
+  /* ===== حالات دلالية مستقلة — لون + أيقونة + نص دايمًا ===== */
+  --nkx-ok: #2e7d5b;      --nkx-ok-bg: #eef7f2;      --nkx-ok-line: #cfe7db;
+  --nkx-warn: #9a6b16;    --nkx-warn-bg: #fdf7e8;    --nkx-warn-line: #f0e2bb;
+  --nkx-danger: #b4362f;  --nkx-danger-bg: #fdf1f0;  --nkx-danger-line: #f2d4d1;
+  --nkx-info: #33639d;    --nkx-info-bg: #eff5fb;    --nkx-info-line: #d4e3f2;
+  --nkx-pending: #5252c7; --nkx-pending-bg: #f0f0fd; --nkx-pending-line: #d9d9f6;
+
+  /* ===== إعادة توجيه توكنز التطبيق جوه النطاق ===== */
+  --background: var(--nkx-bg);
+  --foreground: var(--nkx-ink);
+  --card: var(--nkx-card);
+  --card-foreground: var(--nkx-ink);
+  --popover: var(--nkx-card);
+  --popover-foreground: var(--nkx-ink);
+  --primary: var(--nkx-navy);
+  --primary-foreground: #ffffff;
+  --secondary: var(--nkx-sage-surface);
+  --secondary-foreground: var(--nkx-sage-deep);
+  --muted: #eef1f5;
+  --muted-foreground: var(--nkx-mut-strong);
+  --accent: var(--nkx-sage-surface);
+  --accent-foreground: var(--nkx-sage-deep);
+  --border: var(--nkx-line);
+  --input: #d8dfe8;
+  --ring: var(--nkx-navy);
+  /* هوية البراند المحسوبة (applyCenterBranding) مش بتسرق جوه مساحة الحضور */
+  --c-primary: var(--nkx-navy);
+  --c-primary-strong: var(--nkx-navy);
+  --c-secondary: var(--nkx-navy-soft);
+  --c-secondary-strong: var(--nkx-navy-soft);
+  --c-accent: var(--nkx-sage-text);
+  --c-accent-strong: var(--nkx-sage-deep);
+  /* توكنز الحالة القديمة (كشوف/حبوب/إيصالات) بتتشاور على Executive */
+  --nk-ok-strong: var(--nkx-ok); --nk-ok-bg: var(--nkx-ok-bg); --nk-ok-border: var(--nkx-ok-line);
+  --nk-warn-strong: var(--nkx-warn); --nk-warn-bg: var(--nkx-warn-bg); --nk-warn-border: var(--nkx-warn-line);
+  --nk-danger-strong: var(--nkx-danger); --nk-danger-bg: var(--nkx-danger-bg); --nk-danger-border: var(--nkx-danger-line);
+  --nk-info-strong: var(--nkx-info); --nk-info-bg: var(--nkx-info-bg); --nk-info-border: var(--nkx-info-line);
+  --nk-gold-surface: var(--nkx-sage-surface);
+  --gold: var(--nkx-sage-text);
+  --gold-deep: var(--nkx-sage-deep);
+  --gold-light: var(--nkx-sage);
+  background-color: var(--nkx-bg);
+  color: var(--nkx-ink);
+}
+
+/* ===== Executive في الوضع الداكن — نفس الهوية بسطح غامق متوافق ===== */
+.dark .nkx {
+  --nkx-navy-soft: #7e97b4;
+  --nkx-sage-text: #a8c8b4;
+  --nkx-sage-deep: #c2dccd;
+  --nkx-bg: #0d1522;
+  --nkx-card: #141e2e;
+  --nkx-ink: #e8edf4;
+  --nkx-mut: #93a1b3;
+  --nkx-mut-strong: #9aa8ba;
+  --nkx-line: #24344a;
+  --nkx-ok: #7fc9a6;      --nkx-ok-bg: rgba(46, 125, 91, .18);    --nkx-ok-line: rgba(46, 125, 91, .45);
+  --nkx-warn: #e3b04b;    --nkx-warn-bg: rgba(154, 107, 22, .16); --nkx-warn-line: rgba(154, 107, 22, .45);
+  --nkx-danger: #ef8b84;  --nkx-danger-bg: rgba(180, 54, 47, .16);--nkx-danger-line: rgba(180, 54, 47, .45);
+  --nkx-info: #85b3e0;    --nkx-info-bg: rgba(51, 99, 157, .18);  --nkx-info-line: rgba(51, 99, 157, .45);
+  --nkx-pending: #a5a5ef; --nkx-pending-bg: rgba(82, 82, 199, .18); --nkx-pending-line: rgba(82, 82, 199, .45);
+  --primary: #7e97b4;
+  --secondary: rgba(168, 200, 180, .14);
+  --secondary-foreground: #c2dccd;
+  --muted: #1a2637;
+  --muted-foreground: #9aa8ba;
+  --accent: rgba(168, 200, 180, .14);
+  --accent-foreground: #c2dccd;
+  --border: #24344a;
+  --input: #2c3d55;
+  --ring: #7e97b4;
+}
+
+/* شارة «شغالة» — نقطة حياة + نص (مفيش لون لوحده) على سطح مريمي */
+.nkx .nkx-live-badge {
+  background: var(--nkx-sage-surface);
+  color: var(--nkx-sage-deep);
+  border: 1px solid color-mix(in srgb, var(--nkx-sage) 55%, transparent);
+}
+.dark .nkx .nkx-live-badge {
+  background: rgba(168, 200, 180, .12);
+  color: var(--nkx-sage-deep);
+  border-color: rgba(168, 200, 180, .28);
+}
+.nkx .nkx-live-dot { background: var(--nkx-sage-deep); }
+
+/* وميض نجاح المسح — رنجة هادية حوالين إطار الكاميرا لحظة التسجيل الصحيح */
+@keyframes nk-scan-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--nkx-ok, #2e7d5b) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--nkx-ok, #2e7d5b) 0%, transparent); }
+}
+.nkx .nk-scan-pulse { animation: nk-scan-pulse .65s ease-out 1; }
+
+/* طي/فتح وحش (الوضع المتقدم) — انتقال ارتفاع ناعم بدون JS */
+.nk-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s cubic-bezier(.22, 1, .36, 1); }
+.nk-collapse.open { grid-template-rows: 1fr; }
+.nk-collapse > .nk-collapse-inner { overflow: hidden; min-height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .nk-collapse { transition: none; }
+  .nkx .nk-scan-pulse { animation: none; }
+}

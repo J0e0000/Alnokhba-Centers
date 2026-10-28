@@ -4,14 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Keyboard, ScanLine, ListChecks, Loader2, Zap, CameraOff, CheckCircle2,
-  AlertTriangle, XCircle, Clock3, Undo2, Volume2, VolumeX, Search, Pin, PinOff, LayoutGrid,
-  Wallet, UserPlus, ArrowLeftRight, Banknote, HandCoins,
+  AlertTriangle, XCircle, Clock3, Undo2, Search, Pin, PinOff, LayoutGrid,
+  Wallet, UserPlus, ArrowLeftRight, Banknote, HandCoins, Navigation, X, ArrowDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, normalizeDigits, formatTime12, ATTENDANCE_LABEL, type SessionUser } from "./lib";
 import { useCaps } from "./caps";
 import { QrCameraScanner } from "./qr-scanner";
-import { feedback, unlockAudio, useFeedbackSettings, useWakeLock } from "./feedback";
+import { feedback, unlockAudio, useWakeLock } from "./feedback";
+import { FeedbackControls } from "./feedback-controls";
 import { useOnlineStatus, queueScan } from "./pwa";
 import { QuickRegisterDialog } from "./quick-register";
 
@@ -99,7 +100,11 @@ type Receipt = {
 };
 
 const CAMERA_IDLE_MS = 45_000;
-const FLASH_MS = 6500;
+/** مدة بقاء الإيصال الفوري — النجاح يختفي بسرعة (اليوم بيفضل في سجل الطابور)،
+ *  والغلط/غير المؤكد بيفضل أطول عشان مايتفوتش — وغير المؤكد مابيختفيش لوحده. */
+const FLASH_MS: Record<Receipt["kind"], number> = {
+  OK: 2600, DUP: 2600, LATE: 4500, WARN: 4500, INFO: 4500, ERR: 6500, PENDING: 0,
+};
 const INSTANT_KEY = "nk-ua-instant";
 
 const KIND_CLS: Record<Receipt["kind"], string> = {
@@ -108,7 +113,7 @@ const KIND_CLS: Record<Receipt["kind"], string> = {
   DUP: "border-[var(--nk-warn-border)] bg-[var(--nk-warn-bg)] text-[var(--nk-warn-strong)]",
   WARN: "border-[var(--nk-warn-border)] bg-[var(--nk-warn-bg)] text-[var(--nk-warn-strong)]",
   ERR: "border-[var(--nk-danger-border)] bg-[var(--nk-danger-bg)] text-[var(--nk-danger-strong)]",
-  PENDING: "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-300",
+  PENDING: "border-[var(--nkx-pending-line,#d9d9f6)] bg-[var(--nkx-pending-bg,#f0f0fd)] text-[var(--nkx-pending,#5252c7)]",
   INFO: "border-border bg-muted/60 text-foreground",
 };
 const KIND_TEXT: Record<Receipt["kind"], string> = {
@@ -117,7 +122,7 @@ const KIND_TEXT: Record<Receipt["kind"], string> = {
   DUP: "text-[var(--nk-warn-strong)]",
   WARN: "text-[var(--nk-warn-strong)]",
   ERR: "text-[var(--nk-danger-strong)]",
-  PENDING: "text-indigo-600 dark:text-indigo-300",
+  PENDING: "text-[var(--nkx-pending,#5252c7)]",
   INFO: "text-muted-foreground",
 };
 
@@ -132,7 +137,6 @@ function ReceiptIcon({ kind, className }: { kind: Receipt["kind"]; className?: s
 
 export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const caps = useCaps();
-  const { sound, vibrateOn, toggleSound, toggleVibrate } = useFeedbackSettings();
   const [mode, setMode] = useState<"code" | "scan" | "name">("code");
   const [sessions, setSessions] = useState<PanelSess[]>([]);
   const [res, setRes] = useState<UARes | null>(null);
@@ -148,6 +152,8 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const [marking, setMarking] = useState<Record<string, boolean>>({});
   const [instant, setInstant] = useState(true);
   const [unpinned, setUnpinned] = useState<Set<string>>(new Set());
+  // وميض نجاح المسح — رنجة هادية حوالين إطار الكاميرا لحظة تسجيل صحيح
+  const [scanPulse, setScanPulse] = useState(0);
   // ===== طابور الدفع — طلاب الحصص المفتوحة اللي عليهم مستحقات =====
   const [payItems, setPayItems] = useState<PayItem[]>([]);
   const [payOpen, setPayOpen] = useState<string | null>(null); // studentId اللي panel الدفع بتاعته مفتوح
@@ -158,6 +164,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const receiptIdRef = useRef(0);
+  const payQueueRef = useRef<HTMLDivElement>(null); // للقفز لطابور الدفع من الشيب بتاع الملخص
 
   const online = useOnlineStatus();
   const nameCap = caps.name_attendance.enabled; // كتابة كود + ضغطة اسم = NAME
@@ -257,12 +264,21 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
     setReceipts((rs) => [full, ...rs].slice(0, 30));
     setFlash(full);
   }, []);
-  // الإيصال الكبير بيختفي لوحده بعد شوية — السجل بيفضل
+  // الإيصال الكبير بيختفي لوحده (مدة حسب الحالة) — السجل بيفضل فيه كل حاجة
   useEffect(() => {
     if (!flash) return;
-    const t = setTimeout(() => setFlash((f) => (f && f.id === flash.id ? null : f)), FLASH_MS);
+    const ms = FLASH_MS[flash.kind];
+    if (!ms) return; // غير المؤكد مابيختفيش لوحده — محتاج قرار
+    const t = setTimeout(() => setFlash((f) => (f && f.id === flash.id ? null : f)), ms);
     return () => clearTimeout(t);
   }, [flash]);
+
+  // وميض إطار السكان — بيتنضف لوحده بعد نفس مدة الأنيميشن
+  useEffect(() => {
+    if (!scanPulse) return;
+    const t = setTimeout(() => setScanPulse(0), 700);
+    return () => clearTimeout(t);
+  }, [scanPulse]);
 
   // ===== تراجع من سجل الطابور — يصلح الغلطة حتى من غير كشف مفتوح =====
   const undoReceipt = useCallback(async (rc: Receipt) => {
@@ -402,7 +418,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         studentId: opts.studentId, sessionId: opts.sessionId,
         undoable: !m.alreadyAttended,
       });
-      if (!m.alreadyAttended) feedback("green"); else feedback("orange");
+      if (!m.alreadyAttended) { feedback("green"); if (camOn) setScanPulse(Date.now()); } else feedback("orange");
       // تحديث الكارت لو هو نفس الطالب — التسجيل نجح فهو بقى «متسجل» في الحالتين
       setRes((cur) => cur?.student?.id === opts.studentId && cur.session?.id === opts.sessionId
         ? { ...cur, alreadyAttended: true, attendanceStatus: opts.status ?? "PRESENT", balance: m.balance, amountDue: m.amountDue }
@@ -440,7 +456,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       toast.warning("الشبكة ضعيفة — التسجيل في وضع «غير مؤكد». دوس «اتأكد» في سجل الطابور أو استنى.", { duration: 8000 });
     }
     setMarking((m) => { const n = { ...m }; delete n[mKey]; return n; });
-  }, [marking, online, loadSessions, loadPayQueue, rosters, pushReceipt]);
+  }, [marking, online, loadSessions, loadPayQueue, rosters, pushReceipt, camOn]);
 
   // ===== تأكيد عملية غير مؤكدة يدويًا — نفس الـ idemKey: السيرفر بيرجّع نفس النتيجة من غير ازدواج =====
   const confirmPending = useCallback(async (rc: Receipt) => {
@@ -532,7 +548,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const handleResolved = useCallback(async (r: UARes) => {
     // أكتر من حصة مؤهلة بالتوازي → قايمة مرشحين — مفيش تسجيل تلقائي هنا مهما كان الوضع
     if (r.student && r.candidates && r.candidates.length > 1) {
-      feedback("tap");
+      feedback("attention"); // نغمة انتباه مميزة — محتاج قرار من الموظف
       setRes(r);
       return;
     }
@@ -661,8 +677,8 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   ];
 
   return (
-    <div className="nk2-card !p-0 overflow-hidden" data-testid="unified-attendance">
-      {/* ===== راس اللوحة: العنوان + التسجيل الفوري + الصوت/الاهتزاز ===== */}
+    <div className="nkx nk2-card !p-0 overflow-hidden" data-testid="unified-attendance">
+      {/* ===== راس اللوحة: العنوان + التسجيل الفوري + الصوت/الاهتزاز/المستوى ===== */}
       <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3 flex-wrap">
         <div className="min-w-0">
           <h2 className="font-extrabold text-[15px] flex items-center gap-2 nk2-sec-title m-0">
@@ -671,7 +687,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
             </span>
             لوحة الحضور الموحدة
           </h2>
-          <p className="text-[11px] font-bold text-muted-foreground mt-1 mb-0 hidden sm:block">
+          <p className="text-[11.5px] font-bold text-muted-foreground mt-1 mb-0 hidden sm:block">
             اكتب الكود أو امسح — والنظام يوصل الطالب لمجموعته لوحده، حتى لو أكتر من حصة شغالة.
           </p>
         </div>
@@ -679,21 +695,12 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
           <button type="button" data-testid="ua-instant-toggle" onClick={toggleInstant}
             title={instant ? "التسجيل الفوري شغال — الكود بيتسجل لوحده. دوس تقفله لو حابب تراجع كل حالة قبل التسجيل."
               : "التسجيل الفوري مقفول — كل كود هيظهرلك كارت تأكيد. دوس تشغّله لتسجيل لحظي من غير ضغطة."}
-            className={cn("h-9 rounded-xl px-2.5 border inline-flex items-center gap-1.5 text-[11.5px] font-extrabold transition shrink-0",
+            className={cn("h-9 rounded-xl px-2.5 border inline-flex items-center gap-1.5 text-[11.5px] font-extrabold transition shrink-0 active:scale-95",
               instant ? "nk-brand-grad text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:text-foreground")}>
             <Zap className="w-4 h-4" />
             <span className="hidden sm:inline">تسجيل فوري</span>
           </button>
-          <button type="button" onClick={toggleSound} title={sound ? "الصوت شغال" : "الصوت مقفول"} aria-label="تبديل الصوت"
-            className={cn("w-9 h-9 rounded-xl border grid place-items-center transition",
-              sound ? "nk-brand-bg-soft nk-brand-text border-transparent" : "bg-card border-border text-muted-foreground")}>
-            {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 opacity-50" />}
-          </button>
-          <button type="button" onClick={toggleVibrate} title={vibrateOn ? "الاهتزاز شغال" : "الاهتزاز مقفول"} aria-label="تبديل الاهتزاز"
-            className={cn("w-9 h-9 rounded-xl border grid place-items-center transition",
-              vibrateOn ? "nk-brand-bg-soft nk-brand-text border-transparent" : "bg-card border-border text-muted-foreground")}>
-            <span className={cn("w-3.5 h-3.5 rounded-full border-2", vibrateOn ? "border-current" : "border-muted-foreground/40")} />
-          </button>
+          <FeedbackControls />
         </div>
       </div>
 
@@ -702,18 +709,18 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         <div className="px-4 pb-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-testid="live-strip">
             {openSessions.map((s) => (
-              <div key={s.id} className="rounded-2xl border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,var(--card))] bg-gradient-to-b from-[color-mix(in_srgb,var(--c-primary)_8%,var(--card))] to-card p-3 min-w-0">
+              <div key={s.id} className="rounded-2xl border-2 border-[color-mix(in_srgb,var(--c-primary)_30%,var(--card))] bg-gradient-to-b from-[color-mix(in_srgb,var(--c-primary)_7%,var(--card))] to-card p-3 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <b className="text-[13.5px] font-extrabold truncate">{s.subject} · {s.grade} {s.groupName}</b>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#052E2B] text-[#5EEAD4] px-2.5 py-1 text-[10.5px] font-extrabold shrink-0">
-                    <i className="w-[7px] h-[7px] rounded-full bg-[#2DD4BF] animate-pulse not-italic" />شغالة
+                  <span className="nkx-live-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold shrink-0">
+                    <i className="nkx-live-dot w-[7px] h-[7px] rounded-full animate-pulse not-italic" />شغالة
                   </span>
                 </div>
                 <p className="text-[11px] font-bold text-muted-foreground mt-0.5 mb-2 truncate">
                   {formatTime12(s.startTime)}{s.room ? ` · ${s.room}` : ""}{s.teacher ? ` · ${s.teacher}` : ""}
                 </p>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-[22px] font-extrabold nk-brand-text nk-num leading-none">{s.attendanceCount}</span>
+                  <span key={s.attendanceCount} className="text-[22px] font-extrabold nk-brand-text nk-num leading-none nk-anim-num">{s.attendanceCount}</span>
                   <span className="text-[11px] font-bold text-muted-foreground">مسجل حضور</span>
                 </div>
               </div>
@@ -738,6 +745,27 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
             </button>
           ))}
         </div>
+
+        {/* ملخص سريع: مستحقين دفع + قرارات معلقة — وصول بضغطة من غير سكرول */}
+        {(payItems.length > 0 || (res?.candidates && res.candidates.length > 1)) && (
+          <div className="flex items-center gap-1.5 flex-wrap mb-3">
+            {payItems.length > 0 && (
+              <button type="button" data-testid="ua-pay-jump"
+                onClick={() => payQueueRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })}
+                className="rounded-full px-3 py-1.5 text-[11px] font-extrabold border border-[var(--nk-warn-border)] bg-[var(--nk-warn-bg)] text-[var(--nk-warn-strong)] transition active:scale-95 inline-flex items-center gap-1.5">
+                <HandCoins className="w-3.5 h-3.5" />
+                مستحقين دفع: {payItems.length} · {fmt(payItems.reduce((s, it) => s + it.due, 0))} ج
+                <ArrowDown className="w-3 h-3" />
+              </button>
+            )}
+            {res?.candidates && res.candidates.length > 1 && (
+              <span className="rounded-full px-3 py-1.5 text-[11px] font-extrabold border border-[var(--nkx-pending-line,#d9d9f6)] bg-[var(--nkx-pending-bg,#f0f0fd)] text-[var(--nkx-pending,#5252c7)] inline-flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                محتاج تختار حصة — القرار معلق
+              </span>
+            )}
+          </div>
+        )}
 
         {/* ---------- وضع كتابة الكود ---------- */}
         {mode === "code" && (
@@ -804,7 +832,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
               <CapOff warn msg="أنت أوفلاين — الحضور الموحد محتاج نت. استخدم «وضع الحصة المحددة» تحت." />
             ) : camOn ? (
               <>
-                <div className="overflow-hidden rounded-2xl border-2 border-dashed border-[color-mix(in_srgb,var(--c-primary)_40%,var(--card))]">
+                <div className={cn("overflow-hidden rounded-2xl border-2 border-dashed border-[color-mix(in_srgb,var(--c-primary)_40%,var(--card))]", scanPulse && "nk-scan-pulse")}>
                   <QrCameraScanner active={camOn} onScan={onScan} />
                 </div>
                 <button type="button" onClick={() => setCamOn(false)}
@@ -865,7 +893,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
 
                 {/* المساحة: ديسكتوب أعمدة جنب بعض · موبايل كاروسيل بيتمرر باللمس */}
                 <div data-testid="ua-workspace"
-                  className="nk-snap-x flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 lg:pb-0 lg:mx-0 lg:px-0 lg:grid lg:grid-cols-2 lg:overflow-visible xl:grid-cols-3">
+                  className="nk-snap-x flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 lg:pb-0 lg:mx-0 lg:px-0 lg:grid lg:grid-cols-2 lg:overflow-visible xl:grid-cols-3 2xl:grid-cols-4">
                   {openSessions.filter((s) => !unpinned.has(s.id)).map((s) => (
                     <RosterCard key={s.id} s={s} rows={rosters[s.id]} loading={!!rosterLoading[s.id]}
                       marking={marking} lateCap={lateCap} onMark={markFromRoster} onDelete={deleteMark}
@@ -877,10 +905,14 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
           </div>
         )}
 
-        {/* ===== الإيصال الفوري — بيرفرف ويتقفل لوحده ===== */}
+        {/* ===== الإيصال الفوري — موبايل: تحت الخانة · ديسكتوب: زاوية ثابتة مش بتحرك أي حاجة ===== */}
         <div ref={resultRef}>
           {flash && (
-            <div data-testid="ua-receipt" className={cn("nk-receipt mt-3.5 rounded-2xl border-2 p-3.5 flex items-start gap-2.5", KIND_CLS[flash.kind])}>
+            <div data-testid="ua-receipt" className={cn(
+              "nk-receipt mt-3.5 rounded-2xl border-2 p-3.5 flex items-start gap-2.5",
+              "lg:fixed lg:bottom-4 lg:end-4 lg:z-50 lg:mt-0 lg:w-[380px] lg:shadow-lg lg:border-2",
+              KIND_CLS[flash.kind],
+            )}>
               <ReceiptIcon kind={flash.kind} className="w-5 h-5 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <b className="block text-[14px] font-extrabold truncate">
@@ -896,17 +928,19 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
               </div>
               {flash.undoable && flash.attId && (
                 <button type="button" data-testid="ua-receipt-undo" onClick={() => undoReceipt(flash)}
-                  className="shrink-0 rounded-lg border border-black/10 dark:border-white/20 px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-black/5 dark:hover:bg-white/10 transition inline-flex items-center gap-1">
+                  className="shrink-0 rounded-lg border border-black/10 dark:border-white/20 px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-black/5 dark:hover:bg-white/10 transition inline-flex items-center gap-1 active:scale-95">
                   <Undo2 className="w-3.5 h-3.5" /> تراجع
                 </button>
               )}
               {flash.kind === "PENDING" && (
                 <button type="button" data-testid="ua-receipt-confirm" onClick={() => confirmPending(flash)}
-                  className="shrink-0 rounded-lg border border-indigo-300 dark:border-indigo-700 px-2.5 py-1.5 text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition inline-flex items-center gap-1">
+                  className="shrink-0 rounded-lg border border-[var(--nkx-pending-line,#d9d9f6)] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--nkx-pending,#5252c7)] hover:opacity-80 transition inline-flex items-center gap-1 active:scale-95">
                   <CheckCircle2 className="w-3.5 h-3.5" /> اتأكد
                 </button>
               )}
-              <button type="button" onClick={() => setFlash(null)} className="shrink-0 rounded-lg p-1 opacity-60 hover:opacity-100 transition" aria-label="إغلاق">✕</button>
+              <button type="button" onClick={() => setFlash(null)} className="shrink-0 rounded-lg p-1 opacity-60 hover:opacity-100 transition" aria-label="إغلاق">
+                <X className="w-4 h-4" />
+              </button>
             </div>
           )}
 
@@ -930,14 +964,16 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         </div>
 
         {/* ===== طابور الدفع — C Wallet + كاش في نفس مساحة الشغل ===== */}
-        <PayQueue
-          items={payItems}
-          openId={payOpen}
-          onToggle={(sid) => setPayOpen((cur) => (cur === sid ? null : sid))}
-          onClose={() => setPayOpen(null)}
-          onReceipt={pushReceipt}
-          onRefresh={() => { loadPayQueue(); loadSessions(); }}
-        />
+        <div ref={payQueueRef}>
+          <PayQueue
+            items={payItems}
+            openId={payOpen}
+            onToggle={(sid) => setPayOpen((cur) => (cur === sid ? null : sid))}
+            onClose={() => setPayOpen(null)}
+            onReceipt={pushReceipt}
+            onRefresh={() => { loadPayQueue(); loadSessions(); }}
+          />
+        </div>
 
         {/* ===== سجل الطابور — كل التسجيلات + تراجع لكل سطر ===== */}
         {receipts.length > 0 && (
@@ -960,7 +996,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
                   )}
                   {rc.kind === "PENDING" && (
                     <button type="button" data-testid={`ua-log-confirm-${rc.id}`} disabled={rc.undoing} onClick={() => confirmPending(rc)}
-                      className="shrink-0 rounded-lg border border-indigo-300 dark:border-indigo-700 px-2 py-1 text-[10.5px] font-extrabold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition disabled:opacity-50 inline-flex items-center gap-1">
+                      className="shrink-0 rounded-lg border border-[var(--nkx-pending-line,#d9d9f6)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--nkx-pending,#5252c7)] hover:opacity-80 transition disabled:opacity-50 inline-flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3" /> اتأكد
                     </button>
                   )}
@@ -1017,11 +1053,11 @@ function PayQueue({ items, openId, onToggle, onClose, onReceipt, onRefresh }: {
   if (items.length === 0) return null;
   const totalDue = items.reduce((s, it) => s + it.due, 0);
   return (
-    <div className="mt-3.5 rounded-2xl border-2 border-[color-mix(in_srgb,var(--c-primary)_30%,var(--card))] bg-card p-3" data-testid="ua-payqueue">
-      <p className="text-[11px] font-extrabold text-muted-foreground m-0 mb-2 flex items-center gap-1.5">
-        <HandCoins className="w-3.5 h-3.5 nk-brand-text" />
-        مستحقين دفع — {items.length} طالب · <span className="nk-num nk-brand-text">{fmt(totalDue)} ج</span>
-        <span className="text-[10px] font-bold opacity-70 normal-case">(السجل مبيوقفش المسح — الدفع في أي وقت)</span>
+    <div className="mt-3.5 rounded-2xl border-2 border-[color-mix(in_srgb,var(--c-primary)_28%,var(--card))] bg-card p-3" data-testid="ua-payqueue">
+      <p className="text-[11.5px] font-extrabold text-muted-foreground m-0 mb-2 flex items-center gap-1.5 flex-wrap">
+        <HandCoins className="w-4 h-4 nk-brand-text" />
+        <span>مستحقين دفع — <span className="nk-num">{items.length}</span> طالب · <span className="nk-num nk-brand-text">{fmt(totalDue)} ج</span></span>
+        <span className="text-[10.5px] font-bold opacity-70 normal-case">(السجل مبيوقفش المسح — الدفع في أي وقت)</span>
       </p>
       <ul className="divide-y m-0 p-0 list-none">
         {items.map((it) => (
@@ -1037,22 +1073,22 @@ function PayQueue({ items, openId, onToggle, onClose, onReceipt, onRefresh }: {
               </div>
               <div className="text-end shrink-0">
                 <b className="block nk-num text-[13px] font-extrabold">{fmt(it.due)} ج</b>
-                <span className="block text-[10px] font-extrabold text-muted-foreground nk-num">
+                <span className={cn("block text-[10.5px] font-extrabold nk-num", it.wallet > 0 ? "nk-brand-text" : "text-muted-foreground opacity-70")}>
                   <Wallet className="w-3 h-3 inline -mt-0.5" /> {fmt(it.wallet)} ج
                 </span>
               </div>
               <button type="button" data-testid={`ua-pay-cash-${it.studentCode}`} onClick={() => quickPay(it, "CASH", it.due, onReceipt, onRefresh)}
-                className="shrink-0 rounded-lg px-2.5 py-2 text-[11.5px] font-extrabold bg-[var(--nk-ok-bg)] text-[var(--nk-ok-strong)] border border-[var(--nk-ok-border)] transition active:scale-95 inline-flex items-center gap-1">
+                className="shrink-0 rounded-lg px-2.5 py-2 text-[11.5px] font-extrabold bg-[var(--nk-ok-bg)] text-[var(--nk-ok-strong)] border border-[var(--nk-ok-border)] transition active:scale-95 inline-flex items-center gap-1 min-h-[38px]">
                 <Banknote className="w-3.5 h-3.5" /> كاش
               </button>
               {it.wallet > 0 && (
                 <button type="button" data-testid={`ua-pay-wallet-${it.studentCode}`} onClick={() => quickPay(it, "WALLET", Math.min(it.wallet, it.due), onReceipt, onRefresh)}
-                  className="shrink-0 rounded-lg px-2.5 py-2 text-[11.5px] font-extrabold nk-brand-bg-soft nk-brand-text border border-transparent transition active:scale-95 inline-flex items-center gap-1">
+                  className="shrink-0 rounded-lg px-2.5 py-2 text-[11.5px] font-extrabold nk-brand-bg-soft nk-brand-text border border-transparent transition active:scale-95 inline-flex items-center gap-1 min-h-[38px]">
                   <Wallet className="w-3.5 h-3.5" /> محفظة
                 </button>
               )}
               <button type="button" data-testid={`ua-pay-details-${it.studentCode}`} onClick={() => onToggle(it.studentId)}
-                className={cn("shrink-0 rounded-lg border px-2 py-2 text-[11px] font-extrabold transition",
+                className={cn("shrink-0 rounded-lg border px-2 py-2 text-[11px] font-extrabold transition min-h-[38px]",
                   openId === it.studentId ? "border-[color:var(--c-primary)] nk-brand-text bg-[color-mix(in_srgb,var(--c-primary)_8%,var(--card))]" : "border-border text-muted-foreground hover:text-foreground")}>
                 تفاصيل
               </button>
@@ -1159,30 +1195,37 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
 
   return (
     <div className="mt-2 rounded-xl border border-border bg-muted/30 p-2.5 grid gap-2" data-testid={`ua-paypanel-${item.studentCode}`}>
-      {/* المطلوب + المحفظة */}
+      {/* ملخص مستحقات الطالب — سطر واحد واضح */}
       <div className="flex items-center gap-2 flex-wrap text-[12px] font-extrabold">
         <span>المطلوب: <b className="nk-num">{fmt(item.due)} ج</b></span>
         <span className="text-muted-foreground">·</span>
         <span>محفظته: <b className={cn("nk-num", item.wallet > 0 ? "nk-brand-text" : "text-muted-foreground")}>{fmt(item.wallet)} ج</b></span>
-        {item.balance < 0 && <span className="text-[10.5px] text-[var(--nk-danger-strong)]">(عليه دين سابق {fmt(-item.balance)} ج — مش بيتخصم من محفظة مفيهاش حاجة)</span>}
+        {item.balance < 0 && <span className="text-[11px] text-[var(--nk-danger-strong)]">(عليه دين سابق {fmt(-item.balance)} ج — مش بيتخصم من محفظة مفيهاش حاجة)</span>}
       </div>
 
-      {/* C Wallet — تحكم صريح */}
+      {/* C Wallet — تحكم صريح في منطقة دفع واضحة (عمرها ما مدفونة ولا في تاب تاني) */}
       {item.wallet > 0 ? (
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" data-testid={`ua-wallet-toggle-${item.studentCode}`} checked={walletOn} onChange={(e) => setWalletOn(e.target.checked)}
-            className="w-4 h-4 accent-[color:var(--c-primary)]" />
-          <Wallet className="w-3.5 h-3.5 nk-brand-text" />
-          <span className="text-[12px] font-extrabold">استخدم C Wallet</span>
+        <div className="rounded-xl border border-[color-mix(in_srgb,var(--c-primary)_25%,var(--card))] bg-[color-mix(in_srgb,var(--c-primary)_6%,var(--card))] p-2.5">
+          <label className="flex items-center gap-2 cursor-pointer select-none flex-wrap">
+            <input type="checkbox" data-testid={`ua-wallet-toggle-${item.studentCode}`} checked={walletOn} onChange={(e) => setWalletOn(e.target.checked)}
+              className="w-4.5 h-4.5 accent-[color:var(--c-primary)]" />
+            <Wallet className="w-4 h-4 nk-brand-text" />
+            <span className="text-[12.5px] font-extrabold">استخدم C Wallet</span>
+            {walletOn && (
+              <span className="inline-flex items-center gap-1 ms-auto">
+                <input dir="ltr" inputMode="decimal" value={walletEgp} data-testid={`ua-wallet-amount-${item.studentCode}`}
+                  onChange={(e) => setWalletEgp(e.target.value)}
+                  className="w-24 rounded-lg border border-border bg-card px-2 py-1.5 text-[12.5px] font-extrabold nk-num text-center outline-none focus:border-[color:var(--c-primary)]" />
+                <span className="text-[11.5px] font-bold text-muted-foreground">ج</span>
+              </span>
+            )}
+          </label>
           {walletOn && (
-            <span className="inline-flex items-center gap-1">
-              <input dir="ltr" inputMode="decimal" value={walletEgp} data-testid={`ua-wallet-amount-${item.studentCode}`}
-                onChange={(e) => setWalletEgp(e.target.value)}
-                className="w-20 rounded-lg border border-border bg-card px-2 py-1 text-[12px] font-extrabold nk-num text-center outline-none focus:border-[color:var(--c-primary)]" />
-              <span className="text-[11px] font-bold text-muted-foreground">ج</span>
-            </span>
+            <p className="text-[11px] font-extrabold nk-brand-text mt-1.5 mb-0 nk-num">
+              الخصم من المحفظة: {fmt(walletUse)} ج ← المتبقي على الطالب: {fmt(remaining)} ج
+            </p>
           )}
-        </label>
+        </div>
       ) : (
         <p className="text-[11px] font-bold text-muted-foreground m-0">مفيش رصيد في محفظته — الدفع كاش/تحويل، والمديونية بتتراكم في حسابه.</p>
       )}
@@ -1192,7 +1235,7 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
         <span className="text-[11.5px] font-extrabold text-muted-foreground">طريقة المتبقي ({fmt(remaining)} ج):</span>
         {([["CASH", "كاش"], ["INSTAPAY", "انستاباي"], ["VODAFONE", "فودافون"]] as const).map(([m, label]) => (
           <button key={m} type="button" onClick={() => { setMethod(m); if (m !== "CASH") setReceivedEgp(""); }}
-            className={cn("rounded-full px-2.5 py-1 text-[11px] font-extrabold border transition",
+            className={cn("rounded-full px-2.5 py-1 text-[11px] font-extrabold border transition active:scale-95 min-h-[30px]",
               method === m ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground hover:text-foreground")}>
             {label}
           </button>
@@ -1202,22 +1245,25 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
             <span className="text-[11.5px] font-extrabold text-muted-foreground">استلم:</span>
             <input dir="ltr" inputMode="decimal" value={receivedEgp} placeholder={(remaining / 100).toFixed(2)} data-testid={`ua-received-${item.studentCode}`}
               onChange={(e) => setReceivedEgp(normalizeDigits(e.target.value))}
-              className="w-20 rounded-lg border border-border bg-card px-2 py-1 text-[12px] font-extrabold nk-num text-center outline-none focus:border-[color:var(--c-primary)] placeholder:text-muted-foreground/40" />
-            <span className="text-[11px] font-bold text-muted-foreground">ج</span>
+              className="w-24 rounded-lg border border-border bg-card px-2 py-1.5 text-[12.5px] font-extrabold nk-num text-center outline-none focus:border-[color:var(--c-primary)] placeholder:text-muted-foreground/40" />
+            <span className="text-[11.5px] font-bold text-muted-foreground">ج</span>
           </span>
         )}
       </div>
 
-      {/* حساب لحظي */}
-      <div className="rounded-lg bg-card border border-border px-2.5 py-1.5 text-[11.5px] font-bold grid gap-0.5">
-        <span>متبقي بعد المحفظة: <b className="nk-num">{fmt(remaining)} ج</b></span>
+      {/* الحساب اللحظي — صفوف مرقمة بأرقام جدولية */}
+      <div className="rounded-lg bg-card border border-border px-3 py-2 text-[12px] font-bold grid gap-1">
+        <span className="flex justify-between gap-2"><span className="text-muted-foreground">متبقي بعد المحفظة</span><b className="nk-num">{fmt(remaining)} ج</b></span>
+        {walletUse > 0 && (
+          <span className="flex justify-between gap-2"><span className="text-muted-foreground">خصم محفظة C</span><b className="nk-num nk-brand-text">{fmt(walletUse)} ج</b></span>
+        )}
         {method === "CASH" && received > 0 && remaining > 0 && received >= remaining && (
-          <span>الباقي له: <b className="nk-num">{fmt(change)} ج</b></span>
+          <span className="flex justify-between gap-2"><span className="text-muted-foreground">الباقي له (كاش)</span><b className="nk-num">{fmt(change)} ج</b></span>
         )}
         {method === "CASH" && received > 0 && remaining > 0 && received < remaining && (
-          <span>لسه ناقص: <b className="nk-num text-[var(--nk-danger-strong)]">{fmt(remaining - received)} ج</b> — هيتسجل دين جزئي</span>
+          <span className="flex justify-between gap-2"><span className="text-muted-foreground">لسه ناقص — هيتسجل دين جزئي</span><b className="nk-num text-[var(--nk-danger-strong)]">{fmt(remaining - received)} ج</b></span>
         )}
-        <span className="text-muted-foreground">{walletUse > 0 ? <>خصم محفظة: <b className="nk-num nk-brand-text">{fmt(walletUse)} ج</b> · </> : ""}الدين/الكريديت بيتحدث لحظيًا في حسابه</span>
+        <span className="flex justify-between gap-2"><span className="text-muted-foreground">هيتحصّل في العملية دي</span><b className="nk-num nk-brand-text">{fmt(totalCollect)} ج</b></span>
       </div>
 
       {/* الزيادة: قرار صريح — رجّع ولا محفظة (مفيش خلط تلقائي) */}
@@ -1226,11 +1272,11 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
           <p className="m-0 mb-1.5 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> استلمت زيادة {fmt(change)} ج — تعمل فيها إيه؟</p>
           <div className="flex gap-1.5">
             <button type="button" onClick={() => setCreditChange(false)}
-              className={cn("rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold border transition", creditChange === false ? "nk-brand-bg text-white border-transparent" : "bg-card border-border")}>
+              className={cn("rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold border transition active:scale-95", creditChange === false ? "nk-brand-bg text-white border-transparent" : "bg-card border-border")}>
               رجّعها له كاش
             </button>
             <button type="button" onClick={() => setCreditChange(true)}
-              className={cn("rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold border transition", creditChange === true ? "nk-brand-bg text-white border-transparent" : "bg-card border-border")}>
+              className={cn("rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold border transition active:scale-95", creditChange === true ? "nk-brand-bg text-white border-transparent" : "bg-card border-border")}>
               حوّلها لمحفظته
             </button>
           </div>
@@ -1239,11 +1285,11 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
 
       <div className="flex gap-2">
         <button type="button" data-testid={`ua-pay-confirm-${item.studentCode}`} disabled={busy || !canSubmit || (method === "CASH" && received > remaining && remaining > 0 && creditChange === null)} onClick={submit}
-          className="flex-1 rounded-xl nk-brand-grad text-white font-extrabold py-2.5 text-[13px] shadow active:scale-[0.98] transition disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
+          className="flex-1 rounded-xl nk-brand-grad text-white font-extrabold py-2.5 text-[13px] shadow active:scale-[0.98] transition disabled:opacity-50 inline-flex items-center justify-center gap-1.5 min-h-[44px]">
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
           اقبل الدفع — {fmt(totalCollect)} ج
         </button>
-        <button type="button" onClick={onClose} className="rounded-xl border border-border px-3 font-extrabold text-[12px] text-muted-foreground hover:text-foreground transition">إلغاء</button>
+        <button type="button" onClick={onClose} className="rounded-xl border border-border px-3 font-extrabold text-[12px] text-muted-foreground hover:text-foreground transition min-h-[44px]">إلغاء</button>
       </div>
     </div>
   );
@@ -1268,7 +1314,7 @@ function MoveDialog({ target, openSessions, onClose, onConfirm }: {
           <h3 className="font-extrabold text-[15px] flex items-center gap-2 m-0">
             <ArrowLeftRight className="w-4.5 h-4.5 nk-brand-text" /> نقل حضور — {target.row.name}
           </h3>
-          <button onClick={onClose} className="rounded-full hover:bg-muted p-2 text-muted-foreground" aria-label="إغلاق">✕</button>
+          <button onClick={onClose} className="rounded-full hover:bg-muted p-2 text-muted-foreground" aria-label="إغلاق"><X className="w-4.5 h-4.5" /></button>
         </div>
         <p className="text-[12px] font-bold text-muted-foreground bg-muted/60 rounded-xl px-3 py-2 m-0">
           حاليًا في: <b>{target.sess.subject} · {target.sess.grade} {target.sess.groupName}</b>
@@ -1393,13 +1439,13 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
                       <>
                         <button type="button" data-testid={`ua-mark-${r.code}`}
                           onClick={() => onMark(s, r, "PRESENT")}
-                          className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-extrabold bg-[var(--nk-ok-bg)] text-[var(--nk-ok-strong)] border border-[var(--nk-ok-border)] transition active:scale-95">
+                          className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-extrabold bg-[var(--nk-ok-bg)] text-[var(--nk-ok-strong)] border border-[var(--nk-ok-border)] transition active:scale-95 min-h-[38px]">
                           حاضر
                         </button>
                         {lateCap && (
                           <button type="button"
                             onClick={() => onMark(s, r, "LATE")}
-                            className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-extrabold bg-[var(--nk-warn-bg)] text-[var(--nk-warn-strong)] border border-[var(--nk-warn-border)] transition active:scale-95">
+                            className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-extrabold bg-[var(--nk-warn-bg)] text-[var(--nk-warn-strong)] border border-[var(--nk-warn-border)] transition active:scale-95 min-h-[38px]">
                             متأخر
                           </button>
                         )}
@@ -1437,7 +1483,7 @@ function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate
             <b className="block text-[13.5px] font-extrabold text-[var(--nk-danger-strong)]">الكود ده مش معروف</b>
             <p className="text-[12px] font-bold text-[var(--nk-danger-strong)] opacity-85 mt-0.5 mb-0">{res.message ?? "جرب تاني أو امسح الـ QR."}</p>
           </div>
-          <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted-foreground hover:text-foreground" aria-label="إغلاق">✕</button>
+          <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted-foreground hover:text-foreground" aria-label="إغلاق"><X className="w-4.5 h-4.5" /></button>
         </div>
       </div>
     );
@@ -1464,7 +1510,7 @@ function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate
             كود <span className="nk-num" dir="ltr">{s.code}</span>{s.grade ? ` · ${s.grade}` : ""}
           </span>
         </div>
-        <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted-foreground hover:text-foreground" aria-label="إغلاق">✕</button>
+        <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted-foreground hover:text-foreground" aria-label="إغلاق"><X className="w-4.5 h-4.5" /></button>
       </div>
 
       {/* ===== قايمة المرشحين — أكتر من حصة مؤهلة: الموظف يختار، النظام ميخمّش ===== */}
@@ -1482,7 +1528,7 @@ function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate
                   c.live ? "border-[color-mix(in_srgb,var(--c-primary)_45%,var(--card))] bg-[color-mix(in_srgb,var(--c-primary)_7%,var(--card))] hover:border-[color:var(--c-primary)]" : "border-border bg-card hover:bg-muted/50")}>
                 <span className="flex items-center justify-between gap-2">
                   <b className="text-[13px] font-extrabold truncate">{c.subject} — {c.grade} {c.groupName}</b>
-                  {c.live && <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#052E2B] text-[#5EEAD4] px-2 py-0.5 text-[9.5px] font-extrabold"><i className="w-[6px] h-[6px] rounded-full bg-[#2DD4BF] animate-pulse not-italic" />جارية</span>}
+                  {c.live && <span className="nkx-live-badge shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold"><i className="nkx-live-dot w-[6px] h-[6px] rounded-full animate-pulse not-italic" />جارية</span>}
                 </span>
                 <span className="block text-[11px] font-bold text-muted-foreground mt-0.5">
                   {c.teacher ?? "—"} · {formatTime12(c.startTime)}{c.room ? ` · ${c.room}` : ""} · <span className="nk-num">{fmt(c.price)} ج</span>
@@ -1494,8 +1540,9 @@ function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate
       )}
 
       {sess && (
-        <div className="mt-2.5 rounded-xl bg-[#052E2B] text-[#5EEAD4] dark:bg-[#052E2B] px-3 py-2.5 text-[12.5px] font-extrabold flex items-center gap-2 flex-wrap" data-testid="ua-route">
-          <span>🎯 راح مجموعته:</span>
+        <div className="mt-2.5 rounded-xl border border-[var(--nkx-sage-line,transparent)] nk-brand-bg-soft px-3 py-2.5 text-[12.5px] font-extrabold flex items-center gap-2 flex-wrap" data-testid="ua-route">
+          <Navigation className="w-4 h-4 nk-brand-text shrink-0" />
+          <span>راح مجموعته:</span>
           <span>{sess.subject} — {sess.grade} {sess.groupName}</span>
           <span className="opacity-75">· {sess.teacher ?? "—"} · {formatTime12(sess.startTime)}{sess.room ? ` · ${sess.room}` : ""} · شغالة دلوقتي</span>
         </div>
@@ -1544,14 +1591,14 @@ function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate
             data-testid="ua-mark-present"
             disabled={busy}
             onClick={() => onMark("PRESENT")}
-            className="flex-1 min-w-[130px] rounded-xl nk-brand-grad text-white font-extrabold py-3 text-[13.5px] shadow active:scale-[0.98] transition disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
+            className="flex-1 min-w-[130px] rounded-xl nk-brand-grad text-white font-extrabold py-3 text-[13.5px] shadow active:scale-[0.98] transition disabled:opacity-60 inline-flex items-center justify-center gap-1.5 min-h-[48px]">
             <CheckCircle2 className="w-4.5 h-4.5" /> سجّل حاضر
           </button>
           {lateCap && (
             <button
               disabled={busy}
               onClick={() => onMark("LATE")}
-              className="rounded-xl border-2 border-[var(--nk-warn-border)] bg-card text-[var(--nk-warn-strong)] font-extrabold py-3 px-4 text-[13px] active:scale-[0.98] transition disabled:opacity-60 inline-flex items-center gap-1.5">
+              className="rounded-xl border-2 border-[var(--nk-warn-border)] bg-card text-[var(--nk-warn-strong)] font-extrabold py-3 px-4 text-[13px] active:scale-[0.98] transition disabled:opacity-60 inline-flex items-center gap-1.5 min-h-[48px]">
               <Clock3 className="w-4 h-4" /> متأخر
             </button>
           )}

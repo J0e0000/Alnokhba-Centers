@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import {
   ScanLine, Camera, CameraOff, CheckCircle2, XCircle, AlertTriangle,
   Banknote, Keyboard, UserPlus, RefreshCcw, BadgeCheck, DoorClosed, ArrowLeft,
-  Wallet, Smartphone, Coins, Volume2, VolumeX, Vibrate, VibrateOff, Monitor, Zap,
-  CalendarDays, CalendarPlus, Loader2, ChevronDown,
+  Wallet, Smartphone, Coins, Monitor, Zap,
+  CalendarDays, CalendarPlus, Loader2, ChevronDown, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, normalizeDigits, formatTime12, sessionPhase, nowHM, ATTENDANCE_LABEL, type SessionUser } from "./lib";
@@ -18,7 +18,8 @@ import { ReceiptActions, PrintSettingsButton } from "./receipt-actions";
 import { WhatsAppHandoffButton } from "./whatsapp-button";
 import { ContactActions } from "./contact-actions";
 import { OfflineStatusBar, useOnlineStatus, queueScan } from "./pwa";
-import { feedback, unlockAudio, useFeedbackSettings, useWakeLock } from "./feedback";
+import { feedback, unlockAudio, useWakeLock } from "./feedback";
+import { FeedbackControls } from "./feedback-controls";
 import { usePrint, PrintableReceiptA4, PrintableReceiptThermal, type ReceiptData } from "./print";
 import { UnifiedAttendancePanel } from "./unified-attendance";
 import { QuickRegisterDialog } from "./quick-register";
@@ -108,7 +109,13 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
   const inputRef = useRef<HTMLInputElement>(null);
   const sessionsRef = useRef<HTMLDivElement>(null);
   const online = useOnlineStatus();
-  const { sound, vibrateOn, toggleSound, toggleVibrate } = useFeedbackSettings();
+  // وميض نجاح المسح في الوضع المتقدم — نفس لغة اللوحة الموحدة
+  const [scanPulse, setScanPulse] = useState(0);
+  useEffect(() => {
+    if (!scanPulse) return;
+    const t = setTimeout(() => setScanPulse(0), 700);
+    return () => clearTimeout(t);
+  }, [scanPulse]);
 
   // «اختار مجموعة أخرى» من كارت الطالب → دوّس على اختيار الحصة
   useEffect(() => {
@@ -254,10 +261,11 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
       setQuery("");
       // صوت + اهتزاز حسب النتيجة — الموظف مش محتاج يبص للشاشة
       feedback(res.status === "GREEN" ? "green" : res.status === "ORANGE" ? "orange" : "red");
+      if (res.status === "GREEN" && cameraOn) setScanPulse(Date.now());
     } catch {
       feedback("red");
     } finally { setBusy(false); }
-  }, [activeSessionId, online]);
+  }, [activeSessionId, online, cameraOn]);
 
   // أحدث نسخة من doScan للـ auto-submit (من غير stale closure)
   const doScanRef = useRef(doScan);
@@ -426,7 +434,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
   }
 
   return (
-    <div className="space-y-4 pb-20 lg:pb-0">
+    <div className="nkx space-y-4 pb-20 lg:pb-0">
       {!embedded && <PageHeader title="الحضور" subtitle="لوحة واحدة لكل طرق التسجيل — كود · سكان · اسم" />}
 
       {/* حالة الاتصال + طابور الحضور الأوفلاين */}
@@ -435,14 +443,14 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
       {/* ===== لوحة الحضور الموحدة — النموذج الرابع المعتمد: 3 طرق في تاب واحدة + توجيه تلقائي ===== */}
       {!embedded && <UnifiedAttendancePanel user={user} />}
 
-      {/* ===== زرار فتح/طي الوضع المتقدم (الكلاسيكي) ===== */}
+      {/* ===== الوضع المتقدم — طي/فتح بانتقال ناعم بدون قفزة ===== */}
       {!embedded && (
         <button
           type="button"
           onClick={() => setClassicOpen((v) => !v)}
           data-testid="classic-toggle"
           aria-expanded={classicOpen}
-          className="w-full flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-start hover:bg-muted/40 transition"
+          className="w-full flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-start hover:bg-muted/40 transition active:scale-[0.99]"
         >
           <span className="min-w-0">
             <b className="block text-[13.5px] font-extrabold">الوضع المتقدم — حصة محددة، دفع، وتسجيل في مجموعة</b>
@@ -452,6 +460,8 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
         </button>
       )}
 
+      <div className={cn("nk-collapse", (embedded || classicOpen) && "open")}>
+        <div className="nk-collapse-inner">
       {(embedded || classicOpen) && (
         <>
       {/* ===== Session picker (مخفي في الوضع المدمج — الحصة مثبتة من مساحة العمل) ===== */}
@@ -555,33 +565,10 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
                 ? "امسح QR أو اكتب كود 5 أرقام — بيتقدم لوحده."
                 : "اكتب كود 5 أرقام → بيتقدم لوحده. الصوت والاهتزاز بيفرقوا وقت الزحمة."}
             </p>
-            {/* أزرار الصوت والاهتزاز والطباعة التلقائية */}
+            {/* أزرار الصوت والاهتزاز ومستوى الصوت + الطباعة التلقائية */}
             <div className="flex items-center gap-1.5">
               <PrintSettingsButton user={user} />
-              <button
-                type="button"
-                onClick={toggleSound}
-                title={sound ? "الصوت شغال — اضغط للإسكات" : "الصوت مقفول — اضغط للتشغيل"}
-                aria-label="تبديل الصوت"
-                className={cn(
-                  "w-9 h-9 rounded-xl border grid place-items-center transition",
-                  sound ? "nk-brand-bg-soft nk-brand-text border-transparent" : "bg-card border-border text-muted-foreground"
-                )}
-              >
-                {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={toggleVibrate}
-                title={vibrateOn ? "الاهتزاز شغال — اضغط لإيقافه" : "الاهتزاز مقفول — اضغط للتشغيل"}
-                aria-label="تبديل الاهتزاز"
-                className={cn(
-                  "w-9 h-9 rounded-xl border grid place-items-center transition",
-                  vibrateOn ? "nk-brand-bg-soft nk-brand-text border-transparent" : "bg-card border-border text-muted-foreground"
-                )}
-              >
-                {vibrateOn ? <Vibrate className="w-4 h-4" /> : <VibrateOff className="w-4 h-4" />}
-              </button>
+              <FeedbackControls />
             </div>
           </div>
 
@@ -662,7 +649,11 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
             </p>
           )}
 
-          {cameraOn && <QrCameraScanner active={cameraOn} onScan={doScan} />}
+          {cameraOn && (
+            <div className={cn("overflow-hidden rounded-2xl", scanPulse && "nk-scan-pulse")}>
+              <QrCameraScanner active={cameraOn} onScan={doScan} />
+            </div>
+          )}
 
           {/* أزرار الوضع المتقدم: كشك ذاتي + تسجيل سريع */}
           <div className="flex flex-wrap gap-2">
@@ -719,6 +710,8 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
       )}
         </>
       )}
+        </div>
+      </div>
 
       {/* ===== تسجيل سريع من غير ما تخرج من شاشة الحضور ===== */}
       {showQuickAdd && (
@@ -936,7 +929,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
           : <PrintableReceiptThermal data={data} center={user.center} />,
         `إيصال ${data.receipt.number} — ${data.center.name}`,
       );
-      toast.success("الإيصال جهز للطباعة تلقائيًا 🖨️", { duration: 2500 });
+      toast.success("الإيصال جهز للطباعة تلقائيًا", { duration: 2500 });
     } catch { /* silent — الزراير اليدوية موجودة تحت */ }
   }
 
@@ -1069,7 +1062,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
           </div>
         </div>
         <button onClick={onClose} className="rounded-full hover:bg-black/5 p-1.5 text-muted-foreground" aria-label="إغلاق">
-          <XCircle className="w-5 h-5" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
@@ -1391,7 +1384,7 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
       // GREEN: سجّل حضور لو لسه
       if (res.alreadyAttended) {
         feedback("orange");
-        setCard({ tone: "orange", title: `اتسجل حضورك خلاص ✌️`, sub: res.student?.name, big: res.student?.code });
+        setCard({ tone: "orange", title: `اتسجل حضورك خلاص`, sub: res.student?.name, big: res.student?.code });
         return;
       }
       const m = await api<{ balance: number }>("/api/attendance/mark", {
@@ -1401,7 +1394,7 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
       feedback("green");
       setCard({
         tone: "green",
-        title: `أهلاً ${res.student?.name} 👋`,
+        title: `أهلاً ${res.student?.name}`,
         sub: m.balance < 0 ? `الباقي عليك ${fmt(-m.balance)} ج — ظبّطها في الاستقبال` : "حضورك اتسجل — يوم سعيد!",
         big: res.student?.code,
       });
@@ -1600,7 +1593,7 @@ export function PaymentPanel({ studentId, studentName, sessionId, suggestedDue, 
               : <PrintableReceiptThermal data={data} center={user.center} />,
             `إيصال ${data.receipt.number} — ${data.center.name}`,
           );
-          toast.success("الإيصال جهز للطباعة تلقائيًا 🖨️", { duration: 2500 });
+          toast.success("الإيصال جهز للطباعة تلقائيًا", { duration: 2500 });
         } catch { /* silent */ }
       }
     } catch { /* toast */ } finally { setBusy(false); }
