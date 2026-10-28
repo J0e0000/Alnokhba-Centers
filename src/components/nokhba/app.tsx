@@ -26,7 +26,7 @@ import { EmergencyView } from "./emergency";
 import { ApprovalsView } from "./approvals";
 import { clearPending } from "./pwa";
 import { CapsProvider } from "./caps";
-import { useSkin } from "./skin";
+import { useSkin, applySkinTheme } from "./skin";
 import { NovaShell } from "./nova/nova-shell";
 import { NovaDashboard } from "./nova/nova-dashboard";
 import type { CapabilityMap } from "@/lib/capabilities";
@@ -41,8 +41,13 @@ import type { AdminData } from "./admin";
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
-  // ALNOKHBA NOVA — التصميم الجديد افتراضي، والكلاسيكي محفوظ (تبديل من الشل أو الإعدادات)
+  // ALNOKHBA SKINS — ثلاثة تصاميم: nova (افتراضي) / orbit المستقبلي / classic المحفوظ
   const skin = useSkin();
+  /* ثيم orbit داكن دايمًا — بيفعّل dark طالما شغال، ولما نخرج منه بيرجع
+     تفضيل المستخدم المحفوظ (فاتح/غامق/النظام) — نفس مصدر الحقيقة nk-theme */
+  useEffect(() => {
+    applySkinTheme(skin);
+  }, [skin]);
   const [view, _setView] = useState<ViewId>("home");
   // مزامنة الشاشة مع الـ hash — الريفرش أو الـ undo (اللي بيعمل reload) ما يرميكش على الرئيسية
   // وتضيع مكانك في وسط شغل (مدفوعات/ملف طالب/مراجعة حصة)
@@ -235,7 +240,7 @@ export function App() {
       />
     );
   } else {
-    const HomeView = skin === "nova" ? NovaDashboard : PipelineHome;
+    const HomeView = skin === "classic" ? PipelineHome : NovaDashboard;
     switch (view) {
       case "home":
         content = <HomeView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
@@ -305,7 +310,7 @@ export function App() {
     }
   }
 
-  const Shell = skin === "nova" ? NovaShell : CenterShell;
+  const Shell = skin === "classic" ? CenterShell : NovaShell;
 
   return (
     <CapsProvider value={caps}>

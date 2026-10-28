@@ -963,9 +963,10 @@ function PersonalPrefsTab() {
         <div className="space-y-3.5">
           <div>
             <label className="text-xs font-bold block mb-1.5">تصميم النظام (بيتحفظ على الجهاز ده)</label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2 sm:grid-cols-3">
               {[
-                { v: "nova" as const, label: "Nova — التصميم الجديد", hint: "كحلي/مريمي تنفيذي" },
+                { v: "nova" as const, label: "Nova — التنفيذي", hint: "كحلي/مريمي ورقي" },
+                { v: "orbit" as const, label: "Orbit — المستقبلي", hint: "فضاء داكن + نيون" },
                 { v: "classic" as const, label: "الكلاسيكي", hint: "التصميم الأصلي بالكامل" },
               ].map((o) => (
                 <button
@@ -982,7 +983,7 @@ function PersonalPrefsTab() {
               ))}
             </div>
             <p className="text-[10.5px] font-bold text-muted-foreground mt-1.5">
-              التصميمين شغالين بنفس الوظائف بالظبط — التبديل فوري من غير إعادة تحميل.
+              التصميمات الثلاثة شغالة بنفس الوظائف بالظبط — التبديل فوري من غير إعادة تحميل.
             </p>
           </div>
 
@@ -1006,6 +1007,11 @@ function PersonalPrefsTab() {
                 </button>
               ))}
             </div>
+            {skin === "orbit" && (
+              <p className="text-[10.5px] font-bold text-muted-foreground mt-1.5">
+                ثيم Orbit داكن دايمًا — اختيار المظهر ده بيتطبق على Nova والكلاسيكي.
+              </p>
+            )}
           </div>
 
           <div>

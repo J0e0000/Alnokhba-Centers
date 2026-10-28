@@ -75,10 +75,11 @@ export const viewport: Viewport = {
 
 /* سكربت ما قبل الترطيب — يطبق الوضع المحفوظ قبل أول رسم (يمنع الوميض).
    الوضع الداكن لتجربة السنتر التشغيلية بس — البوابات التانية مقفولة على الفاتح.
-   ALNOKHBA NOVA: التصميم الجديد افتراضي («nova») — «classic» للتصميم الكلاسيكي
-   المحفوظ زي ما هو. بيتطبق على <body> فورًا لأن السكربت أول عنصر جواه. */
+   ALNOKHBA SKINS: ثلاثة تصاميم — «nova» التنفيذي (الافتراضي) و«orbit»
+   المستقبلي الداكن دايمًا (بيفعّل dark لوحده قبل أول رسم) و«classic»
+   الكلاسيكي المحفوظ زي ما هو. بيتطبق على <body> فورًا لأن السكربت أول عنصر جواه. */
 const THEME_INIT = `try{var t=localStorage.getItem('nk-theme');if(t==='dark'||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}}catch(e){}
-try{var s=localStorage.getItem('nk-skin');document.body.setAttribute('data-skin',s==='classic'?'classic':'nova')}catch(e){if(document.body)document.body.setAttribute('data-skin','nova')}`;
+try{var s=localStorage.getItem('nk-skin');var k=(s==='classic'||s==='orbit')?s:'nova';document.body.setAttribute('data-skin',k);if(k==='orbit'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}}catch(e){if(document.body)document.body.setAttribute('data-skin','nova')}`;
 
 export default function RootLayout({
   children,

@@ -29,7 +29,7 @@ import {
   NAV_ICONS, NAV_LABELS, VIEW_TO_MODULE, VIEW_TO_PERM,
   tabsForRole, type ViewId,
 } from "../shell";
-import { setSkin } from "../skin";
+import { setSkin, useSkin } from "../skin";
 
 /* نفس خريطة التسخين — التبديل لحظي */
 const VIEW_PREFETCH: Record<string, string> = {
@@ -75,6 +75,7 @@ export function NovaShell({
 }) {
   const role = user.role === "MANAGER" ? "MANAGER" : user.role === "TEACHER" ? "TEACHER" : "RECEPTIONIST";
   const center = user.center!;
+  const skin = useSkin(); // nova أو orbit — نفس الشل بهويتين (الشارة والثيم بيتغيروا)
 
   /* فلترة الشاشات — نفس منطق CenterShell حرفيًا (أدوار + صلاحيات دقيقة + أقسام الحساب) */
   const groups = useMemo(() => {
@@ -254,7 +255,9 @@ export function NovaShell({
             <div className="min-w-0 leading-tight">
               <div className="flex items-center gap-1.5">
                 <h1 className="font-extrabold text-[13.5px] md:text-[15px] truncate nk-brand-text">{center.name}</h1>
-                <span className="nv-chip hidden sm:inline-flex" title="الهوية الجديدة — Nova">NOVA</span>
+                <span className="nv-chip hidden sm:inline-flex" title={skin === "orbit" ? "الثيم المستقبلي — Orbit" : "الهوية التنفيذية — Nova"}>
+                  {skin === "orbit" ? "ORBIT" : "NOVA"}
+                </span>
               </div>
               <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate">
                 {roleLabel} · AlNokhba Management
@@ -275,7 +278,8 @@ export function NovaShell({
             </button>
             <UndoRedoButtons />
             <StaffNotificationsBell variant="center" />
-            <ThemeToggle className="nv-hide-mobile" />
+            {/* ثيم orbit داكن دايمًا — مبدّل الوضع معناهوش هنا */}
+            {skin !== "orbit" && <ThemeToggle className="nv-hide-mobile" />}
             {/* تبديل التصميم — Nova ↔ Classic (القديم محفوظ زي ما هو) */}
             <button
               type="button"
@@ -402,7 +406,7 @@ export function NovaShell({
             <SheetTrigger
               className={cn(
                 "nv-mobile-item",
-                mobileRest.includes(view) && "text-[color:var(--nv-navy)] dark:text-[#c2dccd]",
+                mobileRest.includes(view) && "text-foreground font-extrabold",
               )}
             >
               <MoreHorizontal className="w-5 h-5 shrink-0" />

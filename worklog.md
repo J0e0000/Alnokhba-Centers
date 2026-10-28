@@ -962,3 +962,25 @@ Stage Summary:
 - صادق: زرار البحث في NovaShell بيفتح الـ palette بحدث Ctrl+K صناعي (متتحقق إن الـ listener بيستقبله) — الجولة التعليمية مفتاحها data-tour اتغير في Nova (nav-<view> بدل nav-tab-<tab>) فممكن خطوة من خطوات الجولة القديمة ماتلاقيش هدفها في الشل الجديد (الجولة نفسها شغالة — اتأكدت إن المفاتيح الأساسية موجودة) · الصور في qae/results أداة فحص محلية · سكن الداكن معمول كامل بس الفحص البصري الأساسي كان على الفاتح زي مواصفة Executive
 - ربع إضافي (بعد نشر أول): @theme inline بيعمل inline حرفي لـ --font-sans في utility فتبديل المتغير مش كفاية — اتضاف font-family مباشر unlayered على body[data-skin=nova] (اتحقق محليًا: computed = IBM Plex أولاً) — نفس درس unlayered-vs-layered
 - تحقق إنتاج نهائي (post-deploy ab3cce9): skin=nova + font "IBM Plex Sans Arabic" أولاً + bg #F6F8FB على /login الحية — سكرينشوت qae/results/nova-prod-font-ok.png
+
+---
+Task ID: orbit-futuristic-skin
+Agent: Super Z (main agent)
+Task: طلب المالك — «it's awesome, can you make other futuristic one also? (don't remove this one)» — ثيم ثالث مستقبلي (Orbit) جنب Nova والكلاسيكي بدون حذف أي تصميم
+
+Work Log:
+- المفهوم: «Alnokhba Orbit — مركز القيادة المداري» — هوية مستقبلية تعليمية/إدارية: فضاء عميق #060A13 + نيون سيان #22D3EE (تشغيل/طاقة تعلم) + بنفسجي #8B5CF6 (استكشاف/ذكاء) + أزرق كهربائي #1D4ED8 (عناصر نشطة) + زجاجية حقيقية (backdrop-blur) + شبكة إحداثيات مدارية خافتة 44px + توهج ثابت أعلى/أسفل الصفحة
+- صفر تكرار منطق: Orbit بيستخدم نفس NovaShell/NovaDashboard بالظبط — الهوية كلها CSS على نطاق body[data-skin="orbit"] بإعادة توجيه نفس أسماء توكنز Nova (--nv-*) فكل inline styles اتحولت لوحدها، بالإضافة لتوكنز shadcn والبراند المحسوب --c-* وسكيل navy/gold الخام وتوكنز الحالة (نيون شفاف على زجاج)
+- الوضع الداكن بيتفعّل معه دايمًا: applySkinTheme() جديدة في skin.ts (بيضيف .dark على html طالما orbit شغال وعند الخروج بيرجع nk-theme المحفوظ: فاتح/غامق/النظام) + THEME_INIT في layout.tsx بيفعّل dark قبل أول رسم (بدون وميض) + مبدّل الوضع الفاتح بيتخفي من هيدر orbit (معناهوش هناك)
+- CSS (globals.css +459 سطر آخر الملف): توكنز خام --orb-* + استرجاع توكنز Orbit جوه البوابات light-locked (دخول/هبوط/بورتال — كانت بترجّع الفاتح) + خلفية الفضاء للبوابات + overrides: nk-glass/nk-card → زجاج داكن، nk-brand-grad/nk-btn-brand → تدرج سيان↔إنديغو متوهج، nk2-stat → ألواح فضائية بحافة سيان، nv-hero → بوابة قيادة بشبكة وتوهج ثنائي، nv-kpi/nv-row/nv-time/nv-nav-item/nv-chip/nv-mobile-nav/nv-empty-icon → هوية مدارية، focus ring سيان، سكرولبار، ::selection، text-shadow خافت للشارات
+- نطاق .nkx (مساحة الحضور) كله بقى مداري: توكنز --nkx-* معاد توجيهها + --nkx-bg: transparent عشان شبكة الفضاء تظهر حوالين كروت التشغيل + solid states متظبطة للتباين مع الأبيض
+- تعديلات TSX صغيرة: skin.ts (type "orbit" + readDom/storedSkin + applySkinTheme) · app.tsx (classic ? CenterShell : NovaShell + effect applySkinTheme) · nova-shell.tsx (شارة NOVA/ORBIT ديناميكية + إخفاء ThemeToggle في orbit + «المزيد» النشط text-foreground بدل dark: literal) · settings.tsx (3 بطاقات sm:grid-cols-3 + ملاحظة إن Orbit داكن دايمًا) · layout.tsx (THEME_INIT)
+- تباين مضبوط: نص أساسي 13:1 · ثانوي 7:1 · سيان نصي 9:1 · أبيض على الأزرق الكهربائي 6.4:1 · حالات ok/warn/danger/info كلها ≥5.5:1 — الحالة دايمًا لون+أيقونة+نص (مش لون لوحده)
+- reduced-motion: transitions مقفولة للعناصر التفاعلية · صفر keyframes جديدة — الأنيميشن الوحيد نبض نقاط الحياة الموجود أصلًا (مفيش أي تأخير على المسح)
+- درس جديد اتسجل: ديف سيرفر قديم (من snapshot سابق) watcher بتاعه واقف — بيخدم CSS ستيل بعد التعديل بصمت؛ الحل إعادة تشغيل الديف. وفحص الـ CSS المُخدوم مباشرة (curl chunk + grep selectors) هو اللي كشف إن قواعد light-locked موجودة وnk-card مش موجودة → مش مشكلة specificity
+- تحقق بصري كامل (localhost:3210): لاندنج ديسكتوب (عنوان متدرج مقروء + كروت زجاج + CTA نيون) · دخول (فورم زجاجي + زرار نيون + focus ring سيان) · داشبورد ديسكتوب (هيرو + KPI + انتباه + حصص) · موبايل 390 (هيدر مضغوط + ORBIT chip + ناف سفلي + pill الحصص) · شاشة الحضور ديسكتوب وموبايل (كود 90001 → «متسجل من قبل» بطاقة كهرمانية persistent + C Wallet مقروء) · تبديل حي: orbit→nova (رجعت فاتح #F6F8FB وdark اتشال) → classic (الأصلي سليم) → orbit (رجع داكن) + persistence بعد reload (بيتطبق قبل أول رسم)
+- اختبارات: tsc src = 0 · eslint 0 · clean build · 212/212 spec (48+27+43+56+38)
+
+Stage Summary:
+- ملفات معدلة: src/app/globals.css (+459 بلوك Orbit) · src/components/nokhba/skin.ts (+applySkinTheme + orbit) · src/app/layout.tsx (THEME_INIT orbit+dark) · src/components/nokhba/app.tsx (شرط classic + effect) · src/components/nokhba/nova/nova-shell.tsx (شارة/ThemeToggle/المزيد) · src/components/nokhba/settings.tsx (3 اختيارات)
+- صادق: شاشات الطباعة (print) مش متظبطة خصيصًا لألوان Orbit الداكنة (نفس وضع الكلاسيك الداكن قبلي — المتصفحات بتحذف الخلفيات عند الطباعة افتراضيًا والنص الفاتح ممكن يبان باهت على ورق) · مبدّل التصميم في هيدر الشلين (Sparkles) بيوصل للكلاسيكي بس — الوصول لOrbit من الإعدادات → تفضيلاتي (مقصود: الهيدر مزدحم أصلًا) · إشعارات sonner بستايل المكتبة الافتراضي (متأثر بوضع الداكن العام مش بـ tokens الثيم)

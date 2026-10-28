@@ -2013,3 +2013,462 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
 /* nova-timestamp */
 
 /* nova-font-fix-r2 */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ALNOKHBA ORBIT — الثيم المستقبلي «مركز القيادة المداري»
+   ═══════════════════════════════════════════════════════════════════════════
+   طلب صاحب الموقع: ثيم تالت «مستقبلي» جنب Nova والكلاسيكي — من غير حذف أي تصميم.
+   الفكرة: غرفة قيادة تعليمية داكنة — فضاء عميق + نيون سماوي (تشغيل/طاقة تعلم)
+   + بنفسجي (استكشاف/ذكاء) + زجاجية حقيقية + شبكة مدارية خافتة.
+   بيستخدم نفس شل وداشبورد Nova بالظبط (صفر تكرار منطق وصفر تغيير وظيفي) —
+   الهوية كلها هنا بالتوكنز على نطاق body[data-skin="orbit"].
+
+   الوضع الداكن بيتفعّل معاه دايمًا (layout.tsx قبل أول رسم + applySkinTheme
+   في app.tsx) — لأنه أساسًا تصميم داكن، ومبدّل الوضع الفاتح بيتخفي فيه.
+
+   كل القواعد متبوعة بـ body[data-skin="orbit"] (0,2,1) فبتغلب .dark (0,2,0)
+   والأساس (0,1,0) — والبلوك ده آخر الملف فيكسب أي تعادل.
+   ═══════════════════════════════════════════════════════════════════════════ */
+body[data-skin="orbit"] {
+  /* ===== توكنز Orbit الخام ===== */
+  --orb-space: #060a13;        /* الفضاء العميق — خلفية الشاشة */
+  --orb-panel: #0d1526;        /* الكروت */
+  --orb-panel-2: #111b31;      /* أسطح ثانوية/hover */
+  --orb-ink: #e8eefc;          /* النص الأساسي */
+  --orb-mut: #8fa0b8;          /* نص ثانوي */
+  --orb-mut-strong: #9db0c9;   /* ثانوي مضبوط AA على اللوحات (7:1) */
+  --orb-line: #1d2a45;         /* حدود هادية */
+  --orb-cyan: #22d3ee;         /* النيون الأساسي — سيان */
+  --orb-cyan-soft: #67e8f9;    /* سيان نصي (9:1) */
+  --orb-cyan-bright: #a5f3fc;  /* سيان فاتح — أرقام وعناوين */
+  --orb-violet: #8b5cf6;       /* النيون الثانوي — بنفسجي */
+  --orb-violet-soft: #c4b5fd;
+  --orb-blue: #1d4ed8;         /* أزرق كهربائي — أزرار وعناصر نشطة (أبيض عليه 6.4:1) */
+
+  /* ===== إعادة توجيه توكنز Nova (نفس الأسماء — هوية جديدة) =====
+     كل الـ inline styles في الشل والداشبورد بتتحول لوحدها للهوية الجديدة */
+  --nv-navy: var(--orb-blue);
+  --nv-navy-deep: #0a1226;
+  --nv-navy-mid: #1e3a8a;
+  --nv-navy-soft: #3730a3;
+  --nv-sage: var(--orb-cyan);
+  --nv-sage-surface: rgba(34, 211, 238, .12);
+  --nv-sage-text: var(--orb-cyan-soft);
+  --nv-sage-deep: var(--orb-cyan-bright);
+  --nv-bg: var(--orb-space);
+  --nv-card: var(--orb-panel);
+  --nv-ink: var(--orb-ink);
+  --nv-mut: var(--orb-mut);
+  --nv-mut-strong: var(--orb-mut-strong);
+  --nv-line: var(--orb-line);
+
+  /* ===== إعادة توجيه توكنز shadcn ===== */
+  --background: var(--orb-space);
+  --foreground: var(--orb-ink);
+  --card: var(--orb-panel);
+  --card-foreground: var(--orb-ink);
+  --popover: #0f1830;
+  --popover-foreground: var(--orb-ink);
+  --primary: var(--orb-cyan);
+  --primary-foreground: #04121c;
+  --secondary: rgba(34, 211, 238, .10);
+  --secondary-foreground: var(--orb-cyan-bright);
+  --muted: var(--orb-panel-2);
+  --muted-foreground: var(--orb-mut-strong);
+  --accent: rgba(139, 92, 246, .14);
+  --accent-foreground: var(--orb-violet-soft);
+  --destructive: #e11d48;
+  --border: var(--orb-line);
+  --input: #24335a;
+  --ring: var(--orb-cyan);
+  --success: #34d399;
+  --warning: #fbbf24;
+
+  /* ===== الهوية المحسوبة — تغلب براند السنتر جوه الثيم (نفس حيلة Nova) ===== */
+  --c-primary: var(--orb-cyan);
+  --c-primary-strong: var(--orb-cyan-soft);
+  --c-secondary: #4338ca;
+  --c-secondary-strong: #6366f1;
+  --c-accent: var(--orb-violet-soft);
+  --c-accent-strong: #d8b4fe;
+  --c-primary-lift: var(--orb-cyan-bright);
+
+  /* ===== سكيل البراند الخام (navy/gold) ===== */
+  --navy: var(--orb-blue);
+  --navy-deep: #0a1226;
+  --navy-light: #1e3a8a;
+  --navy-mid: #1e3a8a;
+  --navy-soft: #7f92b6;
+  --navy-100: #16213c;
+  --navy-50: #0d1526;
+  --gold: var(--orb-cyan-soft);
+  --gold-deep: var(--orb-cyan-bright);
+  --gold-light: var(--orb-cyan);
+
+  /* ===== توكنز الحالة — نيون شفاف على زجاج ===== */
+  --nk-ok-strong: #34d399;     --nk-ok-bg: rgba(52, 211, 153, .13);     --nk-ok-border: rgba(52, 211, 153, .40);
+  --nk-warn-strong: #fbbf24;   --nk-warn-bg: rgba(251, 191, 36, .11);   --nk-warn-border: rgba(251, 191, 36, .40);
+  --nk-danger-strong: #fb7185; --nk-danger-bg: rgba(251, 113, 133, .12);--nk-danger-border: rgba(251, 113, 133, .42);
+  --nk-info-strong: #7dd3fc;   --nk-info-bg: rgba(125, 211, 252, .12);  --nk-info-border: rgba(125, 211, 252, .40);
+  --nk-gold-surface: rgba(34, 211, 238, .10);
+
+  /* ===== نفس هندسة وخط Nova ===== */
+  --radius: 0.8rem;
+  --radius-sm: calc(0.8rem - 4px);
+  --radius-md: calc(0.8rem - 2px);
+  --radius-lg: 0.8rem;
+  --radius-xl: calc(0.8rem + 4px);
+  --font-sans: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-family: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+
+  /* الفضاء العميق + توهج مداري ثابت + شبكة إحداثيات خافتة */
+  background-color: var(--orb-space);
+  background-image:
+    radial-gradient(58rem 30rem at 88% -8%, rgba(34, 211, 238, .09), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, rgba(139, 92, 246, .10), transparent 62%),
+    linear-gradient(rgba(29, 42, 69, .22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 42, 69, .22) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed, fixed, scroll, scroll;
+  color: var(--orb-ink);
+  color-scheme: dark;
+}
+
+/* تحديد النص بلون الثيم */
+body[data-skin="orbit"] ::selection { background: rgba(34, 211, 238, .35); }
+
+/* ═══ استرجاع توكنز Orbit جوه البوابات المقفولة على الفاتح ═══
+   .light-locked (دخول/هبوط/بورتال طالب/مدرس) بيعيد تعريف كل توكنز الوضع
+   الفاتح جواه — فبنعيد تطبيق توكنز Orbit فوقيه (0,2,1 تغلب 0,1,0)
+   عشان الثيم المستقبلي يوصل لكل الشاشات بنفسية موحدة */
+body[data-skin="orbit"] .light-locked {
+  --background: var(--orb-space);
+  --foreground: var(--orb-ink);
+  --card: var(--orb-panel);
+  --card-foreground: var(--orb-ink);
+  --popover: #0f1830;
+  --popover-foreground: var(--orb-ink);
+  --primary: var(--orb-cyan);
+  --primary-foreground: #04121c;
+  --secondary: rgba(34, 211, 238, .10);
+  --secondary-foreground: var(--orb-cyan-bright);
+  --muted: var(--orb-panel-2);
+  --muted-foreground: var(--orb-mut-strong);
+  --accent: rgba(139, 92, 246, .14);
+  --accent-foreground: var(--orb-violet-soft);
+  --destructive: #e11d48;
+  --border: var(--orb-line);
+  --input: #24335a;
+  --ring: var(--orb-cyan);
+  --success: #34d399;
+  --warning: #fbbf24;
+  color-scheme: dark;
+}
+/* وخلفية البوابة نفسها بتاخد الفضاء العميق بدل الأزرق الفاتح */
+body[data-skin="orbit"] main.light-locked,
+body[data-skin="orbit"] div.light-locked {
+  background-color: var(--orb-space);
+  background-image:
+    radial-gradient(58rem 30rem at 88% -8%, rgba(34, 211, 238, .09), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, rgba(139, 92, 246, .10), transparent 62%),
+    linear-gradient(rgba(29, 42, 69, .22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 42, 69, .22) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed, fixed, scroll, scroll;
+}
+
+/* ===== الزجاج الداكن — نفس بنية Nova بمعالجة زجاجية حقيقية ===== */
+body[data-skin="orbit"] .nk-glass {
+  background: color-mix(in srgb, var(--orb-panel) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid rgba(125, 211, 252, .16);
+  box-shadow: 0 18px 44px -22px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+/* كروت النظام (.nk-card — أبيض هاردكود في الأساس) → لوح زجاجي فضائي */
+body[data-skin="orbit"] .nk-card {
+  background: color-mix(in srgb, var(--orb-panel) 84%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  border-color: rgba(125, 211, 252, .16);
+  box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+body[data-skin="orbit"] .nk-glass-bar {
+  background: color-mix(in srgb, #060a13 78%, transparent);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  border-bottom: 1px solid rgba(125, 211, 252, .14);
+}
+
+/* التدرج البراندي → سيان → إنديغو كهربائي */
+body[data-skin="orbit"] .nk-brand-grad {
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+}
+
+/* زرار البراند — نيون متوهج */
+body[data-skin="orbit"] .nk-btn-brand {
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  box-shadow: 0 10px 30px -10px rgba(34, 211, 238, .45), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+body[data-skin="orbit"] .nk-btn-gold {
+  background: linear-gradient(135deg, #22d3ee, #60a5fa);
+  color: #051220;
+  box-shadow: 0 10px 30px -12px rgba(34, 211, 238, .5), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+/* البلاطات الإحصائية — ألواح فضائية بحافة سيان متوهجة */
+body[data-skin="orbit"] .nk2-stat {
+  background: linear-gradient(140deg, #101b3a, #1e2a5e 70%, #312e81 120%);
+  box-shadow: 0 14px 34px -16px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(165, 243, 252, .14);
+}
+body[data-skin="orbit"] .nk2-stat::after {
+  background: var(--orb-cyan);
+  box-shadow: 0 0 12px rgba(34, 211, 238, .8);
+}
+body[data-skin="orbit"] .nk2-stat.ghost { box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .6); }
+body[data-skin="orbit"] .nk2-stat.ghost::after { background: rgba(125, 211, 252, .35); box-shadow: none; }
+body[data-skin="orbit"] .nk2-stat-gold {
+  background: linear-gradient(140deg, #0e7490, #1d4ed8 90%);
+  box-shadow: 0 14px 34px -16px rgba(34, 211, 238, .35), inset 0 1px 0 rgba(255, 255, 255, .15);
+}
+
+/* خط شعرة الهيدر — سيان/إنديغو متوهج */
+body[data-skin="orbit"] .nk-brand-hairline {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(34, 211, 238, .75) 14%,
+    #6366f1 50%,
+    rgba(34, 211, 238, .75) 86%,
+    transparent 100%
+  );
+}
+
+/* حلقة التركيز — سيان نيون */
+body[data-skin="orbit"] :focus-visible {
+  outline: 2px solid var(--orb-cyan);
+  outline-offset: 2px;
+}
+
+/* سكرولبار فضائي */
+body[data-skin="orbit"] .nk-scroll::-webkit-scrollbar-thumb { background: #24335a; }
+body[data-skin="orbit"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #31456f; }
+
+/* ═══════════════ Orbit utilities — نفس مكوّنات Nova بهوية مدارية ═══════════════ */
+
+/* الهيرو — بوابة القيادة: فضاء + شبكة مدارية + توهج ثنائي */
+body[data-skin="orbit"] .nv-hero {
+  background:
+    radial-gradient(40rem 18rem at 85% -20%, rgba(34, 211, 238, .20), transparent 60%),
+    radial-gradient(34rem 16rem at -10% 130%, rgba(139, 92, 246, .24), transparent 60%),
+    linear-gradient(140deg, #0b1226, #101b3a 60%, #1b1443);
+  border: 1px solid rgba(125, 211, 252, .18);
+  box-shadow: 0 24px 60px -30px rgba(34, 211, 238, .3), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+body[data-skin="orbit"] .nv-hero::before {
+  background-image:
+    radial-gradient(circle at 86% -30%, rgba(34, 211, 238, .18), transparent 52%),
+    radial-gradient(rgba(165, 243, 252, .07) 1px, transparent 1.4px),
+    linear-gradient(rgba(125, 211, 252, .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, .06) 1px, transparent 1px);
+  background-size: auto, 20px 20px, 34px 34px, 34px 34px;
+}
+body[data-skin="orbit"] .nv-hero::after {
+  background: linear-gradient(90deg, var(--orb-cyan) 0 26%, transparent 26% 100%);
+  box-shadow: 0 0 14px rgba(34, 211, 238, .55);
+  opacity: 1;
+}
+body[data-skin="orbit"] .nv-hero .nv-label { color: rgba(165, 243, 252, .8); }
+
+/* زرار المسح الأساسي — نيون سيان متوهج (نفس الزرار، نفس الوظيفة) */
+body[data-skin="orbit"] .nv-hero button[data-tour="hero-scan"] {
+  box-shadow: 0 0 26px rgba(34, 211, 238, .4), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+
+/* شارة حية — سيان */
+body[data-skin="orbit"] .nv-live-pill {
+  background: rgba(34, 211, 238, .13);
+  border-color: rgba(34, 211, 238, .42);
+  color: var(--orb-cyan-bright);
+}
+body[data-skin="orbit"] .nv-live-dot {
+  background: var(--orb-cyan);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, .2), 0 0 10px rgba(34, 211, 238, .6);
+}
+
+/* صناديق KPI — زجاج داكن بحد سيان خافت يتوهج عند التحويم */
+body[data-skin="orbit"] .nv-kpi {
+  background: color-mix(in srgb, var(--orb-panel) 78%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(125, 211, 252, .14);
+  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+button.nv-kpi:hover, body[data-skin="orbit"] .nv-kpi:hover {
+  border-color: rgba(34, 211, 238, .4);
+  box-shadow: 0 16px 40px -20px rgba(34, 211, 238, .3);
+}
+
+/* صفوف الحصص — زجاج + حدود سيان عند التحويم */
+body[data-skin="orbit"] .nv-row {
+  background: color-mix(in srgb, var(--orb-panel) 72%, transparent);
+  border-color: var(--orb-line);
+}
+body[data-skin="orbit"] .nv-row:hover {
+  border-color: rgba(34, 211, 238, .42);
+  box-shadow: 0 10px 26px -14px rgba(34, 211, 238, .28);
+}
+body[data-skin="orbit"] .nv-time {
+  background: rgba(34, 211, 238, .12);
+  color: var(--orb-cyan-soft);
+}
+body[data-skin="orbit"] .nv-row--live .nv-time {
+  background: var(--orb-blue);
+  color: #ffffff;
+}
+
+/* التنقل الجانبي — عنصر نشط بتدرج كهربائي متوهج */
+body[data-skin="orbit"] .nv-nav-item:hover {
+  background: rgba(34, 211, 238, .10);
+  color: var(--orb-ink);
+}
+body[data-skin="orbit"] .nv-nav-item[data-active="true"] {
+  background: linear-gradient(135deg, var(--orb-blue), #312e81);
+  color: #ffffff;
+  box-shadow: 0 8px 22px -10px rgba(59, 130, 246, .55);
+}
+body[data-skin="orbit"] .nv-nav-mark {
+  background: var(--orb-cyan);
+  box-shadow: 0 0 10px rgba(34, 211, 238, .9);
+}
+
+/* شارة ORBIT */
+body[data-skin="orbit"] .nv-chip {
+  background: rgba(34, 211, 238, .12);
+  border-color: rgba(34, 211, 238, .42);
+  color: var(--orb-cyan-bright);
+  text-shadow: 0 0 8px rgba(34, 211, 238, .5);
+}
+
+/* ناف الموبايل — زجاج فضائي */
+body[data-skin="orbit"] .nv-mobile-nav {
+  background: color-mix(in srgb, #060a13 88%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  border-top: 1px solid rgba(125, 211, 252, .14);
+}
+body[data-skin="orbit"] .nv-mobile-item[data-active="true"] { color: var(--orb-cyan-bright); }
+body[data-skin="orbit"] .nv-mobile-item[data-active="true"] .nv-mob-dot {
+  background: var(--orb-cyan);
+  box-shadow: 0 0 8px rgba(34, 211, 238, .9);
+}
+
+/* حالة الفراغ — أيقونة على زجاج سيان */
+body[data-skin="orbit"] .nv-empty-icon {
+  background: rgba(34, 211, 238, .10);
+  color: var(--orb-cyan-soft);
+  border-color: rgba(34, 211, 238, .38);
+}
+
+/* ═══════════════ Orbit × مساحة الحضور (.nkx) — نفس التوكنز بهوية مدارية ═══════════════ */
+body[data-skin="orbit"] .nkx {
+  --nkx-navy: var(--orb-blue);
+  --nkx-navy-deep: #0a1226;
+  --nkx-navy-soft: #7f92b6;
+  --nkx-sage: var(--orb-cyan);
+  --nkx-sage-surface: rgba(34, 211, 238, .12);
+  --nkx-sage-text: var(--orb-cyan-soft);
+  --nkx-sage-deep: var(--orb-cyan-bright);
+  --nkx-bg: transparent;           /* الفضاء من body — الشبكة والتوهج ظاهرين */
+  --nkx-card: #0d1526;
+  --nkx-ink: var(--orb-ink);
+  --nkx-mut: var(--orb-mut);
+  --nkx-mut-strong: var(--orb-mut-strong);
+  --nkx-line: var(--orb-line);
+  --nkx-ok: #34d399;      --nkx-ok-bg: rgba(52, 211, 153, .13);      --nkx-ok-line: rgba(52, 211, 153, .40);
+  --nkx-warn: #fbbf24;    --nkx-warn-bg: rgba(251, 191, 36, .11);    --nkx-warn-line: rgba(251, 191, 36, .40);
+  --nkx-danger: #fb7185;  --nkx-danger-bg: rgba(251, 113, 133, .12); --nkx-danger-line: rgba(251, 113, 133, .42);
+  --nkx-info: #7dd3fc;    --nkx-info-bg: rgba(125, 211, 252, .12);   --nkx-info-line: rgba(125, 211, 252, .40);
+  --nkx-pending: #a5b4fc; --nkx-pending-bg: rgba(129, 140, 248, .14);--nkx-pending-line: rgba(129, 140, 248, .42);
+  --nkx-ok-solid: #059669;
+  --nkx-warn-solid: #b45309;
+  --nkx-danger-solid: #e11d48;
+  --nkx-info-solid: #0369a1;
+  --background: #060a13;
+  --foreground: var(--nkx-ink);
+  --card: var(--nkx-card);
+  --card-foreground: var(--nkx-ink);
+  --popover: #0f1830;
+  --popover-foreground: var(--nkx-ink);
+  --primary: var(--nkx-navy);
+  --primary-foreground: #ffffff;
+  --secondary: rgba(34, 211, 238, .10);
+  --secondary-foreground: var(--orb-cyan-bright);
+  --muted: #111b31;
+  --muted-foreground: var(--nkx-mut-strong);
+  --accent: rgba(34, 211, 238, .10);
+  --accent-foreground: var(--orb-cyan-bright);
+  --border: var(--nkx-line);
+  --input: #24335a;
+  --ring: var(--orb-cyan);
+  --c-primary: var(--nkx-navy);
+  --c-primary-strong: var(--orb-cyan-soft);
+  --c-secondary: #4338ca;
+  --c-secondary-strong: #6366f1;
+  --c-accent: var(--orb-cyan-soft);
+  --c-accent-strong: var(--orb-cyan-bright);
+  --nk-ok-strong: var(--nkx-ok);      --nk-ok-bg: var(--nkx-ok-bg);      --nk-ok-border: var(--nkx-ok-line);
+  --nk-warn-strong: var(--nkx-warn);  --nk-warn-bg: var(--nkx-warn-bg);  --nk-warn-border: var(--nkx-warn-line);
+  --nk-danger-strong: var(--nkx-danger); --nk-danger-bg: var(--nkx-danger-bg); --nk-danger-border: var(--nkx-danger-line);
+  --nk-info-strong: var(--nkx-info);  --nk-info-bg: var(--nkx-info-bg);  --nk-info-border: var(--nkx-info-line);
+  --nk-gold-surface: rgba(34, 211, 238, .10);
+  --gold: var(--orb-cyan-soft);
+  --gold-deep: var(--orb-cyan-bright);
+  --gold-light: var(--orb-cyan);
+  color: var(--nkx-ink);
+}
+/* حلقة التركيز جوه مساحة الحضور — سيان موحد */
+body[data-skin="orbit"] .nkx :focus-visible {
+  outline: 2px solid var(--orb-cyan);
+  outline-offset: 2px;
+}
+
+/* ═══════════════ Orbit × الشاشات المقفولة على الفاتح (دخول/هبوط/بورتال) ═══════════════
+   هي أصلًا بتحصل توكنز Orbit (خلفية/كروت/براند) — اللي محتاج تدخل يدوي
+   هو الحرفيات الفاتحة البسيطة عشان تتحول لعناصر زجاجية متسقة */
+
+/* شرائح/هيدر أبيض شفاف → زجاج داكن */
+body[data-skin="orbit"] .bg-white\/70 { background-color: rgba(255, 255, 255, .06); }
+body[data-skin="orbit"] .bg-white\/80 { background-color: rgba(255, 255, 255, .07); }
+body[data-skin="orbit"] .bg-white\/85 { background-color: color-mix(in srgb, #060a13 86%, transparent); }
+body[data-skin="orbit"] .bg-white\/95 { background-color: color-mix(in srgb, #0d1526 94%, transparent); }
+
+/* ألوان النصوص الدلالية الحرفية جوه البوابات — درجات داكن متوافقة (نفس فلسفة بلوك الداكن) */
+body[data-skin="orbit"] .light-locked .text-emerald-700,
+body[data-skin="orbit"] .light-locked .text-emerald-600,
+body[data-skin="orbit"] .light-locked .text-emerald-500 { color: #34d399; }
+body[data-skin="orbit"] .light-locked .text-orange-700,
+body[data-skin="orbit"] .light-locked .text-orange-600 { color: #fdba74; }
+body[data-skin="orbit"] .light-locked .text-amber-700,
+body[data-skin="orbit"] .light-locked .text-amber-600,
+body[data-skin="orbit"] .light-locked .text-amber-500 { color: #fbbf24; }
+body[data-skin="orbit"] .light-locked .text-red-700,
+body[data-skin="orbit"] .light-locked .text-red-600,
+body[data-skin="orbit"] .light-locked .text-red-500 { color: #fb7185; }
+body[data-skin="orbit"] .light-locked .text-rose-700,
+body[data-skin="orbit"] .light-locked .text-rose-600,
+body[data-skin="orbit"] .light-locked .text-rose-500 { color: #fb7185; }
+body[data-skin="orbit"] .light-locked .text-sky-700,
+body[data-skin="orbit"] .light-locked .text-sky-600 { color: #7dd3fc; }
+body[data-skin="orbit"] .light-locked .text-blue-700,
+body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
+
+/* ═══════════════ حركة مقيّدة — احترام reduced-motion ═══════════════ */
+@media (prefers-reduced-motion: reduce) {
+  body[data-skin="orbit"] .nv-kpi,
+  body[data-skin="orbit"] .nv-row,
+  body[data-skin="orbit"] .nv-nav-item,
+  body[data-skin="orbit"] .nv-icon-btn { transition: none; }
+}
+
+/* orbit-timestamp */
