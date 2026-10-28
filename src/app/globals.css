@@ -1456,6 +1456,11 @@ button.nk2-stat-gold:active { transform: scale(.985); }
   --nkx-danger: #b4362f;  --nkx-danger-bg: #fdf1f0;  --nkx-danger-line: #f2d4d1;
   --nkx-info: #33639d;    --nkx-info-bg: #eff5fb;    --nkx-info-line: #d4e3f2;
   --nkx-pending: #5252c7; --nkx-pending-bg: #f0f0fd; --nkx-pending-line: #d9d9f6;
+  /* درجات solid — لخلفيات أيقونات مصمتة بنص أبيض (ثابتة في الداكن كمان عشان التباين مع الأبيض) */
+  --nkx-ok-solid: #2e7d5b;
+  --nkx-warn-solid: #9a6b16;
+  --nkx-danger-solid: #b4362f;
+  --nkx-info-solid: #33639d;
 
   /* ===== إعادة توجيه توكنز التطبيق جوه النطاق ===== */
   --background: var(--nkx-bg);
@@ -1523,6 +1528,23 @@ button.nk2-stat-gold:active { transform: scale(.985); }
   --ring: #7e97b4;
 }
 
+/* كروت حالة مسار المسح (nk-green/orange/red) جوه نطاق Executive — نفس الأدوار بتوكنز الهوية
+   بدل التدرجات الخام، وبره النطاق بيفضلوا زي ما هم لشاشات تانية */
+.nkx .nk-green { background: linear-gradient(150deg, var(--nkx-ok-bg), color-mix(in srgb, var(--nkx-ok-bg) 55%, #ffffff)); border-color: var(--nkx-ok-line); }
+.nkx .nk-orange { background: linear-gradient(150deg, var(--nkx-warn-bg), color-mix(in srgb, var(--nkx-warn-bg) 55%, #ffffff)); border-color: var(--nkx-warn-line); }
+.nkx .nk-red { background: linear-gradient(150deg, var(--nkx-danger-bg), color-mix(in srgb, var(--nkx-danger-bg) 55%, #ffffff)); border-color: var(--nkx-danger-line); }
+.dark .nkx .nk-green { background: var(--nkx-ok-bg); border-color: var(--nkx-ok-line); }
+.dark .nkx .nk-orange { background: var(--nkx-warn-bg); border-color: var(--nkx-warn-line); }
+.dark .nkx .nk-red { background: var(--nkx-danger-bg); border-color: var(--nkx-danger-line); }
+
+/* ===== حالة التركيز بالكيبورد — حلقة موحدة واضحة جوه نطاق Executive =====
+   الكيبورد بيوصّل لكل زرار وخانة بحلقة navy ظاهرة (داكن: رمادي مريمي فاتح) —
+   والماوس مش بيشوفها (focus-visible بس) — عشان الوصولية من غير ضوضاء بصرية. */
+.nkx :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* شارة «شغالة» — نقطة حياة + نص (مفيش لون لوحده) على سطح مريمي */
 .nkx .nkx-live-badge {
   background: var(--nkx-sage-surface);
@@ -1547,7 +1569,16 @@ button.nk2-stat-gold:active { transform: scale(.985); }
 .nk-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s cubic-bezier(.22, 1, .36, 1); }
 .nk-collapse.open { grid-template-rows: 1fr; }
 .nk-collapse > .nk-collapse-inner { overflow: hidden; min-height: 0; }
+/* شريط الحصص الإضافي — على الديسكتوب دايمًا مفتوح (الطي للموبايل بس)،
+   والتحديد أعلى من .nk-collapse.open عشان يغلب حالة الطي المحفوظة */
+@media (min-width: 1024px) {
+  .nkx .nk-strip-extra.nk-collapse { grid-template-rows: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) {
   .nk-collapse { transition: none; }
   .nkx .nk-scan-pulse { animation: none; }
+  /* بدون حركة: نطّة العدادات ونبض نقاط الحياة والسكلتون هاديين — الوظيفة مش بتتأثر */
+  .nkx .nk-anim-num { animation: none; }
+  .nkx .animate-pulse { animation: none; }
+  .nkx .nk-animate-pop { animation: none; }
 }

@@ -6,6 +6,7 @@ import {
   Keyboard, ScanLine, ListChecks, Loader2, Zap, CameraOff, CheckCircle2,
   AlertTriangle, XCircle, Clock3, Undo2, Search, Pin, PinOff, LayoutGrid,
   Wallet, UserPlus, ArrowLeftRight, Banknote, HandCoins, Navigation, X, ArrowDown,
+  ChevronDown, ChevronUp, Users, Wifi, WifiOff, RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, normalizeDigits, formatTime12, ATTENDANCE_LABEL, type SessionUser } from "./lib";
@@ -13,7 +14,7 @@ import { useCaps } from "./caps";
 import { QrCameraScanner } from "./qr-scanner";
 import { feedback, unlockAudio, useWakeLock } from "./feedback";
 import { FeedbackControls } from "./feedback-controls";
-import { useOnlineStatus, queueScan } from "./pwa";
+import { useOnlineStatus, queueScan, readPending } from "./pwa";
 import { QuickRegisterDialog } from "./quick-register";
 
 /* ============================================================
@@ -101,11 +102,15 @@ type Receipt = {
 
 const CAMERA_IDLE_MS = 45_000;
 /** مدة بقاء الإيصال الفوري — النجاح يختفي بسرعة (اليوم بيفضل في سجل الطابور)،
- *  والغلط/غير المؤكد بيفضل أطول عشان مايتفوتش — وغير المؤكد مابيختفيش لوحده. */
+ *  والغلط/غير المؤكد بيفضل أطول — والخطأ الصريح والأوضاع المحتاجة قرار
+ *  مابيختفوا لوحدهم خلاص (الأخطاء المهمة تفضل ظاهرة لحد ما تتصلح/تتقفل يدويًا). */
 const FLASH_MS: Record<Receipt["kind"], number> = {
-  OK: 2600, DUP: 2600, LATE: 4500, WARN: 4500, INFO: 4500, ERR: 6500, PENDING: 0,
+  OK: 2600, DUP: 2600, LATE: 4500, WARN: 4500, INFO: 4500, ERR: 0, PENDING: 0,
 };
 const INSTANT_KEY = "nk-ua-instant";
+/** عدد الحصص اللي بتظهر دايمًا في شريط الشغل — الباقي مطوي في الموبايل
+ *  (عشان خانة الكود تفضل بارزة فوق) ومكشوفة كلها على الديسكتوب. */
+const STRIP_VISIBLE = 2;
 
 const KIND_CLS: Record<Receipt["kind"], string> = {
   OK: "border-[var(--nk-ok-border)] bg-[var(--nk-ok-bg)] text-[var(--nk-ok-strong)]",
@@ -154,6 +159,8 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const [unpinned, setUnpinned] = useState<Set<string>>(new Set());
   // وميض نجاح المسح — رنجة هادية حوالين إطار الكاميرا لحظة تسجيل صحيح
   const [scanPulse, setScanPulse] = useState(0);
+  // شريط الحصص — باقي الحصص (فوق اتنين) مطوية في الموبايل عشان الخانة تفضل بارزة فوق
+  const [stripAll, setStripAll] = useState(false);
   // ===== طابور الدفع — طلاب الحصص المفتوحة اللي عليهم مستحقات =====
   const [payItems, setPayItems] = useState<PayItem[]>([]);
   const [payOpen, setPayOpen] = useState<string | null>(null); // studentId اللي panel الدفع بتاعته مفتوح
@@ -692,6 +699,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
           </p>
         </div>
         <div className="flex items-center gap-1.5">
+          <SyncBadge />
           <button type="button" data-testid="ua-instant-toggle" onClick={toggleInstant}
             title={instant ? "التسجيل الفوري شغال — الكود بيتسجل لوحده. دوس تقفله لو حابب تراجع كل حالة قبل التسجيل."
               : "التسجيل الفوري مقفول — كل كود هيظهرلك كارت تأكيد. دوس تشغّله لتسجيل لحظي من غير ضغطة."}
@@ -704,28 +712,32 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         </div>
       </div>
 
-      {/* ===== شريط الحصص الشغالة لايف ===== */}
+      {/* ===== شريط الحصص الشغالة لايف — باقي الحصص مطوية في الموبايل (زرار العرض) ===== */}
       {openSessions.length > 0 && (
-        <div className="px-4 pb-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-testid="live-strip">
-            {openSessions.map((s) => (
-              <div key={s.id} className="rounded-2xl border-2 border-[color-mix(in_srgb,var(--c-primary)_30%,var(--card))] bg-gradient-to-b from-[color-mix(in_srgb,var(--c-primary)_7%,var(--card))] to-card p-3 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <b className="text-[13.5px] font-extrabold truncate">{s.subject} · {s.grade} {s.groupName}</b>
-                  <span className="nkx-live-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold shrink-0">
-                    <i className="nkx-live-dot w-[7px] h-[7px] rounded-full animate-pulse not-italic" />شغالة
-                  </span>
-                </div>
-                <p className="text-[11px] font-bold text-muted-foreground mt-0.5 mb-2 truncate">
-                  {formatTime12(s.startTime)}{s.room ? ` · ${s.room}` : ""}{s.teacher ? ` · ${s.teacher}` : ""}
-                </p>
-                <div className="flex items-baseline gap-1.5">
-                  <span key={s.attendanceCount} className="text-[22px] font-extrabold nk-brand-text nk-num leading-none nk-anim-num">{s.attendanceCount}</span>
-                  <span className="text-[11px] font-bold text-muted-foreground">مسجل حضور</span>
-                </div>
-              </div>
+        <div className="px-4 pb-3" data-testid="live-strip">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {openSessions.slice(0, STRIP_VISIBLE).map((s) => (
+              <LiveSessionCard key={s.id} s={s} />
             ))}
           </div>
+          {openSessions.length > STRIP_VISIBLE && (
+            <>
+              <div className={cn("nk-strip-extra nk-collapse", stripAll && "open")}>
+                <div className="nk-collapse-inner">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2.5">
+                    {openSessions.slice(STRIP_VISIBLE).map((s) => (
+                      <LiveSessionCard key={s.id} s={s} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <button type="button" data-testid="ua-strip-toggle" onClick={() => setStripAll((v) => !v)}
+                className="lg:hidden mt-2 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-extrabold text-muted-foreground hover:text-foreground transition active:scale-95 inline-flex items-center gap-1.5">
+                {stripAll ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {stripAll ? "اخفي باقي الحصص" : `عرض باقي الحصص (${openSessions.length - STRIP_VISIBLE} كمان)`}
+              </button>
+            </>
+          )}
         </div>
       )}
 
@@ -1457,9 +1469,12 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
             );
           })}
           {filtered.length === 0 && (
-            <p className="text-center py-4 text-xs font-bold text-muted-foreground m-0">
-              {rows.length === 0 ? "الكشف فاضي — المجموعة دي مفيهاش طلاب نشطين." : "مفيش حد بالاسم أو الكود ده في الكشف."}
-            </p>
+            <div className="text-center py-6 grid justify-items-center gap-1.5">
+              <Users className="w-6 h-6 text-muted-foreground/50" aria-hidden />
+              <p className="text-xs font-bold text-muted-foreground m-0">
+                {rows.length === 0 ? "الكشف فاضي — المجموعة دي مفيهاش طلاب نشطين." : "مفيش حد بالاسم أو الكود ده في الكشف."}
+              </p>
+            </div>
           )}
         </div>
       )}
@@ -1630,11 +1645,75 @@ function CapOff({ msg, warn }: { msg: string; warn?: boolean }) {
   return (
     <p className={cn("rounded-xl px-3.5 py-3 text-[12.5px] font-extrabold flex items-start gap-2 m-0",
       warn
-        ? "text-amber-800 bg-amber-50 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300"
+        ? "text-[var(--nk-warn-strong)] bg-[var(--nk-warn-bg)] border border-[var(--nk-warn-border)]"
         : "text-muted-foreground bg-muted border border-border")}>
       <Zap className="w-4 h-4 shrink-0 mt-0.5" />
       {msg}
     </p>
+  );
+}
+
+/* ==================== كارت حصة شغالة في شريط اللوقو ==================== */
+function LiveSessionCard({ s }: { s: PanelSess }) {
+  return (
+    <div className="rounded-2xl border-2 border-[color-mix(in_srgb,var(--c-primary)_30%,var(--card))] bg-gradient-to-b from-[color-mix(in_srgb,var(--c-primary)_7%,var(--card))] to-card p-3 min-w-0">
+      <div className="flex items-center justify-between gap-2">
+        <b className="text-[13.5px] font-extrabold truncate">{s.subject} · {s.grade} {s.groupName}</b>
+        <span className="nkx-live-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold shrink-0">
+          <i className="nkx-live-dot w-[7px] h-[7px] rounded-full animate-pulse not-italic" />شغالة
+        </span>
+      </div>
+      <p className="text-[11px] font-bold text-muted-foreground mt-0.5 mb-2 truncate">
+        {formatTime12(s.startTime)}{s.room ? ` · ${s.room}` : ""}{s.teacher ? ` · ${s.teacher}` : ""}
+      </p>
+      <div className="flex items-baseline gap-1.5">
+        <span key={s.attendanceCount} className="text-[22px] font-extrabold nk-brand-text nk-num leading-none nk-anim-num">{s.attendanceCount}</span>
+        <span className="text-[11px] font-bold text-muted-foreground">مسجل حضور</span>
+      </div>
+    </div>
+  );
+}
+
+/* ==================== حالة الاتصال والمزامنة — شارة هادية في الهيدر ====================
+   متصلة = نقطة هادية · فيه تسجيلات في طابور الأوفلاين = تنبيه بعداد ·
+   أوفلاين = تحذير واضح — النص دايمًا جانب اللون (مفيش لون لوحده). */
+function SyncBadge() {
+  const online = useOnlineStatus();
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      try { setPending(readPending().filter((p) => p.status !== "SYNCED").length); } catch { /* ignore */ }
+    };
+    refresh();
+    const iv = setInterval(refresh, 8_000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("nk-sessions-changed", refresh);
+    return () => { clearInterval(iv); window.removeEventListener("online", refresh); window.removeEventListener("nk-sessions-changed", refresh); };
+  }, []);
+  if (!online) {
+    return (
+      <span data-testid="ua-sync-badge" title="أنت أوفلاين — الحضور بيتسجل في طابور المزامنة وبيترفع أول ما النت يرجع"
+        className="shrink-0 rounded-full px-2.5 py-1.5 text-[10.5px] font-extrabold border inline-flex items-center gap-1.5 bg-[var(--nk-danger-bg)] border-[var(--nk-danger-border)] text-[var(--nk-danger-strong)]">
+        <WifiOff className="w-3.5 h-3.5" />
+        أوفلاين{pending > 0 ? ` · ${pending} في الطابور` : ""}
+      </span>
+    );
+  }
+  if (pending > 0) {
+    return (
+      <span data-testid="ua-sync-badge" title="فيه تسجيلات محفوظة محليًا مستنية المزامنة"
+        className="shrink-0 rounded-full px-2.5 py-1.5 text-[10.5px] font-extrabold border inline-flex items-center gap-1.5 bg-[var(--nk-warn-bg)] border-[var(--nk-warn-border)] text-[var(--nk-warn-strong)]">
+        <RefreshCw className="w-3.5 h-3.5" />
+        {pending} في انتظار المزامنة
+      </span>
+    );
+  }
+  return (
+    <span data-testid="ua-sync-badge" title="متصل — البيانات بتتزامن تلقائيًا"
+      className="nkx-live-badge shrink-0 rounded-full px-2.5 py-1.5 text-[10.5px] font-extrabold inline-flex items-center gap-1.5">
+      <Wifi className="w-3.5 h-3.5" />
+      متصل
+    </span>
   );
 }
 
