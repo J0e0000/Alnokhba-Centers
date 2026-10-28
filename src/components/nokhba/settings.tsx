@@ -10,6 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, darkenForAA, BRAND_DEFAULTS, type SessionUser } from "./lib";
 import { PageHeader, Chip, Loading, SectionCard, EmptyState } from "./shared";
+import { useSkin, setSkin } from "./skin";
 import { AttendanceTab } from "./settings-attendance";
 import { ModulesTab } from "./settings-modules";
 import { Field, inputCls } from "./students";
@@ -922,6 +923,7 @@ function AuditTab() {
 // ============================= تفضيلاتي (spec §11) =============================
 
 function PersonalPrefsTab() {
+  const skin = useSkin();
   const [theme, setTheme] = useState<string>("system");
   const [language, setLanguage] = useState("ar");
   const [prefs, setPrefs] = useState<Record<string, unknown>>({});
@@ -959,6 +961,31 @@ function PersonalPrefsTab() {
     <div className="space-y-4">
       <SectionCard title="تفضيلاتي الشخصية" icon={<SlidersHorizontal className="w-4 h-4" />}>
         <div className="space-y-3.5">
+          <div>
+            <label className="text-xs font-bold block mb-1.5">تصميم النظام (بيتحفظ على الجهاز ده)</label>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { v: "nova" as const, label: "Nova — التصميم الجديد", hint: "كحلي/مريمي تنفيذي" },
+                { v: "classic" as const, label: "الكلاسيكي", hint: "التصميم الأصلي بالكامل" },
+              ].map((o) => (
+                <button
+                  key={o.v}
+                  onClick={() => setSkin(o.v)}
+                  className={cn(
+                    "rounded-xl border-2 py-2.5 px-2 text-start transition active:scale-[0.98]",
+                    skin === o.v ? "nk-brand-border nk-brand-bg-soft" : "border-border bg-card",
+                  )}
+                >
+                  <span className={cn("block text-xs font-extrabold", skin === o.v && "nk-brand-text")}>{o.label}</span>
+                  <span className="block text-[10px] font-bold text-muted-foreground mt-0.5">{o.hint}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-[10.5px] font-bold text-muted-foreground mt-1.5">
+              التصميمين شغالين بنفس الوظائف بالظبط — التبديل فوري من غير إعادة تحميل.
+            </p>
+          </div>
+
           <div>
             <label className="text-xs font-bold block mb-1.5">المظهر (يتطبق مع دخولك من أي جهاز)</label>
             <div className="grid grid-cols-3 gap-2">

@@ -1,0 +1,438 @@
+"use client";
+
+/* =====================================================================
+   ALNOKHBA NOVA SHELL — هيكل التنقل للهوية الجديدة
+   ─ ديسكتوب: ريل جانبي مقسّم (تشغيل/أشخاص/مالية/تواصل/نظام) + شريط علوي مسطح
+   ─ موبايل: هيدر مضغوط + ناف سفلي 5 عناصر + «المزيد» sheet
+   ─ نفس عقد CenterShell بالظبط (props + data-tour + الجولة + المساعدة
+     + جرس الإشعارات + تراجع/إعادة + زكي + بانر الدعم) — التبديل بينهما
+     بيتم من app.tsx حسب data-skin، ومنطق الأدوار والأقسام واحد مش مكرر
+     (بنستورد tabsForRole و VIEW_TO_MODULE و VIEW_TO_PERM من shell.tsx).
+   ===================================================================== */
+
+import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  LogOut, MoreHorizontal, Search, Sparkles, LifeBuoy, X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "../lib";
+import { ThemeToggle } from "../shared";
+import { Tour } from "../tour";
+import { HelpButton } from "../help";
+import { CENTER_TOUR, RECEPTION_TOUR } from "../help-content";
+import { StaffNotificationsBell } from "../staff-bell";
+import { AgentDock } from "../agent";
+import { UndoRedoButtons } from "../undo-buttons";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import {
+  NAV_ICONS, NAV_LABELS, VIEW_TO_MODULE, VIEW_TO_PERM,
+  tabsForRole, type ViewId,
+} from "../shell";
+import { setSkin } from "../skin";
+
+/* نفس خريطة التسخين — التبديل لحظي */
+const VIEW_PREFETCH: Record<string, string> = {
+  home: "/api/dashboard",
+  today: "/api/today",
+  schedule: "/api/schedule",
+  students: "/api/students?pageSize=24",
+  payments: "/api/payments",
+  groups: "/api/groups",
+  books: "/api/books",
+  messages: "/api/announcements",
+  approvals: "/api/approvals",
+  teachers: "/api/teachers",
+  accounting: "/api/accounting",
+};
+
+/** IA الجديدة — تقسيم تعليمي/إداري بدل التابات المسطحة */
+const NOVA_GROUPS: { label: string; views: ViewId[] }[] = [
+  { label: "التشغيل", views: ["home", "today", "scan", "schedule", "emergency"] },
+  { label: "الأشخاص", views: ["students", "teachers", "groups"] },
+  { label: "المالية", views: ["payments", "accounting", "books", "reports"] },
+  { label: "التواصل", views: ["messages", "approvals"] },
+  { label: "النظام", views: ["settings"] },
+];
+
+/** أولوية الناف السفلي في الموبايل — أهم شاشات تشغيلية + المزيد */
+const MOBILE_PRIORITY: ViewId[] = ["home", "today", "scan", "payments", "students"];
+
+export function NovaShell({
+  user,
+  onLogout,
+  children,
+  view,
+  setView,
+  userModules,
+}: {
+  user: SessionUser;
+  onLogout: () => void;
+  children: ReactNode;
+  view: ViewId;
+  setView: (v: ViewId) => void;
+  userModules?: Record<string, { enabled: boolean }> | null;
+}) {
+  const role = user.role === "MANAGER" ? "MANAGER" : user.role === "TEACHER" ? "TEACHER" : "RECEPTIONIST";
+  const center = user.center!;
+
+  /* فلترة الشاشات — نفس منطق CenterShell حرفيًا (أدوار + صلاحيات دقيقة + أقسام الحساب) */
+  const groups = useMemo(() => {
+    const allowed = new Set(tabsForRole(role).flatMap((t) => t.subs));
+    return NOVA_GROUPS
+      .map((g) => ({
+        ...g,
+        views: g.views.filter((v) => {
+          if (!allowed.has(v)) return false;
+          const perm = VIEW_TO_PERM[v];
+          if (perm && !userCan(user, perm)) return false;
+          const mod = VIEW_TO_MODULE[v];
+          return !mod || userModules?.[mod]?.enabled !== false;
+        }),
+      }))
+      .filter((g) => g.views.length > 0);
+  }, [role, userModules, user]);
+
+  const flatViews = useMemo(() => groups.flatMap((g) => g.views), [groups]);
+
+  const [moreOpen, setMoreOpen] = useState(false);
+  const go = useCallback((v: ViewId) => {
+    void prefetchApi(VIEW_PREFETCH[v]);
+    setView(v);
+    setMoreOpen(false);
+  }, [setView]);
+
+  useEffect(() => {
+    applyCenterBranding(center);
+  }, [center]);
+
+  /* ===== الحصص الشغالة — نفس منطق المصغّر في الكلاسيك ===== */
+  const [activeLessons, setActiveLessons] = useState<{ id: string; label: string }[]>([]);
+  const loadActive = useCallback(() => {
+    api<{ sessions: { id: string; status: string; subject: string; grade: string; groupName: string }[] }>("/api/sessions", { silent: true })
+      .then((d) => {
+        setActiveLessons(
+          d.sessions
+            .filter((s) => s.status === "OPEN")
+            .map((s) => ({ id: s.id, label: `${s.subject} — ${s.grade} ${s.groupName}` })),
+        );
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    loadActive();
+    const t = setInterval(loadActive, 25000);
+    const onFocus = () => loadActive();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("nk-sessions-changed", loadActive);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("nk-sessions-changed", loadActive);
+    };
+  }, [loadActive]);
+
+  const openActiveLesson = useCallback(() => {
+    if (activeLessons.length === 1) {
+      window.dispatchEvent(new CustomEvent("nk-open-session", { detail: { id: activeLessons[0].id } }));
+    } else {
+      go("today");
+    }
+  }, [activeLessons, go]);
+
+  async function logout() {
+    try { await api("/api/auth", { method: "DELETE" }); } catch { /* ignore */ }
+    toast.success("تم تسجيل الخروج — سلام!");
+    onLogout();
+  }
+
+  /* ===== الجولة التعليمية — نفس مفاتيح الكلاسيك ===== */
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourKey = `nk-tour-center-${user.id}`;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const automated = typeof navigator !== "undefined" && (navigator as Navigator & { webdriver?: boolean }).webdriver === true;
+      try { if (!localStorage.getItem(tourKey) && !automated) setTourOpen(true); } catch { /* ignore */ }
+    }, 700);
+    return () => clearTimeout(t);
+  }, [tourKey]);
+  useEffect(() => {
+    const onStart = () => setTourOpen(true);
+    window.addEventListener("nk-start-tour", onStart);
+    return () => window.removeEventListener("nk-start-tour", onStart);
+  }, []);
+  const finishTour = () => {
+    setTourOpen(false);
+    try { localStorage.setItem(tourKey, "1"); } catch { /* ignore */ }
+  };
+
+  /* ===== بانر الدعم الفني ===== */
+  const support = user.support ?? null;
+  const [, setSupportTick] = useState(0);
+  useEffect(() => {
+    if (!support) return;
+    const t = setInterval(() => setSupportTick((x) => x + 1), 30_000);
+    return () => clearInterval(t);
+  }, [support]);
+  const supportMinutesLeft = support
+    ? Math.max(0, Math.ceil((new Date(support.expiresAt).getTime() - Date.now()) / 60000))
+    : null;
+
+  async function exitSupport() {
+    try {
+      await api("/api/auth", { method: "POST", body: { action: "support-exit" } });
+      toast.success("رجعت لحسابك — انتهت جلسة الدعم.");
+    } catch { /* toast */ }
+    window.location.reload();
+  }
+
+  const currentLabel = NAV_LABELS[view] ?? "";
+
+  /* عناصر الناف السفلي: الأهم أولاً + الباقي في «المزيد» */
+  const mobileMain = useMemo(() => MOBILE_PRIORITY.filter((v) => flatViews.includes(v)).slice(0, 4), [flatViews]);
+  const mobileRest = useMemo(() => flatViews.filter((v) => !mobileMain.includes(v)), [flatViews, mobileMain]);
+
+  const initials = useMemo(() => user.name.split(" ").slice(0, 2).map((w) => w[0]).join(""), [user.name]);
+
+  const roleLabel = role === "MANAGER" ? "بورتال المدير" : role === "TEACHER" ? "بورتال المدرس" : "شاشة الاستقبال";
+
+  const NavItem = ({ v, compact }: { v: ViewId; compact?: boolean }) => (
+    <button
+      className="nv-nav-item"
+      data-active={view === v}
+      data-tour={`nav-${v}`}
+      onClick={() => go(v)}
+      onPointerEnter={() => void prefetchApi(VIEW_PREFETCH[v])}
+      aria-current={view === v ? "page" : undefined}
+    >
+      <span className="shrink-0 [&>svg]:w-[18px] [&>svg]:h-[18px]">{NAV_ICONS[v]}</span>
+      <span className="truncate">{NAV_LABELS[v]}</span>
+      {!compact && <span className="nv-nav-mark" aria-hidden />}
+    </button>
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      {/* ===== بانر الدعم الفني ===== */}
+      {support && (
+        <div className="sticky top-0 z-[50] w-full bg-sky-700 text-white print:hidden" role="alert">
+          <div className="mx-auto max-w-7xl px-3 md:px-6 h-auto py-2 flex items-center gap-2 flex-wrap">
+            <span className="flex items-center gap-1.5 font-extrabold text-xs shrink-0">
+              <LifeBuoy className="w-4 h-4" /> دخول دعم فني
+            </span>
+            <span className="text-xs font-bold opacity-90 truncate">
+              بتتصرف باسم: <b>{support.targetName}</b> · بواسطة {support.byAdminName}
+              {support.reason && <span className="opacity-80"> · السبب: {support.reason}</span>}
+            </span>
+            {supportMinutesLeft !== null && (
+              <span className={cn("text-[11px] font-extrabold rounded-full px-2 py-0.5 shrink-0",
+                supportMinutesLeft <= 5 ? "bg-rose-500/90" : "bg-white/20")}>
+                {supportMinutesLeft} دقيقة متفاضلة
+              </span>
+            )}
+            <button
+              onClick={exitSupport}
+              className="ms-auto shrink-0 rounded-lg bg-card text-sky-700 font-extrabold text-xs px-3.5 py-1.5 hover:bg-sky-50 active:scale-[0.98] transition"
+            >
+              خروج من الدعم
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ===== الشريط العلوي ===== */}
+      <header className="nk-glass-bar sticky top-0 z-40 print:hidden nk-safe-top">
+        <div className="w-full px-3 md:px-5 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {center.logo ? (
+              <img src={center.logo} alt={center.name} className="w-9 h-9 rounded-lg object-cover border border-border bg-card shrink-0" />
+            ) : (
+              <span className="w-9 h-9 rounded-lg bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
+                <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[7%]" draggable={false} />
+              </span>
+            )}
+            <div className="min-w-0 leading-tight">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-extrabold text-[13.5px] md:text-[15px] truncate nk-brand-text">{center.name}</h1>
+                <span className="nv-chip hidden sm:inline-flex" title="الهوية الجديدة — Nova">NOVA</span>
+              </div>
+              <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate">
+                {roleLabel} · AlNokhba Management
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {/* بحث سريع — نفس اختصار Ctrl+K */}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))}
+              className="nv-icon-btn nv-hide-mobile"
+              aria-label="بحث سريع (Ctrl+K)"
+              title="بحث سريع — Ctrl+K"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+            <UndoRedoButtons />
+            <StaffNotificationsBell variant="center" />
+            <ThemeToggle className="nv-hide-mobile" />
+            {/* تبديل التصميم — Nova ↔ Classic (القديم محفوظ زي ما هو) */}
+            <button
+              type="button"
+              onClick={() => setSkin("classic")}
+              className="nv-icon-btn"
+              aria-label="التبديل للتصميم الكلاسيكي"
+              title="جرّب التصميم الكلاسيكي"
+            >
+              <Sparkles className="w-4 h-4" />
+            </button>
+            <span className="hidden md:flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 text-xs font-bold">
+              <span className="w-6 h-6 rounded-full nk-brand-grad text-white grid place-items-center text-[10px]">{initials}</span>
+              <span className="max-w-[9rem] truncate">{user.name}</span>
+            </span>
+            <button onClick={logout} className="nv-icon-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج">
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ===== الجسم: ريل جانبي + محتوى ===== */}
+      <div className="flex w-full flex-1">
+        <aside
+          className="hidden lg:flex flex-col w-60 shrink-0 border-e border-border bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto nk-scroll print:hidden"
+          aria-label="التنقل الرئيسي"
+        >
+          <nav className="flex flex-col gap-3 p-3 flex-1">
+            {groups.map((g) => (
+              <div key={g.label} className="grid gap-0.5">
+                <span className="nv-nav-group px-2 pb-0.5">{g.label}</span>
+                {g.views.map((v) => <NavItem key={v} v={v} />)}
+              </div>
+            ))}
+          </nav>
+
+          {/* الحصص الشغالة + كارت المستخدم */}
+          <div className="p-3 grid gap-2 border-t border-border mt-auto">
+            {activeLessons.length > 0 && (
+              <button
+                onClick={openActiveLesson}
+                className="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start transition hover:shadow-sm"
+                style={{
+                  background: "var(--nv-sage-surface)",
+                  borderColor: "color-mix(in srgb, var(--nv-sage) 50%, transparent)",
+                }}
+              >
+                <span className="relative flex w-2.5 h-2.5 shrink-0">
+                  <span className="absolute inline-flex w-full h-full rounded-full animate-ping" style={{ background: "var(--nv-sage)" }} />
+                  <span className="relative inline-flex w-full h-full rounded-full" style={{ background: "var(--nv-sage-deep)" }} />
+                </span>
+                <span className="text-xs font-extrabold truncate" style={{ color: "var(--nv-sage-deep)" }}>
+                  {activeLessons.length === 1
+                    ? (activeLessons[0].label.length > 24 ? "حصة شغالة دلوقتي" : `${activeLessons[0].label} — شغالة`)
+                    : `${activeLessons.length} حصص شغالة`}
+                </span>
+              </button>
+            )}
+            <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-2.5">
+              <span className="w-9 h-9 rounded-lg nk-brand-grad text-white grid place-items-center text-xs font-black shrink-0">{initials}</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block text-xs font-extrabold truncate">{user.name}</b>
+                <small className="block text-[10px] font-bold text-muted-foreground">{roleLabel}</small>
+              </span>
+              <button onClick={logout} className="nv-icon-btn !w-8 !h-8" aria-label="تسجيل الخروج">
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <main className="flex-1 min-w-0 px-3 md:px-6 py-4 md:py-6 pb-36 lg:pb-8">
+          <div className="mx-auto max-w-[1200px] w-full">
+            {children}
+          </div>
+        </main>
+      </div>
+
+      {/* ===== الحصص الشغالة على الموبايل ===== */}
+      {activeLessons.length > 0 && (
+        <button
+          onClick={openActiveLesson}
+          className="lg:hidden fixed z-30 mx-auto w-fit rounded-full text-white px-4 py-2 shadow-lg flex items-center gap-2 active:scale-[0.97] transition"
+          style={{
+            bottom: "calc(4.6rem + max(env(safe-area-inset-bottom), 4px))",
+            insetInline: 0,
+            background: "var(--nv-navy)",
+          }}
+        >
+          <span className="w-2.5 h-2.5 rounded-full animate-pulse shrink-0" style={{ background: "var(--nv-sage)" }} />
+          <span className="text-xs font-extrabold">
+            {activeLessons.length === 1
+              ? `${activeLessons[0].label.split(" — ")[0]} — الحصة شغالة`
+              : `${activeLessons.length} حصص شغالة`}
+          </span>
+        </button>
+      )}
+
+      {/* ===== زكي ===== */}
+      <AgentDock user={user} view={view} />
+
+      {/* ===== ناف الموبايل ===== */}
+      <nav
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 nv-mobile-nav print:hidden"
+        style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }}
+        aria-label="التنقل الرئيسي"
+      >
+        <div className="grid grid-cols-5">
+          {mobileMain.map((v) => (
+            <button
+              key={v}
+              className="nv-mobile-item"
+              data-active={view === v}
+              data-tour={`nav-${v}`}
+              onClick={() => go(v)}
+              aria-current={view === v ? "page" : undefined}
+            >
+              <span className="grid place-items-center shrink-0 [&>svg]:w-5 [&>svg]:h-5">{NAV_ICONS[v]}</span>
+              <span className="leading-none whitespace-nowrap">{NAV_LABELS[v]}</span>
+              <span className="nv-mob-dot" aria-hidden />
+            </button>
+          ))}
+          <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+            <SheetTrigger
+              className={cn(
+                "nv-mobile-item",
+                mobileRest.includes(view) && "text-[color:var(--nv-navy)] dark:text-[#c2dccd]",
+              )}
+            >
+              <MoreHorizontal className="w-5 h-5 shrink-0" />
+              <span className="leading-none">المزيد</span>
+              <span className="nv-mob-dot" aria-hidden />
+            </SheetTrigger>
+            <SheetContent side="bottom" className="rounded-t-3xl px-4 pb-8 pt-3">
+              <div className="flex items-center justify-between mb-2">
+                <SheetTitle className="text-start">كل الشاشات</SheetTitle>
+                <button onClick={() => setMoreOpen(false)} className="nv-icon-btn !w-8 !h-8" aria-label="إغلاق">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid gap-2 max-h-[60vh] overflow-y-auto nk-scroll">
+                {mobileRest.map((v) => <NavItem key={v} v={v} compact />)}
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </nav>
+
+      {/* ===== الجولة + المساعدة ===== */}
+      <Tour
+        steps={role === "MANAGER" ? CENTER_TOUR : RECEPTION_TOUR}
+        open={tourOpen}
+        onClose={finishTour}
+        onFinish={finishTour}
+        onNavigate={(v) => go(v as ViewId)}
+      />
+      <HelpButton view={view} viewLabel={currentLabel} role={role} />
+    </div>
+  );
+}

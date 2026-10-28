@@ -1,5 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+/* ALNOKHBA NOVA — خط الهوية الجديدة (IBM Plex Sans Arabic) — الفولباك Cairo الذاتي
+   الأوزان اللي بتستخدمها الواجهة: 400/500/600/700 — عربي + لاتيني */
+import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-700.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-400.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-500.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-600.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-700.css";
 import { Toaster } from "@/components/ui/sonner";
 import { PWARegister } from "@/components/nokhba/pwa";
 import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from "@/lib/seo";
@@ -64,8 +74,11 @@ export const viewport: Viewport = {
 };
 
 /* سكربت ما قبل الترطيب — يطبق الوضع المحفوظ قبل أول رسم (يمنع الوميض).
-   الوضع الداكن لتجربة السنتر التشغيلية بس — البوابات التانية مقفولة على الفاتح. */
-const THEME_INIT = `try{var t=localStorage.getItem('nk-theme');if(t==='dark'||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}}catch(e){}`;
+   الوضع الداكن لتجربة السنتر التشغيلية بس — البوابات التانية مقفولة على الفاتح.
+   ALNOKHBA NOVA: التصميم الجديد افتراضي («nova») — «classic» للتصميم الكلاسيكي
+   المحفوظ زي ما هو. بيتطبق على <body> فورًا لأن السكربت أول عنصر جواه. */
+const THEME_INIT = `try{var t=localStorage.getItem('nk-theme');if(t==='dark'||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}}catch(e){}
+try{var s=localStorage.getItem('nk-skin');document.body.setAttribute('data-skin',s==='classic'?'classic':'nova')}catch(e){if(document.body)document.body.setAttribute('data-skin','nova')}`;
 
 export default function RootLayout({
   children,
@@ -77,7 +90,9 @@ export default function RootLayout({
         <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
-      <body className="font-sans antialiased bg-background text-foreground min-h-screen">
+      {/* suppressHydrationWarning: سكربت ما قبل الترطيب بيحط data-skin وdark على body
+          قبل ما React يرطّب — الفرق في السمة ده متعمد ومفهوم (نفس حيلة html فوق) */}
+      <body className="font-sans antialiased bg-background text-foreground min-h-screen" suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
         {children}
         <Toaster richColors position="top-center" dir="rtl" closeButton />

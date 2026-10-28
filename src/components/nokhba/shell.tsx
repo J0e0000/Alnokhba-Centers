@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
 import { AlNokhbaMark, ThemeToggle } from "./shared";
+import { setSkin } from "./skin";
 import { Tour } from "./tour";
 import { HelpButton } from "./help";
 import { CENTER_TOUR, RECEPTION_TOUR, ADMIN_TOUR } from "./help-content";
@@ -136,7 +137,8 @@ const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
   TEACHER: ["home", "schedule", "messages"],
 };
 
-function tabsForRole(role: "MANAGER" | "RECEPTIONIST" | "TEACHER"): TabDef[] {
+/** مُصدّرة كمان لواجهة Nova — نفس قواعد الأدوار بالظبط بدون تكرار المنطق */
+export function tabsForRole(role: "MANAGER" | "RECEPTIONIST" | "TEACHER"): TabDef[] {
   const allowed = ROLE_ALLOWED[role] ?? ROLE_ALLOWED.RECEPTIONIST;
   return TABS
     .map((t) => ({ ...t, subs: t.subs.filter((s) => allowed.includes(s)) }))
@@ -164,7 +166,7 @@ export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").Modu
 /** خريطة الشاشة ← الصلاحية الدقيقة المطلوبة عشان تتعرض في الناف أصلًا.
  *  السيرفر بيفحص دايمًا — ده بس عشان الناف ميوعدش بلينك هيترفض منه.
  *  المدير عنده كل الصلاحيات فمايتأثرش، والاستقبال الافتراضي فيه VIEW_REPORTS أصلاً. */
-const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {
+export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {
   reports: "VIEW_REPORTS",
 };
 
@@ -414,6 +416,16 @@ export function CenterShell({
             <UndoRedoButtons />
             <StaffNotificationsBell variant="center" />
             <ThemeToggle />
+            {/* تبديل لهوية Nova — التصميم الجديد (بيرجع بنفس الزرار من جوه Nova) */}
+            <button
+              type="button"
+              onClick={() => setSkin("nova")}
+              title="جرّب التصميم الجديد — Nova"
+              aria-label="التبديل للتصميم الجديد Nova"
+              className="w-9 h-9 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 grid place-items-center transition active:scale-95 shrink-0"
+            >
+              <Sparkles className="w-4 h-4" />
+            </button>
             <Button
               variant="outline"
               size="icon"

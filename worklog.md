@@ -934,3 +934,29 @@ Work Log:
 Stage Summary:
 - ملفات: globals.css (+31) · scan.tsx (60 سطر توكينيز) · unified-attendance.tsx (+131/−56: SyncBadge + LiveSessionCard + طي الشريط + ERR دائم + empty state + CapOff) · scripts/dev-seed-executive.mts (جديد)
 - المواصفة العشرية دلوقتي مغطاة بالكامل — المتبقي الوحيد المُقرر: خيار compact الاختياري (مُبرر التقديم فوق) · الصوت نفسه زي ما هو مش قابل للسماع آليًا (المنطق متحقق كوديًا من الجلسة اللي فاتت)
+
+---
+Task ID: nova-full-redesign
+Agent: Super Z (main agent)
+Task: طلب المالك — «surprise me with a complete redesign to the website, something new at all related to education and management, but don't delete the old design as we might need it, make all the edits i told you in this new design» — هوية موقع كاملة جديدة (Nova) قابلة للتبديل والتصميم القديم محفوظ بالكامل
+
+Work Log:
+- المفهوم: «Alnokhba Nova» — توسيع هوية Alnokhba Executive اللي اشتغلت في مساحة الحضور (.nkx) لمستوى الموقع كله: كحلي #182436 (سلطة إدارية) + مريمي #A8C8B4 (نمو/تعليم) + خلفية ورقية #F6F8FB + نص ثانوي #6D7988 — كل التوكنز مركزية (spec §1) وsemantic states مستقلة (مريمي عمره ما مؤشر وحيد لعملية مالية)
+- نطاق السكن: body[data-skin="nova"] على <body> (مش html) عشان يغلب inline branding بتاع applyCenterBranding لكل ما تحته — نفس حيلة .nkx. من غير السمة: صفر تغيير (الكلاسيكي محفوظ حرفيًا)
+- التبديل: skin.ts (getSkin/setSkin/useSkin بـ useSyncExternalStore — الترطيب بقيمة السيرفر ثم مزامنة بدون hydration error) + THEME_INIT في layout.tsx بيحط data-skin قبل أول رسم (localStorage «nk-skin»، الافتراضي nova) + suppressHydrationWarning على body
+- خط جديد: IBM Plex Sans Arabic 400-700 (عربي+لاتيني) عبر @fontsource — الفولباك Cairo الذاتي (المواصفة سمحت بالاثنين)؛ --font-sans بيتوجه جوه النطاق بس
+- CSS (globals.css +430 سطر): توكنز خام + إعادة توجيه shadcn + سكيل navy/gold الخام + توكنز الحالة القديمة + radius 0.8 + داكن كامل (نفس عائلة .nkx الداكنة #0d1522) + overrides مركزة (nk-glass→مسطح، nk-brand-grad→كحلي مصمت، nk2-stat/stat-gold/gate/card::before/av→هوية Nova، hairline، scrollbar، focus-visible موحّد) + utilities جديدة (nv-hero بشبكة نقاط تعليمية، nv-kpi، nv-row/nv-time، nv-nav-item بمارك بوابة اللوجو، nv-mobile-nav، nv-empty، nv-chip NOVA) + reduced-motion
+- NovaShell (جديد): ريل جانبي مقسّم تعليميًا/إداريًا (تشغيل/أشخاص/مالية/تواصل/نظام) + شريط علوي مسطح (بحث Ctrl+K، تراجع/إعادة، جرس، وضع، تبديل سكن، مستخدم، خروج) + ناف موبايل 5 عناصر + «المزيد» sheet + بانر دعم + جولة + مساعدة + زكي + شريط حصص شغالة حي — نفس عقد CenterShell ونفس منطق الأدوار/الأقسام/الصلاحيات (استيراد tabsForRole وVIEW_TO_MODULE وVIEW_TO_PERM — صفر تكرار)
+- NovaDashboard (جديد): هيرو كحلي بترحيب وتاريخ وشارة حية وCTA مسح — شريط KPI (حصص/طلاب/رصد معلق قابل للنقر/تحصيل اليوم) — «يحتاج انتباهك» للمدير (موافقات/مشاكل دفع/تنبيهات ذكية) — حصص اليوم بصفوف وقت/حالة/تقدم رصد/فتح-مسح-ابدأ — أرقام الشهر قابلة للطي — إجراءات سريعة — empty states بأيقونات — نفس endpoints الرئيسية القديمة (/api/sessions?date= + /api/dashboard) بصفر تغيير API
+- زرار تبديل في الاتجاهين: Sparkles في هيدر Nova (→classic) وفي هيدر الكلاسيك (→nova) + اختيار في الإعدادات → تفضيلاتي («تصميم النظام» مع شرح إن الوظائف متطابقة)
+- بقية السطوح اتلحست بالتوكنز تلقائيًا: لاندنج/دخول/بورتال/أدمن بقت بنفس الهوية بدون لمس JSX (الوارث بيغذي nk-brand-*/nk2-*/nk-portal-*)
+- درس CSS اتقفل: «*/ جوه كومنت» (navy-*/gold-*) كسر build — اتصلح بإعادة صياغة (نفس درس كوميت 28a5aa0) — ودرس جديد: القواعد غير المصنفة (unlayered) بتغلب utilities layer في Tailwind 4 → hidden md:grid ماكانتش بتشتغل مع nv-icon-btn → nv-hide-mobile helper بـ !important
+- موبايل 390: أزرار هيدر مضغوطة (nv-icon-btn 32px) وإخفاء بحث/وضع تحت 768 — الاسم يفضل ظاهر
+- تحقق حي (سكرينشوتات qae/results/nova-*.png + classic-scan.png): ديسكتوب 1366 (دخول/داشبورد بحصص حقيقية/حضور/لاندنج/إعدادات) · موبايل 390 (هوم/المزيد sheet/داكن) · داكن rgb(13,21,34) كامل التطبيق · تبديل nova↔classic فوري ومحفوظ بعد reload في الاتجاهين
+- اختبارات: tsc src = 0 · eslint 0 · clean build · 212/212 spec (48+27+43+56+38) على البناء النهائي
+- البيانات المحلية: vismgr/visrec من dev-seed-visual على قاعدة الديف المحلية بس (ماينشرش)
+
+Stage Summary:
+- ملفات جديدة: src/components/nokhba/skin.ts · src/components/nokhba/nova/nova-shell.tsx · src/components/nokhba/nova/nova-dashboard.tsx
+- ملفات معدلة: src/app/globals.css (+~430) · src/app/layout.tsx (خطوط + THEME_INIT + suppressHydrationWarning) · src/components/nokhba/app.tsx (شل/هوم حسب السكن) · src/components/nokhba/shell.tsx (تصدير tabsForRole/VIEW_TO_PERM + زرار Nova) · src/components/nokhba/settings.tsx (مختار السكن) · package.json + bun.lock (@fontsource/ibm-plex-sans-arabic)
+- صادق: زرار البحث في NovaShell بيفتح الـ palette بحدث Ctrl+K صناعي (متتحقق إن الـ listener بيستقبله) — الجولة التعليمية مفتاحها data-tour اتغير في Nova (nav-<view> بدل nav-tab-<tab>) فممكن خطوة من خطوات الجولة القديمة ماتلاقيش هدفها في الشل الجديد (الجولة نفسها شغالة — اتأكدت إن المفاتيح الأساسية موجودة) · الصور في qae/results أداة فحص محلية · سكن الداكن معمول كامل بس الفحص البصري الأساسي كان على الفاتح زي مواصفة Executive

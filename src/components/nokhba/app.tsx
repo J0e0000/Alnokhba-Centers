@@ -26,6 +26,9 @@ import { EmergencyView } from "./emergency";
 import { ApprovalsView } from "./approvals";
 import { clearPending } from "./pwa";
 import { CapsProvider } from "./caps";
+import { useSkin } from "./skin";
+import { NovaShell } from "./nova/nova-shell";
+import { NovaDashboard } from "./nova/nova-dashboard";
 import type { CapabilityMap } from "@/lib/capabilities";
 
 import { CommandPalette } from "./command-palette";
@@ -38,6 +41,8 @@ import type { AdminData } from "./admin";
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
+  // ALNOKHBA NOVA — التصميم الجديد افتراضي، والكلاسيكي محفوظ (تبديل من الشل أو الإعدادات)
+  const skin = useSkin();
   const [view, _setView] = useState<ViewId>("home");
   // مزامنة الشاشة مع الـ hash — الريفرش أو الـ undo (اللي بيعمل reload) ما يرميكش على الرئيسية
   // وتضيع مكانك في وسط شغل (مدفوعات/ملف طالب/مراجعة حصة)
@@ -230,9 +235,10 @@ export function App() {
       />
     );
   } else {
+    const HomeView = skin === "nova" ? NovaDashboard : PipelineHome;
     switch (view) {
       case "home":
-        content = <PipelineHome user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
+        content = <HomeView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
         break;
       case "today":
         content = <TodayView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
@@ -295,14 +301,16 @@ export function App() {
         content = <ApprovalsView user={user} />;
         break;
       default:
-        content = <PipelineHome user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
+        content = <HomeView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
     }
   }
+
+  const Shell = skin === "nova" ? NovaShell : CenterShell;
 
   return (
     <CapsProvider value={caps}>
       <PrintProvider>
-        <CenterShell user={user} onLogout={onLogout} view={view} userModules={userModules} setView={(v) => { setView(v); setStudentId(null); setSessionId(null); }}>
+        <Shell user={user} onLogout={onLogout} view={view} userModules={userModules} setView={(v) => { setView(v); setStudentId(null); setSessionId(null); }}>
           {/* شريط النجاح الدائم — تحت الهيدر على طول، مبيختفيش لوحده */}
           <div className="mb-3">
             <SuccessBarHost />
@@ -311,7 +319,7 @@ export function App() {
           <div key={`${view}-${studentId ?? ""}`} className="nk-anim-view">
             {content}
           </div>
-        </CenterShell>
+        </Shell>
         {/* Ctrl+K بحث سريع */}
         <CommandPalette
           user={user}
