@@ -1664,13 +1664,16 @@ body[data-skin="nova"] {
   --nk-info-strong: #33639d; --nk-info-bg: #eff5fb;    --nk-info-border: #d4e3f2;
   --nk-gold-surface: var(--nv-sage-surface);
 
-  /* ===== هندسة + خط Nova ===== */
+  /* ===== هندسة + خط Nova =====
+     ملاحظة: --font-sans في @theme inline بيت_inline_ حرفيًا في utility font-sans
+     فتغيير المتغير لوحده مش كفاية — لازم font-family مباشر (unlayered بيفوز). */
   --radius: 0.8rem;
   --radius-sm: calc(0.8rem - 4px);
   --radius-md: calc(0.8rem - 2px);
   --radius-lg: 0.8rem;
   --radius-xl: calc(0.8rem + 4px);
   --font-sans: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-family: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
 
   background-color: var(--nv-bg);
   color: var(--nv-ink);
@@ -2008,3 +2011,5 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
 }
 
 /* nova-timestamp */
+
+/* nova-font-fix-r2 */
