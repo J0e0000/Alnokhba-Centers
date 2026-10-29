@@ -1121,3 +1121,30 @@ Stage Summary:
 - صادق: أول polling للنشر عدّ على marker voyage بتاع deploy#1 فعلّق إن deploy#2 (إصلاح العداد) نزل — اتأكدت بعدين بـ cache-busting + فحص dir=ltr على باندل جديد · حركة تبديل الصور single-img (خرول/دخول مش track إزاحي حقيقي — كفاية بصريًا وبأسهل صيانة) · Voyage داخل aria-hidden (ديكور — الكروت هي الحاملة للمعنى)
 - تنظيف داتا الاختبار من سنتر QAE (الإعلان + الطالب) ✓ — attendance-flow/announcements-flow ماتلمسوش أصلًا (تغييرات client-side بس)
 
+
+---
+
+## 2026-10-30 — Multi-Tenancy Hardening + CI + Server-Backed Onboarding (Task ID: tenancy-platform)
+
+Task ID: tenancy-platform
+Agent: Super Z (main agent)
+Task: طلب المالك — «تطبيق واحد ودومينات متعددة + قواعد بيانات مستقلة + CI/CD + onboarding تفاعلي حقيقي + اختبارات عزل» — audit ثم تنفيذ أأمن حل عملي.
+
+Work Log:
+- **Audit (Explore agent + قراءة مباشرة)**: العزل الحالي سليم — centerId من الجلسة على السيرفر في كل الراوتات، centerId من الطلب للأدمن فقط (export-guard)، الصور بايتات في DB مع double auth. الفجوات: مفيش middleware/domain routing، مفيش CI (.github مش موجود)، مفيش migrations (db push)، completion الجولات localStorage بس، OnboardingQuest API مبني ومش مربوط بـ UI، جولة المدرس مسطبة مش بتترندر.
+- **TenantDomain model + Center.dedicatedDb/dbUrlEnv** (additive — db push ديف + regen postgres schema + format realignment cosmetic).
+- **src/middleware.ts (حاجز الدومينات)**: هوستات المنصة (localhost/127.0.0.1/*.vercel.app/NK_PLATFORM_HOSTS) + الدومينات الموثقة تعدي؛ المجهول → rewrite /blocked-host + notFound() = **404 فعلية** قبل أي راوت. allowlist من /api/tenant-registry بكاش 60ث لكل isolate. fail-closed للمجهول، fail-open محسوب للمنصة. درس تقني: undici بيتجاهل Host اليدوي (x-forwarded-host هو القناة — زي Vercel بالظبط)، وNext.js rewrites مبيغيروش الـ status (notFound() هو اللي بيضمن الـ 404).
+- **راوتات السجل**: /api/tenant-registry (عام — هوستات فقط، s-maxage=60) · /api/tenant/branding (هوية السنتر حسب الهوست — شاشة الدخول بتعرض اسم ولوجو سنتر الدومين) · /api/tenant/verify (إثبات ملكية: توكن + الهوست الفعلي مع بعض) · /api/admin/tenant-domains CRUD (ADMIN فقط).
+- **src/lib/tenant-db.ts (DB-per-center opt-in)**: PrismaClient لكل مستأجر، كاش LRU سقف 8 + إخلاء أقدم عميل، connection_limit=5 تلقائي، رفض فتح بدون env موجود (صفر fallback صامت). السر = اسم env في Center.dbUrlEnv — عمرك ما في الداتابيز. إجراء ترحيل سنتر موجود موثق 8 خطوات في docs/TENANCY.md (backup → export بـ centerId → import → تحقق عدّ/مبالغ → دلتا → flip → مراقبة → rollback برجوع الفلاج).
+- **tenant-isolation.mts (جديد): 31/31** — قوائم محصورة، GET/PATCH طالب سنتر تاني 404، دفعة مرفوضة وصفر حركات، صور الإعلانات (ستاف عابر + بورتال) 404 مع control إيجابي، reports/backup بـ centerId غريب مرفوضة/مثبتة على سنته، إدارة المنصة والسجل 403 لمدير سنتر، السجل والـ branding والهوست-جيت سلوكهم صحيح في الاتجاهين. Regression: hardening-final 48/48 ✓.
+- **attendance-flow باج flakiness اتشخص واتصلح**: LIVE_END = now+120 بيعدّي منتصف الليل بعد 22:00 القاهرة → مفيش حصة «جارية» → MULTIPLE دايمًا. سقف 21:00 في الاختبار فقط (صفر تغيير منطق التطبيق) → **56/56 مستقر في أي ساعة**.
+- **Onboarding**: tour.tsx اترقى بـ initialStep + onStepChange · tour-state.ts: إكمال محلي + سيرفري (prefs.tours بدمج كامل للـ prefs — الـ PUT بيستبدل) للستاف/الأدمن، محلي للطلاب/المدرسين · skip = snooze محلي مع بقاء الاستكمال، إعادة من المساعدة = استكمال أو مراجعة من الأول · **باج: جولة المدرس كانت مش بتترندر أبدًا — اتربطت** · OnboardingQuest اتركب في داشبورد المدير (view=home) — تقدم حقيقي من داتا السنتر · إيموجي 🎉 اتشال من زرار الختام (Hallmark 30a).
+- **CI**: .github/workflows/ci.yml (lint + tsc tsconfig.ci.json + build + tenant-isolation/hardening/attendance) — **ماتدفعش**: GitHub بيرفض توكن البيئة بدون workflow scope → المحتوى الجاهز + خطوات التفعيل في docs/CI-WORKFLOW.md (Add file من GitHub UI مرة واحدة) · tsconfig.ci.json = src فقط (scripts/ مستثناة بقصد).
+- **توثيق**: docs/TENANCY.md (المعمارية + DNS/HTTPS/verification + checklist سنتر جديد + ترحيل + env vars + حدود صادقة) · docs/DEPLOYMENT.md (CI/CD، سياسة db push الإضافي، backup قبل النشر المؤثر، rollback بترتيب السرعة).
+- اختبارات: tsc ci-config clean · eslint clean · build نظيف ×3.
+
+Stage Summary:
+- **تحقق حي بعد deploy**: /api/tenant-registry حي بيرجع هوستات المنصة ✓ · / و/login و/portal وdb-status كلها 200 مع الحاجز شغال ✓ · branding على هوست المنصة tenant:null ✓ · محاكاة هوست مجهول بالهيدر مش ممكنة على Vercel (المنصة بتسيطر على x-forwarded-host — مفيش spoofing أصلاً) — الإثبات الفعلي للحاجز في الـ spec المعزول 31/31 + اختبار حقيقي بدومين موثق لما يضاف (دقيقتين، موثق).
+- صادق: DB-per-center كمسار opt-in جاهز — مفيش سنتر اترحل فعلًا (محتاج إجراء يدوي موثق + نافذة صيانة) · CI محتاج تفعيل يدوي من GitHub UI (توكن البيئة) · الـ previews بتاعة Vercel مسموحة بـ *.vercel.app (مش ممكن تُختطف خارجيًا — routing جوا Vercel نفسه).
+- commits: d6c6e95 (platform) + 659ea80 (ci docs) — deploy ~108s.
+
