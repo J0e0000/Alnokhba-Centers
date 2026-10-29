@@ -1052,3 +1052,27 @@ Stage Summary:
 - صافي: 1021 → 0 Floor FAIL، 0 Reflex مفتوح (3 موقّعة على السجل: 7b/29/28b) · الصفر تغيير API/Prisma/منطق — كل التعديلات visual/copy
 - الملفات: globals.css (إعادة هيكلة توكنز + stamp) · layout.tsx · skin.ts · shared.tsx · shell.tsx · 90+ tsx (batch fixes) · docs/HALLMARK.md (جديد) · .claude/skills/hallmark/ (جديد) · scripts/hm-*.py|mjs (أدوات الجولة)
 - صادق: شاشات الـ 52 WARN المتبقية محكومة بالعين وموثقة في docs/HALLMARK.md · sloplint render على الصفحات المحمية محتاج session (اتراجعت يدويًا) · أي polish إضافي على الـ WARNs ممكن في جولة قادمة
+
+---
+
+## 2026-10-29 — Deeper Restyle Full Pass (Task ID: deep-restyle-full)
+
+Task ID: deep-restyle-full
+Agent: Super Z (main agent)
+Task: طلب المالك — «run a deeper restyle/full pass on all screens»
+
+Work Log:
+- Audit بصري كامل (agent-browser): 15 شاشة رئيسية + أدمن + بورتال طالب/مدرس + لاندنج/لوجين — ديسكتوب 1440 + موبايل 390، بداتا seed واقعية (18 طالب/30 حصة/246 حركة — إعادة بناء DB بعد P2003 من داتا قديمة)
+- **3 جذور كاسكيد اتكشفوا وأصلحوا** (كلها unlayered CSS بيغلب utilities):
+  1) `h1,h2,h3{text-wrap:balance}` بتلغي `white-space:nowrap` بتاعة `.truncate` → كل العناوين المقصوصة كانت بتلتف سطرين (هيدر الموبايل كان بيتكسر) → قاعدة `.truncate,.whitespace-nowrap{text-wrap:nowrap}` بعد الـ balance
+  2) `.nv-chip{display:inline-flex}` كانت بتغلب `hidden sm:inline-flex` → شارة ORBIT كانت ظاهرة على الموبايل → الـ display اتنقل للـ utilities (استخدام واحد بس)
+  3) مكيّف الباليتة الفاتحة الخام بنمط `:where()` (خصوصية أقل من أزواج dark: الموجودة، أعلى من الكلاس الخام): خلفيات 50/100 + نصوص 600-900 + حدود 200/300 لكل العائلات (emerald/teal/sky/blue/violet/orange/amber/rose/red/pink/purple) — بيغطي البوابات (data-scheme=light الـ dark: variants متقفولة جواها) والشل معًا
+- إصلاحات مصدر: portal.tsx — SUBJECT_TINTS (6 تينتس مواد) + كارت الرصيد (كان bej fog) + 4 مواقع amber → tints داكنة أصلًا · landing.tsx — صف الهيرو «شغّالة» (كان فضي) + كارت المسح العائم → داكن أصلي · unified-attendance.tsx — التاب النشط «كتابة كود» كان bg-background أسود صرف → `.nk-seg-active` سطح مداري بحافة سيان · agent.tsx: mascot اتقرر سيبه مقاسه الأصلي (التصغير بيفيض الـ SVG 68px على زرار 56px)
+- نصوص: شيلت الإيموجي المتبقي من الجولات والتوستات (🎓🎉❓⬆️🔔🟢⏳✅ — اتساق Hallmark 30a)
+- تحقق: الديف — بورتال طالب (أسبوع/محفظة/جدولي كلها داكنة) + هيدر موبايل سطر واحد 17px + شارة مخفية + تاب سيان · الإنتاج بعد deploy — CSS الجديد فيه كل الإصلاحات (nk-seg-active + nowrap + adapter) · live-ann-images-test 13/13 · زر دخول البورتال على الإنتاج: سيان بحبر غامق (Hallmark 41 مقصود — اتأكدت بقص مكبّر، مش أبيض على سيان)
+- اختبارات: tsc src = 0 · eslint = 0 · clean build (Killed أول مرة OOM مع الديف شغال → قتلته وبنى نضيف)
+- commits: 0f58669 (WIP checkpoint من الجلسة السابقة) + 25b9afd (الـ full pass) — push → deploy ~2:20 دقيقة
+
+Stage Summary:
+- ملفات: globals.css (truncate fix + chip fix + adapter :where + nk-seg-active) · portal/portal.tsx (SUBJECT_TINTS + رصيد + amber + إيموجي) · landing.tsx (هيرو) · unified-attendance.tsx (تاب) · help-content.tsx (إيموجي) — صفر تغييرات API/Prisma/منطق
+- صادق: ماسكوت زكي بيفضل عائم فوق المحتوى عند سكرول معين (سلوك chat-widgets القياسي — التصغير كان هيكسر الرندر) · فرق اللون بين أزرار البورتال (سيان/حبر غامق = nk-brand-bg) وأزرار الشل الأساسية (أزرق كهربائي/أبيض = nk-btn-brand) قرار توكنز قائم — توحيدها = مساسة 167 موقع وعرضها لو الخطأ اتكرر · الـ 167 موقع بتكتب text-white والـ CSS بيحوّلها حبر غامق (شغال صح بس لو القاعدة اتشالت هيتكسروا — tech-debt موثّق)
