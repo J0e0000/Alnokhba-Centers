@@ -89,7 +89,7 @@ export function HelpButton({
         data-tour="help-btn"
         onClick={() => setOpen(true)}
         aria-label="مساعدة، أسئلة وإجابات عن الشاشة دي"
-        className="fixed z-40 bottom-24 lg:bottom-6 start-4 w-12 h-12 rounded-full nk-brand-grad text-white grid place-items-center shadow-lg border-2 border-white/60 active:scale-95 transition hover:brightness-110 print:hidden"
+        className="nk-help-fab fixed z-40 bottom-24 lg:bottom-6 start-4 w-12 h-12 rounded-full nk-brand-grad text-white grid place-items-center shadow-lg border-2 border-white/60 active:scale-95 transition hover:brightness-110 print:hidden"
       >
         <CircleHelp className="w-6 h-6" />
       </button>

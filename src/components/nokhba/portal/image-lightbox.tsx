@@ -101,17 +101,21 @@ export function ImageLightbox({ src, title, onClose }: { src: string; title: str
     paint(animate);
   }, [clampPan, paint]);
 
-  // ===== Escape + قفل سكرول الصفحة + إدارة الفوكس =====
+  // ===== Escape + قفل سكرول الصفحة + إدارة الفوكس + إخفاء شل البورتال الثابت =====
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // عناصر الشل الثابتة (ناف البورتال بـ backdrop-filter / زرار المساعدة) ممكن تترسم فوق
+    // أي overlay في بعض محركات التكوين — الإخفاء الصريح أضمن في كل المتصفحات
+    document.body.classList.add("nk-lightbox-open");
     closeRef.current?.focus();
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      document.body.classList.remove("nk-lightbox-open");
       opener?.focus?.();
     };
   }, [onClose]);

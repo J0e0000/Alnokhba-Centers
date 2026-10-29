@@ -589,6 +589,13 @@ html[data-theme="orbit"] .nk-portal-nav {
   background: color-mix(in srgb, var(--orb-space) 94%, transparent);
   border-top-color: var(--orb-line);
 }
+/* عارض الصور مفتوح → شل البورتال الثابت يتخفي خلاص.
+   الناف فيه backdrop-filter فبيترسم في compositing layer منفصلة ممكن تطلع
+   فوق أي overlay عالي الـ z في بعض المحركات — الإخفاء الصريح أضمن من الاعتماد على z-index. */
+body.nk-lightbox-open .nk-portal-nav,
+body.nk-lightbox-open .nk-help-fab {
+  visibility: hidden;
+}
 
 /* ناف سفلي للموبايل (التنقل السفلي) — شبه معتم عشان مفيش «نص شبحي» من المحتوى
    يبان تحته وقت السكرول (نفس مشكلة nk-portal-nav اللي اتحلت قبل كده في بورتال الطالب).
