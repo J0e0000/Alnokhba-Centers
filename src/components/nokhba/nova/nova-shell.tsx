@@ -1,11 +1,11 @@
 "use client";
 
 /* =====================================================================
-   ALNOKHBA ORBIT SHELL — هيكل التنقل لهوية «مركز القيادة المداري»
+   ALNOKHBA ORBIT SHELL، هيكل التنقل لهوية «مركز القيادة المداري»
    ─ ديسكتوب: ريل جانبي مقسّم (تشغيل/أشخاص/مالية/تواصل/نظام) + شريط علوي مسطح
    ─ موبايل: هيدر مضغوط + ناف سفلي 5 عناصر + «المزيد» sheet
    ─ نفس عقد الشل القديم بالظبط (props + data-tour + الجولة + المساعدة
-     + جرس الإشعارات + تراجع/إعادة + زكي + بانر الدعم) — Orbit هو الثيم
+     + جرس الإشعارات + تراجع/إعادة + زكي + بانر الدعم)، Orbit هو الثيم
      الوحيد في السيستم (Nova والكلاسيكي اتشالوا نهائيًا)
      (بنستورد tabsForRole و VIEW_TO_MODULE و VIEW_TO_PERM من shell.tsx).
    ===================================================================== */
@@ -29,7 +29,7 @@ import {
   tabsForRole, type ViewId,
 } from "../shell";
 
-/* نفس خريطة التسخين — التبديل لحظي */
+/* نفس خريطة التسخين، التبديل لحظي */
 const VIEW_PREFETCH: Record<string, string> = {
   home: "/api/dashboard",
   today: "/api/today",
@@ -44,7 +44,7 @@ const VIEW_PREFETCH: Record<string, string> = {
   accounting: "/api/accounting",
 };
 
-/** IA الجديدة — تقسيم تعليمي/إداري بدل التابات المسطحة */
+/** IA الجديدة، تقسيم تعليمي/إداري بدل التابات المسطحة */
 const NOVA_GROUPS: { label: string; views: ViewId[] }[] = [
   { label: "التشغيل", views: ["home", "today", "scan", "schedule", "emergency"] },
   { label: "الأشخاص", views: ["students", "teachers", "groups"] },
@@ -53,7 +53,7 @@ const NOVA_GROUPS: { label: string; views: ViewId[] }[] = [
   { label: "النظام", views: ["settings"] },
 ];
 
-/** أولوية الناف السفلي في الموبايل — أهم شاشات تشغيلية + المزيد */
+/** أولوية الناف السفلي في الموبايل، أهم شاشات تشغيلية + المزيد */
 const MOBILE_PRIORITY: ViewId[] = ["home", "today", "scan", "payments", "students"];
 
 export function NovaShell({
@@ -74,7 +74,7 @@ export function NovaShell({
   const role = user.role === "MANAGER" ? "MANAGER" : user.role === "TEACHER" ? "TEACHER" : "RECEPTIONIST";
   const center = user.center!;
 
-  /* فلترة الشاشات — أدوار + صلاحيات دقيقة + أقسام الحساب */
+  /* فلترة الشاشات، أدوار + صلاحيات دقيقة + أقسام الحساب */
   const groups = useMemo(() => {
     const allowed = new Set(tabsForRole(role).flatMap((t) => t.subs));
     return NOVA_GROUPS
@@ -104,7 +104,7 @@ export function NovaShell({
     applyCenterBranding(center);
   }, [center]);
 
-  /* ===== الحصص الشغالة — نفس منطق المصغّر في الكلاسيك ===== */
+  /* ===== الحصص الشغالة، نفس منطق المصغّر في الكلاسيك ===== */
   const [activeLessons, setActiveLessons] = useState<{ id: string; label: string }[]>([]);
   const loadActive = useCallback(() => {
     api<{ sessions: { id: string; status: string; subject: string; grade: string; groupName: string }[] }>("/api/sessions", { silent: true })
@@ -112,7 +112,7 @@ export function NovaShell({
         setActiveLessons(
           d.sessions
             .filter((s) => s.status === "OPEN")
-            .map((s) => ({ id: s.id, label: `${s.subject} — ${s.grade} ${s.groupName}` })),
+            .map((s) => ({ id: s.id, label: `${s.subject}، ${s.grade} ${s.groupName}` })),
         );
       })
       .catch(() => {});
@@ -140,11 +140,11 @@ export function NovaShell({
 
   async function logout() {
     try { await api("/api/auth", { method: "DELETE" }); } catch { /* ignore */ }
-    toast.success("تم تسجيل الخروج — سلام!");
+    toast.success("تم تسجيل الخروج، سلام!");
     onLogout();
   }
 
-  /* ===== الجولة التعليمية — نفس مفاتيح الكلاسيك ===== */
+  /* ===== الجولة التعليمية، نفس مفاتيح الكلاسيك ===== */
   const [tourOpen, setTourOpen] = useState(false);
   const tourKey = `nk-tour-center-${user.id}`;
   useEffect(() => {
@@ -179,7 +179,7 @@ export function NovaShell({
   async function exitSupport() {
     try {
       await api("/api/auth", { method: "POST", body: { action: "support-exit" } });
-      toast.success("رجعت لحسابك — انتهت جلسة الدعم.");
+      toast.success("رجعت لحسابك، انتهت جلسة الدعم.");
     } catch { /* toast */ }
     window.location.reload();
   }
@@ -219,8 +219,8 @@ export function NovaShell({
               <LifeBuoy className="w-4 h-4" /> دخول دعم فني
             </span>
             <span className="text-xs font-bold opacity-90 truncate">
-              بتتصرف باسم: <b>{support.targetName}</b> · بواسطة {support.byAdminName}
-              {support.reason && <span className="opacity-80"> · السبب: {support.reason}</span>}
+              بتتصرف باسم: <b>{support.targetName}</b>، بواسطة {support.byAdminName}
+              {support.reason && <span className="opacity-80">، السبب: {support.reason}</span>}
             </span>
             {supportMinutesLeft !== null && (
               <span className={cn("text-[11px] font-extrabold rounded-full px-2 py-0.5 shrink-0",
@@ -252,7 +252,7 @@ export function NovaShell({
             <div className="min-w-0 leading-tight">
               <div className="flex items-center gap-1.5">
                 <h1 className="font-extrabold text-[13.5px] md:text-[15px] truncate nk-brand-text">{center.name}</h1>
-                <span className="nv-chip hidden sm:inline-flex" title="الثيم المستقبلي — Orbit">ORBIT</span>
+                <span className="nv-chip hidden sm:inline-flex" title="الثيم المستقبلي، Orbit">ORBIT</span>
               </div>
               <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate">
                 {roleLabel} · AlNokhba Management
@@ -261,19 +261,19 @@ export function NovaShell({
           </div>
 
           <div className="flex items-center gap-1.5">
-            {/* بحث سريع — نفس اختصار Ctrl+K */}
+            {/* بحث سريع، نفس اختصار Ctrl+K */}
             <button
               type="button"
               onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))}
               className="nv-icon-btn nv-hide-mobile"
               aria-label="بحث سريع (Ctrl+K)"
-              title="بحث سريع — Ctrl+K"
+              title="بحث سريع، Ctrl+K"
             >
               <Search className="w-4 h-4" />
             </button>
             <UndoRedoButtons />
             <StaffNotificationsBell variant="center" />
-            {/* ثيم Orbit داكن دايمًا — مبدّل الوضع/التصميم ملهمش وجود هنا */}
+            {/* ثيم Orbit داكن دايمًا، مبدّل الوضع/التصميم ملهمش وجود هنا */}
             <span className="hidden md:flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 text-xs font-bold">
               <span className="w-6 h-6 rounded-full nk-brand-grad text-white grid place-items-center text-[10px]">{initials}</span>
               <span className="max-w-[9rem] truncate">{user.name}</span>
@@ -317,7 +317,7 @@ export function NovaShell({
                 </span>
                 <span className="text-xs font-extrabold truncate" style={{ color: "var(--nv-sage-deep)" }}>
                   {activeLessons.length === 1
-                    ? (activeLessons[0].label.length > 24 ? "حصة شغالة دلوقتي" : `${activeLessons[0].label} — شغالة`)
+                    ? (activeLessons[0].label.length > 24 ? "حصة شغالة دلوقتي" : `${activeLessons[0].label}، شغالة`)
                     : `${activeLessons.length} حصص شغالة`}
                 </span>
               </button>
@@ -356,7 +356,7 @@ export function NovaShell({
           <span className="w-2.5 h-2.5 rounded-full animate-pulse shrink-0" style={{ background: "var(--nv-sage)" }} />
           <span className="text-xs font-extrabold">
             {activeLessons.length === 1
-              ? `${activeLessons[0].label.split(" — ")[0]} — الحصة شغالة`
+              ? `${activeLessons[0].label.split("، ")[0]}، الحصة شغالة`
               : `${activeLessons.length} حصص شغالة`}
           </span>
         </button>

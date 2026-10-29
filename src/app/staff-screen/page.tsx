@@ -7,10 +7,10 @@ import { QrCode, LogIn, RefreshCcw, Loader2, ShieldCheck } from "lucide-react";
 import { AlNokhbaMark } from "@/components/nokhba/shared";
 
 /* ============================================================
-   شاشة حضور الموظفين (/staff-screen) — جهاز ثابت في المركز
+   شاشة حضور الموظفين (/staff-screen)، جهاز ثابت في المركز
    - التفعيل مرة واحدة بمفتاح الجهاز (بيتخزن محليًا على الشاشة)
    - بتجيب كود Slot قصير العمر (10ث افتراضيًا) وبتدوّر تلقائيًا
-   - الكود بيفتح /c/<token> — التوكن opaque ومربوط بالمركز server-side
+   - الكود بيفتح /c/<token>، التوكن opaque ومربوط بالمركز server-side
    - الصورة/السكرين شوت لكود قديم بيموت خلال ثواني (نفس فلسفة Slot QR)
 ============================================================ */
 
@@ -34,7 +34,7 @@ export default function StaffScreenPage() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const aliveRef = useRef(true);
 
-  // جلب الكود الحالي — الدالة بتستدعي نفسها جدولةً (ref يكسر الدائرية للـ lint)
+  // جلب الكود الحالي، الدالة بتستدعي نفسها جدولةً (ref يكسر الدائرية للـ lint)
   const fetchSlotRef = useRef<(deviceKey: string) => Promise<void>>(async () => {});
   const fetchSlot = useCallback(async (deviceKey: string) => {
     if (!aliveRef.current) return;
@@ -58,12 +58,12 @@ export default function StaffScreenPage() {
       setPhase("live");
       const url = `${window.location.origin}${s.checkinPath}`;
       setQrData(await QRCode.toDataURL(url, { width: 720, margin: 2, errorCorrectionLevel: "M", color: { dark: "#0B1B4F", light: "#ffffff" } }));
-      // جدولة الكود الجاي قبل انتهاء الحالي بشوية — مفيش فراغ على الشاشة
+      // جدولة الكود الجاي قبل انتهاء الحالي بشوية، مفيش فراغ على الشاشة
       const waitMs = Math.max(2500, new Date(s.expiresAt).getTime() - Date.now() - 1200);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => { if (aliveRef.current) void fetchSlotRef.current(deviceKey); }, waitMs);
     } catch {
-      // شبكة — جرب تاني بعد 4ث (الشاشة بتكمل شغل)
+      // شبكة، جرب تاني بعد 4ث (الشاشة بتكمل شغل)
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => { if (aliveRef.current) void fetchSlotRef.current(deviceKey); }, 4000);
     }
@@ -92,7 +92,7 @@ export default function StaffScreenPage() {
   function pair() {
     const k = keyInput.trim().toLowerCase();
     if (!/^[0-9a-f]{32,96}$/.test(k)) {
-      toast.error("المفتاح مش شكله صح — انسخه زي ما ظهر للمدير بالظبط.");
+      toast.error("المفتاح مش شكله صح، انسخه زي ما ظهر للمدير بالظبط.");
       return;
     }
     try { localStorage.setItem(KEY_STORAGE, k); } catch { /* ignore */ }
@@ -108,7 +108,7 @@ export default function StaffScreenPage() {
           <img src="/logo-mark-white.png?v=2" alt="" className="w-10 h-10 object-contain opacity-95" />
           <div>
             <p className="font-extrabold text-lg leading-tight">{slot?.centerName ?? "حضور الموظفين"}</p>
-            <p className="text-[11px] font-bold text-white/60">امسح الكود بموبايلك — حضورك بيتسجل فورًا</p>
+            <p className="text-[11px] font-bold text-white/60">امسح الكود بموبايلك، حضورك بيتسجل فورًا</p>
           </div>
         </div>
         <span className="text-2xl font-extrabold nk-num tabular-nums" dir="ltr">{clock}</span>
@@ -120,7 +120,7 @@ export default function StaffScreenPage() {
           <span className="mx-auto w-16 h-16 rounded-3xl bg-white/10 grid place-items-center"><LogIn className="w-8 h-8 text-white/80" /></span>
           <h1 className="text-xl font-extrabold">تفعيل شاشة الحضور</h1>
           <p className="text-sm text-white/70 font-bold leading-relaxed">
-            الصق مفتاح الجهاز اللي المدير ديمله عند تسجيل الشاشة — مرة واحدة بس.
+            الصق مفتاح الجهاز اللي المدير ديمله عند تسجيل الشاشة، مرة واحدة بس.
           </p>
           <input
             value={keyInput}
@@ -141,7 +141,7 @@ export default function StaffScreenPage() {
       {/* ===== شغالة ===== */}
       {(phase === "live" || phase === "boot") && (
         <div className="flex flex-col items-center gap-5 mt-10">
-          <div className="relative bg-white rounded-[2rem] p-6 shadow-[0_0_80px_rgba(37,99,235,0.30)]">
+          <div className="relative bg-white rounded-[2rem] p-6 shadow-[0_0_80px_var(--halo-blue)]">
             {qrData ? (
                
               <img src={qrData} alt="كود حضور الموظفين" className="w-[46vmin] h-[46vmin] max-w-[420px] max-h-[420px] object-contain" />
@@ -153,7 +153,7 @@ export default function StaffScreenPage() {
           </div>
           <div className="flex items-center gap-2 text-white/70 font-extrabold text-sm">
             <QrCode className="w-4 h-4" />
-            الكود بيتجدد كل {slot?.slotSeconds ?? 10} ثواني — امسح أحدث كود
+            الكود بيتجدد كل {slot?.slotSeconds ?? 10} ثواني، امسح أحدث كود
           </div>
           {slot && (
             <CountdownBar expiresAt={slot.expiresAt} slotSeconds={slot.slotSeconds} />
@@ -172,7 +172,7 @@ export default function StaffScreenPage() {
   );
 }
 
-/** شريط التقدم — عمر الكود الحالي بالنسبة لعمر الشريحة الحقيقي (كان مقسوم على 14 ثانية ثابتة — غلط) */
+/** شريط التقدم، عمر الكود الحالي بالنسبة لعمر الشريحة الحقيقي (كان مقسوم على 14 ثانية ثابتة، غلط) */
 function CountdownBar({ expiresAt, slotSeconds }: { expiresAt: string; slotSeconds: number }) {
   const [pct, setPct] = useState(100);
   useEffect(() => {
@@ -186,7 +186,7 @@ function CountdownBar({ expiresAt, slotSeconds }: { expiresAt: string; slotSecon
   }, [expiresAt, slotSeconds]);
   return (
     <div className="w-56 h-1.5 rounded-full bg-white/10 overflow-hidden">
-      <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, background: "var(--c-accent, #10B981)" }} />
+      <div className="h-full rounded-full transition duration-300" style={{ width: `${pct}%`, background: "var(--c-accent, var(--motion-green))" }} />
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
    - PWARegister: تسجيل الـ service worker + manifest (مرة واحدة)
    - useOnlineStatus: حالة الاتصال الحية (navigator.onLine + events)
    - OfflineQueue: طابور حضور محلي (localStorage) بـ idempotency key
-     * الحضور بس — الدفع أونلاين فقط (قرار أمان متعمد)
+     * الحضور بس، الدفع أونلاين فقط (قرار أمان متعمد)
      * لما النت يرجع: مزامنة رسالة-بمسج، من غير تكرار (idemKey)
      * بيتفضى عند تسجيل الخروج
 ============================================================ */
@@ -21,7 +21,7 @@ export function PWARegister() {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const register = () => {
       // تحديث النظام: لما SW جديد ياخد الكنترول (سطر skipWaiting في sw.js)،
-      // الصفحة لسه شغالة بكود قديم في الذاكرة — نعرض زر تحديث فوري بدل ما
+      // الصفحة لسه شغالة بكود قديم في الذاكرة، نعرض زر تحديث فوري بدل ما
       // المستخدم يفضل شغال بنسخة قديمة وهو فاكر إنه على آخر إصدار.
       let hadController = navigator.serviceWorker.controller !== null;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -33,7 +33,7 @@ export function PWARegister() {
         });
       }, { once: false });
       navigator.serviceWorker.register("/sw.js").catch(() => {
-        /* تسجيل الـ SW مش حرج — ساكتين لو فشل */
+        /* تسجيل الـ SW مش حرج، ساكتين لو فشل */
       });
     };
     if (document.readyState === "complete") register();
@@ -44,7 +44,7 @@ export function PWARegister() {
 }
 
 // ============================= حالة الاتصال (online/offline) =============================
-// useSyncExternalStore — النمط القياسي: مفيش setState جوه effect ولا hydration mismatch
+// useSyncExternalStore، النمط القياسي: مفيش setState جوه effect ولا hydration mismatch
 
 function subscribeOnline(onChange: () => void) {
   window.addEventListener("online", onChange);
@@ -66,14 +66,14 @@ export function useOnlineStatus(): boolean {
 // ============================= طابور الحضور الأوفلاين =============================
 
 export type PendingScan = {
-  idemKey: string; // `${sessionId}:${query}:${deviceTime}` — منع التكرار
+  idemKey: string; // `${sessionId}:${query}:${deviceTime}`، منع التكرار
   sessionId: string | null;
-  query: string; // الكود الخام (5 أرقام أو QR token) — الحل بيتم على السيرفر وقت المزامنة
+  query: string; // الكود الخام (5 أرقام أو QR token)، الحل بيتم على السيرفر وقت المزامنة
   label: string; // عرض مبدئي (الكود اللي اتسحب)
   status: "PENDING" | "SYNCED" | "FAILED";
   error?: string;
   resolvedName?: string; // اسم الطالب بعد المزامنة الناجحة
-  deviceTime: string; // ISO وقت الجهاز — للعرض الصادق
+  deviceTime: string; // ISO وقت الجهاز، للعرض الصادق
 };
 
 const QUEUE_KEY = "nokhba_pending_attendance_v1";
@@ -103,7 +103,7 @@ export function queueScan(item: Omit<PendingScan, "status">) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("nk-pending-changed"));
 }
 
-/** مزامنة كل المسح المعلق — رسالة-بمسج بإعادة محاولة per-item
+/** مزامنة كل المسح المعلق، رسالة-بمسج بإعادة محاولة per-item
  *  الحل + التسجيل بيحصلوا على السيرفر (idemKey بيمنع أي تكرار) */
 export async function syncPending(): Promise<{ synced: number; failed: number }> {
   const items = readPending();
@@ -113,7 +113,7 @@ export async function syncPending(): Promise<{ synced: number; failed: number }>
   for (const it of items) {
     if (it.status === "SYNCED") { next.push(it); continue; }
     if (!it.sessionId) {
-      // مسح من غير حصة محددة — مستحيل نعرف نحضّره فين، يتفشل بأمانة
+      // مسح من غير حصة محددة، مستحيل نعرف نحضّره فين، يتفشل بأمانة
       failed++;
       next.push({ ...it, status: "FAILED", error: "مفيش حصة محددة للمسح ده" });
       continue;
@@ -159,7 +159,7 @@ export function OfflineStatusBar({ onSynced }: { onSynced?: () => void }) {
     try {
       const res = await syncPending();
       if (res.synced > 0) toast.success(`اتزامن ${res.synced} حضور مع السيرفر.`);
-      if (res.failed > 0) toast.error(`${res.failed} حضور فشل في المزامنة — جرّب تاني.`);
+      if (res.failed > 0) toast.error(`${res.failed} حضور فشل في المزامنة، جرّب تاني.`);
       refresh();
       onSynced?.();
     } finally { setBusy(false); }
@@ -184,7 +184,7 @@ export function OfflineStatusBar({ onSynced }: { onSynced?: () => void }) {
             <span className="text-emerald-800">متصل بالسيرفر</span></>
           ) : (
             <><WifiOff className="w-4 h-4 text-amber-600" />
-            <span className="text-amber-800">شغال أوفلاين — الحضور بيتسجل محليًا ويتزامن أول ما النت يرجع</span></>
+            <span className="text-amber-800">شغال أوفلاين، الحضور بيتسجل محليًا ويتزامن أول ما النت يرجع</span></>
           )}
         </div>
         {online && unsynced > 0 && (
@@ -215,7 +215,7 @@ export function OfflineStatusBar({ onSynced }: { onSynced?: () => void }) {
 
       {failed > 0 && (
         <p className="text-[11px] font-bold text-red-600">
-          الحصص المقفولة أو الملغاة مش بتقبل حضور متأخر — راجعها مع المدير.
+          الحصص المقفولة أو الملغاة مش بتقبل حضور متأخر، فراجعها مع المدير.
         </p>
       )}
     </div>
@@ -223,7 +223,7 @@ export function OfflineStatusBar({ onSynced }: { onSynced?: () => void }) {
 }
 
 /* ============================================================
-   كارت تثبيت التطبيق (PWA Install) — بيظهر لما المتصفح يسمح
+   كارت تثبيت التطبيق (PWA Install)، بيظهر لما المتصفح يسمح
    بالتثبيت، وبيختفي بعد التثبيت أو لو المستخدم رفض.
    ============================================================ */
 

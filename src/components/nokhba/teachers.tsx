@@ -1,12 +1,12 @@
 "use client";
 
 /* ============================================================
-   تاب «المدرسين» — تبسيط الرأي: كل مدرس في كارت واحد فيه بس:
-   1) حضرتك جاي إمتى — الحصة الجاية (اليوم/بكرة/السبت) بالوقت والقاعة
-   2) عدد الطلاب فيها كذا — عداد على كارت الحصة
-   3) تواصل — واتساب بضغطة + اتصال
-   4) مستحقاته — للمدير: اللي عليه لسه وزرار صرف فوري
-   (المدرس نفسه شغلته في بورتال المدرس — ده شاشة الإدارة له)
+   تاب «المدرسين»، تبسيط الرأي: كل مدرس في كارت واحد فيه بس:
+   1) حضرتك جاي إمتى، الحصة الجاية (اليوم/بكرة/السبت) بالوقت والقاعة
+   2) عدد الطلاب فيها كذا، عداد على كارت الحصة
+   3) تواصل، واتساب بضغطة + اتصال
+   4) مستحقاته، للمدير: اللي عليه لسه وزرار صرف فوري
+   (المدرس نفسه شغلته في بورتال المدرس، ده شاشة الإدارة له)
 ============================================================ */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -56,7 +56,7 @@ export function TeachersView({ user }: { user: SessionUser }) {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  // تحديث دوري خفيف — الحصة «الجاية» بتتغير مع الوقت من غير ريفرش
+  // تحديث دوري خفيف، الحصة «الجاية» بتتغير مع الوقت من غير ريفرش
   useEffect(() => {
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
@@ -79,7 +79,7 @@ export function TeachersView({ user }: { user: SessionUser }) {
     <div className="space-y-4">
       <PageHeader
         title="المدرسين"
-        subtitle="مين جاي إمتى، عدد الطلاب، ومستحقاته — كارت لكل مدرس"
+        subtitle="مين جاي إمتى، عدد الطلاب، ومستحقاته، كارت لكل مدرس"
       />
 
       {/* أرقام سريعة */}
@@ -161,23 +161,23 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
         {!t.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-600 shrink-0 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">موقوف</Chip>}
       </div>
 
-      {/* الحصة الجاية — حضرتك جاي إمتى */}
+      {/* الحصة الجاية، حضرتك جاي إمتى */}
       {t.next ? (
         <div className="rounded-xl nk-brand-bg-soft border nk-brand-border px-3.5 py-3 flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-card border border-border grid place-items-center shrink-0 nk-brand-text">
+          <span className="w-10 h-10 rounded-xl bg-background border border-border grid place-items-center shrink-0 nk-brand-text">
             <CalendarClock className="w-5 h-5" />
           </span>
           <div className="flex-1 min-w-0">
             <p className="font-extrabold text-sm nk-brand-text">
               {nextLabel(t.next)} · <span className="nk-num" dir="ltr">{formatTime12(t.next.startTime)}</span>
-              {t.next.endTime ? <> – <span className="nk-num" dir="ltr">{formatTime12(t.next.endTime)}</span></> : null}
+              {t.next.endTime ? <>-<span className="nk-num" dir="ltr">{formatTime12(t.next.endTime)}</span></> : null}
             </p>
             <p className="text-[11px] font-bold text-muted-foreground truncate">
               {t.next.subject} · {t.next.grade} {t.next.groupName}{t.next.room ? ` · ${t.next.room}` : ""}
             </p>
           </div>
           {/* عدد الطلاب فيها كذا */}
-          <span className="shrink-0 rounded-full bg-card border border-border px-3 py-1.5 text-xs font-extrabold nk-num flex items-center gap-1.5">
+          <span className="shrink-0 rounded-full bg-background border border-border px-3 py-1.5 text-xs font-extrabold nk-num flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-muted-foreground" />
             {t.next.students}
           </span>
@@ -195,7 +195,7 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
         {t.grades.length > 0 && <Chip className="max-w-full truncate">{t.grades.join("، ")}</Chip>}
       </div>
 
-      {/* المستحقات — للمدير بس */}
+      {/* المستحقات، للمدير بس */}
       {isManager && t.payable != null && t.payable > 0 && (
         <PayRow teacherId={t.id} payable={t.payable} onDone={onPaid} />
       )}
@@ -205,7 +205,7 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
         </div>
       )}
 
-      {/* أزرار التواصل — واتساب بضغطة */}
+      {/* أزرار التواصل، واتساب بضغطة */}
       <div className="flex gap-2 pt-0.5">
         {t.phone ? (
           <>
@@ -218,20 +218,20 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
             <a
               href={`tel:${t.phone}`}
               aria-label={`اتصال بـ ${t.name}`}
-              className="w-11 h-11 rounded-xl border-2 border-border bg-card grid place-items-center text-foreground hover:bg-muted active:scale-[0.98] transition shrink-0"
+              className="w-11 h-11 rounded-xl border-2 border-border bg-background grid place-items-center text-foreground hover:bg-muted active:scale-[0.98] transition shrink-0"
             >
               <Phone className="w-4.5 h-4.5" />
             </a>
           </>
         ) : (
-          <span className="text-[11px] font-bold text-muted-foreground">مفيش رقم موبايل مسجل — ضيفه من المجموعات</span>
+          <span className="text-[11px] font-bold text-muted-foreground">مفيش رقم موبايل مسجل، ضيفه من المجموعات</span>
         )}
       </div>
     </div>
   );
 }
 
-/** صرف مستحقات المدرس — المدير بس، والمبلغ متعب مسبقًا بالمستحق */
+/** صرف مستحقات المدرس، المدير بس، والمبلغ متعب مسبقًا بالمستحق */
 function PayRow({ teacherId, payable, onDone }: {
   teacherId: string; payable: number; onDone: () => void;
 }) {

@@ -5,11 +5,11 @@ import { motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle, XCircle, Loader2, QrCode, Clock3, ShieldCheck, Smartphone } from "lucide-react";
 import { AlNokhbaMark } from "@/components/nokhba/shared";
 
-/* صفحة تسجيل الحضور الذاتي — الطالب يمسح كود QR الحصة المتنقل بيفتح الرابط ده.
-   عامة (من غير تسجيل دخول موظفين) — الهوية بجهاز موثوق (جلسة بورتال):
+/* صفحة تسجيل الحضور الذاتي، الطالب يمسح كود QR الحصة المتنقل بيفتح الرابط ده.
+   عامة (من غير تسجيل دخول موظفين)، الهوية بجهاز موثوق (جلسة بورتال):
    - الجهاز مفعلّ قبل كده → حضور فوري SCAN → VERIFY → SUCCESS
    - الجهاز مش مفعل → تفعيل لمرة واحدة (كود + موبايل) وبعدها الجهاز بقى موثوق.
-   مفيش تسجيل دخول متكرر، ومفيش حضور مجهول — السيرفر عارف مين بيحضر دايمًا. */
+   مفيش تسجيل دخول متكرر، ومفيش حضور مجهول، السيرفر عارف مين بيحضر دايمًا. */
 
 type ClaimResult = {
   ok?: boolean;
@@ -48,7 +48,7 @@ export default function SessionQrClaimPage({ params }: { params: Promise<{ token
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFatal((data as { error?: string }).error ?? "حصل خطأ — جرب تاني.");
+        setFatal((data as { error?: string }).error ?? "حصل خطأ، جرب تاني.");
         return;
       }
       const r = data as ClaimResult;
@@ -60,7 +60,7 @@ export default function SessionQrClaimPage({ params }: { params: Promise<{ token
       setResult(r);
       setActivating(false);
     } catch {
-      setFatal("مفيش اتصال بالسيرفر — بص على النت وجرب تاني.");
+      setFatal("مفيش اتصال بالسيرفر، بص على النت وجرب تاني.");
     } finally {
       setBusy(false);
     }
@@ -82,15 +82,15 @@ export default function SessionQrClaimPage({ params }: { params: Promise<{ token
         return;
       }
       setActivated(true);
-      await claim(true); // الجهاز بقى موثوق — أكمل الحضور أوتوماتيك (الكود مفضل مكانه مهما أخد وقت التفعيل)
+      await claim(true); // الجهاز بقى موثوق، أكمل الحضور أوتوماتيك (الكود مفضل مكانه مهما أخد وقت التفعيل)
     } catch {
-      setFatal("مفيش اتصال بالسيرفر — بص على النت وجرب تاني.");
+      setFatal("مفيش اتصال بالسيرفر، بص على النت وجرب تاني.");
     } finally {
       setActivatingBusy(false);
     }
   }
 
-  // محاولة أولى — لو الجهاز موثوق هيتسجل على طول من غير أي شاشة
+  // محاولة أولى، لو الجهاز موثوق هيتسجل على طول من غير أي شاشة
   useEffect(() => { claim(); /* mount-once */ }, [token]);
 
   return (
@@ -106,9 +106,9 @@ export default function SessionQrClaimPage({ params }: { params: Promise<{ token
           </div>
           <div className="flex-1 min-w-0">
             <h1 className="text-lg font-black leading-tight">تسجيل الحضور</h1>
-            <p className="text-xs text-muted-foreground font-bold">QR الحصة المتنقل — من غير تسجيل دخول</p>
+            <p className="text-xs text-muted-foreground font-bold">QR الحصة المتنقل، من غير تسجيل دخول</p>
           </div>
-          {/* هوية البراند — كانت ناقصة على السطح ده (a و c فيها العلامة و s لأ) */}
+          {/* هوية البراند، كانت ناقصة على السطح ده (a و c فيها العلامة و s لأ) */}
           <AlNokhbaMark size={32} showText={false} />
         </div>
 
@@ -134,14 +134,14 @@ export default function SessionQrClaimPage({ params }: { params: Promise<{ token
             {activated ? (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10 dark:border-emerald-500/30 p-4 flex items-center gap-3">
                 <Loader2 className="w-5 h-5 text-emerald-600 animate-spin shrink-0" />
-                <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">الجهاز اتفعّل — جاري تسجيل حضورك…</p>
+                <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">الجهاز اتفعّل، وجاري تسجيل حضورك…</p>
               </div>
             ) : (
               <>
                 <div className="rounded-2xl border border-sky-200 bg-sky-50 dark:bg-sky-500/10 dark:border-sky-500/30 p-3.5 flex gap-2.5">
                   <Smartphone className="w-5 h-5 text-sky-600 shrink-0" />
                   <p className="text-xs font-bold text-sky-800 dark:text-sky-300 leading-relaxed">
-                    فعّل جهازك <b>مرة واحدة بس</b> بكودك ورقم موبايلك (زي دخول البورتال بالظبط) — بعد النهارده حضورك على الجهاز ده هيبقى بضغطة واحدة من غير أي أكواد.
+                    فعّل جهازك <b>مرة واحدة بس</b> بكودك ورقم موبايلك (زي دخول البورتال بالظبط)، بعد النهارده حضورك على الجهاز ده هيبقى بضغطة واحدة من غير أي أكواد.
                   </p>
                 </div>
                 <div>
@@ -209,11 +209,11 @@ export default function SessionQrClaimPage({ params }: { params: Promise<{ token
                 <div className="rounded-2xl border border-border bg-muted/30 p-3 flex items-center gap-2.5">
                   <ShieldCheck className="w-4 h-4 nk-brand-text shrink-0" />
                   <p className="text-[11px] font-bold text-muted-foreground">
-                    الجهاز ده بقى موثوق — المرة الجاية امسح الكود بس، ومحتاج تكتب أي حاجة.
+                    الجهاز ده بقى موثوق، المرة الجاية امسح الكود بس، ومحتاج تكتب أي حاجة.
                   </p>
                 </div>
                 <p className="text-[11px] text-muted-foreground font-bold text-center">
-                  لو الحضور فيه مشكلة كلّم الاستقبال — التعديل بيتعمل من شاشة الحصة.
+                  لو الحضور فيه مشكلة كلّم الاستقبال، التعديل بيتعمل من شاشة الحصة.
                 </p>
               </>
             ) : (
@@ -227,7 +227,7 @@ export default function SessionQrClaimPage({ params }: { params: Promise<{ token
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground font-bold border-t border-border/60 pt-3">
           <Clock3 className="w-3.5 h-3.5" />
-          الكود بيتغير كل 10 ثواني على شاشة المشرف — لو انتهى امسح الكود الجديد
+          الكود بيتغير كل 10 ثواني على شاشة المشرف، لو انتهى امسح الكود الجديد
         </div>
       </motion.div>
     </div>

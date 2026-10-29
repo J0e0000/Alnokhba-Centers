@@ -14,9 +14,9 @@ import {
 } from "@/components/ui/dialog";
 
 /* ============================================================
-   الموافقات (Approvals Center) — شاشة المدير
+   الموافقات (Approvals Center)، شاشة المدير
    كل طلب بيعرض: إيه / مين / إمتا / ليه / الأثر المالي.
-   الاعتماد/الرفض بتأكيد — والانتقال بيحصل مرة واحدة بس.
+   الاعتماد/الرفض بتأكيد، والانتقال بيحصل مرة واحدة بس.
 ============================================================ */
 
 type ApprovalRow = {
@@ -92,9 +92,9 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
         body: { id: row.id, action, note: note || null },
       });
       if (res.status === "APPROVED") {
-        toast.success(`اتقبل طلب ${row.number} — العملية اتنفذت وسُجّلت في سجل العمليات.`, { duration: 5000 });
+        toast.success(`اتقبل طلب ${row.number}، العملية اتنفذت وسُجّلت في سجل العمليات.`, { duration: 5000 });
       } else {
-        toast.info(`اترفض طلب ${row.number} — مفيش أي تغيير مالي حصل.`);
+        toast.info(`اترفض طلب ${row.number}، مفيش أي تغيير مالي حصل.`);
       }
       setDecision(null);
       setDecisionNote("");
@@ -114,8 +114,8 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
         title="الموافقات"
         subtitle={
           pendingCount > 0
-            ? `في ${pendingCount} طلب مستني قرارك — استردادات وتسويات وإلغاءات`
-            : "طلبات الموظفين الحساسة — استرداد / تسوية / إلغاء حصة"
+            ? `في ${pendingCount} طلب مستني قرارك، استردادات وتسويات وإلغاءات`
+            : "طلبات الموظفين الحساسة، استرداد / تسوية / إلغاء حصة"
         }
         action={
           pendingCount > 0 ? (
@@ -136,7 +136,7 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
           <ClipboardCheck className="w-4.5 h-4.5" />
         </span>
         <p className="text-xs font-bold text-muted-foreground leading-relaxed">
-          الموظف اللي معندوش صلاحية مباشرة بيبعتلك طلب بدل ما ينفّذ بنفسه — والفلوس مبتتغيرش غير بعد ما تعتمد.
+          الموظف اللي معندوش صلاحية مباشرة بيبعتلك طلب بدل ما ينفّذ بنفسه، والفلوس مبتتغيرش غير بعد ما تعتمد.
           كل قرار بيتسجل في سجل العمليات، والاسترداد بيобав حركة عكسية (الدفعات الأصلية بتتحفظ زي ما هي).
         </p>
       </div>
@@ -180,7 +180,7 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
                     <p className="flex items-center gap-1.5">
                       <UserRound className="w-4 h-4 text-muted-foreground shrink-0" />
                       الطالب: <b>{r.student.name}</b>
-                      <span className="text-muted-foreground">· كود <span className="nk-num">{r.student.code}</span></span>
+                      <span className="text-muted-foreground">كود <span className="nk-num">{r.student.code}</span></span>
                       {r.balanceBefore !== null && (
                         <span className="text-muted-foreground">· الرصيد وقت الطلب: <span className="nk-num">{fmtPiastres(r.balanceBefore)} ج</span></span>
                       )}
@@ -246,7 +246,7 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold truncate">
-                      {r.typeLabel} — {r.student?.name ?? r.sessionLabel ?? r.groupLabel ?? r.number}
+                      {r.typeLabel}، {r.student?.name ?? r.sessionLabel ?? r.groupLabel ?? r.number}
                       {r.amount !== null && <span className="nk-num text-muted-foreground font-bold"> ({fmtPiastres(r.amount)} ج)</span>}
                     </p>
                     <p className="text-[11px] text-muted-foreground font-semibold truncate">
@@ -278,8 +278,8 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
                 </DialogTitle>
                 <DialogDescription>
                   {decision.action === "approve"
-                    ? `هتنفّذ ${decision.row.typeLabel}${decision.row.amount !== null ? ` بمبلغ ${fmtPiastres(decision.row.amount)} ج` : ""}${decision.row.student ? ` للطالب ${decision.row.student.name}` : ""} فور الاعتماد — العملية دي بتاخد أثر مالي وبتتحفظ في السجل.`
-                    : `مفيش أي تغيير مالي هيحصل — بس القرار بيتسجل في سجل العمليات وبيتوصل للموظف.`}
+                    ? `هتنفّذ ${decision.row.typeLabel}${decision.row.amount !== null ? ` بمبلغ ${fmtPiastres(decision.row.amount)} ج` : ""}${decision.row.student ? ` للطالب ${decision.row.student.name}` : ""} فور الاعتماد، العملية دي بتاخد أثر مالي وبتتحفظ في السجل.`
+                    : `مفيش أي تغيير مالي هيحصل، بس القرار بيتسجل في سجل العمليات وبيتوصل للموظف.`}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3">

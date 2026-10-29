@@ -7,16 +7,16 @@ import { api } from "./lib";
 import { openWhatsAppHandoff } from "./wa";
 
 /**
- * WhatsAppHandoffButton — تنبيه واتساب صادق (manual handoff):
+ * WhatsAppHandoffButton، تنبيه واتساب صادق (manual handoff):
  * يجهّز الرسالة من قالب السنتر → يسجّل محاولة الإرسال → يفتح محادثة واتساب
  * لولي الأمر برسالة جاهزة. الإرسال الفعلي بيعمله الموظف بنفسه.
  *
  * الصدق في الحالات:
- * - «تم فتح واتساب» (OPENED) لما المحادثة تتفتح فقط — دي أقصى حقيقة متاحة
+ * - «تم فتح واتساب» (OPENED) لما المحادثة تتفتح فقط، دي أقصى حقيقة متاحة
  * - «تم الإرسال» (SENT) محجوزة لتأكيد صريح من الموظف بعد ما يبعت فعلاً
  *
  * إصلاح iPhone/Safari: بعد أي await المتصفح بيعتبر window.open popup مش
- * مستخدم-initiated ويقفله — فعلى iOS بنستخدم تنقل في نفس التاب.
+ * مستخدم-initiated ويقفله، فعلى iOS بنستخدم تنقل في نفس التاب.
  */
 export function WhatsAppHandoffButton({ studentId, txnId, template, size = "lg", onOpen }: {
   studentId: string;
@@ -41,14 +41,14 @@ export function WhatsAppHandoffButton({ studentId, txnId, template, size = "lg",
       // فتح محادثة واتساب بأفضل طريقة للمتصفح (نفس التاب على iOS)
       const didOpen = openWhatsAppHandoff(res.waUrl);
       if (didOpen) {
-        toast.success("فتحنا محادثة واتساب بالرسالة الجاهزة — راجعها وابعتها هناك.", { duration: 5000 });
+        toast.success("فتحنا محادثة واتساب بالرسالة الجاهزة، راجعها وابعتها هناك.", { duration: 5000 });
         setOpened(true);
         // نسجّل الحقيقة: المحادثة اتفتحت (مش إنه اتبعت)
         api("/api/notify", { method: "PATCH", body: { attemptId: res.attemptId, status: "OPENED" } }).catch(() => {});
       } else {
-        // الـ popup اتقفل — fallback: نسخ الرسالة
+        // الـ popup اتقفل، fallback: نسخ الرسالة
         await navigator.clipboard.writeText(res.message).catch(() => {});
-        toast.error("المتصفح قفل النافذة — اتمنسخت الرسالة، الصقها في واتساب بنفسك.", { duration: 6000 });
+        toast.error("المتصفح قفل النافذة، اتمنسخت الرسالة، الصقها في واتساب بنفسك.", { duration: 6000 });
         api("/api/notify", { method: "PATCH", body: { attemptId: res.attemptId, status: "FAILED", error: "popup blocked" } }).catch(() => {});
       }
     } catch { /* toast already shown by api helper */ } finally { setBusy(false); }
@@ -64,7 +64,7 @@ export function WhatsAppHandoffButton({ studentId, txnId, template, size = "lg",
         body: { studentId, txnId, template },
       });
       await navigator.clipboard.writeText(res.message);
-      toast.success("اتنسخت الرسالة — الصقها في أي محادثة.");
+      toast.success("اتنسخت الرسالة، الصقها في أي محادثة.");
     } catch { /* toast */ } finally { setBusy(false); }
   }
 
@@ -73,8 +73,8 @@ export function WhatsAppHandoffButton({ studentId, txnId, template, size = "lg",
   return (
     <div className="flex flex-col gap-1.5">
       <button onClick={send} disabled={busy}
-        title="يفتح محادثة واتساب لولي الأمر برسالة جاهزة — الإرسال بيبقى منك"
-        className={`bg-[#25D366] text-white font-extrabold rounded-xl shadow inline-flex items-center justify-center disabled:opacity-60 hover:brightness-95 ${btn}`}>
+        title="يفتح محادثة واتساب لولي الأمر برسالة جاهزة، الإرسال بيبقى منك"
+        className={`bg-[var(--whatsapp)] text-white font-extrabold rounded-xl shadow inline-flex items-center justify-center disabled:opacity-60 hover:brightness-95 ${btn}`}>
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : opened ? <Check className="w-4 h-4" /> : <MessageCircle className="w-4 h-4" />}
         {opened ? "تم فتح واتساب" : "واتساب للوالد"}
       </button>

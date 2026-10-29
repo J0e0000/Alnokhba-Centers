@@ -7,13 +7,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 
 /* ============================================================
-   StudentQrLinkModal — «خليني اقدر ابعت qr link زرار واضح» (طلب المالك).
+   StudentQrLinkModal، «خليني اقدر ابعت qr link زرار واضح» (طلب المالك).
    الفكرة من repo المالك المرجعي (StudentQRModal):
-   • الـ QR بيشفّر لينك البورتال الكامل (/portal?qr=توكن) — مش التوكن الخام —
+   • الـ QR بيشفّر لينك البورتال الكامل (/portal?qr=توكن)، مش التوكن الخام —
      فكاميرا الموبايل العادية بتفتح بورتال الطالب مسجّل على طول.
    • اللينك دايمًا ملزوق جوه رسالة الواتساب (مش بيتنسى أبدًا).
    • هامش الـ QR واسع (4 وحدات) عشان السكرين شوت والصور تتقري بسهولة.
-   ملاحظة أمنية: اللينك ده هو هوية الطالب في البورتال — زيه زي كارته.
+   ملاحظة أمنية: اللينك ده هو هوية الطالب في البورتال، زيه زي كارته.
 ============================================================ */
 
 export function StudentQrLinkModal({
@@ -44,7 +44,7 @@ export function StudentQrLinkModal({
     import("qrcode")
       .then((QR) => QR.toDataURL(portalLink, {
         width: 560,
-        margin: 4, // هامش واسع — السكرين شوت يتقري من أي كاميرا (نفس إصلاح الريبو المرجعي)
+        margin: 4, // هامش واسع، السكرين شوت يتقري من أي كاميرا (نفس إصلاح الريبو المرجعي)
         errorCorrectionLevel: "M",
         color: { dark: "#0f172a", light: "#ffffff" },
       }))
@@ -75,7 +75,7 @@ export function StudentQrLinkModal({
       }
     }
     setCopied(true);
-    if (!silent) toast.success("لينك الطالب اتنسخ — ابعتله في أي مكان");
+    if (!silent) toast.success("لينك الطالب اتنسخ، ابعتله في أي مكان");
     setTimeout(() => setCopied(false), 2500);
   }
 
@@ -84,9 +84,9 @@ export function StudentQrLinkModal({
     const firstName = student.name.trim().split(/\s+/)[0] ?? student.name;
     const msg = [
       `أهلًا ${firstName}،`,
-      `ده لينك بورتالك في ${centerName || "السنتر"} — بيفتح من غير تسجيل دخول:`,
+      `ده لينك بورتالك في ${centerName || "السنتر"}، بيفتح من غير تسجيل دخول:`,
       portalLink,
-      "احتفظ باللينك ده — رصيدك وجدولك وواجباتك كلها فيه في أي وقت.",
+      "احتفظ باللينك ده، رصيدك وجدولك وواجباتك كلها فيه في أي وقت.",
     ].join("\n");
     const target = student.phone?.trim() || student.parentPhone?.trim() || "";
     setSending(true);
@@ -96,7 +96,7 @@ export function StudentQrLinkModal({
         : openWhatsAppHandoff(`https://wa.me/?text=${encodeURIComponent(msg)}`);
       if (!ok) {
         void copyLink(true);
-        toast.info("واتساب اتقفل من المتصفح — نسخنا اللينك، الصقه في الشات");
+        toast.info("واتساب اتقفل من المتصفح، نسخنا اللينك، الصقه في الشات");
       }
     } finally { setSending(false); }
   }
@@ -125,7 +125,7 @@ export function StudentQrLinkModal({
           <div className="text-center space-y-0.5">
             <p className="font-extrabold text-sm leading-snug">{student.name}</p>
             <p className="text-[11px] font-bold text-muted-foreground">
-              كود <span className="nk-num">{student.code}</span> — الطالب يفتح اللينك ده من غير تسجيل دخول خالص
+              كود <span className="nk-num">{student.code}</span>، الطالب يفتح اللينك ده من غير تسجيل دخول خالص
             </p>
           </div>
 
@@ -136,14 +136,14 @@ export function StudentQrLinkModal({
                 <Loader2 className="w-6 h-6 animate-spin" />
               </div>
             ) : qrDataUrl ? (
-              <img src={qrDataUrl} alt={`QR بورتال — ${student.name}`} className="w-56 h-56 rounded-xl" />
+              <img src={qrDataUrl} alt={`QR بورتال، ${student.name}`} className="w-56 h-56 rounded-xl" />
             ) : (
               <div className="h-56 grid place-items-center text-muted-foreground">
                 <QrCode className="w-10 h-10" />
               </div>
             )}
             <p className="text-[10px] font-bold text-muted-foreground mt-2">
-              الطالب أو ولي الأمر يمسح الكود بكاميرا الموبايل — البورتال بيفتح مسجّل على طول
+              الطالب أو ولي الأمر يمسح الكود بكاميرا الموبايل، والبورتال بيفتح مسجّل على طول
             </p>
           </div>
 
@@ -170,7 +170,7 @@ export function StudentQrLinkModal({
             <button
               onClick={sendWhatsApp}
               disabled={sending || !portalLink}
-              className="h-11 rounded-xl bg-[#25D366] text-white font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition disabled:opacity-50"
+              className="h-11 rounded-xl bg-[var(--whatsapp)] text-white font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition disabled:opacity-50"
             >
               <MessageCircle className="w-4 h-4" /> ابعت واتساب
             </button>
@@ -185,7 +185,7 @@ export function StudentQrLinkModal({
 
           <p className="text-[10px] font-bold text-muted-foreground flex items-start gap-1.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
             <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-            اللينك ده هو دخول الطالب للبورتال — سيبه معاه هو أو ولي أمره بس، زي كارته بالظبط.
+            اللينك ده هو دخول الطالب للبورتال، سيبه معاه هو أو ولي أمره بس، زي كارته بالظبط.
           </p>
         </div>
       </DialogContent>

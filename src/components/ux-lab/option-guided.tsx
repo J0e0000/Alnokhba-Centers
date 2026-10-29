@@ -1,5 +1,5 @@
 "use client";
-/* البديل B — الجلسة المُوجَّهة
+/* البديل B، الجلسة المُوجَّهة
    فلسفة: 4 مراحل بهوية واضحة، إتمام صريح لكل مرحلة، والقفل مش بيحصل غير لما الحضور يتسجل
    (الحفظ ≠ القفل). الرجوع لأي مرحلة مش بيضيع أي حاجة. */
 
@@ -13,8 +13,8 @@ import { RATING_LABEL, InteractionRating } from "./types";
 import { ListChecks, Check, Lock, Undo2, ChevronRight, ScanLine, MessageSquareWarning, ClipboardCheck, Play } from "lucide-react";
 
 const STAGES = [
-  { key: "attendance", label: "الحضور", hint: "علّم كل طالب — الغايب هو اللي مش متعلّم" },
-  { key: "notes", label: "الملاحظات والنقاط الضعيفة", hint: "اختياري بالكامل — تقدر تتخطاه" },
+  { key: "attendance", label: "الحضور", hint: "علّم كل طالب، الغايب هو اللي مش متعلّم" },
+  { key: "notes", label: "الملاحظات والنقاط الضعيفة", hint: "اختياري بالكامل، تقدر تتخطاه" },
   { key: "review", label: "المراجعة", hint: "بص على الأرقام قبل القفل" },
 ] as const;
 
@@ -49,8 +49,8 @@ export default function OptionGuided() {
         </div>
         <div className="rounded-2xl border border-border bg-muted/40 p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-extrabold">فيزياء — ثانوية عامة</div>
-            <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور · قاعة A · <span dir="ltr" className="nk-num">5:00–6:30</span> م · <span className="nk-num" dir="ltr">12</span> طالب</div>
+            <div className="font-extrabold">فيزياء (ثانوية عامة)</div>
+            <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور، قاعة A، <span dir="ltr" className="nk-num">5:00-6:30</span> م، <span className="nk-num" dir="ltr">12</span> طالب</div>
           </div>
           <Button size="lg" className="h-12 px-6 rounded-2xl nk-btn-brand text-base" onClick={() => lab.openSession("guided")}>
             <Play className="w-5 h-5" /> ابدأ الحصة
@@ -67,7 +67,7 @@ export default function OptionGuided() {
         <div className="text-center mb-4">
           <span className="inline-grid place-items-center w-14 h-14 rounded-full bg-emerald-600 text-white mb-2"><ClipboardCheck className="w-7 h-7" /></span>
           <h3 className="text-xl font-extrabold">الحصة اتنهت واتثبتت ✓</h3>
-          <p className="text-sm text-muted-foreground mt-1">كل مرحلة اتسجلت بالترتيب — إشعارات الغياب اتظبطت تلقائيًا.</p>
+          <p className="text-sm text-muted-foreground mt-1">كل مرحلة اتسجلت بالترتيب، إشعارات الغياب اتظبطت تلقائيًا.</p>
         </div>
         <div className="grid grid-cols-4 gap-2 mb-3">
           <MiniStat label="حاضر" value={sum.present} tone="ok" />
@@ -108,8 +108,8 @@ export default function OptionGuided() {
                     type="button"
                     onClick={() => { lab.setStage("guided", i); }}
                     className={cn(
-                      "rounded-2xl px-2 py-2.5 text-xs font-extrabold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 border",
-                      active ? "nk-brand-grad text-white border-transparent shadow-md" : done ? "border-emerald-200 bg-emerald-50/60 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300" : "border-border bg-card text-muted-foreground hover:bg-muted/60",
+                      "rounded-2xl px-2 py-2.5 text-xs font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 border",
+                      active ? "nk-brand-grad text-white border-transparent shadow-md" : done ? "border-emerald-200 bg-emerald-50/60 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300" : "border-border bg-background text-muted-foreground hover:bg-muted/60",
                     )}
                   >
                     <span className="flex items-center justify-center gap-1">
@@ -170,7 +170,7 @@ export default function OptionGuided() {
           {/* المرحلة 2: الملاحظات */}
           {s === 1 && (
             <div className="mt-3 space-y-1.5">
-              <p className="text-xs text-muted-foreground mb-1">تقييم سريع لكل طالب + نقاط ضعف — كله اختياري، وتقدر تتخطى المرحلة كلها.</p>
+              <p className="text-xs text-muted-foreground mb-1">تقييم سريع لكل طالب + نقاط ضعف، كله اختياري، وتقدر تتخطى المرحلة كلها.</p>
               {STUDENTS.map((stu) => {
                 const r = st.ratings[stu.id];
                 const weak = st.weaknesses[stu.id] || [];
@@ -195,7 +195,7 @@ export default function OptionGuided() {
                             title={RATING_LABEL[k]}
                             onClick={() => lab.rate("guided", stu.id, k)}
                             className={cn(
-                              "h-8 px-2 rounded-lg border text-[10px] font-extrabold transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                              "h-8 px-2 rounded-lg border text-[10px] font-extrabold transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                               r === k ? RATING_STYLE[k] : "bg-card text-muted-foreground border-border hover:bg-muted/60",
                             )}
                           >
@@ -245,7 +245,7 @@ export default function OptionGuided() {
               {sum.weaknesses === 0 && (
                 <div className="rounded-2xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground flex items-center gap-2">
                   <MessageSquareWarning className="w-4 h-4 shrink-0" />
-                  مفيش أي نقطة ضعف مسجلة النهاردة — لو عايز تضيف، ارجع لمرحلة الملاحظات (اختياري).
+                  مفيش أي نقطة ضعف مسجلة النهاردة، لو عايز تضيف، ارجع لمرحلة الملاحظات (اختياري).
                 </div>
               )}
               <div className="nk-card rounded-3xl p-4">
@@ -276,7 +276,7 @@ export default function OptionGuided() {
               )}
               <div className="min-w-0 flex-1 text-center hidden sm:block">
                 <span className="text-xs text-muted-foreground font-bold truncate">
-                  مرحلة {STAGES[s].label} — {st.stageDone[STAGES[s].key] ? "مكتملة ✓" : "شغّالة"}
+                  مرحلة {STAGES[s].label}، {st.stageDone[STAGES[s].key] ? "مكتملة ✓" : "شغّالة"}
                 </span>
               </div>
               {s < 2 ? (

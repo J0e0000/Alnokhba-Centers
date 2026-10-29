@@ -12,13 +12,13 @@ import type { ViewId } from "./shell";
 import { Progress } from "@/components/ui/progress";
 
 /* ============================================================
-   رحلة البداية (Onboarding Quest) — «كأنك في لعبة»
+   رحلة البداية (Onboarding Quest)، «كأنك في لعبة»
    ------------------------------------------------------------
-   • بتظهر للسنتر الجديد (البيانات الفعلية هي اللي بتحدد التقدم — مفيش شياكة زبالة).
-   • كل مهمة ليها زرار يوصّلك لمكان التنفيذ على طول — الخطوة الجاية بس هي ليها CTA.
+   • بتظهر للسنتر الجديد (البيانات الفعلية هي اللي بتحدد التقدم، مفيش شياكة زبالة).
+   • كل مهمة ليها زرار يوصّلك لمكان التنفيذ على طول، الخطوة الجاية بس هي ليها CTA.
    • تخطي بيخفي الكارت ويسيب بيل صغير ترجع بيه في أي وقت (بيتخزن لكل مستخدم).
    • لما تخلّص كل المهام وأنت مركز → احتفال مرة واحدة (👑 أسطورة النخبة).
-   • السنترات القديمة (كل المهام خلصت من قبل) مبتتشافش خالص — صفر إزعاج.
+   • السنترات القديمة (كل المهام خلصت من قبل) مبتتشافش خالص، صفر إزعاج.
 ============================================================ */
 
 type QuestStep = {
@@ -45,11 +45,11 @@ const STEP_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
 };
 
 const CHEER: Record<string, string> = {
-  "0": "أول خطوة بتفضل في الذاكرة — يلا نبدأ!",
+  "0": "أول خطوة بتفضل في الذاكرة، يلا نبدأ!",
   "1": "بداية قوية 💪 كمّل الباقي",
-  "2": "السنتر بقى له هيكل — نص الطريق!",
-  "3": "🔥 نص الطريق خلص — الاستمرار هو السر",
-  "4": "قربت خلاص — خطوتين بس!",
+  "2": "السنتر بقى له هيكل، نص الطريق!",
+  "3": "🔥 نص الطريق خلص، الاستمرار هو السر",
+  "4": "قربت خلاص، خطوتين بس!",
   "5": "مهمة واحدة بس ونكمل الاحتفال 🎉",
 };
 
@@ -60,7 +60,7 @@ export function OnboardingQuest({ user, setView }: {
   const [data, setData] = useState<QuestData | null>(null);
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
-  // مطوية افتراضيًا لما السنتر ماشي في الرحلة (progress > 0) — الشغل اليومي ميتغطاش
+  // مطوية افتراضيًا لما السنتر ماشي في الرحلة (progress > 0)، الشغل اليومي ميتغطاش
   // سنتر جديد (0 مهام خلصت) → مفتوحة عادي كأنها بداية اللعبة
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const doneKey = `nk-quest-done-${user.id}`;
@@ -68,24 +68,24 @@ export function OnboardingQuest({ user, setView }: {
   const load = useCallback(async () => {
     try {
       const d = await api<QuestData>("/api/onboarding", { silent: true });
-      // احتفال مرة واحدة بالظبط: العلم بيتخزن محليًا — «0» = كان في نص الطريق،
+      // احتفال مرة واحدة بالظبط: العلم بيتخزن محليًا، «0» = كان في نص الطريق،
       // فلو خلّص وأنت بعيد (أي شاشة) ورجعت للرئيسية → الاحتفال بيستنى وأنت راجع.
-      // السنترات القديمة (أول تحميل وهم خلصين) مبتشوفش احتفال — صفر إزعاج.
+      // السنترات القديمة (أول تحميل وهم خلصين) مبتشوفش احتفال، صفر إزعاج.
       try {
         const seen = localStorage.getItem(doneKey);
         if (d.allDone) {
           if (seen === "0") {
             setCelebrate(true);
-            toast.success("👑 أسطورة النخبة! خلصت كل مهام البداية — سنترك بقى شغال بالكامل");
+            toast.success("👑 أسطورة النخبة! خلصت كل مهام البداية، سنترك بقى شغال بالكامل");
           }
           if (seen !== "1") localStorage.setItem(doneKey, "1");
         } else {
           localStorage.setItem(doneKey, "0");
         }
-      } catch { /* localStorage ممنوع — نعيش من غير احتفال */ }
+      } catch { /* localStorage ممنوع، نعيش من غير احتفال */ }
       setData(d);
     } catch {
-      // صامت — الكارت ده تحسين مش أساس
+      // صامت، الكارت ده تحسين مش أساس
     }
   }, [doneKey]);
 
@@ -106,31 +106,31 @@ export function OnboardingQuest({ user, setView }: {
     setBusy(true);
     try {
       await api("/api/onboarding", { method: "POST", body: { action } });
-      if (action === "skip") toast("تمام! خبيّنا القائمة — تلاقيها تحت في أي وقت لو حبيت ترجع لها 🎮");
-      else toast.success("ربنا معاك — يلا نكمل الرحلة! ⚡");
+      if (action === "skip") toast("تمام! خبيّنا القائمة، تلاقيها تحت في أي وقت لو حبيت ترجع لها 🎮");
+      else toast.success("ربنا معاك، يلا نكمل الرحلة! ⚡");
       await load();
     } catch {
-      toast.error("حصلت مشكلة — حاول تاني");
+      toast.error("حصلت مشكلة، حاول تاني");
     } finally {
       setBusy(false);
     }
   }
 
-  // مهام البداية مهام مدير (مجموعات/حصص/موظفين) — الاستقبال مش هيقدر ينفذها
+  // مهام البداية مهام مدير (مجموعات/حصص/موظفين)، الاستقبال مش هيقدر ينفذها
   // فبنخفيها عنه خالص (كانت بتطلع له وكل CTA بيضرب 403)
   if (user.role !== "MANAGER") return null;
   if (!data || !data.enabled || data.total === 0) return null;
 
-  // كل المهام خلصت من قبل (سنتر قديم) → صفر إزعاج — مفيش كارت خالص
+  // كل المهام خلصت من قبل (سنتر قديم) → صفر إزعاج، مفيش كارت خالص
   const finishedBefore = data.allDone && !celebrate;
 
   if (data.skipped && !data.allDone) {
-    // بيل صغير للرجوع — مش بيتخفي خالص عشان يلاقيه المستخدم
+    // بيل صغير للرجوع، مش بيتخفي خالص عشان يلاقيه المستخدم
     return (
       <div className="nk-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3">
         <span className="text-xs font-bold text-muted-foreground flex items-center gap-2">
           <Gamepad2 className="w-4 h-4 shrink-0" aria-hidden />
-          رحلة البداية مخفية — {data.progress}/{data.total} مهام خلصت
+          رحلة البداية مخفية، {data.progress}/{data.total} مهام خلصت
         </span>
         <button
           onClick={() => void act("restore")}
@@ -151,10 +151,10 @@ export function OnboardingQuest({ user, setView }: {
     return (
       <div className="nk-card rounded-2xl p-5 text-center relative overflow-hidden nk-anim-stagger" role="status">
         <PartyPopper className="w-10 h-10 mx-auto nk-brand-text" aria-hidden />
-        <h2 className="text-lg font-black mt-2 mb-1">أسطورة النخبة 👑</h2>
+        <h2 className="text-lg font-black mt-2 mb-1">أسطورة النخبة</h2>
         <p className="text-xs font-bold text-muted-foreground m-0">
-          خلصت الـ{data.total} مهام كلها — عندك دلوقتي طلاب ومجموعات وحصص وحضور وتحصيل ومتابعة.
-          <br />النظام كله قدامك دلوقتي — ولو احتجت مساعدة، زكي جنبك في أي وقت.
+          خلصت الـ{data.total} مهام كلها، وعندك دلوقتي طلاب ومجموعات وحصص وحضور وتحصيل ومتابعة.
+          <br />النظام كله قدامك دلوقتي، ولو احتجت مساعدة، زكي جنبك في أي وقت.
         </p>
         <button
           onClick={() => setCelebrate(false)}
@@ -171,15 +171,15 @@ export function OnboardingQuest({ user, setView }: {
   const pct = data.total ? Math.round((data.progress / data.total) * 100) : 0;
   const cheer = CHEER[String(data.progress)] ?? CHEER["0"];
   const nextStep = nextIdx >= 0 ? data.steps[nextIdx] : null;
-  const isExpanded = expanded ?? data.progress === 0; // أول زيارة مفتوحة — بعد كده مطوية
+  const isExpanded = expanded ?? data.progress === 0; // أول زيارة مفتوحة، بعد كده مطوية
 
-  // ===== الوضع المطوي: سطر واحد — التقدم + الخطوة الجاية + زرار فتح =====
+  // ===== الوضع المطوي: سطر واحد، التقدم + الخطوة الجاية + زرار فتح =====
   if (!isExpanded) {
     return (
-      <div className="nk-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2" aria-label="رحلة البداية — مطوية">
+      <div className="nk-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2" aria-label="رحلة البداية، مطوية">
         <span className="text-xs font-bold text-muted-foreground flex items-center gap-2 min-w-0">
           <Gamepad2 className="w-4 h-4 shrink-0" aria-hidden />
-          رحلة البداية — {data.progress}/{data.total} خلصت
+          رحلة البداية، {data.progress}/{data.total} خلصت
           {nextStep && <span className="hidden sm:inline truncate">· الجاي: {nextStep.title}</span>}
         </span>
         <span className="flex items-center gap-2 shrink-0">
@@ -216,7 +216,7 @@ export function OnboardingQuest({ user, setView }: {
           <div className="min-w-0">
             <h2 className="text-base font-black m-0 leading-tight">رحلة البداية في النخبة</h2>
             <p className="text-[11px] font-bold text-muted-foreground m-0">
-              كمّل المهام وسنترك هيشتغل لوحده — زي اللعبة، مهمة ورا مهمة
+              كمّل المهام وسنترك هيشتغل لوحده، زي اللعبة، مهمة ورا مهمة
             </p>
           </div>
         </div>
@@ -232,7 +232,7 @@ export function OnboardingQuest({ user, setView }: {
               onClick={() => setExpanded(false)}
               className="w-7 h-7 rounded-full grid place-items-center text-muted-foreground/70 hover:bg-muted hover:text-muted-foreground transition"
               aria-label="اطوي رحلة البداية"
-              title="اطوي — بتلاقيها تحت في أي وقت"
+              title="اطوي، بتلاقيها تحت في أي وقت"
             >
               <ChevronDown className="w-4 h-4 rotate-180" />
             </button>
@@ -241,8 +241,8 @@ export function OnboardingQuest({ user, setView }: {
             onClick={() => void act("skip")}
             disabled={busy}
             className="w-7 h-7 rounded-full grid place-items-center text-muted-foreground/70 hover:bg-muted hover:text-muted-foreground transition disabled:opacity-50"
-            aria-label="تخطي رحلة البداية — تقدر ترجع لها في أي وقت"
-            title="تخطي — تقدر ترجّعها في أي وقت"
+            aria-label="تخطي رحلة البداية، تقدر ترجع لها في أي وقت"
+            title="تخطي، تقدر ترجّعها في أي وقت"
           >
             <X className="w-4 h-4" />
           </button>

@@ -11,7 +11,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
-import { AlNokhbaMark, ThemeToggle } from "./shared";
+import { AlNokhbaMark } from "./shared";
 import { Tour } from "./tour";
 import { HelpButton } from "./help";
 import { CENTER_TOUR, RECEPTION_TOUR, ADMIN_TOUR } from "./help-content";
@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
-// PERF: تسخين كاش القوائم عند التحويم على التاب — التبديل بيكون لحظي بدل انتظار الشبكة
+// PERF: تسخين كاش القوائم عند التحويم على التاب، التبديل بيكون لحظي بدل انتظار الشبكة
 const VIEW_PREFETCH: Record<string, string> = {
   home: "/api/dashboard",
   today: "/api/today",
@@ -39,7 +39,7 @@ const VIEW_PREFETCH: Record<string, string> = {
 };
 
 /* ============================================================
-   Tabs Workflow — تبسيط الواجهة:
+   Tabs Workflow، تبسيط الواجهة:
    - «المالية» تاب واحد فيه كل الفلوس (تحصيل/خزنة/كتب/تقارير)
    - «المدرسين» تاب جديد: حصته الجاية + عدد الطلاب + رسالة + مستحقاته
    - «القاعات والتشغيل» اتبلعت: القاعات جوه الجداول، والطوارئ جوه «اليوم»
@@ -90,7 +90,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
 
 type TabDef = { id: TabId; label: string; icon: ReactNode; subs: ViewId[] };
 
-/** ليفل قصير للناف السفلي في الموبايل — الاسم الطويل كان بيلفّ لسطرين ويطلع بره الشريط */
+/** ليفل قصير للناف السفلي في الموبايل، الاسم الطويل كان بيلفّ لسطرين ويطلع بره الشريط */
 const TAB_SHORT_LABELS: Record<TabId, string> = {
   dashboard: "الرئيسية",
   today: "اليوم",
@@ -101,7 +101,7 @@ const TAB_SHORT_LABELS: Record<TabId, string> = {
   settings: "الإعدادات",
 };
 
-/** ليفل قصير لناف الأدمن في الموبايل — نفس الحكاية */
+/** ليفل قصير لناف الأدمن في الموبايل، نفس الحكاية */
 const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
   centers: "السناتر",
   analytics: "التحليلات",
@@ -126,17 +126,17 @@ const TABS: TabDef[] = [
   { id: "settings", label: "الإعدادات", icon: <Settings className="w-5 h-5" />, subs: ["settings"] },
 ];
 
-/** الوظائف المسموحة لكل دور — نفس قواعد النظام القديم بالظبط
- *  الاستقبال: «التقارير» مش في القائمة تاريخيًا — بس كانت متاحة بالرابط المباشر
- *  للي عنده VIEW_REPORTS (الافتراضي) — دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد */
+/** الوظائف المسموحة لكل دور، نفس قواعد النظام القديم بالظبط
+ *  الاستقبال: «التقارير» مش في القائمة تاريخيًا، بس كانت متاحة بالرابط المباشر
+ *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد */
 const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
   MANAGER: TABS.flatMap((t) => t.subs),
   RECEPTIONIST: ["home", "today", "scan", "students", "payments", "books", "messages", "schedule", "teachers", "reports"],
-  // المدرس: home + جدوله + الإعلانات (لمجموعاته هو بس — السيرفر بيفرض، وواتساب مخفي عنه)
+  // المدرس: home + جدوله + الإعلانات (لمجموعاته هو بس، السيرفر بيفرض، وواتساب مخفي عنه)
   TEACHER: ["home", "schedule", "messages"],
 };
 
-/** مُصدّرة كمان لواجهة Nova — نفس قواعد الأدوار بالظبط بدون تكرار المنطق */
+/** مُصدّرة كمان لواجهة Nova، نفس قواعد الأدوار بالظبط بدون تكرار المنطق */
 export function tabsForRole(role: "MANAGER" | "RECEPTIONIST" | "TEACHER"): TabDef[] {
   const allowed = ROLE_ALLOWED[role] ?? ROLE_ALLOWED.RECEPTIONIST;
   return TABS
@@ -148,7 +148,7 @@ export function tabOfView(view: ViewId, role: "MANAGER" | "RECEPTIONIST" | "TEAC
   return tabsForRole(role).find((t) => t.subs.includes(view)) ?? null;
 }
 
-/** خريطة الشاشة ← قسم المنتج المسؤول عنها — عشان إخفاء الأقسام المقفولة للحساب */
+/** خريطة الشاشة ← قسم المنتج المسؤول عنها، عشان إخفاء الأقسام المقفولة للحساب */
 export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").ModuleKey>> = {
   scan: "attendance",
   payments: "finance",
@@ -163,7 +163,7 @@ export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").Modu
 };
 
 /** خريطة الشاشة ← الصلاحية الدقيقة المطلوبة عشان تتعرض في الناف أصلًا.
- *  السيرفر بيفحص دايمًا — ده بس عشان الناف ميوعدش بلينك هيترفض منه.
+ *  السيرفر بيفحص دايمًا، ده بس عشان الناف ميوعدش بلينك هيترفض منه.
  *  المدير عنده كل الصلاحيات فمايتأثرش، والاستقبال الافتراضي فيه VIEW_REPORTS أصلاً. */
 export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {
   reports: "VIEW_REPORTS",
@@ -241,7 +241,7 @@ export function AdminShell({
           <div className="flex items-center gap-3">
             <AlNokhbaMark size={40} />
             <div className="leading-tight hidden sm:block">
-              <h1 className="font-extrabold text-[15px] md:text-base">AlNokhba Management — إدارة السنترات</h1>
+              <h1 className="font-extrabold text-[15px] md:text-base">AlNokhba Management لإدارة السنترات</h1>
               <p className="text-[10px] md:text-[11px] text-muted-foreground font-bold">Admin Portal</p>
             </div>
           </div>
@@ -338,7 +338,7 @@ export function AdminShell({
 
       {/* الجولة + المساعدة */}
       <Tour steps={ADMIN_TOUR} open={tourOpen} onClose={finishTour} onFinish={finishTour} onNavigate={(v) => setView(v as AdminViewId)} />
-      <HelpButton view={`admin-${view}`} viewLabel={`أدمن — ${ADMIN_NAV.find((n) => n.id === view)?.label ?? view}`} role="ADMIN" />
+      <HelpButton view={`admin-${view}`} viewLabel={`أدمن، ${ADMIN_NAV.find((n) => n.id === view)?.label ?? view}`} role="ADMIN" />
     </div>
   );
 }

@@ -14,7 +14,7 @@ import { api, type SessionUser } from "./lib";
 import { AlNokhbaMark } from "./shared";
 
 /* ============================================================
-   صفحة الهبوط (Landing) — البوابة العامة لمنظومة AlNokhba Management.
+   صفحة الهبوط (Landing)، البوابة العامة لمنظومة AlNokhba Management.
    الهوية الرسمية من البراند شيت: Navy #0B1B4F · Blue #2563EB · Teal #10B981.
    الفلسفة: DATA → OPERATIONS → INTELLIGENCE → ACTION
    الأقسام: Navbar · Hero بموك-أب حقيقي · المشكلة · الحل · فلسفة التشغيل ·
@@ -22,36 +22,36 @@ import { AlNokhbaMark } from "./shared";
 ============================================================ */
 
 const FEATURES = [
-  { icon: <Users className="w-5 h-5" />, title: "الطلاب", body: "ملف كامل لكل طالب — كود 5 أرقام، كارت QR، ولي أمر، ورصيد لحظي." },
-  { icon: <Landmark className="w-5 h-5" />, title: "المجموعات", body: "مجموعات بالمراحل والمواد والمدرسين — بأسعارها ونسب المدرس فيها." },
-  { icon: <CalendarDays className="w-5 h-5" />, title: "الحصص", body: "فتح وقفل الحصص بأوقاتها الفعلية — حالات شغّالة/خلصت/ملغاة بوضوح." },
-  { icon: <ClipboardCheck className="w-5 h-5" />, title: "الحضور", body: "امسح كارت الطالب — الحضور يتسجل والخصم يتحسب بالقروش فورًا." },
+  { icon: <Users className="w-5 h-5" />, title: "الطلاب", body: "ملف كامل لكل طالب، كود 5 أرقام، كارت QR، ولي أمر، ورصيد لحظي." },
+  { icon: <Landmark className="w-5 h-5" />, title: "المجموعات", body: "مجموعات بالمراحل والمواد والمدرسين، بأسعارها ونسب المدرس فيها." },
+  { icon: <CalendarDays className="w-5 h-5" />, title: "الحصص", body: "فتح وقفل الحصص بأوقاتها الفعلية، حالات شغّالة/خلصت/ملغاة بوضوح." },
+  { icon: <ClipboardCheck className="w-5 h-5" />, title: "الحضور", body: "امسح كارت الطالب، الحضور يتسجل والخصم يتحسب بالقروش فورًا." },
   { icon: <Wallet className="w-5 h-5" />, title: "الدفعات", body: "إيصالات مرقّمة، الباقي يتحسب ويتحط في المحفظة أو يرجع كاش." },
-  { icon: <RefreshCw className="w-5 h-5" />, title: "الاشتراكات", body: "شوف حصص الطالب المستخدمة والباقية وسبق الدفع — وجدّد بضغطة." },
-  { icon: <TrendingUp className="w-5 h-5" />, title: "مستحقات المدرسين", body: "نصيب المدرس يتولد من الحصص الفعلية — مستحق ومصروف وشفافية كاملة." },
-  { icon: <Clock className="w-5 h-5" />, title: "الجدولة", body: "جدول أسبوعي لكل قاعة — من غير تداخل ولا وجع دماغ." },
-  { icon: <MessageCircle className="w-5 h-5" />, title: "التواصل", body: "إشعارات بورتال + واتساب منظم — تنبيه رصيد وتأكيد دفع وإعلانات." },
-  { icon: <FileSpreadsheet className="w-5 h-5" />, title: "التقارير", body: "تقارير جاهزة لكل حاجة — تحصيل، مستحقات، حضور، وCSV بضغطة." },
-  { icon: <WifiOff className="w-5 h-5" />, title: "وضع الطوارئ", body: "النت قطع؟ نزّل حزمة أوفلاين لمدة 7 أيام — وشغّل السنتر عادي." },
+  { icon: <RefreshCw className="w-5 h-5" />, title: "الاشتراكات", body: "شوف حصص الطالب المستخدمة والباقية وسبق الدفع، وجدّد بضغطة." },
+  { icon: <TrendingUp className="w-5 h-5" />, title: "مستحقات المدرسين", body: "نصيب المدرس يتولد من الحصص الفعلية، مستحق ومصروف وشفافية كاملة." },
+  { icon: <Clock className="w-5 h-5" />, title: "الجدولة", body: "جدول أسبوعي لكل قاعة، من غير تداخل ولا وجع دماغ." },
+  { icon: <MessageCircle className="w-5 h-5" />, title: "التواصل", body: "إشعارات بورتال + واتساب منظم، تنبيه رصيد وتأكيد دفع وإعلانات." },
+  { icon: <FileSpreadsheet className="w-5 h-5" />, title: "التقارير", body: "تقارير جاهزة لكل حاجة، تحصيل، مستحقات، حضور، وCSV بضغطة." },
+  { icon: <WifiOff className="w-5 h-5" />, title: "وضع الطوارئ", body: "النت قطع؟ نزّل حزمة أوفلاين لمدة 7 أيام، وشغّل السنتر عادي." },
 ];
 
-/* فلسفة التشغيل — DATA → OPERATIONS → INTELLIGENCE → ACTION */
+/* فلسفة التشغيل، DATA → OPERATIONS → INTELLIGENCE → ACTION */
 const FLOW = [
   {
     n: "١", tag: "DATA", title: "البيانات", icon: <Database className="w-5 h-5" />,
-    body: "الطلاب والمدرسين والحصص والقاعات والحسابات — مصدر حقيقة واحد لكل منظومة السنتر، محدّث لحظة بلحظة.",
+    body: "الطلاب والمدرسين والحصص والقاعات والحسابات، مصدر حقيقة واحد لكل منظومة السنتر، محدّث لحظة بلحظة.",
   },
   {
     n: "٢", tag: "OPERATIONS", title: "العمليات", icon: <Cog className="w-5 h-5" />,
-    body: "شغل اليوم كله في شاشة: حضور بالـ QR، دفعات بإيصالات، اشتراكات، مستحقات — من غير خطوات مكررة.",
+    body: "شغل اليوم كله في شاشة: حضور بالـ QR، دفعات بإيصالات، اشتراكات، مستحقات، من غير خطوات مكررة.",
   },
   {
     n: "٣", tag: "INTELLIGENCE", title: "الذكاء", icon: <BrainCircuit className="w-5 h-5" />,
-    body: "النظام بيرصد ويلخّص: إيه اللي محتاج انتباه، إيه اللي اتغير، وفين المشكلة بالتحديد — مش مجرد أرقام.",
+    body: "النظام بيرصد ويلخّص: إيه اللي محتاج انتباه، إيه اللي اتغير، وفين المشكلة بالتحديد، مش مجرد أرقام.",
   },
   {
     n: "٤", tag: "ACTION", title: "الإجراء", icon: <MousePointerClick className="w-5 h-5" />,
-    body: "كل رقم وراه زرار: افتح الحصة، راجع، اطبع، كلّم — القرار بيتحول لخطوة واحدة في ثواني.",
+    body: "كل رقم وراه زرار: افتح الحصة، راجع، اطبع، كلّم، القرار بيتحول لخطوة واحدة في ثواني.",
   },
 ];
 
@@ -59,12 +59,12 @@ const PROBLEMS = [
   {
     icon: <FileSpreadsheet className="w-5 h-5" />,
     title: "بيانات مبعثرة",
-    body: "الحضور في كشوف ورق، الفلوس في دفاتر، والطلاب في ملفات متفرقة — وكل مصدر بيقول حكاية مختلفة.",
+    body: "الحضور في كشوف ورق، الفلوس في دفاتر، والطلاب في ملفات متفرقة، وكل مصدر بيقول حكاية مختلفة.",
   },
   {
     icon: <BellRing className="w-5 h-5" />,
     title: "قرارات من غير صورة كاملة",
-    body: "المشكلة بتتعرف بعد ما تحصل — مفيش نظام بيقبّض على الحاجة اللي محتاجة انتباه في وقتها.",
+    body: "المشكلة بتتعرف بعد ما تحصل، مفيش نظام بيقبّض على الحاجة اللي محتاجة انتباه في وقتها.",
   },
   {
     icon: <Clock className="w-5 h-5" />,
@@ -74,12 +74,12 @@ const PROBLEMS = [
 ];
 
 const SECURITY = [
-  { icon: <Lock className="w-5 h-5" />, title: "دخول آمن بالأدوار", body: "مدير / استقبال / أدمن — كل واحد شايل صلاحياته، والباسوردات متهاش بـ scrypt." },
-  { icon: <ShieldCheck className="w-5 h-5" />, title: "عزل كامل بين السنترات", body: "بيانات كل سنتر في نطاق منفصل — مفيش سنتر يشوف حاجة بتاعة سنتر تاني." },
+  { icon: <Lock className="w-5 h-5" />, title: "دخول آمن بالأدوار", body: "مدير / استقبال / أدمن، كل واحد شايل صلاحياته، والباسوردات متهاش بـ scrypt." },
+  { icon: <ShieldCheck className="w-5 h-5" />, title: "عزل كامل بين السنترات", body: "بيانات كل سنتر في نطاق منفصل، مفيش سنتر يشوف حاجة بتاعة سنتر تاني." },
   { icon: <ScrollText className="w-5 h-5" />, title: "سجل تدقيق لكل حركة", body: "كل عملية مالية أو إدارية بتتكتب في سجل append-only باسم الفاعل والوقت." },
-  { icon: <Calculator className="w-5 h-5" />, title: "حسابات بالقرش", body: "ليدجر موقّع لكل طالب بالقروش (100 قرش = جنيه) — صفر أخطاء تقريب." },
-  { icon: <FileKey className="w-5 h-5" />, title: "رخص طوارئ موقّعة", body: "حزم الطوارئ موقّعة RSA من السيرفر — أي تعديل في الملف يبطّله." },
-  { icon: <RefreshCw className="w-5 h-5" />, title: "استرداد محكوم", body: "استيراد الطوارئ بيتحقق من كل معاملة — تكرار مستحيل وتعارض المدير بيقرره." },
+  { icon: <Calculator className="w-5 h-5" />, title: "حسابات بالقرش", body: "ليدجر موقّع لكل طالب بالقروش (100 قرش = جنيه)، صفر أخطاء تقريب." },
+  { icon: <FileKey className="w-5 h-5" />, title: "رخص طوارئ موقّعة", body: "حزم الطوارئ موقّعة RSA من السيرفر، أي تعديل في الملف يبطّله." },
+  { icon: <RefreshCw className="w-5 h-5" />, title: "استرداد محكوم", body: "استيراد الطوارئ بيتحقق من كل معاملة، تكرار مستحيل وتعارض المدير بيقرره." },
 ];
 
 const ROLES = [
@@ -92,7 +92,7 @@ const ROLES = [
   {
     icon: <Briefcase className="w-5 h-5" />,
     title: "المدرس",
-    body: "بورتاله بجوايزه: جدوله الأسبوعي، حصصه النهاردة، طلاب مجموعاته، ومستحقاته — من غير أرقام تواصل حد.",
+    body: "بورتاله بجوايزه: جدوله الأسبوعي، حصصه النهاردة، طلاب مجموعاته، ومستحقاته، من غير أرقام تواصل حد.",
     tone: "accent" as const,
   },
   {
@@ -103,7 +103,7 @@ const ROLES = [
   },
 ];
 
-/* منظومة النخبة — النخبة سنترز: حضور + مالية */
+/* منظومة النخبة، النخبة سنترز: حضور + مالية */
 const ECOSYSTEM = [
   {
     icon: <Building2 className="w-6 h-6" />,
@@ -114,7 +114,7 @@ const ECOSYSTEM = [
   {
     icon: <Puzzle className="w-6 h-6" />,
     name: "منتجات قادمة",
-    desc: "طبقة الإدارة بتتوسع مع كل منتج جديد في المنظومة — نفس البيانات، نفس الحساب، نفس التجربة.",
+    desc: "طبقة الإدارة بتتوسع مع كل منتج جديد في المنظومة، نفس البيانات، نفس الحساب، نفس التجربة.",
     tone: "future" as const,
   },
 ];
@@ -139,20 +139,20 @@ export function LandingPage() {
   }, []);
 
   return (
-    <main className="light-locked min-h-screen bg-background relative overflow-hidden nk-safe-top">
-      {/* خلفية العلامة — كحلي البراند + لمسات أزرق وتركواز */}
+    <main data-scheme="light" className="min-h-screen bg-background relative overflow-hidden nk-safe-top">
+      {/* خلفية العلامة، كحلي البراند + لمسات أزرق وتركواز */}
       <div aria-hidden className="pointer-events-none absolute -top-32 -start-32 w-[30rem] h-[30rem] rounded-full opacity-[0.13] nk-brand-bg blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute top-[30%] -end-40 w-[34rem] h-[34rem] rounded-full opacity-[0.10] bg-[#2563eb] blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-48 -start-24 w-[36rem] h-[36rem] rounded-full opacity-[0.09] bg-[#10b981] blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute top-[30%] -end-40 w-[34rem] h-[34rem] rounded-full opacity-[0.10] bg-[var(--motion-blue)] blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-48 -start-24 w-[36rem] h-[36rem] rounded-full opacity-[0.09] bg-[var(--motion-green)] blur-3xl" />
 
       {/* ================= NAVBAR ================= */}
       <header className="sticky top-0 z-40 border-b border-border/70 bg-white/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2.5 group" aria-label="AlNokhba Management — الرئيسية">
+          <Link href="/" className="flex items-center gap-2.5 group" aria-label="AlNokhba Management، الرئيسية">
             <AlNokhbaMark size={40} showText={false} />
             <span className="hidden sm:block leading-tight">
               <span className="block font-extrabold text-sm nk-brand-text">AlNokhba Management</span>
-              <span className="block text-[10px] font-bold text-[color:var(--c-accent-strong,var(--gold-deep))] tracking-normal">إدارة السنترات التعليمية</span>
+              <span className="block text-xs font-bold text-[color:var(--c-accent-strong,var(--gold-deep))] tracking-normal">إدارة السنترات التعليمية</span>
             </span>
           </Link>
 
@@ -161,7 +161,7 @@ export function LandingPage() {
               <a
                 key={l.href}
                 href={l.href}
-                className="px-3 py-2 rounded-xl text-sm font-bold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition focus-visible:outline-2 focus-visible:outline-[color:var(--c-primary)]"
+                className="px-3 py-2 rounded-xl text-sm font-bold text-muted-foreground hover:text-foreground hover:bg-muted/70 transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[color:var(--c-primary)]"
               >
                 {l.label}
               </a>
@@ -171,14 +171,14 @@ export function LandingPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/login"
-              className="h-10 rounded-xl px-4 text-sm font-bold flex items-center gap-1.5 border border-border bg-card text-foreground hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition focus-visible:outline-2 focus-visible:outline-[color:var(--c-primary)]"
+              className="h-10 rounded-xl px-4 text-sm font-bold flex items-center gap-1.5 whitespace-nowrap border border-border bg-background text-foreground hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[color:var(--c-primary)]"
             >
               <LogIn className="w-4 h-4" />
               <span className="hidden sm:inline">دخول</span>
             </Link>
             <Link
               href={session ? "/app" : "/login"}
-              className="nk-btn-brand h-10 rounded-xl px-4 text-sm font-extrabold flex items-center gap-1.5"
+              className="nk-btn-brand h-10 rounded-xl px-4 text-sm font-extrabold flex items-center gap-1.5 whitespace-nowrap"
             >
               {session ? <ArrowLeft className="w-4 h-4" /> : <Zap className="w-4 h-4" />}
               {session ? "استكمال النظام" : "يلا نبدأ"}
@@ -212,7 +212,7 @@ export function LandingPage() {
             <div className="text-center lg:text-start">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white/80 px-3.5 py-1.5 text-xs font-bold text-muted-foreground mb-5">
                 <Sparkles className="w-3.5 h-3.5 nk-brand-text" />
-                Management Operating System — مش مجرد لوحة تحكم
+                Management Operating System، مش مجرد لوحة تحكم
               </span>
               <h1 className="text-3xl md:text-5xl font-extrabold leading-[1.25] tracking-tight">
                 طبقة إدارة واحدة
@@ -226,15 +226,15 @@ export function LandingPage() {
                 AlNokhba Management بيجمع سنترك في بيئة تشغيل واحدة موجّهة:
                 بتقولك <b className="text-foreground">إيه اللي حاصل النهاردة</b>،
                 و<b className="text-foreground">إيه اللي محتاج انتباه</b>،
-                و<b className="text-foreground">إيه الخطوة الجاية</b> — حضور وحسابات واشتراكات
+                و<b className="text-foreground">إيه الخطوة الجاية</b>، حضور وحسابات واشتراكات
                 وتحليلات، بحسابات دقيقة بالقرش.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mt-7">
-                <Link href={session ? "/app" : "/login"} className="nk-btn-brand h-12 rounded-xl px-7 font-extrabold text-base flex items-center gap-2 w-full sm:w-auto justify-center">
+                <Link href={session ? "/app" : "/login"} className="nk-btn-brand h-12 rounded-xl px-7 font-extrabold text-base flex items-center gap-2 w-full sm:w-auto justify-center whitespace-nowrap">
                   <Zap className="w-5 h-5" />
-                  {session ? "ادخل على نظامك" : "ابدأ دلوقتي — مجاني للتجربة"}
+                  {session ? "ادخل على نظامك" : "ابدأ دلوقتي، مجاني للتجربة"}
                 </Link>
-                <a href="#how" className="h-12 rounded-xl px-6 font-bold text-sm flex items-center gap-2 border border-border bg-card hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition w-full sm:w-auto justify-center">
+                <a href="#how" className="h-12 rounded-xl px-6 font-bold text-sm flex items-center gap-2 whitespace-nowrap border border-border bg-background hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition w-full sm:w-auto justify-center">
                   <MonitorSmartphone className="w-4.5 h-4.5 nk-brand-text" />
                   شوف فلسفة التشغيل
                 </a>
@@ -248,7 +248,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* موك-أب الداشبورد — من نفس لغة واجهة النظام الحقيقية */}
+            {/* موك-أب الداشبورد، من نفس لغة واجهة النظام الحقيقية */}
             <div className="relative" aria-hidden>
               <div className="nk-card brand p-4 md:p-5 shadow-xl">
                 <div className="flex items-center justify-between gap-3 mb-3">
@@ -256,7 +256,7 @@ export function LandingPage() {
                     <span className="w-9 h-9 rounded-xl nk-brand-grad grid place-items-center text-white font-extrabold text-sm">ن</span>
                     <div>
                       <p className="font-extrabold text-sm nk-brand-text">مركز النخبة التعليمي</p>
-                      <p className="text-[10px] font-bold text-muted-foreground">لوحة التشغيل · النهاردة</p>
+                      <p className="text-xs font-bold text-muted-foreground">لوحة التشغيل · النهاردة</p>
                     </div>
                   </div>
                   <span className="nk-badge g">٦ حصص النهاردة</span>
@@ -269,7 +269,7 @@ export function LandingPage() {
                   ].map((s) => (
                     <div key={s.l} className="rounded-xl nk-brand-bg-soft border border-[color:var(--c-primary)]/10 px-2.5 py-2 text-center">
                       <p className="nk-num font-extrabold text-base nk-brand-text leading-none">{s.v}</p>
-                      <p className="text-[10px] font-bold text-muted-foreground mt-1">{s.l}</p>
+                      <p className="text-xs font-bold text-muted-foreground mt-1">{s.l}</p>
                     </div>
                   ))}
                 </div>
@@ -285,11 +285,11 @@ export function LandingPage() {
                     </thead>
                     <tbody className="font-bold">
                       {[
-                        { t: "١٧:٠٠", g: "فيزياء — أولى ثانوي (A)", r: "قاعة ١", s: "خلصت", tone: "m" },
-                        { t: "١٨:٣٠", g: "رياضيات — تانية (B)", r: "قاعة ٢", s: "شغّالة", tone: "g" },
-                        { t: "٢٠:٠٠", g: "إنجليزي — ثالثة (C)", r: "المعمل", s: "جاية", tone: "n" },
+                        { t: "١٧:٠٠", g: "فيزياء، أولى ثانوي (A)", r: "قاعة ١", s: "خلصت", tone: "m" },
+                        { t: "١٨:٣٠", g: "رياضيات، تانية (B)", r: "قاعة ٢", s: "شغّالة", tone: "g" },
+                        { t: "٢٠:٠٠", g: "إنجليزي، ثالثة (C)", r: "المعمل", s: "جاية", tone: "n" },
                       ].map((row) => (
-                        <tr key={row.t} className={row.tone === "g" ? "bg-emerald-50/60" : "bg-card"}>
+                        <tr key={row.t} className={row.tone === "g" ? "bg-emerald-50/60" : "bg-background"}>
                           <td className="px-3 py-2.5 nk-num">{row.t}</td>
                           <td className="px-3 py-2.5">{row.g}</td>
                           <td className="px-3 py-2.5 hidden sm:table-cell text-muted-foreground">{row.r}</td>
@@ -301,9 +301,9 @@ export function LandingPage() {
                     </tbody>
                   </table>
                 </div>
-                <div className="flex items-center gap-2 mt-3 text-[11px] font-bold text-muted-foreground">
+                <div className="flex items-center gap-2 mt-3 text-xs font-bold text-muted-foreground">
                   <BellRing className="w-3.5 h-3.5 text-amber-500" />
-                  تنبيه: ٣ طلاب رصيدهم قل — طابور واتساب جاهز
+                  تنبيه: ٣ طلاب رصيدهم قل، طابور واتساب جاهز
                 </div>
               </div>
 
@@ -314,12 +314,12 @@ export function LandingPage() {
                     <QrCode className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
-                    <p className="font-extrabold text-xs truncate">يوسف السيد — ١٠٠٠١</p>
-                    <p className="text-[10px] font-bold text-muted-foreground">فيزياء · حضر ✓</p>
+                    <p className="font-extrabold text-xs truncate">يوسف السيد (١٠٠٠١)</p>
+                    <p className="text-xs font-bold text-muted-foreground">فيزياء · حضر ✓</p>
                   </div>
                 </div>
-                <p className="text-[10px] font-bold text-muted-foreground leading-relaxed">
-                  دفع <span className="nk-num text-emerald-700">١٠٠ ج</span> — الباقي <span className="nk-num text-emerald-700">٣٥ ج</span> اتحط في المحفظة
+                <p className="text-xs font-bold text-muted-foreground leading-relaxed">
+                  دفع <span className="nk-num text-emerald-700">١٠٠ ج</span>، الباقي <span className="nk-num text-emerald-700">٣٥ ج</span> اتحط في المحفظة
                 </p>
               </div>
             </div>
@@ -327,26 +327,27 @@ export function LandingPage() {
 
           {/* مداخل البورتالات الثلاثة */}
           <div className="grid sm:grid-cols-3 gap-3 md:gap-4 mt-12 text-start">
-            <PortalCard href="/login" icon={<Building2 className="w-5.5 h-5.5" />} tone="brand" title="دخول السنتر" sub="للمدير والاستقبال — النظام الكامل" />
-            <PortalCard href="/portal" icon={<GraduationCap className="w-5.5 h-5.5" />} tone="ok" title="بورتال الطالب" sub="بالموبايل والكود — رصيدك وجدولك" />
-            <PortalCard href="/teacher" icon={<Briefcase className="w-5.5 h-5.5" />} tone="accent" title="بورتال المدرس" sub="بالموبايل والكود — جدولك ومستحقاتك" />
+            <PortalCard href="/login" icon={<Building2 className="w-5.5 h-5.5" />} tone="brand" title="دخول السنتر" sub="للمدير والاستقبال، النظام الكامل" />
+            <PortalCard href="/portal" icon={<GraduationCap className="w-5.5 h-5.5" />} tone="ok" title="بورتال الطالب" sub="بالموبايل والكود، رصيدك وجدولك" />
+            <PortalCard href="/teacher" icon={<Briefcase className="w-5.5 h-5.5" />} tone="accent" title="بورتال المدرس" sub="بالموبايل والكود، جدولك ومستحقاتك" />
           </div>
         </section>
 
         {/* ================= THE PROBLEM ================= */}
         <section id="problem" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="text-center mb-9">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-1.5 text-xs font-extrabold mb-4">المشكلة</span>
             <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">التشغيل مش صعب… التشتت هو اللي صعب</h2>
             <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">إدارة السنتر بتفضل بتجري ورا البيانات بدل ما البيانات تيجي ليها</p>
           </div>
           <div className="grid sm:grid-cols-3 gap-3 md:gap-4">
             {PROBLEMS.map((p) => (
-              <div key={p.title} className="rounded-2xl nk-card p-5 flex flex-col gap-3">
-                <span className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 grid place-items-center shrink-0">
-                  {p.icon}
-                </span>
-                <h3 className="font-extrabold text-base">{p.title}</h3>
+              <div key={p.title} className="rounded-2xl nk-card p-5 flex flex-col gap-2.5">
+                <h3 className="font-extrabold text-base flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 grid place-items-center shrink-0">
+                    {p.icon}
+                  </span>
+                  {p.title}
+                </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">{p.body}</p>
               </div>
             ))}
@@ -356,47 +357,46 @@ export function LandingPage() {
         {/* ================= THE SOLUTION ================= */}
         <section id="solution" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="rounded-3xl nk-portal-card-dark p-7 md:p-10 relative overflow-hidden">
-            <div aria-hidden className="pointer-events-none absolute -top-24 -end-24 w-72 h-72 rounded-full opacity-25 bg-[#2563eb] blur-3xl" />
+            <div aria-hidden className="pointer-events-none absolute -top-40 -end-40 w-72 h-72 rounded-full opacity-10 bg-[var(--motion-blue)] blur-3xl" />
             <div className="relative max-w-3xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3.5 py-1.5 text-xs font-bold text-white mb-4">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 الحل
               </span>
               <h2 className="text-2xl md:text-4xl font-extrabold text-white leading-snug">
-                طبقة إدارة واحدة — <span className="text-[color:var(--c-accent,var(--gold))]">بتفهم البيانات وتوصّلك للإجراء</span>
+                طبقة إدارة واحدة، بتفهم البيانات وتوصّلك للإجراء
               </h2>
-              <p className="text-white/80 text-sm md:text-base mt-3 leading-relaxed">
+              <p className="text-white/80 text-sm md:text-base mt-3 leading-relaxed max-w-[62ch]">
                 البيانات بتتسجل <b className="text-white">مرة واحدة</b> وبتتستخدم في كل حتة:
-                الطالب اللي اتسجل بيمسح كارتو، ورصيدو بيتحسب، واشتراكو بيتجدد، ونتيجته بتنور في التقارير —
-                من غير إدخال مكرر ولا دفاتر. والنظام مش بيستنى تسأله — بيوصلك بالسياق الجاهز:
+                الطالب اللي اتسجل بيمسح كارتو، ورصيدو بيتحسب، واشتراكو بيتجدد، ونتيجته بتنور في التقارير،
+                من غير إدخال مكرر ولا دفاتر. والنظام مش بيستنى تسأله، بيوصلك بالسياق الجاهز:
                 الحصة الجاية باسمها ومدرسها وقاعتها، والتنبيهات اللي محتاجة قرار.
               </p>
               <div className="mt-6 inline-flex flex-wrap items-center gap-2 rounded-2xl bg-white/10 border border-white/20 px-4 py-3 text-xs font-extrabold text-white">
                 <span>اكتب مرة</span>
                 <ArrowLeft className="w-3.5 h-3.5 text-[color:var(--c-accent,var(--gold))]" />
                 <span>استخدم في كل حتة</span>
-                <span className="opacity-60">—</span>
                 <span className="font-bold text-white/85">ENTER ONCE → REUSE EVERYWHERE</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* ================= HOW IT WORKS — DATA → OPERATIONS → INTELLIGENCE → ACTION ================= */}
+        {/* ================= HOW IT WORKS، DATA → OPERATIONS → INTELLIGENCE → ACTION ================= */}
         <section id="how" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="text-center mb-9">
             <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">فلسفة التشغيل في ٤ مراحل</h2>
-            <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">مش وحدات مترصّبة في قايمة — مسار واحد بيوصّل من البيانات للإجراء</p>
+            <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">مش وحدات مترصّبة في قايمة، مسار واحد بيوصّل من البيانات للإجراء</p>
           </div>
           <div className="grid md:grid-cols-4 gap-3 md:gap-4">
             {FLOW.map((s, i) => (
               <div key={s.tag} className="relative">
                 <div className="rounded-2xl nk-card p-5 h-full flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="w-10 h-10 rounded-xl nk-brand-grad text-white grid place-items-center shadow-sm shrink-0">{s.icon}</span>
-                    <span className="text-[10px] font-extrabold tracking-[0.14em] text-muted-foreground/80 bg-muted rounded-full px-2.5 py-1">{s.tag}</span>
+                  <div className="flex items-center justify-end">
+                    <span className="text-xs font-extrabold text-muted-foreground/80 bg-muted rounded-full px-2.5 py-1">{s.tag}</span>
                   </div>
-                  <h3 className="font-extrabold text-base flex items-baseline gap-2">
+                  <h3 className="font-extrabold text-base flex items-center gap-2.5">
+                    <span className="w-8 h-8 rounded-lg nk-brand-grad text-white grid place-items-center shadow-sm shrink-0">{s.icon}</span>
                     <span className="nk-brand-text">{s.n}</span> {s.title}
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">{s.body}</p>
@@ -414,16 +414,18 @@ export function LandingPage() {
         {/* ================= PRODUCT CAPABILITIES ================= */}
         <section id="features" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="text-center mb-9">
-            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">كل اللي السنتر محتاجه — في مكان واحد</h2>
-            <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">من أول تسجيل الطالب لحد تقفيل الخزنة — وكل حاجة مربوطة ببعضها</p>
+            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">كل اللي السنتر محتاجه، في مكان واحد</h2>
+            <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">من أول تسجيل الطالب لحد تقفيل الخزنة، وكل حاجة مربوطة ببعضها</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4">
             {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-2xl nk-card p-4 flex flex-col gap-2.5">
-                <span className="w-10 h-10 rounded-xl nk-brand-bg-soft nk-brand-text grid place-items-center shrink-0">
-                  {f.icon}
-                </span>
-                <h3 className="font-extrabold text-sm">{f.title}</h3>
+              <div key={f.title} className="rounded-2xl nk-card p-4 flex flex-col gap-2">
+                <h3 className="font-extrabold text-sm flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-lg nk-brand-bg-soft nk-brand-text grid place-items-center shrink-0">
+                    {f.icon}
+                  </span>
+                  {f.title}
+                </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">{f.body}</p>
               </div>
             ))}
@@ -433,16 +435,16 @@ export function LandingPage() {
         {/* ================= ECOSYSTEM ================= */}
         <section id="ecosystem" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="text-center mb-9">
-            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">منظومة النخبة — وطبقة الإدارة اللي بتربطها</h2>
+            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">منظومة النخبة، وطبقة الإدارة اللي بتربطها</h2>
             <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">منتج واحد لكل غرض… وطبقة إدارة واحدة بتحوّلهم لمنظومة مترابطة</p>
           </div>
 
           {/* الطبقة العليا */}
           <div className="flex justify-center mb-5">
             <div className="rounded-2xl nk-portal-card-dark px-6 py-4 text-center shadow-lg w-full max-w-md">
-              <p className="text-[10px] font-extrabold tracking-[0.2em] text-white/70 mb-1">MANAGEMENT LAYER</p>
+              <p className="text-xs font-extrabold text-white/70 mb-1">Management layer</p>
               <p className="font-extrabold text-lg text-white">AlNokhba Management</p>
-              <p className="text-[11px] font-bold text-white/75 mt-0.5">البيانات · العمليات · الذكاء · الإجراء</p>
+              <p className="text-xs font-bold text-white/75 mt-0.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5"><span>البيانات</span><span>العمليات</span><span>الذكاء</span><span>الإجراء</span></p>
             </div>
           </div>
           <div className="flex justify-center mb-5" aria-hidden>
@@ -461,7 +463,7 @@ export function LandingPage() {
                 }
               >
                 {e.tone === "current" && (
-                  <span className="absolute top-3 end-3 rounded-full nk-brand-bg text-white text-[9.5px] font-extrabold px-2.5 py-1">أنت هنا</span>
+                  <span className="absolute top-3 end-3 rounded-full nk-brand-bg text-white text-[11px] font-extrabold px-2.5 py-1">أنت هنا</span>
                 )}
                 <span
                   className={
@@ -482,18 +484,17 @@ export function LandingPage() {
         {/* ================= وضع الطوارئ ================= */}
         <section id="emergency" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="rounded-3xl nk-portal-card-dark p-7 md:p-10 relative overflow-hidden">
-            <div aria-hidden className="pointer-events-none absolute -top-24 -end-24 w-72 h-72 rounded-full opacity-20 bg-[#10b981] blur-3xl" />
+            <div aria-hidden className="pointer-events-none absolute -top-40 -end-40 w-72 h-72 rounded-full opacity-10 bg-[var(--motion-green)] blur-3xl" />
             <div className="relative max-w-2xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3.5 py-1.5 text-xs font-bold text-white mb-4">
                 <WifiOff className="w-3.5 h-3.5" />
-                EMERGENCY MODE — وضع الطوارئ
+                EMERGENCY MODE، وضع الطوارئ
               </span>
               <h2 className="text-2xl md:text-4xl font-extrabold text-white leading-snug">
-                مركزك شغّال —
-                <span className="text-[color:var(--c-accent,var(--gold))]"> حتى لو النت مقطوع</span>
+                مركزك شغّال، حتى لو النت مقطوع
               </h2>
-              <p className="text-white/80 text-sm md:text-base mt-3 leading-relaxed">
-                لو النظام الأساسي وقع — النت قطع، السيرفر وقف، أو الداتابيز مش متاحة —
+              <p className="text-white/80 text-sm md:text-base mt-3 leading-relaxed max-w-[62ch]">
+                لو النظام الأساسي وقع (النت قطع، السيرفر وقف، أو الداتابيز مش متاحة)،
                 نزّل <b className="text-white">حزمة نظام الطوارئ</b> وكمّل عمليات السنتر الأساسية أوفلاين
                 لمدة <b className="text-white">٧ أيام</b>. ملف واحد شغّال على أي جهاز، من غير نت خالص.
               </p>
@@ -508,7 +509,7 @@ export function LandingPage() {
                   { t: "زامن ورجّع", ic: <RefreshCw className="w-4 h-4" /> },
                 ].map((s, i) => (
                   <div key={s.t} className="flex items-center gap-2 flex-1">
-                    <div className="flex items-center gap-2 rounded-full bg-card text-foreground font-extrabold text-[11px] px-3.5 py-2.5 shadow flex-1 whitespace-nowrap">
+                    <div className="flex items-center gap-2 rounded-full bg-card text-foreground font-extrabold text-xs px-3.5 py-2.5 shadow flex-1 whitespace-nowrap">
                       <span className="nk-brand-text shrink-0">{s.ic}</span>
                       {s.t}
                     </div>
@@ -520,15 +521,15 @@ export function LandingPage() {
               <ul className="mt-6 grid sm:grid-cols-2 gap-2.5 text-[13px] font-bold text-white/85">
                 <li className="flex items-center gap-2"><CheckDot /> بحث سريع بالـ QR والكود 5 أرقام</li>
                 <li className="flex items-center gap-2"><CheckDot /> حضور وتعديل حالته بالخصم الصحيح</li>
-                <li className="flex items-center gap-2"><CheckDot /> دفعات بالباقي — كاش أو محفظة</li>
+                <li className="flex items-center gap-2"><CheckDot /> دفعات بالباقي، كاش أو محفظة</li>
                 <li className="flex items-center gap-2"><CheckDot /> تجديد اشتراكات وتسويات أرصدة</li>
                 <li className="flex items-center gap-2"><CheckDot /> حصص متزامنة بفتح وقفل فعلي</li>
-                <li className="flex items-center gap-2"><CheckDot /> كل عملية بكود فريد ETX — صفر تكرار</li>
+                <li className="flex items-center gap-2"><CheckDot /> كل عملية بكود فريد ETX، صفر تكرار</li>
                 <li className="flex items-center gap-2"><CheckDot /> تقرير Excel احترافي بـ ١٠ صفحات</li>
                 <li className="flex items-center gap-2"><CheckDot /> ملف استرداد آمن + استيراد محكوم</li>
               </ul>
-              <p className="text-[11px] font-bold text-white/75 mt-5 leading-relaxed">
-                خدمة مؤقتة للسنترات المشتركة: بعد ٧ أيام التطبيق بيتحوّل قراءة وتصدير بس — والحزمة الجديدة من المدير أونلاين. رخصة كل حزمة موقّعة RSA من السيرفر ومربوطة بسنترك.
+              <p className="text-xs font-bold text-white/75 mt-5 leading-relaxed">
+                خدمة مؤقتة للسنترات المشتركة: بعد ٧ أيام التطبيق بيتحوّل قراءة وتصدير بس، والحزمة الجديدة من المدير أونلاين. رخصة كل حزمة موقّعة RSA من السيرفر ومربوطة بسنترك.
               </p>
             </div>
           </div>
@@ -537,8 +538,8 @@ export function LandingPage() {
         {/* ================= الأمان والثقة ================= */}
         <section id="security" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="text-center mb-9">
-            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">بيتك محمي — بالحواجز مش بالكلام</h2>
-            <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">إمكانيات أمان حقيقية مطبّقة فعلاً — من غير وعود مبالغ فيها</p>
+            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">بيتك محمي، بالحواجز مش بالكلام</h2>
+            <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">إمكانيات أمان حقيقية مطبّقة فعلاً، من غير وعود مبالغ فيها</p>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
             {SECURITY.map((s) => (
@@ -555,26 +556,28 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ================= سير العمل — ٣ أدوار ================= */}
+        {/* ================= سير العمل، ٣ أدوار ================= */}
         <section className="py-12 md:py-16 border-t border-border/70">
           <div className="text-center mb-9">
-            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">٣ أدوار — نفس الداتا</h2>
+            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">٣ أدوار، نفس الداتا</h2>
             <p className="text-sm text-muted-foreground mt-2">كل واحد شايل شغلته… وكلهم بيشتغلوا على نفس بيانات السنتر بالثانية</p>
           </div>
           <div className="grid md:grid-cols-3 gap-3 md:gap-4">
             {ROLES.map((r) => (
-              <div key={r.title} className="rounded-2xl nk-card p-5 flex flex-col gap-3">
-                <span
-                  className={
-                    "w-11 h-11 rounded-xl grid place-items-center shrink-0 " +
-                    (r.tone === "brand" ? "nk-brand-grad text-white shadow-sm"
-                      : r.tone === "accent" ? "bg-emerald-50 border border-emerald-200 text-emerald-700"
-                        : "bg-sky-50 border border-sky-200 text-sky-700")
-                  }
-                >
-                  {r.icon}
-                </span>
-                <h3 className="font-extrabold text-base">{r.title}</h3>
+              <div key={r.title} className="rounded-2xl nk-card p-5 flex flex-col gap-2.5">
+                <h3 className="font-extrabold text-base flex items-center gap-2.5">
+                  <span
+                    className={
+                      "w-9 h-9 rounded-lg grid place-items-center shrink-0 " +
+                      (r.tone === "brand" ? "nk-brand-grad text-white shadow-sm"
+                        : r.tone === "accent" ? "bg-emerald-50 border border-emerald-200 text-emerald-700"
+                          : "bg-sky-50 border border-sky-200 text-sky-700")
+                    }
+                  >
+                    {r.icon}
+                  </span>
+                  {r.title}
+                </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">{r.body}</p>
               </div>
             ))}
@@ -586,7 +589,7 @@ export function LandingPage() {
               <ClipboardCheck className="w-4 h-4 text-sky-600" /> الاستقبال
               <ArrowDown className="w-3.5 h-3.5 rotate-[90deg] text-[color:var(--gold-deep)]" />
               <Briefcase className="w-4 h-4 text-emerald-600" /> المدرس
-              <span className="text-[color:var(--c-primary)]">— نفس مصدر الحقيقة</span>
+              <span className="text-[color:var(--c-primary)]">بنفس مصدر الحقيقة</span>
             </div>
           </div>
         </section>
@@ -594,16 +597,16 @@ export function LandingPage() {
         {/* ================= CTA نهائي ================= */}
         <section id="contact" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="rounded-3xl nk-portal-card-dark p-7 md:p-10 text-center relative overflow-hidden">
-            <div aria-hidden className="pointer-events-none absolute -bottom-24 -start-24 w-72 h-72 rounded-full opacity-[0.15] bg-[#2563eb] blur-3xl" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-24 -start-24 w-72 h-72 rounded-full opacity-[0.15] bg-[var(--motion-blue)] blur-3xl" />
             <h2 className="text-2xl md:text-4xl font-extrabold text-white relative">جاهز تشغّل سنترك صح؟</h2>
             <p className="text-white/80 text-sm md:text-base mt-3 max-w-lg mx-auto relative leading-relaxed">
-              سجّل دخولك كمدير — وأول مرة هتلاقي جولة تعليمية بتشرحلك كل شاشة خطوة بخطوة،
+              سجّل دخولك كمدير، وأول مرة هتلاقي جولة تعليمية بتشرحلك كل شاشة خطوة بخطوة،
               وزرار مساعدة في أي حتة مش مفهومة.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-7 relative">
-              <Link href={session ? "/app" : "/login"} className="nk-btn-brand h-12 rounded-xl px-7 font-extrabold text-base flex items-center gap-2 w-full sm:w-auto justify-center">
+              <Link href={session ? "/app" : "/login"} className="nk-btn-brand h-12 rounded-xl px-7 font-extrabold text-base flex items-center gap-2 w-full sm:w-auto justify-center whitespace-nowrap">
                 <LogIn className="w-5 h-5" />
-                {session ? "استكمال النظام" : "يلا نبدأ — دخول السنتر"}
+                {session ? "استكمال النظام" : "يلا نبدأ، دخول السنتر"}
               </Link>
               <Link
                 href="/login"
@@ -613,8 +616,8 @@ export function LandingPage() {
                 تواصل معنا
               </Link>
             </div>
-            <p className="text-[11px] font-bold text-white/75 mt-4">
-              الدخول التجريبي شغّال بحساب مدير تجريبي من شاشة الدخول — استكشف براحتك.
+            <p className="text-xs font-bold text-white/75 mt-4">
+              الدخول التجريبي شغّال بحساب مدير تجريبي من شاشة الدخول، استكشف براحتك.
             </p>
           </div>
         </section>
@@ -625,27 +628,27 @@ export function LandingPage() {
             <div className="flex flex-col gap-3">
               <AlNokhbaMark size={40} />
               <p className="text-xs text-muted-foreground leading-relaxed max-w-xs font-bold">
-                AlNokhba Management — طبقة الإدارة لمنظومة النخبة: حضور بالـ QR، حسابات بالقروش،
+                AlNokhba Management، طبقة الإدارة لمنظومة النخبة: حضور بالـ QR، حسابات بالقروش،
                 اشتراكات، مستحقات مدرسين، ووضع طوارئ أوفلاين.
               </p>
             </div>
             <nav className="flex flex-col gap-1.5 text-sm font-bold" aria-label="تنقل الفوتر">
-              <span className="text-[11px] font-extrabold text-muted-foreground mb-1">الأقسام</span>
+              <span className="text-xs font-extrabold text-muted-foreground mb-1">الأقسام</span>
               {NAV_LINKS.map((l) => (
                 <a key={l.href} href={l.href} className="text-muted-foreground hover:nk-brand-text transition w-fit">{l.label}</a>
               ))}
               <Link href="/login" className="text-muted-foreground hover:nk-brand-text transition w-fit flex items-center gap-1.5"><LogIn className="w-3.5 h-3.5" /> دخول السنتر</Link>
             </nav>
             <div className="flex flex-col gap-1.5 text-sm font-bold">
-              <span className="text-[11px] font-extrabold text-muted-foreground mb-1">البورتالات</span>
+              <span className="text-xs font-extrabold text-muted-foreground mb-1">البورتالات</span>
               <Link href="/portal" className="text-muted-foreground hover:nk-brand-text transition w-fit flex items-center gap-1.5"><GraduationCap className="w-3.5 h-3.5" /> بورتال الطالب</Link>
               <Link href="/teacher" className="text-muted-foreground hover:nk-brand-text transition w-fit flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5" /> بورتال المدرس</Link>
-              <span className="text-muted-foreground w-fit flex items-center gap-1.5"><Receipt className="w-3.5 h-3.5" /> كل الحسابات بالقروش — وكل حركة مسجلة</span>
+              <span className="text-muted-foreground w-fit flex items-center gap-1.5"><Receipt className="w-3.5 h-3.5" /> كل الحسابات بالقروش، وكل حركة مسجلة</span>
             </div>
           </div>
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mt-7 pt-5 border-t border-border/60 text-[11px] font-bold text-muted-foreground">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 mt-7 pt-5 border-t border-border/60 text-xs font-bold text-muted-foreground">
             <span>© <span className="nk-num" dir="ltr">{new Date().getFullYear()}</span> AlNokhba Management</span>
-            <span className="flex items-center gap-1.5"><Calculator className="w-3.5 h-3.5" /> مبني لعمليات السنترات في مصر — بالعربي وبالمصري</span>
+            <span className="flex items-center gap-1.5"><Calculator className="w-3.5 h-3.5" /> مبني لعمليات السنترات في مصر، بالعربي وبالمصري</span>
           </div>
         </footer>
       </div>
@@ -658,7 +661,7 @@ function CheckDot() {
 }
 function CheckMini() {
   return (
-    <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20 6 9 17l-5-5" />
     </svg>
   );
@@ -668,12 +671,12 @@ function PortalCard({ href, icon, title, sub, tone }: { href: string; icon: Reac
   return (
     <Link
       href={href}
-      className="group rounded-2xl nk-card p-4 md:p-5 border-2 border-transparent hover:border-[var(--c-primary)]/60 hover:shadow-lg transition-all duration-200 active:scale-[0.99]"
+      className="group rounded-2xl nk-card p-4 md:p-5 border-2 border-transparent hover:border-[var(--c-primary)]/60 hover:shadow-lg transition duration-200 active:scale-[0.99]"
     >
-      <div className="flex items-center justify-between gap-2 mb-3">
+      <div className="flex items-center gap-2.5">
         <span
           className={
-            "w-11 h-11 rounded-xl grid place-items-center " +
+            "w-9 h-9 rounded-xl grid place-items-center shrink-0 " +
             (tone === "brand" ? "nk-brand-grad text-white shadow-sm"
               : tone === "ok" ? "bg-emerald-50 border border-emerald-200 text-emerald-700"
                 : "bg-sky-50 border border-sky-200 text-sky-700")
@@ -681,10 +684,10 @@ function PortalCard({ href, icon, title, sub, tone }: { href: string; icon: Reac
         >
           {icon}
         </span>
-        <ArrowLeft className="w-4 h-4 text-muted-foreground group-hover:nk-brand-text group-hover:-translate-x-0.5 transition-all" />
+        <span className="font-extrabold text-base min-w-0">{title}</span>
+        <ArrowLeft className="w-4 h-4 ms-auto text-muted-foreground group-hover:nk-brand-text group-hover:-translate-x-0.5 transition shrink-0" />
       </div>
-      <span className="block font-extrabold text-base">{title}</span>
-      <span className="block text-xs text-muted-foreground mt-1 leading-relaxed">{sub}</span>
+      <span className="block text-xs text-muted-foreground mt-2 leading-relaxed">{sub}</span>
     </Link>
   );
 }

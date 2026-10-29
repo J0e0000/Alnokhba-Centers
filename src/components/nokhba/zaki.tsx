@@ -7,8 +7,8 @@ import { api } from "./lib";
 import { cn } from "@/lib/utils";
 
 /* ============================================================
-   زكي — المساعد الذكي للنخبة (UI)
-   ⚠️ مش شات بوت ولا AI — كل الإجابات حتمية من قواعد على داتا السنتر.
+   زكي، المساعد الذكي للنخبة (UI)
+   ⚠️ مش شات بوت ولا AI، كل الإجابات حتمية من قواعد على داتا السنتر.
    بيجاوب: إيه اللي حصل؟ فين بالظبط؟ ليه اتعلم؟ تعمل إيه؟
 ============================================================ */
 
@@ -87,7 +87,7 @@ export function ZakiInsightsPanel({ open, onClose }: { open: boolean; onClose: (
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-black leading-tight">زكي</p>
-                  <p className="text-[11px] font-bold text-white/80">مساعدك الذكي — قواعد على داتا سنترك، من غير أي AI خارجي</p>
+                  <p className="text-[11px] font-bold text-white/80">مساعدك الذكي: قواعد على داتا سنترك، من غير أي AI خارجي</p>
                 </div>
                 <button onClick={load} aria-label="تحديث" className="p-2 rounded-xl hover:bg-white/15">
                   <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
@@ -113,7 +113,7 @@ export function ZakiInsightsPanel({ open, onClose }: { open: boolean; onClose: (
                           "rounded-full border px-3 py-1.5 text-[11px] font-extrabold transition active:scale-[0.97]",
                           answer?.key === q.key
                             ? "nk-brand-bg text-white border-transparent"
-                            : "bg-card border-border text-muted-foreground hover:bg-muted/60",
+                            : "bg-background border-border text-muted-foreground hover:bg-muted/60",
                         )}
                       >
                         {qBusy === q.key ? <Loader2 className="w-3 h-3 inline animate-spin" /> : q.label}
@@ -134,7 +134,7 @@ export function ZakiInsightsPanel({ open, onClose }: { open: boolean; onClose: (
                           <button
                             key={i}
                             onClick={() => navigate(it.studentId ? { view: "students", studentId: it.studentId } : answer.go)}
-                            className="w-full text-start rounded-xl bg-card border border-border px-3 py-2 hover:bg-muted/50 transition"
+                            className="w-full text-start rounded-xl bg-background border border-border px-3 py-2 hover:bg-muted/50 transition"
                           >
                             <span className="text-xs font-extrabold block truncate">{it.label}</span>
                             {it.sub && <span className="text-[10px] font-bold text-muted-foreground">{it.sub}</span>}
@@ -170,7 +170,7 @@ export function ZakiInsightsPanel({ open, onClose }: { open: boolean; onClose: (
                     {data?.findings.map((f) => {
                       const sev = SEV_STYLE[f.severity];
                       return (
-                        <div key={f.id + (f.where ?? "")} className="rounded-2xl border border-border bg-card p-3.5 space-y-2">
+                        <div key={f.id + (f.where ?? "")} className="rounded-2xl border border-border bg-background p-3.5 space-y-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black inline-flex items-center gap-1", sev.chip)}>
                               {sev.icon} {sev.label}

@@ -8,16 +8,16 @@ import { getOrCreateAttendanceDeviceId } from "@/lib/device-id";
 import { computeDeviceFingerprint } from "@/lib/device-fingerprint";
 
 /* ============================================================
-   /a/<token> — صفحة الحضور العامة بقفل الجهاز (من غير أي تسجيل دخول)
+   /a/<token>، صفحة الحضور العامة بقفل الجهاز (من غير أي تسجيل دخول)
    ------------------------------------------------------------
    الطالب يمسح كود QR شاشة الحصة بكاميرا موبايله → الصفحة تفتح على طول
    → يكتب كود الطالب → حضور في ثواني. أول جهاز يسجّل بيه حضور في الحصة
-   هو اللي بياخدها (جهاز واحد = حضور واحد لكل حصة) — والقاعدة محفوظة
+   هو اللي بياخدها (جهاز واحد = حضور واحد لكل حصة)، والقاعدة محفوظة
    في الداتابيز نفسها مش في الصفحة.
 
-   - مفيش دخول ولا باسورد ولا OTP — كود الطالب بس (spec §31)
-   - زرار التسجيل بيتقفل فورًا بعد أول ضغطة — وإعادة المحاولة آمنة
-     (idempotent — السيرفر هو اللي بيمنع التكرار، مش الصفحة — spec §18)
+   - مفيش دخول ولا باسورد ولا OTP، كود الطالب بس (spec §31)
+   - زرار التسجيل بيتقفل فورًا بعد أول ضغطة، وإعادة المحاولة آمنة
+     (idempotent، السيرفر هو اللي بيمنع التكرار، مش الصفحة، spec §18)
    - الرد العام مفيهوش أرصدة ولا بيانات مالية (خصوصية)
 ============================================================ */
 
@@ -40,12 +40,12 @@ type Peek = {
 const STATUS_LABEL: Record<string, string> = { PRESENT: "حاضر", LATE: "متأخر", EXCUSED: "بعذر" };
 
 const INVALID_MSG: Record<string, string> = {
-  EXPIRED: "الكود انتهت صلاحيته — امسح الكود الجديد من شاشة الحصة.",
-  REPLAYED: "الكود ده قديم — الكود بيتجدد أوتوماتيك على شاشة الحصة، امسح الكود الجديد.",
-  INVALID: "رابط الحضور مش صالح — امسح الكود من شاشة الحصة تاني.",
-  CLOSED: "الحصة اتقفلت — الحضور بيتسجل قبل القفل بس.",
-  CANCELLED: "الحصة دي ملغاة — راجع إعلانات السنتر.",
-  CAPABILITY_OFF: "خدمة الحضور بكود الحصة مش متاحة في السنتر ده حاليًا — كلّم الاستقبال.",
+  EXPIRED: "الكود انتهت صلاحيته، امسح الكود الجديد من شاشة الحصة.",
+  REPLAYED: "الكود ده قديم، الكود بيتجدد أوتوماتيك على شاشة الحصة، امسح الكود الجديد.",
+  INVALID: "رابط الحضور مش صالح، امسح الكود من شاشة الحصة تاني.",
+  CLOSED: "الحصة اتقفلت، الحضور بيتسجل قبل القفل بس.",
+  CANCELLED: "الحصة دي ملغاة، راجع إعلانات السنتر.",
+  CAPABILITY_OFF: "خدمة الحضور بكود الحصة مش متاحة في السنتر ده حاليًا، كلّم الاستقبال.",
 };
 
 export default function PublicCheckinPage({ params }: { params: Promise<{ token: string }> }) {
@@ -65,16 +65,16 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
   const [netError, setNetError] = useState<string | null>(null);
   const pvRef = useRef<string | null>(null);
   const busyRef = useRef(false);
-  const fpRef = useRef<string>(""); // بصمة المتصفح — بتتحسب مرة واحدة لكل تحميل صفحة
+  const fpRef = useRef<string>(""); // بصمة المتصفح، بتتحسب مرة واحدة لكل تحميل صفحة
 
-  // 0) بصمة المتصفح — بتشتغل فورًا موازية مع الـ peek (مش بتأخّر الصفحة)
+  // 0) بصمة المتصفح، بتشتغل فورًا موازية مع الـ peek (مش بتأخّر الصفحة)
   useEffect(() => {
     let alive = true;
     computeDeviceFingerprint().then((fp) => { if (alive) fpRef.current = fp; });
     return () => { alive = false; };
   }, []);
 
-  // 1) peek — الحصة إيه؟ الكود حي؟ (وبصمة sighting لو حي)
+  // 1) peek، الحصة إيه؟ الكود حي؟ (وبصمة sighting لو حي)
   useEffect(() => {
     let alive = true;
     const deviceId = getOrCreateAttendanceDeviceId();
@@ -87,7 +87,7 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
         const d = (await r.json()) as Peek;
         if (!alive) return;
         if (d.valid && d.pv) {
-          // احفظ إثبات الـ sighting في الجلسة — عشان الريفرش/إعادة المحاولة يفضلوا شغالين
+          // احفظ إثبات الـ sighting في الجلسة، عشان الريفرش/إعادة المحاولة يفضلوا شغالين
           try { sessionStorage.setItem(`nk_pv_${token}`, d.pv); } catch { /* خصوصية صارمة */ }
         }
         if (!alive) return;
@@ -105,15 +105,15 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
           setPhase("invalid");
         }
       } catch {
-        if (alive) { setNetError("مفيش اتصال بالسيرفر — بص على النت وجرب تاني."); setPhase("ready"); }
+        if (alive) { setNetError("مفيش اتصال بالسيرفر، بص على النت وجرب تاني."); setPhase("ready"); }
       }
     })();
     return () => { alive = false; };
   }, [token]);
 
-  // 2) التسجيل — زرار بيتقفل فورًا + إعادة محاولة آمنة (السيرفر idempotent)
+  // 2) التسجيل، زرار بيتقفل فورًا + إعادة محاولة آمنة (السيرفر idempotent)
   async function checkIn() {
-    if (busyRef.current) return; // double-tap guard (UX بس — السيرفر هو الحاكم)
+    if (busyRef.current) return; // double-tap guard (UX بس، السيرفر هو الحاكم)
     if (name.trim().length < 2 || code.trim().length < 3) return;
     if (needPin && pin.trim().length !== 4) return;
     busyRef.current = true;
@@ -137,14 +137,14 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
       });
       const data = (await res.json().catch(() => ({}))) as CheckResult;
       if (!res.ok) {
-        setNetError((data as { error?: string }).error ?? "حصل خطأ — جرب تاني.");
+        setNetError((data as { error?: string }).error ?? "حصل خطأ، جرب تاني.");
         return;
       }
       setResult(data);
       setPhase("done");
     } catch {
-      // شبكة ضعيفة — الطالب يقدر يعيد من غير خوف (السيرفر مش هيسجل مرتين)
-      setNetError("الاتصال ضعيف — بص على النت ودوس \"جرب تاني\".");
+      // شبكة ضعيفة، الطالب يقدر يعيد من غير خوف (السيرفر مش هيسجل مرتين)
+      setNetError("الاتصال ضعيف، بص على النت ودوس \"جرب تاني\".");
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -184,7 +184,7 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
             <XCircle className="w-10 h-10 text-rose-600 mx-auto" />
             <p className="font-black">{INVALID_MSG[invalidReason] ?? INVALID_MSG.INVALID}</p>
             <p className="text-xs font-bold text-muted-foreground">
-              الكود بيتجدد أوتوماتيك كل شوية على شاشة الحصة — وجّه الكاميرا على الكود الجديد.
+              الكود بيتجدد أوتوماتيك كل شوية على شاشة الحصة، وجّه الكاميرا على الكود الجديد.
             </p>
           </div>
         )}
@@ -202,8 +202,8 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
               <ShieldCheck className="w-5 h-5 text-sky-600 shrink-0" />
               <p className="text-xs font-bold text-sky-800 dark:text-sky-300 leading-relaxed">
                 {isOpenMode
-                  ? <>مش محتاج تسجيل دخول — اكتب اسمك وكودك وسجّل. كل جهاز بيسجّل حضور <b>مرة واحدة</b> في الحصة — حتى لو اتسحت بيانات المتصفح أو اتفتح من نافذة خاصة.</>
-                  : <>مش محتاج تسجيل دخول — اكتب اسمك وكود الطالب وسجّل. كل جهاز بيسجّل حضور <b>مرة واحدة</b> في الحصة — حتى لو اتسحت بيانات المتصفح أو اتفتح من نافذة خاصة.</>}
+                  ? <>مش محتاج تسجيل دخول: اكتب اسمك وكودك وسجّل. كل جهاز بيسجّل حضور <b>مرة واحدة</b> في الحصة، حتى لو اتسحت بيانات المتصفح أو اتفتح من نافذة خاصة.</>
+                  : <>مش محتاج تسجيل دخول، اكتب اسمك وكود الطالب وسجّل. كل جهاز بيسجّل حضور <b>مرة واحدة</b> في الحصة، حتى لو اتسحت بيانات المتصفح أو اتفتح من نافذة خاصة.</>}
               </p>
             </div>
             <div>
@@ -220,7 +220,7 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
             </div>
             <div>
               <label htmlFor="nk-checkin-code" className="text-xs font-bold block mb-1">
-                كود الطالب{codeLen ? <span className="text-muted-foreground"> — {codeLen} أرقام</span> : ""}
+                كود الطالب{codeLen ? <span className="text-muted-foreground">، {codeLen} أرقام</span> : ""}
               </label>
               <input
                 id="nk-checkin-code"
@@ -236,7 +236,7 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
             {needPin && (
               <div>
                 <label htmlFor="nk-checkin-pin" className="text-xs font-bold block mb-1">
-                  كود القاعة <span className="text-muted-foreground">— 4 أرقام من شاشة الحصة جنب الـ QR</span>
+                  كود القاعة <span className="text-muted-foreground">(4 أرقام من شاشة الحصة جنب الـ QR)</span>
                 </label>
                 <input
                   id="nk-checkin-pin"
@@ -250,7 +250,7 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
                 />
                 <p className="text-[10.5px] font-bold text-muted-foreground mt-1 flex items-center gap-1">
                   <KeyRound className="w-3 h-3" />
-                  ده حماية من مشاركة الكود — الكود ده بس اللي ظاهر على شاشة قاعتك دلوقتي
+                  ده حماية من مشاركة الكود، الكود ده بس اللي ظاهر على شاشة قاعتك دلوقتي
                 </p>
               </div>
             )}
@@ -304,11 +304,11 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
                   )}
                 </div>
                 <p className="text-[11px] text-muted-foreground font-bold text-center">
-                  خليك في مكانك — لو الحضور فيه مشكلة كلّم الاستقبال والتعديل بيتعمل من شاشة الحصة.
+                  خليك في مكانك، لو الحضور فيه مشكلة كلّم الاستقبال والتعديل بيتعمل من شاشة الحصة.
                 </p>
               </>
             ) : result.reason === "DEVICE_LOCKED" ? (
-              /* ⛔ القاعدة الأساسية — من غير تفاصيل أمنية زيادة (spec §2) */
+              /* ⛔ القاعدة الأساسية، من غير تفاصيل أمنية زيادة (spec §2) */
               <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 p-5 text-center space-y-3">
                 <XCircle className="w-10 h-10 text-rose-600 mx-auto" />
                 <p className="font-black">الجهاز ده اتسجل بيه حضور في الحصة دي بالفعل</p>
@@ -335,7 +335,7 @@ export default function PublicCheckinPage({ params }: { params: Promise<{ token:
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground font-bold border-t border-border/60 pt-3">
           <Clock3 className="w-3.5 h-3.5" />
-          الكود بيتجدد أوتوماتيك على شاشة الحصة — الصورة أو السكرين شوت مش هتنفع
+          الكود بيتجدد أوتوماتيك على شاشة الحصة، الصورة أو السكرين شوت مش هتنفع
         </div>
       </motion.div>
     </div>

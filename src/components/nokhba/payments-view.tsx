@@ -48,7 +48,7 @@ export function PaymentsView({ user }: { user: SessionUser }) {
   const [myRequests, setMyRequests] = useState<MyRequestRow[] | null>(null);
   const [cancelReqBusy, setCancelReqBusy] = useState<string | null>(null);
 
-  // طلباتي (استرداد/تسوية بقالتها للمدير) — للجميع: المدير شايف الكل من «الموافقات»
+  // طلباتي (استرداد/تسوية بقالتها للمدير)، للجميع: المدير شايف الكل من «الموافقات»
   const showMyRequests = user.role === "RECEPTIONIST";
   useEffect(() => {
     if (!showMyRequests) return;
@@ -57,13 +57,13 @@ export function PaymentsView({ user }: { user: SessionUser }) {
       .catch(() => setMyRequests([]));
   }, [showMyRequests, reload]);
 
-  // سحب طلب مستني — صاحب الطلب بس (PENDING → CANCELLED)
+  // سحب طلب مستني، صاحب الطلب بس (PENDING → CANCELLED)
   async function cancelMyRequest(r: MyRequestRow) {
-    if (!confirm(`تلغي طلب ${r.number} (${r.typeLabel})؟\nلسه مستني قرار المدير — لو الغيته مش هيتنفذ.`)) return;
+    if (!confirm(`تلغي طلب ${r.number} (${r.typeLabel})؟\nلسه مستني قرار المدير، لو الغيته مش هيتنفذ.`)) return;
     setCancelReqBusy(r.id);
     try {
       await api("/api/approvals", { method: "PATCH", body: { id: r.id, action: "cancel" } });
-      toast.success(`اتلغى طلب ${r.number} — مفيش أي حاجة هتتنفذ.`);
+      toast.success(`اتلغى طلب ${r.number}، مفيش أي حاجة هتتنفذ.`);
       setReload((k) => k + 1);
     } catch { /* toast */ } finally { setCancelReqBusy(null); }
   }
@@ -93,22 +93,22 @@ export function PaymentsView({ user }: { user: SessionUser }) {
     setBalance(null);
   }
 
-  // ذكّر كل المديونين — دفعة واتساب لكل اللي عليهم فلوس (طابور الرسائل)
+  // ذكّر كل المديونين، دفعة واتساب لكل اللي عليهم فلوس (طابور الرسائل)
   async function remindDebtors() {
     if (remindBusy) return;
     setRemindBusy(true);
     try {
       const res = await api<{ batchLabel: string; created: number; deduped: number; invalidCount: number }>("/api/queue", {
         method: "POST",
-        body: { source: "low_balance", customTitle: `تنبيه مديونية — ${new Date().toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}` },
+        body: { source: "low_balance", customTitle: `تنبيه مديونية، ${new Date().toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}` },
       });
       if (res.created > 0) {
-        toast.success(`اتجهّزت ${res.created} رسالة تذكير في الطابور${res.deduped ? ` (${res.deduped} اتذكروا قبل كده)` : ""} — افتح «الرسائل» لتبعتها.`, { duration: 5000 });
+        toast.success(`اتجهّزت ${res.created} رسالة تذكير في الطابور${res.deduped ? ` (${res.deduped} اتذكروا قبل كده)` : ""}، افتح «الرسائل» لتبعتها.`, { duration: 5000 });
         window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "messages" } }));
       } else {
-        toast.info(res.deduped > 0 ? "كل المديونين اتذكروا خلاص الشهر ده — مفيش جديد يتبعت." : "مفيش طلاب عليهم فلوس خلاص 🎉");
+        toast.info(res.deduped > 0 ? "كل المديونين اتذكروا خلاص الشهر ده، مفيش جديد يتبعت." : "مفيش طلاب عليهم فلوس خلاص 🎉");
       }
-    } catch { /* toast shown — غالبًا تنبيهات الرصيد مقفولة من الإعدادات */ } finally {
+    } catch { /* toast shown، غالبًا تنبيهات الرصيد مقفولة من الإعدادات */ } finally {
       setRemindBusy(false);
     }
   }
@@ -171,7 +171,7 @@ export function PaymentsView({ user }: { user: SessionUser }) {
                           <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-bold truncate">
-                              {r.typeLabel}{r.student ? ` — ${r.student.name}` : ""}
+                              {r.typeLabel}{r.student ? `، ${r.student.name}` : ""}
                               {r.amount !== null && <span className="nk-num text-muted-foreground font-bold"> ({Math.abs(r.amount) / 100} ج)</span>}
                             </p>
                             <p className="text-[11px] text-muted-foreground font-semibold truncate">
@@ -182,7 +182,7 @@ export function PaymentsView({ user }: { user: SessionUser }) {
                             <button
                               onClick={() => cancelMyRequest(r)}
                               disabled={cancelReqBusy === r.id}
-                              title="سحب الطلب — لسه مفيش قرار اتاخد فيه"
+                              title="سحب الطلب، لسه مفيش قرار اتاخد فيه"
                               className="shrink-0 rounded-xl border border-border bg-card px-3 py-2 text-xs font-extrabold flex items-center gap-1.5 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 transition disabled:opacity-60 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300"
                             >
                               {cancelReqBusy === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}

@@ -82,3 +82,5 @@ benchmark/*.db
 # تقرير تدوير المفتاح — قيم حساسة
 scripts/rotation/
 /backup/
+.ref-hallmark/
+.hallmark/

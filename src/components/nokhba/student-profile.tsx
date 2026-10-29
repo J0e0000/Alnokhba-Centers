@@ -73,8 +73,8 @@ export function StudentProfileView({ user, studentId, onBack }: {
         action={
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <ContactActions target={s} size="md" showLabels />
-            {/* «خليني اقدر ابعت qr link زرار واضح» — طلب المالك: زرار واحد واضح يفتح اللينك والـ QR والإرسال */}
-            <button onClick={() => setQrLinkOpen(true)} title="لينك بورتال الطالب — QR + إرسال واتساب + نسخ"
+            {/* «خليني اقدر ابعت qr link زرار واضح»، طلب المالك: زرار واحد واضح يفتح اللينك والـ QR والإرسال */}
+            <button onClick={() => setQrLinkOpen(true)} title="لينك بورتال الطالب، QR + إرسال واتساب + نسخ"
               className="nk-brand-bg text-white font-extrabold rounded-xl px-3.5 py-2.5 shadow flex items-center gap-1.5 text-sm active:scale-[0.98]">
               <QrCode className="w-4 h-4" /> لينك QR
             </button>
@@ -99,7 +99,7 @@ export function StudentProfileView({ user, studentId, onBack }: {
       <div className="grid md:grid-cols-2 gap-4">
         {/* ===== info ===== */}
         <SectionCard title="بيانات الطالب" icon={<User className="w-4 h-4" />}>
-          {/* موبايل: بيانات الطالب فوق و QR تحتها في النص — قبل كده كانوا جنب بعض وعمود البيانات بيتضغط لحرفين في السطر */}
+          {/* موبايل: بيانات الطالب فوق و QR تحتها في النص، قبل كده كانوا جنب بعض وعمود البيانات بيتضغط لحرفين في السطر */}
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
             <div className="flex-1 min-w-0 w-full">
               <InfoRow label="موبايل الطالب" value={s.phone ? <a href={`tel:${s.phone}`} className="nk-brand-text nk-num" dir="ltr">{formatPhoneIntl(s.phone)}</a> : "—"} />
@@ -132,7 +132,7 @@ export function StudentProfileView({ user, studentId, onBack }: {
               {data.subjectStats.map((g) => (
                 <div key={g.groupId} className="rounded-xl border border-border bg-card p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-sm">{g.subject} — مجموعة {g.groupName}</span>
+                    <span className="font-extrabold text-sm">{g.subject}: مجموعة {g.groupName}</span>
                     <Chip className={g.isOverride ? "bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-950/40 dark:border-sky-800/60 dark:text-sky-300" : "bg-muted border-border text-muted-foreground"}>
                       الحصة {fmt(g.price)} ج{g.isOverride ? " (سعر خاص)" : ""}
                     </Chip>
@@ -310,18 +310,18 @@ function WhatsAppPanel({ studentId, studentName, parentPhone }: { studentId: str
           </div>
           {rendered && (
             <div className="space-y-2.5">
-              <div className="rounded-2xl bg-[#e7ffdb] border border-emerald-200 p-3.5 text-sm font-semibold whitespace-pre-wrap leading-relaxed dark:border-emerald-800/60">
+              <div className="rounded-2xl bg-[var(--ok-wash-mint)] border border-emerald-200 p-3.5 text-sm font-semibold whitespace-pre-wrap leading-relaxed dark:border-emerald-800/60">
                 {rendered.text}
               </div>
               <div className="flex flex-wrap gap-2 items-center">
                 {rendered.link ? (
                   <a href={rendered.link} target="_blank" rel="noreferrer"
-                    className="flex-1 min-w-[180px] text-center bg-[#25D366] text-white font-extrabold rounded-xl px-4 py-3 shadow flex items-center justify-center gap-2 active:scale-[0.99]">
+                    className="flex-1 min-w-[180px] text-center bg-[var(--whatsapp)] text-white font-extrabold rounded-xl px-4 py-3 shadow flex items-center justify-center gap-2 active:scale-[0.99]">
                     <MessageCircle className="w-5 h-5" /> ابعت واتساب {rendered.phone ? `(${rendered.phone})` : ""}
                   </a>
                 ) : (
                   <p className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex-1 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300">
-                    {studentName} ماليهوش رقم موبايل مسجل — ضيف الرقم من تعديل البيانات.
+                    {studentName} ماليهوش رقم موبايل مسجل، ضيف الرقم من تعديل البيانات.
                   </p>
                 )}
                 <button onClick={() => setRendered(null)} className="rounded-xl border border-border bg-card font-bold px-4 py-3 text-sm">مسح</button>
@@ -363,7 +363,7 @@ function AdjustDialog({ open, onClose, student, balance, onSaved }: {
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle className="flex items-center gap-2"><Undo2 className="w-5 h-5 text-sky-600" /> تسوية / استرداد — {student.name}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-2"><Undo2 className="w-5 h-5 text-sky-600" /> تسوية / استرداد، {student.name}</DialogTitle></DialogHeader>
         <div className="space-y-3.5">
           <p className="text-sm font-bold bg-muted rounded-xl px-3.5 py-2.5">{balanceLabel(balance).text}</p>
           <div className="flex rounded-xl border border-input overflow-hidden">
@@ -390,7 +390,7 @@ function AdjustDialog({ open, onClose, student, balance, onSaved }: {
             </div>
           </div>
           <p className="text-[11px] text-muted-foreground font-semibold">
-            الاسترداد بيقلل رصيد الطالب — التسوية بتعدّل الرصيد بالزيادة أو النقصان. كل حركة بتتحفظ في السجل.
+            الاسترداد بيقلل رصيد الطالب، التسوية بتعدّل الرصيد بالزيادة أو النقصان. كل حركة بتتحفظ في السجل.
           </p>
           <div className="flex gap-2">
             <button onClick={save} disabled={busy} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60">{busy ? "جاري..." : "تنفيذ"}</button>
@@ -403,19 +403,19 @@ function AdjustDialog({ open, onClose, student, balance, onSaved }: {
 }
 
 // ============================= طلب استرداد / تسوية (موافقة المدير) =============================
-// الموظف اللي معندهوش صلاحية مباشرة — بيبعت طلب سبب + مبلغ، والمدير يقرر.
+// الموظف اللي معندهوش صلاحية مباشرة، بيبعت طلب سبب + مبلغ، والمدير يقرر.
 
 // ============================= طلب استرداد / تسوية (موافقة المدير) =============================
-// الموظف اللي معندهوش صلاحية مباشرة — بيبعت طلب سبب + مبلغ، والمدير يقرر.
+// الموظف اللي معندهوش صلاحية مباشرة، بيبعت طلب سبب + مبلغ، والمدير يقرر.
 
 // ============================= طلب استرداد / تسوية (موافقة المدير) =============================
-// الموظف اللي معندهوش صلاحية مباشرة — بيبعت طلب سبب + مبلغ، والمدير يقرر.
+// الموظف اللي معندهوش صلاحية مباشرة، بيبعت طلب سبب + مبلغ، والمدير يقرر.
 
 // ============================= طلب استرداد / تسوية (موافقة المدير) =============================
-// الموظف اللي معندهوش صلاحية مباشرة — بيبعت طلب سبب + مبلغ، والمدير يقرر.
+// الموظف اللي معندهوش صلاحية مباشرة، بيبعت طلب سبب + مبلغ، والمدير يقرر.
 
 // ============================= طلب استرداد / تسوية (موافقة المدير) =============================
-// الموظف اللي معندهوش صلاحية مباشرة — بيبعت طلب سبب + مبلغ، والمدير يقرر.
+// الموظف اللي معندهوش صلاحية مباشرة، بيبعت طلب سبب + مبلغ، والمدير يقرر.
 
 function RequestAdjustDialog({ open, onClose, student, balance, onSent }: {
   open: boolean; onClose: () => void; student: Profile["student"]; balance: number; onSent: () => void;
@@ -432,7 +432,7 @@ function RequestAdjustDialog({ open, onClose, student, balance, onSent }: {
       return;
     }
     if (reason.trim().length < 3) {
-      toast.error("اكتب سبب الطلب — المدير محتاجه يقرر.");
+      toast.error("اكتب سبب الطلب، المدير محتاجه يقرر.");
       return;
     }
     setBusy(true);
@@ -441,7 +441,7 @@ function RequestAdjustDialog({ open, onClose, student, balance, onSent }: {
         method: "POST",
         body: { type, studentId: student.id, amount: val, reason: reason.trim() },
       });
-      toast.success(res.message ?? `تم إرسال الطلب للمدير (${res.request.number}) — هتوصلك النتيجة فور اتخاذ القرار.`, { duration: 6000 });
+      toast.success(res.message ?? `تم إرسال الطلب للمدير (${res.request.number})، هتوصلك النتيجة فور اتخاذ القرار.`, { duration: 6000 });
       setAmount(""); setReason("");
       onSent();
     } catch { /* toast */ } finally { setBusy(false); }
@@ -452,10 +452,10 @@ function RequestAdjustDialog({ open, onClose, student, balance, onSent }: {
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ClipboardCheck className="w-5 h-5 text-amber-600" /> طلب موافقة — {student.name}
+            <ClipboardCheck className="w-5 h-5 text-amber-600" /> طلب موافقة، {student.name}
           </DialogTitle>
           <DialogDescription>
-            العملية دي محتاجة موافقة المدير — الطلب بيوصله فورًا مع إشعار، والفلوس مبتتغيرش غير بعد الاعتماد.
+            العملية دي محتاجة موافقة المدير، الطلب بيوصله فورًا مع إشعار، والفلوس مبتتغيرش غير بعد الاعتماد.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
@@ -484,12 +484,12 @@ function RequestAdjustDialog({ open, onClose, student, balance, onSent }: {
               onChange={(e) => setReason(e.target.value)}
               rows={2}
               maxLength={300}
-              placeholder="مثلاً: الطالب دفع مرتين بالغلط في نفس اليوم — محتاج استرداد المبلغ"
+              placeholder="مثلاً: الطالب دفع مرتين بالغلط في نفس اليوم، محتاج استرداد المبلغ"
               className="w-full rounded-xl border-2 border-input bg-card px-3.5 py-2.5 font-semibold text-sm resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
           <p className="text-[11px] text-muted-foreground font-semibold leading-relaxed">
-            مفيش أي تغيير مالي بيحصل دلوقتي — المدير بيراجع الطلب ولو اعتمده العملية اتنفذ فورًا وبتوصلك إشعار بالنتيجة.
+            مفيش أي تغيير مالي بيحصل دلوقتي، المدير بيراجع الطلب ولو اعتمده العملية اتنفذ فورًا وبتوصلك إشعار بالنتيجة.
           </p>
           <div className="flex gap-2">
             <button onClick={send} disabled={busy} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">

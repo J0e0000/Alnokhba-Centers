@@ -1,6 +1,6 @@
 "use client";
-/* البديل C — قمرة القيادة
-   فلسفة: شاشة تشغيلية حية واحدة — القائمة والملخص والقفل كلهم قدامك في نفس اللحظة،
+/* البديل C، قمرة القيادة
+   فلسفة: شاشة تشغيلية حية واحدة، القائمة والملخص والقفل كلهم قدامك في نفس اللحظة،
    صفر انتقالات، والتفاصيل تحت كتمة (progressive disclosure). */
 
 import React, { useState } from "react";
@@ -28,13 +28,13 @@ export default function OptionCockpit() {
           <span className="w-11 h-11 rounded-2xl nk-brand-grad grid place-items-center text-white shrink-0"><Gauge className="w-5 h-5" /></span>
           <div>
             <h3 className="font-extrabold text-lg">حصص النهاردة</h3>
-            <p className="text-sm text-muted-foreground">قمرة قيادة حية: القائمة + الملخص + القفل في شاشة واحدة — مفيش أي تنقل خالص.</p>
+            <p className="text-sm text-muted-foreground">قمرة قيادة حية: القائمة + الملخص + القفل في شاشة واحدة، ومفيش أي تنقل خالص.</p>
           </div>
         </div>
         <div className="rounded-2xl border border-border bg-muted/40 p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-extrabold">فيزياء — ثانوية عامة</div>
-            <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور · قاعة A · <span dir="ltr" className="nk-num">5:00–6:30</span> م · <span className="nk-num" dir="ltr">12</span> طالب</div>
+            <div className="font-extrabold">فيزياء، ثانوية عامة</div>
+            <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور، قاعة A، <span dir="ltr" className="nk-num">5:00-6:30</span> م، <span className="nk-num" dir="ltr">12</span> طالب</div>
           </div>
           <Button size="lg" className="h-12 px-6 rounded-2xl nk-btn-brand text-base" onClick={() => lab.openSession("cockpit")}>
             <Layers className="w-5 h-5" /> افتح القمرة
@@ -51,7 +51,7 @@ export default function OptionCockpit() {
         <div className="text-center mb-4">
           <span className="inline-grid place-items-center w-14 h-14 rounded-full bg-emerald-600 text-white mb-2"><Users className="w-7 h-7" /></span>
           <h3 className="text-xl font-extrabold">الحصة اتقفلت من القمرة ✓</h3>
-          <p className="text-sm text-muted-foreground mt-1">كل حاجة كانت قدامك — والأرقام اتثبتت زي ما شفتها.</p>
+          <p className="text-sm text-muted-foreground mt-1">كل حاجة كانت قدامك، والأرقام اتثبتت زي ما شفتها.</p>
         </div>
         <div className="grid grid-cols-4 gap-2 mb-3">
           <MiniStat label="حاضر" value={sum.present} tone="ok" />
@@ -82,8 +82,8 @@ export default function OptionCockpit() {
           <div>
             <div className="nk-card rounded-3xl p-4 mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="font-extrabold nk-brand-text">فيزياء — ثانوية عامة <Radio className="inline w-4 h-4 text-emerald-600 animate-pulse" /></div>
-                <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور · قاعة A · <span dir="ltr" className="nk-num">5:00–6:30</span> م</div>
+                <div className="font-extrabold nk-brand-text">فيزياء، ثانوية عامة <Radio className="inline w-4 h-4 text-emerald-600 animate-pulse" /></div>
+                <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور، قاعة A، <span dir="ltr" className="nk-num">5:00-6:30</span> م</div>
               </div>
               <SaveChip save={st.save} offline={lab.offline} />
             </div>
@@ -97,7 +97,7 @@ export default function OptionCockpit() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 mb-2">
-              <Button variant="outline" className="h-10 rounded-2xl" onClick={() => { lab.markAllPresent("cockpit"); toast.success("الكل حاضر — القمرة بتعكس الاستثناءات فورًا"); }}>
+              <Button variant="outline" className="h-10 rounded-2xl" onClick={() => { lab.markAllPresent("cockpit"); toast.success("الكل حاضر، القمرة بتعكس الاستثناءات فورًا"); }}>
                 <Users className="w-4 h-4" /> الكل حاضر
               </Button>
               <Button variant="outline" className="h-10 rounded-2xl" onClick={() => lab.simulateSelfCheckin("cockpit")}>
@@ -138,7 +138,7 @@ export default function OptionCockpit() {
             </div>
           </div>
 
-          {/* الرِيل الحية — ديسك توب */}
+          {/* الرِيل الحية، ديسك توب */}
           <aside className="hidden lg:block">
             <div className="sticky top-4 space-y-3">
               <div className="nk-card rounded-3xl p-4">
@@ -154,7 +154,7 @@ export default function OptionCockpit() {
                   <MiniStat label="ملاحظات ضعف" value={sum.weaknesses} tone={sum.weaknesses ? "warn" : "muted"} />
                 </div>
                 <div className="mt-3 text-[11px] text-muted-foreground text-center">
-                  اتسجل <b className="nk-num" dir="ltr">{sum.marked}</b> / <b className="nk-num" dir="ltr">{sum.total}</b> — أرقام بتتحرك لايف مع كل لمسة
+                  اتسجل <b className="nk-num" dir="ltr">{sum.marked}</b> / <b className="nk-num" dir="ltr">{sum.total}</b>، أرقام بتتحرك لايف مع كل لمسة
                 </div>
               </div>
 

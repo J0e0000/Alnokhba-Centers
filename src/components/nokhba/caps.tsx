@@ -26,7 +26,7 @@ export function useHasCap(key: CapabilityKey): boolean {
   return useContext(CapsContext)[key].enabled;
 }
 
-/** بلّغ التطبيق إن القدرات اتغيرت (من الإعدادات) — عشان كل الشاشات تتحمّل من جديد */
+/** بلّغ التطبيق إن القدرات اتغيرت (من الإعدادات)، عشان كل الشاشات تتحمّل من جديد */
 export function notifyCapsChanged() {
   try { window.dispatchEvent(new Event("nk-caps-changed")); } catch { /* ignore */ }
 }

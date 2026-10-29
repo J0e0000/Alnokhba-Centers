@@ -1,15 +1,15 @@
 "use client";
 
 /* =====================================================================
-   ALNOKHBA NOVA DASHBOARD — الرئيسية الجديدة «لوحة تشغيل اليوم»
+   ALNOKHBA NOVA DASHBOARD، الرئيسية الجديدة «لوحة تشغيل اليوم»
    هوية تعليمية/إدارية تنفيذية:
    ─ هيرو كحلي (nv-hero) بسطر ترحيب + شارة الحصص الشغالة + إجراء المسح الأساسي
-   ─ شريط KPI واحد (nv-kpi): حصص/طلاب/رصد معلق/تحصيل — أرقام tabular
+   ─ شريط KPI واحد (nv-kpi): حصص/طلاب/رصد معلق/تحصيل، أرقام tabular
    ─ «يحتاج انتباه» للمدير: موافقات + مشاكل دفع + تنبيهات ذكية
    ─ حصص اليوم: صفوف nv-row بوقت وحالة وتقدم رصد وإجراء فتح/مسح مباشر
    ─ إجراءات سريعة: طالب جديد/تحصيل/إعلان/تقارير
    نفس مصادر البيانات والـ endpoints بتاعة الرئيسية الكلاسيكية بالظبط
-   (/api/sessions?date= + /api/dashboard) — صفر تغيير في الـ API.
+   (/api/sessions?date= + /api/dashboard)، صفر تغيير في الـ API.
    ===================================================================== */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -89,7 +89,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
   const [opening, setOpening] = useState<string | null>(null);
   const isManager = user.role === "MANAGER";
   const isTeacher = user.role === "TEACHER";
-  const dayIsToday = true; // لوحة اليوم — باسمها
+  const dayIsToday = true; // لوحة اليوم، باسمها
 
   const load = useCallback(() => {
     api<SessionsRes>(`/api/sessions?date=${todayISO()}`)
@@ -170,7 +170,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
     setOpening(scheduleId);
     try {
       const res = await api<{ session: { id: string } }>("/api/sessions", { method: "POST", body: { scheduleId } });
-      toast.success("اتفتحت الحصة — سجّل الحضور وابعط لحد ما تقفلها.");
+      toast.success("اتفتحت الحصة، سجّل الحضور وابعط لحد ما تقفلها.");
       window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
       openSession(res.session.id);
     } catch { /* toast */ } finally { setOpening(null); }
@@ -240,7 +240,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             <p className="text-[12.5px] font-bold mt-1" style={{ color: "rgba(255,255,255,.72)" }}>
               {isTeacher
                 ? "جدولك وتعليقات مجموعاتك في مكان واحد"
-                : "كل حاجة في يومك التعليمي — حضور، تحصيل، ومتابعة"}
+                : "كل حاجة في يومك التعليمي، حضور، تحصيل، ومتابعة"}
             </p>
             {liveCount > 0 && (
               <span className="nv-live-pill mt-3">
@@ -262,7 +262,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             <button
               onClick={() => setView("today")}
               className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98] border"
-              style={{ borderColor: "rgba(255,255,255,.28)", color: "#fff", background: "rgba(255,255,255,.06)" }}
+              style={{ borderColor: "color-mix(in srgb, var(--pure) 28%, transparent)", color: "var(--pure)", background: "color-mix(in srgb, var(--pure) 6%, transparent)" }}
             >
               <CalendarClock className="w-4.5 h-4.5" />
               حصص اليوم
@@ -270,7 +270,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
           </div>
         </div>
 
-        {/* ═══ رحلة اليوم — أنيميشن مداري (Moorly voyage) بأسلوب الثيم ═══ */}
+        {/* ═══ رحلة اليوم، أنيميشن مداري (Moorly voyage) بأسلوب الثيم ═══ */}
         <Voyage />
       </section>
 
@@ -439,11 +439,11 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         )}
       </section>
 
-      {/* ═══ 5. أرقام الشهر (مدير — قابل للطي) ═══ */}
+      {/* ═══ 5. أرقام الشهر (مدير، قابل للطي) ═══ */}
       {isManager && legacy?.stats && (
         <details className="nv-kpi p-3.5 group">
           <summary className="flex items-center justify-between gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-            <h2 className="nv-label !text-[11px]">أرقام الشهر — {new Date().toLocaleDateString("ar-EG-u-nu-latn", { month: "long" })}</h2>
+            <h2 className="nv-label !text-[11px]">أرقام الشهر ({new Date().toLocaleDateString("ar-EG-u-nu-latn", { month: "long" })})</h2>
             <ChevronDown className="w-4 h-4 text-muted-foreground transition group-open:rotate-180" aria-hidden />
           </summary>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">

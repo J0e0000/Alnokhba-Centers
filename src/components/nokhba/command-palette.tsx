@@ -17,7 +17,7 @@ type PaletteItem = {
 };
 
 /**
- * CommandPalette — Ctrl+K / ⌘K من أي مكان:
+ * CommandPalette، Ctrl+K / ⌘K من أي مكان:
  * - تنقّل فوري لأي صفحة (الحضور/الدفع/الطلاب/...)
  * - بحث لايف عن طالب بالاسم/الكود → فتح ملفه
  */
@@ -52,7 +52,7 @@ export function CommandPalette({ user, setView, onOpenStudent }: {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // reset عند الفتح (بعد تيك — من غير cascading render)
+  // reset عند الفتح (بعد تيك، من غير cascading render)
   useEffect(() => {
     if (!open) return;
     const t = setTimeout(() => {
@@ -144,7 +144,7 @@ export function CommandPalette({ user, setView, onOpenStudent }: {
         <div ref={listRef} className="max-h-[50vh] overflow-y-auto nk-scroll">
           {items.length === 0 ? (
             <p className="px-4 py-6 text-sm font-bold text-muted-foreground text-center">
-              {q.trim() ? "مفيش نتائج — جرب اسم أقصر أو اسم الصفحة." : "اكتب حاجة..."}
+              {q.trim() ? "مفيش نتائج، جرب اسم أقصر أو اسم الصفحة." : "اكتب حاجة..."}
             </p>
           ) : (
             <>
@@ -159,7 +159,7 @@ export function CommandPalette({ user, setView, onOpenStudent }: {
                   onMouseEnter={() => setHi(i)}
                   className={cn(
                     "w-full px-4 py-3 flex items-center gap-3 text-start border-b transition",
-                    i === hi ? "bg-[color-mix(in_srgb,var(--c-primary)_8%,white)]" : "bg-card"
+                    i === hi ? "bg-[color-mix(in_srgb,var(--c-primary)_8%,white)]" : "bg-background"
                   )}
                 >
                   <span className={cn(
@@ -188,7 +188,7 @@ export function CommandPalette({ user, setView, onOpenStudent }: {
                     onMouseEnter={() => setHi(i)}
                     className={cn(
                       "w-full px-4 py-3 flex items-center gap-3 text-start border-b last:border-0 transition",
-                      i === hi ? "bg-[color-mix(in_srgb,var(--c-primary)_8%,white)]" : "bg-card"
+                      i === hi ? "bg-[color-mix(in_srgb,var(--c-primary)_8%,white)]" : "bg-background"
                     )}
                   >
                     <span className={cn(

@@ -108,7 +108,7 @@ export function AccountingView() {
           ) : (
             <div className="nk-card rounded-2xl p-4 space-y-3">
               <h3 className="font-extrabold flex items-center gap-2"><Scale className="w-4.5 h-4.5" /> قفل الصندوق آخر اليوم</h3>
-              <p className="text-sm text-muted-foreground font-semibold">عدّ الفلوس اللي في الصندوق واكتبها — هنحسب الفرق لوحدينا.</p>
+              <p className="text-sm text-muted-foreground font-semibold">عدّ الفلوس اللي في الصندوق واكتبها، هنحسب الفرق لوحدينا.</p>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input dir="ltr" inputMode="decimal" placeholder={`المتوقع: ${(data.expected / 100).toLocaleString("en-EG")}`}
                   className="flex-1 h-12 rounded-xl border-2 border-input bg-card px-4 font-extrabold text-center nk-num text-lg"
@@ -132,7 +132,7 @@ export function AccountingView() {
               </div>
               <button disabled={busy || !openingCash}
                 onClick={() => action({ action: "open-day", openingCash: parseFloat(openingCash) }, "تم تحديد رصيد الصندوق.")}
-                className="rounded-xl border-2 border-border bg-card font-bold px-5 py-2.5 h-11 flex items-center gap-2 disabled:opacity-50">
+                className="rounded-xl border-2 border-border bg-background font-bold px-5 py-2.5 h-11 flex items-center gap-2 disabled:opacity-50">
                 <DoorOpen className="w-4 h-4" /> {data.cashDay ? "تحديث الافتتاحي" : "فتح اليوم"}
               </button>
             </div>
@@ -181,7 +181,7 @@ export function AccountingView() {
                   <li key={e.id} className="flex items-center gap-3 py-2.5">
                     <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 grid place-items-center shrink-0 dark:bg-amber-950/40 dark:text-amber-300"><Receipt className="w-4.5 h-4.5" /></span>
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm">{EXPENSE_LABEL[e.category] ?? e.category}{e.note ? ` — ${e.note}` : ""}</p>
+                      <p className="font-bold text-sm">{EXPENSE_LABEL[e.category] ?? e.category}{e.note ? `، ${e.note}` : ""}</p>
                       <p className="text-[11px] text-muted-foreground font-semibold">{formatDateAR(e.date)}</p>
                     </div>
                     <span className="font-extrabold nk-num text-sm text-rose-600 shrink-0 dark:text-rose-400">−{fmt(e.amount)} ج</span>

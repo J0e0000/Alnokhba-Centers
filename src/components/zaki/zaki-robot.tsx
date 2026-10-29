@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 import type { ZakiRobotState } from "./zaki-status";
 
 /* ============================================================
-   ZakiRobot — الغلاف القابل لإعادة الاستخدام لشخصية زكي.
-   - تحميل كسول (dynamic import) — مش في الـ critical path لأي صفحة.
+   ZakiRobot، الغلاف القابل لإعادة الاستخدام لشخصية زكي.
+   - تحميل كسول (dynamic import)، مش في الـ critical path لأي صفحة.
    - ألوان ثابتة من هوية AlNokhba الرسمية (globals.css brand sheet).
    - Fallback ثابت لو المكتبة فشلت في التحميل أو الرسم.
    - prefers-reduced-motion بيتعالج جوه المكتبة نفسها (رسم ثابت).
@@ -15,34 +15,34 @@ import type { ZakiRobotState } from "./zaki-status";
 
 const RobotHead = lazy(() => import("robot-heads").then((m) => ({ default: m.RobotHead })));
 
-/** الألوان المعتمدة — مستخرجة من البراند شيت الرسمي في globals.css */
+/** الألوان المعتمدة، مستخرجة من البراند شيت الرسمي في globals.css */
 export const ZAKI_BRAND_VARIANTS = {
-  /** الكحلي — الهوية الأساسية (الافتراضي) */
+  /** الكحلي، الهوية الأساسية (الافتراضي) */
   navy: { color: "#0B1B4F", trimColor: "#93A8D4", screenColor: "#E6F0FF" },
-  /** الأزرق — درجة الحركة الرسمية */
+  /** الأزرق، درجة الحركة الرسمية */
   blue: { color: "#1D4ED8", trimColor: "#93A8D4", screenColor: "#E6F0FF" },
-  /** التركواز — لون الإبراز الرسمي */
+  /** التركواز، لون الإبراز الرسمي */
   teal: { color: "#0F766E", trimColor: "#93A8D4", screenColor: "#ECFDF5" },
 } as const;
 
 export type ZakiBrandVariant = keyof typeof ZAKI_BRAND_VARIANTS;
 
 export interface ZakiRobotProps {
-  /** حالة الروبوت — من mapZakiRobotState فقط، ممنوع اختراع حالات */
+  /** حالة الروبوت، من mapZakiRobotState فقط، ممنوع اختراع حالات */
   state: ZakiRobotState;
-  /** حجم الصندوق بالبكسل — الحركة (النط/الظل) بتطلع بره الصندوق زي box-shadow */
+  /** حجم الصندوق بالبكسل، الحركة (النط/الظل) بتطلع بره الصندوق زي box-shadow */
   size: number;
-  /** شكل الرأس — المربع هو الاعتماد الرسمي لزكي */
+  /** شكل الرأس، المربع هو الاعتماد الرسمي لزكي */
   shape?: RobotHeadShape;
   /** نسخة ألوان البراند */
   variant?: ZakiBrandVariant;
-  /** تفاعل مع المؤشر (عيون تتابع + نطة على كليك) — افتراضي true */
+  /** تفاعل مع المؤشر (عيون تتابع + نطة على كليك)، افتراضي true */
   interactive?: boolean;
   /** تجميد الحركة على الوضعية الحالية */
   paused?: boolean;
   /** مضاعف السرعة */
   speed?: number;
-  /** إخفاء الهوائي للأحجام الصغيرة — الرأس يملأ الصندوق أكتر */
+  /** إخفاء الهوائي للأحجام الصغيرة، الرأس يملأ الصندوق أكتر */
   antenna?: boolean;
   /** ظل الأرضية */
   floorShadow?: boolean;
@@ -52,7 +52,7 @@ export interface ZakiRobotProps {
   className?: string;
 }
 
-/** العنصر الثابت الاحتياطي — نفس مقاس الصندوق، بدون أي حركة */
+/** العنصر الثابت الاحتياطي، نفس مقاس الصندوق، بدون أي حركة */
 function ZakiRobotFallback({ size, className, children }: { size: number; className?: string; children?: ReactNode }) {
   return (
     <span
@@ -71,14 +71,14 @@ function ZakiRobotFallback({ size, className, children }: { size: number; classN
   );
 }
 
-/** Error boundary — لو الرسم فشل بنعرض العنصر الثابت بدل شاشة مكسورة */
+/** Error boundary، لو الرسم فشل بنعرض العنصر الثابت بدل شاشة مكسورة */
 class ZakiRobotBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   componentDidCatch() {
-    /* صامت — الروبوت تحسين بصري مش وظيفة حرجة */
+    /* صامت، الروبوت تحسين بصري مش وظيفة حرجة */
   }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;

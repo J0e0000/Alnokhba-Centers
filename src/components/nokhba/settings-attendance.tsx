@@ -17,10 +17,10 @@ import {
 } from "@/lib/capabilities";
 
 /* ============================================================
-   تبويب «الحضور» — إعدادات قدرات المركز (مدير فقط)
+   تبويب «الحضور»، إعدادات قدرات المركز (مدير فقط)
    - مفتاح تشغيل لكل قدرة + شرح ورا علامة "!"
    - إعداد البصمة (أقصى عدد) + إعداد شاشة الموظفين (سرعة التدوير)
-   - أجهزة الحضور: تسجيل شاشة QR / جهاز بصمة — المفتاح بيتعرض مرة واحدة
+   - أجهزة الحضور: تسجيل شاشة QR / جهاز بصمة، المفتاح بيتعرض مرة واحدة
    - حضور الموظفين النهاردة (من السجل الموحد)
    التحديد بيتحفظ فورًا عبر PATCH /api/center/capabilities —
    والسيرفر هو اللي بيفرض القدرات على كل الـ API (مش مجرد إخفاء UI).
@@ -72,7 +72,7 @@ export function AttendanceTab() {
       });
       setCaps(res.capabilities);
       notifyCapsChanged();
-      toast.success("حفظت — مفعّلة على مستوى السيرفر كمان.");
+      toast.success("حفظت، مفعّلة على مستوى السيرفر كمان.");
     } catch { /* toast من api */ } finally { setBusyKey(null); }
   }
 
@@ -99,7 +99,7 @@ export function AttendanceTab() {
 
   async function revokeTrusted() {
     if (!revokeFor) return;
-    if (revokeReason.trim().length < 3) { toast.error("اكتب سبب السحب (3 حروف على الأقل) — العملية دي متدقيقة باسمك."); return; }
+    if (revokeReason.trim().length < 3) { toast.error("اكتب سبب السحب (3 حروف على الأقل)، العملية دي متدقيقة باسمك."); return; }
     setRevoking(true);
     try {
       const res = await api<{ message: string }>("/api/attendance/trusted-devices", {
@@ -117,7 +117,7 @@ export function AttendanceTab() {
   return (
     <div className="space-y-4">
       {/* ============ قدرات حضور الطلاب ============ */}
-      <SectionCard title="حضور الطلاب — ميزات المركز" icon={<Users className="w-4 h-4 nk-brand-text" />}>
+      <SectionCard title="حضور الطلاب، ميزات المركز" icon={<Users className="w-4 h-4 nk-brand-text" />}>
         <div className="space-y-2">
           {studentCaps.map((k) => (
             <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
@@ -137,9 +137,9 @@ export function AttendanceTab() {
       {/* ============ أجهزة الحضور (شاشة QR) ============ */}
       {caps.staff_qr_checkin.enabled && (
         <SectionCard
-          title="أجهزة الحضور — شاشة QR"
+          title="أجهزة الحضور، شاشة QR"
           icon={<MonitorSmartphone className="w-4 h-4 nk-brand-text" />}
-          action={<InfoIcon text="الجهاز شاشة ثابتة في المركز بتعكس كود متغير — الموظف يمسحه من موبايله يسجّل حضوره. المفتاح بيتعرض مرة واحدة بس." />}
+          action={<InfoIcon text="الجهاز شاشة ثابتة في المركز بتعكس كود متغير، الموظف يمسحه من موبايله يسجّل حضوره. المفتاح بيتعرض مرة واحدة بس." />}
         >
           <div className="space-y-3">
             <div className="flex gap-2 items-center">
@@ -154,7 +154,7 @@ export function AttendanceTab() {
             </div>
 
             {devices.length === 0 && (
-              <p className="text-xs font-bold text-muted-foreground py-2">مفيش أجهزة مسجلة — ضيف شاشة ومحلّها في المركز.</p>
+              <p className="text-xs font-bold text-muted-foreground py-2">مفيش أجهزة مسجلة، ضيف شاشة ومحلّها في المركز.</p>
             )}
             <div className="space-y-2">
               {devices.map((d) => (
@@ -192,7 +192,7 @@ export function AttendanceTab() {
 
       {/* ============ حضور الموظفين النهاردة ============ */}
       <SectionCard
-        title="حضور الموظفين — آخر يومين"
+        title="حضور الموظفين، آخر يومين"
         icon={<Clock className="w-4 h-4 nk-brand-text" />}
         action={<ActionPill icon={<RefreshCcw className="w-3.5 h-3.5" />} label="تحديث" variant="ghost" onClick={load} tooltip="تحديث القايمة" />}
       >
@@ -207,7 +207,7 @@ export function AttendanceTab() {
                 </span>
                 <div className="flex-1 min-w-0">
                   <p className="font-extrabold text-[13px] truncate">{e.name} {!e.today && <span className="text-[10px] text-muted-foreground">(امبارح)</span>}</p>
-                  <p className="text-[10.5px] text-muted-foreground font-bold">{e.methodLabel}{e.sessionLabel ? ` — ${e.sessionLabel}` : ""}</p>
+                  <p className="text-[10.5px] text-muted-foreground font-bold">{e.methodLabel}{e.sessionLabel ? `، ${e.sessionLabel}` : ""}</p>
                 </div>
                 <span className="text-[11px] font-extrabold nk-num text-muted-foreground shrink-0" dir="ltr">
                   {new Date(e.occurredAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
@@ -222,9 +222,9 @@ export function AttendanceTab() {
       {/* ============ الأجهزة الموثوقة (استرجاع إداري) ============ */}
       {caps.trusted_devices.enabled && trusted && trusted.length > 0 && (
         <SectionCard
-          title="الأجهزة الموثوقة — ربط الطلاب بموبايلاتهم"
+          title="الأجهزة الموثوقة، ربط الطلاب بموبايلاتهم"
           icon={<Smartphone className="w-4 h-4 nk-brand-text" />}
-          action={<InfoIcon text="الطالب المربوط بجهاز ميسجّلش من جهاز تاني. لو الطالب غيّر موبايله: اسحب الربط من هنا (بسبب موثّق) — وأول حضور ناجح بعده هيربط الجهاز الجديد تلقائيًا." />}
+          action={<InfoIcon text="الطالب المربوط بجهاز ميسجّلش من جهاز تاني. لو الطالب غيّر موبايله: اسحب الربط من هنا (بسبب موثّق)، وأول حضور ناجح بعده هيربط الجهاز الجديد تلقائيًا." />}
         >
           <div className="space-y-2">
             {trusted.map((t) => (
@@ -232,7 +232,7 @@ export function AttendanceTab() {
                 <div className="min-w-0">
                   <p className="font-extrabold text-[13px]">
                     {t.studentName} <span className="nk-num text-muted-foreground text-[11px]">({t.studentCode})</span>
-                    {t.status !== "ACTIVE" && <span className="text-rose-600 text-[11px] font-black"> — مسحوب</span>}
+                    {t.status !== "ACTIVE" && <span className="text-rose-600 text-[11px] font-black"> (مسحوب)</span>}
                   </p>
                   <p className="text-[10.5px] font-bold text-muted-foreground mt-0.5">
                     ارتبط {new Date(t.boundAt).toLocaleDateString("ar-EG")}
@@ -264,11 +264,11 @@ export function AttendanceTab() {
             <textarea
               value={revokeReason}
               onChange={(e) => setRevokeReason(e.target.value)}
-              placeholder="السبب (إلزامي) — مثال: الطالب غير موبايله"
+              placeholder="السبب (إلزامي)، مثال: الطالب غير موبايله"
               className="w-full rounded-xl border-2 border-border bg-card p-3 text-sm font-bold min-h-20"
             />
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => { setRevokeFor(null); setRevokeReason(""); }} className="rounded-xl border-2 border-border bg-card font-extrabold text-sm py-2.5">إلغاء</button>
+              <button onClick={() => { setRevokeFor(null); setRevokeReason(""); }} className="rounded-xl border-2 border-border bg-background font-extrabold text-sm py-2.5">إلغاء</button>
               <button
                 disabled={revoking}
                 onClick={revokeTrusted}
@@ -287,13 +287,13 @@ export function AttendanceTab() {
             <span className="mx-auto w-12 h-12 rounded-2xl nk-brand-bg-soft nk-brand-text grid place-items-center"><QrCode className="w-6 h-6" /></span>
             <h3 className="font-extrabold text-base">مفتاح «{shownKey.name}»</h3>
             <p className="text-xs font-bold text-muted-foreground leading-relaxed">
-              افتح صفحة شاشة الحضور على جهاز المركز والصق المفتاح ده — <b>مش هيتعرض تاني</b>.
+              افتح صفحة شاشة الحضور على جهاز المركز والصق المفتاح ده، <b>مش هيتعرض تاني</b>.
             </p>
             <div className="rounded-xl bg-muted/60 border border-border p-3 nk-num text-[12px] font-bold break-all select-all" dir="ltr">{shownKey.key}</div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => { navigator.clipboard?.writeText(shownKey.key).then(() => toast.success("اتنسخ")); }}
-                className="rounded-xl border-2 border-border bg-card font-extrabold text-sm py-2.5 flex items-center justify-center gap-1.5"
+                className="rounded-xl border-2 border-border bg-background font-extrabold text-sm py-2.5 flex items-center justify-center gap-1.5"
               >
                 <Copy className="w-4 h-4" /> نسخ
               </button>
@@ -332,7 +332,7 @@ function CapRow({ capKey, caps, busy, onToggle, onConfig }: {
             <InfoIcon text={meta.desc} />
           </p>
           <p className="text-[10.5px] font-bold text-muted-foreground mt-0.5">
-            {state.enabled ? "مفعّلة في المركز" : "مقفولة — مبتظهرش لأحد"}
+            {state.enabled ? "مفعّلة في المركز" : "مقفولة، مبتظهرش لأحد"}
           </p>
         </div>
         <button
@@ -347,7 +347,7 @@ function CapRow({ capKey, caps, busy, onToggle, onConfig }: {
             state.enabled ? "nk-brand-bg" : "bg-muted-foreground/30",
           )}
         >
-          <span className={cn("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all", state.enabled ? "start-[22px]" : "start-0.5")} />
+          <span className={cn("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition", state.enabled ? "start-[22px]" : "start-0.5")} />
         </button>
       </div>
 
@@ -380,7 +380,7 @@ function CapRow({ capKey, caps, busy, onToggle, onConfig }: {
           />
           <span className="text-[11px] font-extrabold text-muted-foreground flex items-center gap-1.5">
             إثبات حضور مادي قبل بدء الحصة
-            <InfoIcon text="لما تتشغل: فتح الحصة بيرفض لو المدرس معندوش أي حضور اليوم (شاشة QR أو بصمة) — إثبات إنه فعلًا في المركز." />
+            <InfoIcon text="لما تتشغل: فتح الحصة بيرفض لو المدرس معندوش أي حضور اليوم (شاشة QR أو بصمة)، إثبات إنه فعلًا في المركز." />
           </span>
         </label>
       )}

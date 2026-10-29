@@ -8,11 +8,11 @@ import { Loading } from "./shared";
 import { feedback } from "./feedback";
 
 /* ============================================================
-   تسجيل طالب سريع — inline من الريسيبشن (مشترك بين الشاشات)
+   تسجيل طالب سريع، inline من الريسيبشن (مشترك بين الشاشات)
    ------------------------------------------------------------
    اسم + تليفونات + صف + مجموعات اختيارية → POST /api/students
    (الكود بيتولد على السيرفر + كشف تكرار الموبايل تلقائي).
-   المشترك بياخد onCreated — فكل شاشة تكمل الفلو بتاعها بنفسها.
+   المشترك بياخد onCreated، فكل شاشة تكمل الفلو بتاعها بنفسها.
 ============================================================ */
 export function QuickRegisterDialog({ onClose, onCreated }: {
   onClose: () => void;
@@ -65,7 +65,7 @@ export function QuickRegisterDialog({ onClose, onCreated }: {
           </button>
         </div>
         <p className="text-xs font-bold text-muted-foreground bg-muted/60 rounded-xl px-3 py-2">
-          الطالب واقف قدامك؟ سجّله هنا وكمّل حضوره على طول — الكود بيتولد أوتوماتيك.
+          الطالب واقف قدامك؟ سجّله هنا وكمّل حضوره على طول، الكود بيتولد أوتوماتيك.
         </p>
 
         {!academics ? (
@@ -127,10 +127,10 @@ export function QuickRegisterDialog({ onClose, onCreated }: {
                         }))}
                         className={cn(
                           "rounded-full border px-3 py-1.5 text-xs font-bold transition",
-                          on ? "nk-brand-bg text-white border-transparent shadow" : "border-border bg-card hover:bg-muted"
+                          on ? "nk-brand-bg text-white border-transparent shadow" : "border-border bg-background hover:bg-muted"
                         )}
                       >
-                        {g.subject} — {g.grade} {g.name}
+                        {g.subject}: {g.grade} {g.name}
                       </button>
                     );
                   })}

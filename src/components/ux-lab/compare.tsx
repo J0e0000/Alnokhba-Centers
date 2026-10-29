@@ -1,5 +1,5 @@
 "use client";
-/* شاشة المقارنة — أرقام مُقاسة فعليًا من اختبار متصفح (نقرات حقيقية عالـDOM)
+/* شاشة المقارنة، أرقام مُقاسة فعليًا من اختبار متصفح (نقرات حقيقية عالـDOM)
    + تقييمات ذاتية موسومة صراحة كـ«فرضية» لحد ما تتختبر مع مستخدمين حقيقيين. */
 
 import React from "react";
@@ -11,10 +11,10 @@ import { Scale, FlaskConical, Info } from "lucide-react";
 
 type Cell = { v: string | number; hint?: string };
 
-/* أرقام الحد الأدنى النظري — اتحققت منها بمتصفح آلي (ابدأ → علّم → قفل → تأكيد) */
+/* أرقام الحد الأدنى النظري، اتحققت منها بمتصفح آلي (ابدأ → علّم → قفل → تأكيد) */
 const ROWS: { label: string; quickplus: Cell; quick: Cell; guided: Cell; cockpit: Cell; measured?: boolean }[] = [
   { label: "نقرات الحد الأدنى لإتمام حصة كاملة (كلهم حاضر)", measured: true,
-    quickplus: { v: 4, hint: "افتح + الكل حاضر + قفل + تأكيد — الـ QR اختياري مش مطلوب" },
+    quickplus: { v: 4, hint: "افتح + الكل حاضر + قفل + تأكيد، الـ QR اختياري مش مطلوب" },
     quick: { v: 4, hint: "افتح + الكل حاضر + قفل + تأكيد" },
     guided: { v: 17, hint: "افتح + 12 علامة فردية + إتمام حضور + تخطي ملاحظات + إنهاء + تأكيد" },
     cockpit: { v: 4, hint: "افتح + الكل حاضر + قفل + تأكيد" } },
@@ -22,13 +22,13 @@ const ROWS: { label: string; quickplus: Cell; quick: Cell; guided: Cell; cockpit
     quickplus: { v: 6 },
     quick: { v: 6 }, guided: { v: 17 }, cockpit: { v: 6 } },
   { label: "انتقالات شاشات/مراحل", measured: true,
-    quickplus: { v: 2, hint: "نفس السريعة — فتح/قفل كود الـ QR بضغطتين اختياريين فوق كده" },
+    quickplus: { v: 2, hint: "نفس السريعة، فتح/قفل كود الـ QR بضغطتين اختياريين فوق كده" },
     quick: { v: 2, hint: "قائمة ← شاشة الحصة ← الخلاصة" },
     guided: { v: 5, hint: "قائمة + 3 مراحل + خلاصة" },
-    cockpit: { v: 2, hint: "نفس السريعة — بس من غير أي شاشة إضافية أثناء العمل" } },
+    cockpit: { v: 2, hint: "نفس السريعة، بس من غير أي شاشة إضافية أثناء العمل" } },
   { label: "حقول مطلوبة (إجبارية)", measured: true, quickplus: { v: 0 }, quick: { v: 0 }, guided: { v: 0 }, cockpit: { v: 0 } },
   { label: "قرارات مفروضة على المستخدم في الحد الأدنى", measured: true,
-    quickplus: { v: 1, hint: "تأكيد القفل — والـ QR والإشعار توايقل مش إجباري" },
+    quickplus: { v: 1, hint: "تأكيد القفل، والـ QR والإشعار توايقل مش إجباري" },
     quick: { v: 1, hint: "تأكيد القفل" }, guided: { v: 15, hint: "12 حالة حضور + إتمام/تخطي/إنهاء + تأكيد" }, cockpit: { v: 1, hint: "تأكيد القفل" } },
   { label: "استرجاع من انقطاع شبكة", measured: true,
     quickplus: { v: "طابور تلقائي + تزامن عند الرجوع" },
@@ -47,13 +47,13 @@ const ROWS: { label: string; quickplus: Cell; quick: Cell; guided: Cell; cockpit
     guided: { v: "كامل", hint: "tablist + aria-selected" },
     cockpit: { v: "كامل", hint: "نفس السريعة + aria-live للعدادات" } },
   { label: "إشعارات أولياء الأمور",
-    quickplus: { v: "ثنائي: حاضر أو غايب بس", hint: "طلب المالك — قالب واحد ثابت، مفيش حالات تانية" },
+    quickplus: { v: "ثنائي: حاضر أو غايب بس", hint: "طلب المالك، قالب واحد ثابت، مفيش حالات تانية" },
     quick: { v: "متعدد الحالات (افتراضي)", hint: "حاضر/متأخر/بعذر/غايب" },
     guided: { v: "متعدد الحالات (افتراضي)", hint: "حاضر/متأخر/بعذر/غايب" },
     cockpit: { v: "متعدد الحالات (افتراضي)", hint: "حاضر/متأخر/بعذر/غايب" } },
   { label: "مناسب لمين؟",
-    quickplus: { v: "قرار المالك: الاستقبال والمدرس المشغول — بساطة السريعة + QR بضغطة + إشعار مبسط" },
-    quick: { v: "الاستقبال والمدرس المشغول — سرعة فوق كل حاجة" },
+    quickplus: { v: "قرار المالك: الاستقبال والمدرس المشغول، بساطة السريعة + QR بضغطة + إشعار مبسط" },
+    quick: { v: "الاستقبال والمدرس المشغول، سرعة فوق كل حاجة" },
     guided: { v: "السنتر اللي عايز انضباط وملاحظات تربوية منتظمة" },
     cockpit: { v: "المدير/المدرس اللي عايز يبص للكل ويقرر فورًا" } },
   { label: "متى تختار بديل تاني؟",
@@ -77,7 +77,7 @@ export default function Compare() {
       <div className="nk-card rounded-3xl p-5">
         <h3 className="font-extrabold text-lg flex items-center gap-2"><Scale className="w-5 h-5 text-primary" /> مقارنة البدائل الأربعة</h3>
         <p className="text-sm text-muted-foreground mt-1">
-          نفس السيناريو بالظبط: <b>12 طالبًا · فيزياء ثانوية · <span dir="ltr" className="nk-num">75</span> ج</b> — الأرقام الموسومة
+          نفس السيناريو بالظبط: <b>12 طالبًا، فيزياء ثانوية، <span dir="ltr" className="nk-num">75</span> ج</b>، والأرقام الموسومة
           <Badge variant="secondary" className="mx-1">مُقاس</Badge>طلعت من تشغيل فعلي بالمتصفح لكل بديل، والباقي فرضيات مسماة.
         </p>
 
@@ -108,7 +108,7 @@ export default function Compare() {
                   {cols.map((c) => {
                     const cell = r[c.id];
                     return (
-                      <td key={c.id} className="p-2 text-center rounded-xl border border-border bg-card">
+                      <td key={c.id} className="p-2 text-center rounded-xl border border-border bg-background">
                         <div className="font-bold">{cell.v}</div>
                         {cell.hint && <div className="text-[10px] text-muted-foreground mt-0.5 leading-relaxed">{cell.hint}</div>}
                       </td>
@@ -124,12 +124,12 @@ export default function Compare() {
       <div className="nk-card rounded-3xl p-5 mt-3">
         <h4 className="font-extrabold flex items-center gap-2"><FlaskConical className="w-4 h-4 text-primary" /> إيه اللي مش بيوصفه الأرقام؟ (فرضيات محتاجة اختبار مستخدمين)</h4>
         <ul className="mt-2 space-y-2 text-sm text-muted-foreground list-disc ps-5">
-          <li><b className="text-foreground">«الكل حاضر» ممكن يتعود غلط:</b> في السريعة والقمرة، لو الأستاذ ضغطها بالخطأ وساكب، الغايبين ممكن يعدّوا حاضرين — المراجعة قبل القفل هي شبكة الأمان، بس فرضيتنا إنها محتاجة اختبار مع استخدام حقيقي.</li>
-          <li><b className="text-foreground">نقرات أقل ≠ أسرع دايمًا:</b> المُوجَّهة أبطأ بالأرقام، بس ممكن تقلل أخطاء الإغفال في السنترات الجديدة — النسبة دي معروفة بس من الميدان مش من الشاشة.</li>
-          <li><b className="text-foreground">القمرة على شاشة كبيرة:</b> افترضنا إنها بتلعب على تابلت/لابتوب في الاستقبال — على موبايل ضيق ميزتها بتقل.</li>
+          <li><b className="text-foreground">«الكل حاضر» ممكن يتعود غلط:</b> في السريعة والقمرة، لو الأستاذ ضغطها بالخطأ وساكب، الغايبين ممكن يعدّوا حاضرين، المراجعة قبل القفل هي شبكة الأمان، بس فرضيتنا إنها محتاجة اختبار مع استخدام حقيقي.</li>
+          <li><b className="text-foreground">نقرات أقل ≠ أسرع دايمًا:</b> المُوجَّهة أبطأ بالأرقام، بس ممكن تقلل أخطاء الإغفال في السنترات الجديدة، النسبة دي معروفة بس من الميدان مش من الشاشة.</li>
+          <li><b className="text-foreground">القمرة على شاشة كبيرة:</b> افترضنا إنها بتلعب على تابلت/لابتوب في الاستقبال، على موبايل ضيق ميزتها بتقل.</li>
         </ul>
         <p className="text-xs text-muted-foreground mt-3 flex items-start gap-1.5"><Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          جرّب نفس الحصة في التلاتة — عدادات النقرات الحية فوق بتظهرلك تجربتك الشخصية جنب الأرقام المُقاسة.</p>
+          جرّب نفس الحصة في التلاتة، عدادات النقرات الحية فوق بتظهرلك تجربتك الشخصية جنب الأرقام المُقاسة.</p>
       </div>
     </div>
   );

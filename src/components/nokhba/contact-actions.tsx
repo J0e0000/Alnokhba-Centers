@@ -5,9 +5,9 @@ import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 import { cn } from "@/lib/utils";
 
 /* ============================================================
-   ContactActions — تواصل مباشر مع الطالب/ولي الأمر (spec §2)
+   ContactActions، تواصل مباشر مع الطالب/ولي الأمر (spec §2)
    اتصال + واتساب لكل جهة (الأرقام الموجودة بس).
-   الواتساب handoff صادق: بيفتح wa.me برسالة جاهزة — مفيش إرسال أوتوماتيكي.
+   الواتساب handoff صادق: بيفتح wa.me برسالة جاهزة، مفيش إرسال أوتوماتيكي.
 ============================================================ */
 
 export type ContactTarget = {
@@ -28,7 +28,7 @@ function CallBtn({ phone, label, size }: { phone: string; label: string; size: S
   return (
     <a
       href={`tel:${phone}`}
-      title={`اتصال ${label} — ${phone}`}
+      title={`اتصال ${label}، ${phone}`}
       aria-label={`اتصال ${label}`}
       className={cn("inline-flex items-center justify-center border border-border bg-card text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition", SIZE[size])}
     >
@@ -43,7 +43,7 @@ function WaBtn({ phone, label, message, size }: { phone: string; label: string; 
   return (
     <button
       type="button"
-      title={`واتساب ${label} — ${phone}`}
+      title={`واتساب ${label}، ${phone}`}
       aria-label={`واتساب ${label}`}
       onClick={() => {
         const opened = openWhatsAppHandoff(url);
@@ -51,7 +51,7 @@ function WaBtn({ phone, label, message, size }: { phone: string; label: string; 
           navigator.clipboard?.writeText(url).catch(() => {});
         }
       }}
-      className={cn("inline-flex items-center justify-center border border-border bg-card text-[#128C7E] dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition", SIZE[size])}
+      className={cn("inline-flex items-center justify-center border border-border bg-card text-[var(--whatsapp-ink)] dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition", SIZE[size])}
     >
       <MessageCircle className="w-3.5 h-3.5" />
       {size === "md" && <span className="text-[11px] font-extrabold">{label}</span>}
@@ -61,7 +61,7 @@ function WaBtn({ phone, label, message, size }: { phone: string; label: string; 
 
 /**
  * أزرار تواصل مضغوطة: اتصال/واتساب للطالب + ولي الأمر.
- * بيظهر بس لو الرقم موجود — بدون أرقام يختفي كله.
+ * بيظهر بس لو الرقم موجود، بدون أرقام يختفي كله.
  * showLabels: مناسب لملف الطالب؛ بدونه مناسب للجداول والقوائم.
  */
 export function ContactActions({

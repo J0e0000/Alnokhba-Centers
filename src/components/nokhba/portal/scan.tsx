@@ -8,11 +8,11 @@ import { CombiningQrScanner } from "../qr-scanner-combining";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /* ============================================================
-   سكان الحضور جوّه البورتال — الطالب مسجّل دخول بالفعل،
+   سكان الحضور جوّه البورتال، الطالب مسجّل دخول بالفعل،
    فمفيش تفعيل ولا أكواد: يفتح السكانر → يمسح كود الحصة المتنقل
    → حضوره بيتسجل على طول بنفس جلسة البورتال الموثوقة.
    بديل آمن لو الكاميرا مش متاحة: كتابة كود الطالب (5 أرقام)
-   against الحصة المفتوحة عبر /api/attendance/scan؟ لأ — السكانر
+   against الحصة المفتوحة عبر /api/attendance/scan؟ لأ، السكانر
    هنا بياخد توكن QR بس؛ الكتابة اليدوية بتاعت الأكواد شاشة
    الاستقبال. فالبديل الوحيد: لصق رابط الحصة /s/<token>.
 ============================================================ */
@@ -49,7 +49,7 @@ export function PortalScanSheet({
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  onDone?: () => void; // بعد حضور ناجح — البورتال يحدّث الرصيد والإشعارات
+  onDone?: () => void; // بعد حضور ناجح، البورتال يحدّث الرصيد والإشعارات
 }) {
   const [scanning, setScanning] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -87,9 +87,9 @@ export function PortalScanSheet({
         silent: true,
       });
       if (r.reason === "NEED_ACTIVATE") {
-        // جوّه البورتال الجلسة موجودة — الحالة دي نظريًا مستحيلة؛ نعرض رسالة واضحة برضه
+        // جوّه البورتال الجلسة موجودة، الحالة دي نظريًا مستحيلة؛ نعرض رسالة واضحة برضه
         setScanning(false);
-        setFatal("جهازك محتاج تفعيل لمرة واحدة — افتح رابط الكود من كاميرا الموبايل مباشرة مرة واحدة، وبعدها السكانر هنا هيشتغل عادي.");
+        setFatal("جهازك محتاج تفعيل لمرة واحدة، افتح رابط الكود من كاميرا الموبايل مباشرة مرة واحدة، وبعدها السكانر هنا هيشتغل عادي.");
         return;
       }
       setResult(r);
@@ -97,7 +97,7 @@ export function PortalScanSheet({
       if (r.ok && !r.alreadyAttended) onDone?.();
     } catch (e) {
       setScanning(false);
-      setFatal(e instanceof Error ? e.message : "حصل خطأ — جرب تاني.");
+      setFatal(e instanceof Error ? e.message : "حصل خطأ، جرب تاني.");
     } finally {
       setBusy(false);
     }
@@ -107,9 +107,9 @@ export function PortalScanSheet({
     if (busy || (result && result.ok)) return;
     const token = extractSessionToken(text);
     if (!token) {
-      // كود غريب (مش كود حضور) — رسالة هادية ومستمرين سكان
+      // كود غريب (مش كود حضور)، رسالة هادية ومستمرين سكان
       setScanning(false);
-      setFatal("الكود ده مش كود حضور حصة — امسح كود الـ QR اللي على شاشة المشرف في الحصة.");
+      setFatal("الكود ده مش كود حضور حصة، امسح كود الـ QR اللي على شاشة المشرف في الحصة.");
       return;
     }
     void claim(token);
@@ -125,7 +125,7 @@ export function PortalScanSheet({
   async function submitPaste() {
     const token = extractSessionToken(pasted);
     if (!token) {
-      setFatal("الرابط ده مش شكله رابط حضور — لازم يكون /s/… أو توكن الحصة.");
+      setFatal("الرابط ده مش شكله رابط حضور، لازم يكون /s/… أو توكن الحصة.");
       return;
     }
     await claim(token);
@@ -139,7 +139,7 @@ export function PortalScanSheet({
             <span className="w-9 h-9 rounded-xl nk-brand-bg grid place-items-center shrink-0">
               <QrCode className="w-5 h-5 text-white" />
             </span>
-            تسجيل الحضور — امسح كود الحصة
+            تسجيل الحضور: امسح كود الحصة
           </DialogTitle>
         </DialogHeader>
 
@@ -148,8 +148,8 @@ export function PortalScanSheet({
           {scanning && (
             <>
               <p className="text-xs font-bold text-muted-foreground leading-relaxed">
-                وجّه كاميرا موبايلك على كود <b>QR الحصة</b> اللي ظاهر على شاشة المشرف — حضورك بيتسجل فورًا لأنك مسجّل دخول بالفعل.
-                الكود ثابت 10 ثواني وبعدها بيتغير والقديم بيموت (عشان الصور) — وجّه الكاميرا وهيتقري في ثانية.
+                وجّه كاميرا موبايلك على كود <b>QR الحصة</b> اللي ظاهر على شاشة المشرف، حضورك بيتسجل فورًا لأنك مسجّل دخول بالفعل.
+                الكود ثابت 10 ثواني وبعدها بيتغير والقديم بيموت (عشان الصور)، وجّه الكاميرا وهيتقري في ثانية.
                 لو الكود طالع صغير في الكاميرا، استخدم أزرار <b>الزوم (+)</b> لتقريبه.
               </p>
               <CombiningQrScanner key={scanNonce} active={scanning && !busy} onScan={onScan} />
@@ -230,13 +230,13 @@ export function PortalScanSheet({
                   ) : (
                     <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 p-4 flex gap-3">
                       <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
-                      <p className="text-sm font-bold text-rose-700 dark:text-rose-300">{result.message ?? "مش قادرين نسجل الحضور — جرب تاني."}</p>
+                      <p className="text-sm font-bold text-rose-700 dark:text-rose-300">{result.message ?? "مش قادرين نسجل الحضور، جرب تاني."}</p>
                     </div>
                   )}
                   <div className="rounded-2xl border border-border bg-muted/30 p-3 flex items-center gap-2.5">
                     <ShieldCheck className="w-4 h-4 nk-brand-text shrink-0" />
                     <p className="text-[11px] font-bold text-muted-foreground">
-                      الكود بيتجدد أوتوماتيك على شاشة المشرف — لو انتهى امسح الكود الجديد.
+                      الكود بيتجدد أوتوماتيك على شاشة المشرف، ولو انتهى امسح الكود الجديد.
                     </p>
                   </div>
                 </>
@@ -262,12 +262,12 @@ export function PortalScanSheet({
   );
 }
 
-/** زرار السكان العائم (FAB) — ظاهر في كل شاشات البورتال */
+/** زرار السكان العائم (FAB)، ظاهر في كل شاشات البورتال */
 export function PortalScanFab({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      aria-label="تسجيل الحضور — امسح كود الحصة"
+      aria-label="تسجيل الحضور: امسح كود الحصة"
       className="fixed z-40 bottom-24 lg:bottom-6 end-4 w-14 h-14 rounded-full nk-brand-grad text-white grid place-items-center shadow-xl border-2 border-white/60 active:scale-95 transition hover:brightness-110 print:hidden nk-anim-tab"
     >
       <QrCode className="w-6 h-6" />

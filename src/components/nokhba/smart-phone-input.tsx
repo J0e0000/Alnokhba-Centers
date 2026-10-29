@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 import { smartPhoneDigits } from "@/lib/normalize";
 
 /* ============================================================
-   SmartPhoneInput — تسجيل الأرقام الذكي (طلب المالك):
+   SmartPhoneInput، تسجيل الأرقام الذكي (طلب المالك):
    «خليني لما اكتب الرقم يحط قبله +2 بس ميحذفش حاجة يعني»
-   • +2 ثابتة جوه الحقل قبل الرقم — بتظهر لوحدها من غير ما تكتبها.
+   • +2 ثابتة جوه الحقل قبل الرقم، بتظهر لوحدها من غير ما تكتبها.
    • بيقبل أي صيغة: 01xxxxxxxxx / +201012345678 / 00201012345678 /
-     20 101 234 5678 / أرقام عربية ٠١٠… — وبيطبّعها لوحده.
+     20 101 234 5678 / أرقام عربية ٠١٠…، وبيطبّعها لوحده.
    • مش بيمسح حاجة: الأرقام اللي بتكتبها بتفضل موجودة —
      التعديل الوحيد هو شيل كود الدولة المكرر (+2/20/0020).
 ============================================================ */
@@ -34,7 +34,7 @@ export function SmartPhoneInput({
 }) {
   return (
     <div className={cn("relative", className)} dir="ltr">
-      {/* +2 ثابتة — شريحة واضحة قبل الرقم، منفصلة عن الأرقام عشان متتقراش كجزء منها */}
+      {/* +2 ثابتة، شريحة واضحة قبل الرقم، منفصلة عن الأرقام عشان متتقراش كجزء منها */}
       <span
         aria-hidden
         className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 pr-2.5 text-sm font-extrabold nk-num text-muted-foreground select-none border-r border-border"
@@ -61,7 +61,7 @@ export function SmartPhoneInput({
           onChange(smartPhoneDigits(e.target.value).slice(0, 11));
         }}
         onBlur={(e) => {
-          // أمان إضافي عند الخروج من الحقل — الرقم دايمًا بصيغته الوطنية الكاملة
+          // أمان إضافي عند الخروج من الحقل، الرقم دايمًا بصيغته الوطنية الكاملة
           const done = smartPhoneDigits(e.target.value);
           if (done !== e.target.value) onChange(done.slice(0, 11));
         }}

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-/* ALNOKHBA NOVA — خط الهوية الجديدة (IBM Plex Sans Arabic) — الفولباك Cairo الذاتي
-   الأوزان اللي بتستخدمها الواجهة: 400/500/600/700 — عربي + لاتيني */
+/* ALNOKHBA NOVA، خط الهوية الجديدة (IBM Plex Sans Arabic)، الفولباك Cairo الذاتي
+   الأوزان اللي بتستخدمها الواجهة: 400/500/600/700، عربي + لاتيني */
 import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
 import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
 import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
@@ -14,7 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { PWARegister } from "@/components/nokhba/pwa";
 import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from "@/lib/seo";
 
-/* تحقق Google Search Console — اختياري وآمن:
+/* تحقق Google Search Console، اختياري وآمن:
    لو المالك ضاف GOOGLE_SITE_VERIFICATION في متغيرات البيئة على Vercel
    بيتحقق تلقائيًا من غير ما نكشف أي سر في الكود. من غيره الموقع شغال عادي
    والمالك يتحقق بطريقة ملف HTML أو DNS (موثقة في تقرير SEO). */
@@ -23,7 +23,7 @@ const GOOGLE_VERIFICATION = process.env.GOOGLE_SITE_VERIFICATION || undefined;
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME} — منصة إدارة السنترات التعليمية`,
+    default: `${SITE_NAME}، منصة إدارة السنترات التعليمية`,
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
@@ -46,13 +46,13 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     locale: "ar_EG",
     url: `${SITE_URL}/`,
-    title: `${SITE_NAME} — منصة إدارة السنترات التعليمية`,
+    title: `${SITE_NAME}، منصة إدارة السنترات التعليمية`,
     description: SITE_DESCRIPTION,
-    images: [{ url: "/og.jpg?v=2", width: 1200, height: 630, alt: `${SITE_NAME} — منصة إدارة السنترات التعليمية` }],
+    images: [{ url: "/og.jpg?v=2", width: 1200, height: 630, alt: `${SITE_NAME}، منصة إدارة السنترات التعليمية` }],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE_NAME} — منصة إدارة السنترات التعليمية`,
+    title: `${SITE_NAME}، منصة إدارة السنترات التعليمية`,
     description: SITE_DESCRIPTION,
     images: ["/og.jpg?v=2"],
   },
@@ -67,18 +67,18 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 5, // اسمح بالزوم لعين متعبة — بس مش أكثر من 5x
+  maximumScale: 5, // اسمح بالزوم لعين متعبة، بس مش أكثر من 5x
   // ضروري للآيفون: بدونه env(safe-area-inset-*) بترجع صفر والناف السفلي بيقع تحت الـ home indicator
   viewportFit: "cover",
   themeColor: "#060A13",
 };
 
-/* سكربت ما قبل الترطيب — يطبق الثيم قبل أول رسم (يمنع الوميض).
-   ALNOKHBA ORBIT — الثيم الوحيد في السيستم: فضاء داكن + نيون.
-   الوضع الداكن ثابت معاه (تصميم داكن بطبيعته) — مفيش مبدّل تصميم
+/* سكربت ما قبل الترطيب، يطبق الثيم قبل أول رسم (يمنع الوميض).
+   ALNOKHBA ORBIT، الثيم الوحيد في السيستم: فضاء داكن + نيون.
+   الوضع الداكن ثابت معاه (تصميم داكن بطبيعته)، مفيش مبدّل تصميم
    ولا مبدّل وضع تاني. البوابات المقفولة فاتح بتستقبل الهوية جوه CSS
-   نطاق body[data-skin="orbit"] في globals.css. */
-const THEME_INIT = `try{document.body.setAttribute('data-skin','orbit');document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}catch(e){}`;
+   نطاق html[data-theme="orbit"] في globals.css. */
+const THEME_INIT = `try{document.documentElement.setAttribute('data-theme','orbit');document.documentElement.setAttribute('data-mode','dark');document.documentElement.style.colorScheme='dark'}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -86,12 +86,12 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
-        {/* تحميل مسبق لخطوط Cairo الذاتية — LCP أسرع لأول رسم نصي */}
+        {/* تحميل مسبق لخطوط Cairo الذاتية، LCP أسرع لأول رسم نصي */}
         <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       {/* suppressHydrationWarning: سكربت ما قبل الترطيب بيحط data-skin وdark على body
-          قبل ما React يرطّب — الفرق في السمة ده متعمد ومفهوم (نفس حيلة html فوق) */}
+          قبل ما React يرطّب، الفرق في السمة ده متعمد ومفهوم (نفس حيلة html فوق) */}
       <body className="font-sans antialiased bg-background text-foreground min-h-screen" suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
         {children}

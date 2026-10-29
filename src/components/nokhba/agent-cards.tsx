@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 /* ============================================================
-   AGENT CARDS — كروت ردود الوكيل الغنية (spec §18)
+   AGENT CARDS، كروت ردود الوكيل الغنية (spec §18)
    StudentCard / StudentsCard / ReportCard / InsightCard /
    ResultCard / ErrorCard / ConfirmationCard / PlanCard
    كل الكروت بتستخدم هوية النخبة (nk-brand-*) وبتشتغل RTL.
@@ -185,7 +185,7 @@ export function ConfirmationCard({
           <ShieldAlert className="w-4 h-4" />
         </span>
         <div>
-          <p className="font-black text-sm">محتاج تأكيدك{high ? " — عملية حساسة" : ""}</p>
+          <p className="font-black text-sm">محتاج تأكيدك{high ? "، عملية حساسة" : ""}</p>
           <p className="text-[10px] font-bold text-muted-foreground">{high ? "حساس" : "بتعدّل بيانات"} · {risk}</p>
         </div>
       </div>

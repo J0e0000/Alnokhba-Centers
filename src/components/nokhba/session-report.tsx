@@ -10,9 +10,9 @@ import { toast } from "sonner";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 
 /* ============================================================
-   تقارير أولياء الأمور (WhatsApp) — حضور وغياب فقط:
-   • مُنشئ الرسالة: رسالة الحاضر تختلف عن رسالة الغائب — بدون أي بيانات أكاديمية.
-   • اختيار المستلمين: غائبون / حاضرون / الكل / تحديد يدوي — مفيش حاجة
+   تقارير أولياء الأمور (WhatsApp)، حضور وغياب فقط:
+   • مُنشئ الرسالة: رسالة الحاضر تختلف عن رسالة الغائب، بدون أي بيانات أكاديمية.
+   • اختيار المستلمين: غائبون / حاضرون / الكل / تحديد يدوي، مفيش حاجة
      بتتبعت تلقائيًا؛ الإرسال يدوي واحد واحد عبر wa.me (iOS-safe).
 ============================================================ */
 
@@ -39,7 +39,7 @@ function arDate(iso: string): string {
   } catch { return iso; }
 }
 
-/** رسالة التقرير — حضور فقط: رسالة الحاضر تختلف عن رسالة الغائب */
+/** رسالة التقرير، حضور فقط: رسالة الحاضر تختلف عن رسالة الغائب */
 export function buildReportMessage(s: ReportStudent, ctx: ReportContext): string {
   const groupLabel = [ctx.grade, ctx.groupName].filter((x) => x && x !== "—").join(" ");
   const isPresent = s.statusType === "present";
@@ -48,14 +48,14 @@ export function buildReportMessage(s: ReportStudent, ctx: ReportContext): string
     return [
       `أهلًا حضرتك 🌟`,
       `${s.name} حضر حصة ${ctx.subject}${groupLabel ? ` (${groupLabel})` : ""} النهارده ✅`,
-      `شكرًا لمتابعتكم — ${ctx.centerName}.`,
+      `شكرًا لمتابعتكم، ${ctx.centerName}.`,
     ].filter(Boolean).join("\n");
   }
 
   const lines = [
     `ولي أمر الطالب ${s.name}،`,
     `تم تسجيله غياب في حصة ${ctx.subject}${groupLabel ? ` (${groupLabel})` : ""} بتاريخ ${arDate(ctx.date)}.`,
-    `للاستفسار عن مواعيد وأماكن التعويض برجاء التواصل معنا — ${ctx.centerName}.`,
+    `للاستفسار عن مواعيد وأماكن التعويض برجاء التواصل معنا، ${ctx.centerName}.`,
   ];
   return lines.filter(Boolean).join("\n");
 }
@@ -66,7 +66,7 @@ export function recipientPhone(s: { phone: string | null; parentPhone?: string |
 
 /* ─────────────────────────── اختيار المستلمين ─────────────────────────── */
 
-/** بوابة للـ body — عشان الحوار يفلت من أي سياق transform في الأسلاف (fixed بيتحبس جواه) */
+/** بوابة للـ body، عشان الحوار يفلت من أي سياق transform في الأسلاف (fixed بيتحبس جواه) */
 function Portal({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- نمط portal القياسي: نرندر بعد التحميل فقط
@@ -121,7 +121,7 @@ export function RecipientPickerModal({ candidates, title, subtitle, preselect, o
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="🔍 ابحث بالاسم أو الكود..."
+            placeholder="ابحث بالاسم أو الكود..."
             className="mt-3 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm font-semibold"
           />
           <div className="flex gap-1.5 mt-2">
@@ -142,7 +142,7 @@ export function RecipientPickerModal({ candidates, title, subtitle, preselect, o
                 aria-pressed={on}
                 className={cn(
                   "w-full text-start rounded-xl border-2 px-3.5 py-2.5 flex items-center gap-3 transition active:scale-[0.99]",
-                  on ? "border-[color-mix(in_srgb,var(--c-primary)_45%,white)] bg-[color-mix(in_srgb,var(--c-primary)_6%,var(--card))]" : "border-border bg-card opacity-80",
+                  on ? "border-[color-mix(in_srgb,var(--c-primary)_45%,white)] bg-[color-mix(in_srgb,var(--c-primary)_6%,var(--card))]" : "border-border bg-background opacity-80",
                   !phone && "opacity-50",
                 )}
               >
@@ -171,10 +171,10 @@ export function RecipientPickerModal({ candidates, title, subtitle, preselect, o
             onClick={() => onStart(validPicked)}
             className="w-full nk-brand-grad text-white font-extrabold rounded-xl py-3.5 shadow flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            متابعة — تجهيز {validPicked.length} رسالة <ChevronRight className="w-4.5 h-4.5" />
+            متابعة: تجهيز {validPicked.length} رسالة <ChevronRight className="w-4.5 h-4.5" />
           </button>
           <p className="text-[11px] font-bold text-muted-foreground text-center mt-2">
-            مفيش حاجة بتتبعت تلقائيًا — كل رسالة بتفتح واتساب بإيدك.
+            مفيش حاجة بتتبعت تلقائيًا، وكل رسالة بتفتح واتساب بإيدك.
           </p>
         </div>
       </div>
@@ -189,7 +189,7 @@ type QueueItemState = "PENDING" | "SENT" | "SKIPPED";
 export function SendQueueModal({ items, ctx, customMessage, onClose }: {
   items: ReportStudent[];
   ctx?: ReportContext;
-  /** رسالة مخصصة (رسالة جماعية للطلاب) — بتتخصص لكل طالب */
+  /** رسالة مخصصة (رسالة جماعية للطلاب)، بتتخصص لكل طالب */
   customMessage?: (s: ReportStudent) => string;
   onClose: () => void;
 }) {
@@ -216,11 +216,11 @@ export function SendQueueModal({ items, ctx, customMessage, onClose }: {
     try {
       await navigator.clipboard.writeText(message);
       setCopied(true);
-      toast.success("الرسالة اتنسخت — الصقها في واتساب.");
-    } catch { toast.error("مش قادر أنسخ — انسخ الرسالة بإيدك."); }
+      toast.success("الرسالة اتنسخت، الصقها في واتساب.");
+    } catch { toast.error("مش قادر أنسخ، انسخ الرسالة بإيدك."); }
   };
 
-  // iOS-safe handoff (نفس قاعدة المنصة الأساسية — لينك حقيقي قبل المحاولة التلقائية)
+  // iOS-safe handoff (نفس قاعدة المنصة الأساسية، لينك حقيقي قبل المحاولة التلقائية)
   const openWa = () => {
     if (!current) return;
     const url = buildWaUrl(recipientPhone(current) ?? "", message);
@@ -229,7 +229,7 @@ export function SendQueueModal({ items, ctx, customMessage, onClose }: {
     mark("SENT");
   };
 
-  // لو مفيش أصلاً — اقفل
+  // لو مفيش أصلاً، اقفل
   useEffect(() => { if (!items.length) onClose(); }, [items.length, onClose]);
 
   const sentItems = items.filter((it) => states[it.studentId ?? it.name] === "SENT");
@@ -244,7 +244,7 @@ export function SendQueueModal({ items, ctx, customMessage, onClose }: {
             <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 grid place-items-center mx-auto">
               <CheckCircle2 className="w-7 h-7" />
             </div>
-            <h3 className="font-extrabold text-lg mt-3">خلصت القائمة 🎉</h3>
+            <h3 className="font-extrabold text-lg mt-3">خلصت القائمة</h3>
             <p className="text-sm font-bold text-muted-foreground mt-1">
               بعت {sent} من {items.length} · تخطيت {Object.values(states).filter((s) => s === "SKIPPED").length}
             </p>
@@ -267,12 +267,12 @@ export function SendQueueModal({ items, ctx, customMessage, onClose }: {
           <>
             <div className="px-5 pt-4 pb-3 border-b border-border">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-extrabold text-base">إرسال التقرير — <span className="nk-num">{idx + 1}/{items.length}</span></h3>
+                <h3 className="font-extrabold text-base">إرسال التقرير، <span className="nk-num">{idx + 1}/{items.length}</span></h3>
                 <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-muted grid place-items-center" aria-label="إغلاق">
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="nk-bar w-full mt-2.5"><span style={{ width: `${Math.round((idx / items.length) * 100)}%` }} /></div>
+              <div className="nk-bar w-full mt-2.5"><span style={{ transform: `scaleX(${Math.max(0, Math.min(1, idx / items.length))})` }} /></div>
             </div>
 
             <div className="flex-1 overflow-y-auto nk-scroll p-4 space-y-3">
@@ -290,7 +290,7 @@ export function SendQueueModal({ items, ctx, customMessage, onClose }: {
             </div>
 
             <div className="p-4 border-t border-border grid gap-2">
-              <button onClick={openWa} className="w-full bg-[#25D366] text-white font-extrabold rounded-xl py-3.5 shadow flex items-center justify-center gap-2 active:scale-[0.99]">
+              <button onClick={openWa} className="w-full bg-[var(--whatsapp)] text-white font-extrabold rounded-xl py-3.5 shadow flex items-center justify-center gap-2 active:scale-[0.99]">
                 <MessageCircle className="w-5 h-5" /> فتح واتساب وإرسالها
               </button>
               <div className="grid grid-cols-3 gap-2">
@@ -305,7 +305,7 @@ export function SendQueueModal({ items, ctx, customMessage, onClose }: {
                 </button>
               </div>
               <p className="text-[10.5px] font-bold text-muted-foreground text-center">
-                كل ضغطة «فتح واتساب» بتفتح المحادثة والرسالة جاهزة — الإرسال النهائي بإيدك جوه واتساب.
+                كل ضغطة «فتح واتساب» بتفتح المحادثة والرسالة جاهزة، الإرسال النهائي بإيدك جوه واتساب.
               </p>
             </div>
           </>

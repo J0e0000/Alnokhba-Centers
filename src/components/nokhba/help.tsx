@@ -8,7 +8,7 @@ import {
 import { FAQ_ITEMS, type FaqItem } from "./help-content";
 import { defaultCapabilityMap, type CapabilityKey, type CapabilityMap } from "@/lib/capabilities";
 
-/** لقطات شاشة إرشادية للأسئلة الشائعة — المفاتيح المرتبطة بعناصر الـ FAQ.
+/** لقطات شاشة إرشادية للأسئلة الشائعة، المفاتيح المرتبطة بعناصر الـ FAQ.
  *  الصور نفسها اختيارية: لو مش موجودة، البطاقة بتتعرض نصيّ بس. */
 const FAQ_IMAGES: Record<string, { src: string; alt: string; caption?: string } | undefined> = {};
 
@@ -21,7 +21,7 @@ const FAQ_IMAGES: Record<string, { src: string; alt: string; caption?: string } 
    - السياق: أسئلة الشاشة الحالية بتتصدر القايمة دايمًا.
 ============================================================ */
 
-/** شاشات المدير حصرًا — أسئلتها متتعرضش لباقي الأدوار */
+/** شاشات المدير حصرًا، أسئلتها متتعرضش لباقي الأدوار */
 const MANAGER_ONLY_VIEWS = new Set([
   "settings", "accounting", "emergency", "approvals", "monitor", "billing", "centers", "subscriptions", "backups",
 ]);
@@ -84,11 +84,11 @@ export function HelpButton({
 
   return (
     <>
-      {/* الزرار العائم — تحت عالشمال، فوق الناف السفلي في الموبايل */}
+      {/* الزرار العائم، تحت عالشمال، فوق الناف السفلي في الموبايل */}
       <button
         data-tour="help-btn"
         onClick={() => setOpen(true)}
-        aria-label="مساعدة — أسئلة وإجابات عن الشاشة دي"
+        aria-label="مساعدة، أسئلة وإجابات عن الشاشة دي"
         className="fixed z-40 bottom-24 lg:bottom-6 start-4 w-12 h-12 rounded-full nk-brand-grad text-white grid place-items-center shadow-lg border-2 border-white/60 active:scale-95 transition hover:brightness-110 print:hidden"
       >
         <CircleHelp className="w-6 h-6" />
@@ -99,7 +99,7 @@ export function HelpButton({
           <DialogHeader className="p-4 pb-3 border-b nk-brand-bg-soft shrink-0">
             <DialogTitle className="flex items-center gap-2 text-base nk-brand-text">
               <CircleHelp className="w-5 h-5" />
-              مساعدة — {viewLabel}
+              مساعدة: {viewLabel}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground font-bold mt-1">
               أسئلة وإجابات عن الشاشة اللي انت فيها، وتحتها كل أسئلة النظام
@@ -139,7 +139,7 @@ export function HelpButton({
                 </h3>
                 {results.length === 0 ? (
                   <p className="text-sm text-muted-foreground font-semibold py-3 text-center">
-                    مفيش سؤال بالكلمات دي — جرب كلمة تانية (زي: رصيد، إيصال، حضور)
+                    مفيش سؤال بالكلمات دي، جرب كلمة تانية (زي: رصيد، إيصال، حضور)
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -154,7 +154,7 @@ export function HelpButton({
                   <section>
                     <h3 className="font-extrabold text-sm mb-2 flex items-center gap-1.5">
                       <BookOpenCheck className="w-4 h-4 nk-brand-text" />
-                      أسئلة {viewLabel} — الشاشة اللي انت فيها
+                      أسئلة {viewLabel}: الشاشة اللي انت فيها
                     </h3>
                     <div className="space-y-2">
                       {contextual.map((f) => <FaqCard key={f.q} f={f} open={expanded === f.q} onToggle={() => setExpanded(expanded === f.q ? null : f.q)} />)}

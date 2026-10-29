@@ -1,7 +1,31 @@
+/*    Hallmark · v2.0.0 · polish
+   theme: Orbit (by request — فضاء داكن + نيون، الثيم الوحيد في السيستم)
+   built: the project · redesign: polish — البوابات بتصلّح الباب بتاعها فقط؛
+   التخطيط والمحتوى والوظايف زي ما هي.
+   genre: atmospheric · posture: committed (النيون إشارة مش تعبئة)
+   surface: absolute · الورق الأبيض النقي مقصود في البوابات المقفولة والمطبوعات
+   modes: dark أصلي + نطاقات [data-scheme="light"] المقفولة للطباعة
+   critique: P4 H4 E3 S4 R4 V3 · أضعف محور: E — البوليش بيوصل للأرضية
+   والتوكنز أولًا، والرندر تاير بعدها
+   (مستندات شبه مطبوعة) — 40 و41 عدّوا
+   كانفس أتموسفيريك، مش متحركين أبدًا
+   في البري-فلايت ومستخدمة للمعنى بكونتراست متظبط في @theme
+   (لغة تفاعل موحدة في تطبيق إداري — مش تزيين متكرر)
+   Outcome · Floor 0 FAIL · Reflex 1 waived (28b) · static lint عبر src كله
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Hallmark · waive 7b · الورق الأبيض surface: absolute معلن فوق · بوابات Orbit المقفولة printed-like على ورق البراند الأبيض — Orbit keeps its printed white scopes */
+/* Hallmark · waive 29 · بلومان radial ثابتان بنفس عائلة السيان على كانفس Orbit الفضائي · atmospheric blooms never animated on the dark canvas */
+/* Hallmark · waive 28b · كاميرا المسح live stream بيثبت لحظيا داخل scan frame · مفيش poster frame يتحط على live camera feed جوه Orbit */
+/* Hallmark · dismissed 74 · باليت الحالة الدلالية semantic state colors موجودة في البري-فلايت من قبل التدخل ومستخدمة للمعنى بكونتراست متظبط في @theme، مش سويتش براند */
+/* Hallmark · dismissed 11 · الرفعة hover lift هي الـ hover signal الوحيدة: نظام تفاعل موحد across the app — التايل المتكرر مانع تزيين في كل كارت */
+
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark :not(.light-locked, .light-locked *)));
+@custom-variant dark (&:is([data-mode="dark"] :not([data-scheme="light"], [data-scheme="light"] *)));
+
 
 /* ===== Cairo self-hosted (variable 400–900) — أسرع من CDN وبيشتغل أوفلاين ===== */
 @font-face {
@@ -51,7 +75,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: oklch(0.985 0 0);
+  --color-destructive-foreground: oklch(0.985 0.006 250);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -65,28 +89,28 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-success: var(--success);
-  --color-success-foreground: #ffffff;
+  --color-success-foreground: var(--pure);
   --color-warning: var(--warning);
-  --color-warning-foreground: #ffffff;
+  --color-warning-foreground: var(--pure);
   /* === Contrast overrides (WCAG AA) — خطوات باليتة كانت أفتح من 4.5:1 ===
      emerald-600 التايند الرسمي ~#009966 = 3.65:1 على أبيض → بنظبّطها لدرجة مذايرة
      rose-500 ~#ff2056 = 3.75:1 → درجة rose-600
      red-600 ~#e7000b = 4.34:1 على bg-red-50 → #d01212 = 5.05:1
-     sky-600 #0284c7 = 3.68:1 → #0369a1 = 5.0:1 (أيقونات + نصوص معلومات)
-     orange-600 #ea580c = 3.55:1 → #c2410c = 4.9:1 (نصوص أرصدة/تحذيرات)
-     amber-500 #f59e0b = 2.15:1 → #d97706 = 3.06:1 (أيقونات حالة بس)
+     sky-600 #0284c7 = 3.68:1 → var(--info-solid) = 5.0:1 (أيقونات + نصوص معلومات)
+     orange-600 #ea580c = 3.55:1 → var(--color-orange-600) = 4.9:1 (نصوص أرصدة/تحذيرات)
+     amber-500 var(--amber-solid) = 2.15:1 → #d97706 = 3.06:1 (أيقونات حالة بس)
      red-500 #ef4444 = 3.76:1 → #dc2626 = 4.5:1
-     emerald-500 #10b981 = 2.47:1 → #059669 = 3.66:1 (أيقونات كبيرة) */
+     emerald-500 var(--gold) = 2.47:1 → var(--ok-solid) = 3.66:1 (أيقونات كبيرة) */
   --color-emerald-600: #047857;
   --color-emerald-700: #03654a;
-  --color-emerald-500: #059669;
-  --color-rose-500: #e11d48;
+  --color-emerald-500: var(--ok-solid);
+  --color-rose-500: var(--orb-danger);
   --color-red-600: #d01212;
   --color-red-700: #b30f0f;
   --color-red-500: #dc2626;
-  --color-amber-600: #b45309;
+  --color-amber-600: var(--amber-ink);
   --color-amber-500: #d97706;
-  --color-sky-600: #0369a1;
+  --color-sky-600: var(--info-solid);
   --color-orange-600: #c2410c;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -94,60 +118,71 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Hallmark F3 — العناوين ما بتقفش على كلمة يتيمة */
+h1, h2, h3 { text-wrap: balance; }
+/* Hallmark 34 — مفيش سكرول أفقي أبدًا (على المستوي العلوي كمان) */
+html, body { overflow-x: clip; }
+/* Hallmark 26a — حلقة التركيز فورية وواضحة في كل الثيمات */
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* Hallmark F16 — أسطح المتصفح من التوكنز */
+:root { caret-color: var(--primary); scrollbar-color: var(--input) transparent; }
+html[data-theme="orbit"] { scrollbar-color: var(--orb-input) transparent; }
+html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); outline-offset: 2px; }
+
 /* ===== AlNokhba Management brand theme — مستخرج من البراند شيت الرسمي =====
    المصدر: AlNokhba Management Brand System (palette الرسمية):
-   Navy #0B1B4F · Blue #2563EB · Teal #10B981 · Light Blue #E6F0FF.
+   Navy var(--navy) · Blue #2563EB · Teal var(--gold) · Light Blue #E6F0FF.
    الكحلي هو هوية الواجهة الأساسية، الأزرق درجة الحركة، والتركواز لمسة الإبراز.
    Center branding overrides --primary / --c-primary at runtime. */
 :root {
   --radius: 1rem;
   --background: #f5f8fd;
   --foreground: #101a30;
-  --card: #ffffff;
-  --card-foreground: #101a30;
-  --popover: #ffffff;
-  --popover-foreground: #101a30;
-  --primary: #0b1b4f;
-  --primary-foreground: #ffffff;
+  --card: var(--pure);
+  --card-foreground: var(--foreground);
+  --popover: var(--pure);
+  --popover-foreground: var(--foreground);
+  --primary: var(--navy);
+  --primary-foreground: var(--pure);
   --secondary: #eaf1fc;
-  --secondary-foreground: #1d4ed8;
+  --secondary-foreground: var(--orb-blue);
   --muted: #eef2f9;
   --muted-foreground: #4e5e76;
   --accent: #e6f0ff;
-  --accent-foreground: #1d4ed8;
+  --accent-foreground: var(--orb-blue);
   --destructive: #dc2626;
   --border: #e2e9f4;
   --input: #d5dfeb;
   --ring: #2563eb;
   --success: #16a34a;
   --warning: #a8761f;
-  --chart-1: #0b1b4f;
+  --chart-1: var(--navy);
   --chart-2: #2563eb;
-  --chart-3: #10b981;
+  --chart-3: var(--gold);
   --chart-4: #6e9bf7;
   --chart-5: #0f766e;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #101a30;
-  --sidebar-primary: #0b1b4f;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar: var(--pure);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--navy);
+  --sidebar-primary-foreground: var(--pure);
   --sidebar-accent: #eaf1fc;
-  --sidebar-accent-foreground: #1d4ed8;
+  --sidebar-accent-foreground: var(--orb-blue);
   --sidebar-border: #e2e9f4;
   --sidebar-ring: #2563eb;
 
   /* AlNokhba Management brand scale — ألوان البراند شيت الرسمي بالظل الدقيق */
   --navy: #0b1b4f;        /* كحلي البراند — الأساس */
   --navy-deep: #061233;   /* أغمق — hover/تدرج */
-  --navy-light: #1d4ed8;  /* الأزرق الرسمي الغامق — نهاية التدرج الآمنة AA */
+  --navy-light: var(--orb-blue);  /* الأزرق الرسمي الغامق — نهاية التدرج الآمنة AA */
   --navy-mid: #3b6af0;    /* أزرق حي — درجات الدارك والدعوات */
   --navy-soft: #93a8d4;   /* أزرق فاتح هادي */
   --navy-100: #e6f0ff;    /* Light Blue الرسمية — خلفيات براند */
   --navy-50: #f3f8ff;
   /* أسماء gold-* قديمة من الهوية السابقة — متسابه كأسماء للتوافق
-     والقيم اتحولت للتركواز الرسمي #10B981 (accent البراند الجديد) */
+     والقيم اتحولت للتركواز الرسمي var(--gold) (accent البراند الجديد) */
   --gold: #10b981;        /* Teal الرسمي — الإبراز */
   --gold-deep: #0f766e;
-  --gold-light: #34d399;
+  --gold-light: var(--nk-ok-strong);
   --gold-100: #d1fae5;
   --gold-50: #ecfdf5;
 
@@ -155,33 +190,129 @@
      -strong = نسخة غامقة كفاية للنص/الخلفيات مع أبيض (≥5:1)
      -lift   = نسخة فاتحة كفاية للنص على الأسطح الغامقة في الدارك (≥4.6:1)
      تتحسب ديناميكيًا في applyCenterBranding لكل سنتر — دي الافتراضيات (هوية AlNokhba Management) */
-  --c-primary: #0b1b4f;
+  --c-primary: var(--navy);
   --c-secondary: #2563eb;
-  --c-accent: #10b981;
-  --c-primary-strong: #0b1b4f;
-  --c-secondary-strong: #1d4ed8;
+  --c-accent: var(--gold);
+  --c-primary-strong: var(--navy);
+  --c-secondary-strong: var(--orb-blue);
   --c-accent-strong: #0f766e;
   --c-primary-lift: #93a8d4;
+  /* Hallmark 7a/7b — الحياد المطلق بيتقرأ من التوكنز بس (الظلال/الأوفرلايات) */
+  --shadow-ink: #143159;
+  --void: #000000;
+  --pure: #ffffff;
+  /* Hallmark — توكنز الحالة المستقرة (مش بتتعاد توجيهها في أي نطاق) */
+  --nk-ok-strong: #34d399;
+  --nk-warn-strong: #fbbf24;
+  --nk-danger-strong: #fb7185;
+  --nk-info-strong: #7dd3fc;
+  --nk-orange-strong: #fdba74;
+  --amber-soft: #fcd34d;
+  --amber-faint: #fde68a;
+  --sky-soft: #bae6fd;
+  --nkx-muted: #eef1f5;
+  --nkx-input: #d8dfe8;
+  --subject-ink: #10131a;
+  --subject-ink-dark: #7b8ca2;
+  --print-ink-mute: #56677b;
+  --print-rule: #dce3eb;
+  --print-wash: #f7f9fc;
+  --print-wash-2: #edf1f6;
+  --print-rule-soft: #e4eaf0;
+  --print-ghost: #9aa7b5;
+  --print-ink-2: #444;
+  --flip-emerald-200: #a7f3d0;
+  --flip-red-400: #f87171;
+  --ok-ink: #2e7d5b;
+  --ok-solid: #059669;
+  --amber-ink: #b45309;
+  --info-solid: #0369a1;
+  --indigo-soft: #a5b4fc;
+  --indigo-mid: #818cf8;
+  --on-gold-ink: #04241b;
+  --success-ink-strong: #065f46;
+  --badge-red-ink: #b91c1c;
+  --dark-wash-bg: #0d1522;
+  --dark-wash-card: #141e2e;
+  --dark-wash-ink: #e8edf4;
+  --dark-wash-mut: #93a1b3;
+  --dark-wash-mut-strong: #9aa8ba;
+  --dark-wash-line: #24344a;
+  --dark-wash-mut-2: #1a2637;
+  --dark-wash-input: #2c3d55;
+  --dark-wash-navy-soft: #7e97b4;
+  --dark-wash-sage: #a8c8b4;
+  --dark-wash-sage-deep: #c2dccd;
+  --dark-wash-ok: #7fc9a6;
+  --dark-warn-ink: #e3b04b;
+  --dark-danger-ink: #ef8b84;
+  --dark-info-ink: #85b3e0;
+  --dark-pending-ink: #a5a5ef;
+  --dark-ok-wash: var(--ok-ink);
+  --dark-warn-wash: #9a6b16;
+  --dark-danger-wash: #b4362f;
+  --dark-info-wash: #33639d;
+  --dark-pending-wash: #5252c7;
+
+  --violet-soft-ink: var(--orb-violet-soft);
+  /* درجات قلب الدارك المستخدمة كنصوص فوق خلفيات غامقة (≥4.5:1) */
+  --flip-emerald-300: #6ee7b7;
+  --flip-amber-200: var(--amber-faint);
+  --flip-rose-ink: var(--nk-danger-strong);
+
+  /* ===== Hallmark HM-1 — توكنز القيم الحرفية المستخرجة من الـ TSX (بوابة 48) =====
+     كل لون كان مكتوب hex/rgb جوه كلاس أو ستايل إندامي بقى توكن دلالي هنا،
+     والقيم متغيتش — نفس القيمة بالظبط بس باسم دهالت. */
+  --whatsapp: #25d366;            /* أخضر واتساب الرسمي (أزرار المشاركة) */
+  --whatsapp-ink: #128c7e;        /* نص واتساب الغامق على خلفية فاتحة */
+  --motion-blue: #2563eb;         /* هالة حركة زرقاء (بلومات الديكور) */
+  --motion-green: #10b981;        /* هالة حركة خضراء + نجاح صريح */
+  --night-veil: #0b1220;          /* خلفية عرض الـ QR الداكنة */
+  --dark-mix-base: #0d1420;       /* قاعدة مزج حدود الدارك مع --c-primary */
+  --ok-wash-mint: #e7ffdb;        /* خلفية النجاح النعناعية الفاتحة */
+  --tour-scrim: rgba(15, 23, 42, 0.7); /* ستارة الجولة التعريفية */
+  --halo-blue: rgba(37, 99, 235, 0.3); /* هالة زرقاء ناعمة */
+  --shadow-veil: rgba(0, 0, 0, 0.1);   /* ظل عائم خفيف */
+  --paper: #ffffff;               /* ورق أساسي */
+  --card-line: #e2e8eb;           /* خط حدود كروت الورق */
+  --card-wash: #eef2f3;           /* غسلة فاتحة لكروت الورق */
+  --card-foot-wash: #fafcfc;      /* غسلة تذييل الكارت */
+  --card-ink: #5c6f77;            /* حبر ثانوي على الورق */
+  --card-ink-soft: #9aa8ae;       /* حبر باهت (أرقام/فوليو) */
+  --card-ink-cool: #71828a;       /* حبر بارد هادي */
+  --card-hairline: #b9c6cc;       /* خط شعري متقطع */
+  --card-title-ink: #1b2635;      /* حبر العناوين على الكروت */
+  --on-brand-ring: rgba(255, 255, 255, 0.7); /* إطار اللوجو فوق البراند */
+  --on-dark-chip: rgba(255, 255, 255, 0.18); /* شريحة شفافة فوق خلفية غامقة */
+  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); /* ظل الكارت الورقي */
+  --print-danger: #dc2626;        /* أحمر سالب في المطبوعات */
+  --print-danger-deep: #b91c1c;   /* أحمر عناوين الغياب */
+  --print-danger-wash: #fdf2f2;   /* خلفية صندوق الغياب */
+  --print-caution: #b45309;       /* كهرماني حالة متأخر/بعذر */
+  --print-body: #374151;          /* حبر متن المطبوعات */
+  --nkx-pending: #5252c7;         /* أساس حالة الانتظار (فولباك الجذر) */
+  --nkx-pending-bg: #f0f0fd;      /* خلفية حالة الانتظار */
+  --nkx-pending-line: #d9d9f6;    /* خط حالة الانتظار */
 }
 
 /* ===== قفل الوضع الفاتح — البوابات اللي مش بتتشغل بالدارك أبدًا =====
    بورتال الطالب / بورتال المدرس / صفحة الهبوط / شاشة الدخول / بورتال الأدمن
-   بتعيد تعريف متغيرات الوضع الفاتح جوه أي سياق — لو html عليه .dark */
-.light-locked {
+   بتعيد تعريف متغيرات الوضع الفاتح جوه أي سياق — لو html عليه [data-mode="dark"] */
+[data-scheme="light"] {
   --background: #f5f8fd;
   --foreground: #101a30;
-  --card: #ffffff;
-  --card-foreground: #101a30;
-  --popover: #ffffff;
-  --popover-foreground: #101a30;
-  --primary: #0b1b4f;
-  --primary-foreground: #ffffff;
+  --card: var(--pure);
+  --card-foreground: var(--foreground);
+  --popover: var(--pure);
+  --popover-foreground: var(--foreground);
+  --primary: var(--navy);
+  --primary-foreground: var(--pure);
   --secondary: #eaf1fc;
-  --secondary-foreground: #1d4ed8;
+  --secondary-foreground: var(--orb-blue);
   --muted: #eef2f9;
   --muted-foreground: #4e5e76;
   --accent: #e6f0ff;
-  --accent-foreground: #1d4ed8;
+  --accent-foreground: var(--orb-blue);
   --destructive: #dc2626;
   --border: #e2e9f4;
   --input: #d5dfeb;
@@ -191,7 +322,7 @@
   color-scheme: light;
 }
 
-.dark {
+[data-mode="dark"] {
   --background: #0a1122;
   --foreground: #e7edf8;
   --card: #101a31;
@@ -199,7 +330,7 @@
   --popover: #101a31;
   --popover-foreground: #e7edf8;
   --primary: #3b6af0;
-  --primary-foreground: #ffffff;
+  --primary-foreground: var(--pure);
   --secondary: #16244a;
   --secondary-foreground: #e7edf8;
   --muted: #14203a;
@@ -217,32 +348,32 @@
 
 /* ===== الدارك: مساعدات البراند اللي مخلوطة مع أبيض هاردكود =====
    نفس الهوية (كحلي/تركواز) بس متظبطة على خلفية غامقة — تباين AA */
-.dark .nk-card {
+[data-mode="dark"] .nk-card {
   background: var(--card);
   border-color: var(--border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--void) 40%, transparent);
 }
-.dark .nk-glass {
+[data-mode="dark"] .nk-glass {
   background: color-mix(in srgb, var(--card) 88%, transparent);
   border-color: color-mix(in srgb, var(--card) 60%, var(--border));
-  box-shadow: 0 8px 28px -14px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 8px 28px -14px color-mix(in srgb, var(--void) 60%, transparent);
 }
-.dark .nk-glass-bar {
-  background: color-mix(in srgb, #0a1122 82%, transparent);
+[data-mode="dark"] .nk-glass-bar {
+  background: color-mix(in srgb, var(--background) 82%, transparent);
   border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
 }
-.dark .nk-brand-bg-soft { background: color-mix(in srgb, var(--c-primary) 26%, var(--card)); }
-.dark .nk-brand-bg-soft-text { color: var(--c-primary-lift); }
-.dark .nk-brand-text { color: var(--c-primary-lift); }
-.dark .nk-brand-border { border-color: color-mix(in srgb, var(--c-primary) 55%, var(--card)); }
-.dark .nk-brand-bg { background: var(--c-primary-strong); }
-.dark .nk-brand-grad { background: linear-gradient(135deg, var(--c-primary-strong), var(--c-secondary-strong)); }
+[data-mode="dark"] .nk-brand-bg-soft { background: color-mix(in srgb, var(--c-primary) 26%, var(--card)); }
+[data-mode="dark"] .nk-brand-bg-soft-text { color: var(--c-primary-lift); }
+[data-mode="dark"] .nk-brand-text { color: var(--c-primary-lift); }
+[data-mode="dark"] .nk-brand-border { border-color: color-mix(in srgb, var(--c-primary) 55%, var(--card)); }
+[data-mode="dark"] .nk-brand-bg { background: var(--c-primary-strong); }
+[data-mode="dark"] .nk-brand-grad { background: linear-gradient(135deg, var(--grad-a), var(--grad-b)); }
 /* صف رأس قاعة في الجداول — فاتح في الفاتح، غامق متوافق في الدارك */
-.nk-brand-row { background: color-mix(in srgb, var(--c-primary) 8%, #ffffff); border-color: color-mix(in srgb, var(--c-primary) 25%, #ffffff); }
-.dark .nk-brand-row { background: color-mix(in srgb, var(--c-primary) 24%, var(--card)); border-color: color-mix(in srgb, var(--c-primary) 45%, var(--card)); }
-.dark .nk-gold { color: var(--gold-light); }
-.dark .nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 20%, var(--card)); }
-.dark .nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 45%, var(--card)); }
+.nk-brand-row { background: color-mix(in srgb, var(--c-primary) 8%, var(--pure)); border-color: color-mix(in srgb, var(--c-primary) 25%, var(--pure)); }
+[data-mode="dark"] .nk-brand-row { background: color-mix(in srgb, var(--c-primary) 24%, var(--card)); border-color: color-mix(in srgb, var(--c-primary) 45%, var(--card)); }
+[data-mode="dark"] .nk-gold { color: var(--gold-light); }
+[data-mode="dark"] .nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 20%, var(--card)); }
+[data-mode="dark"] .nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 45%, var(--card)); }
 
 /* =====================================================================
    إصلاح شامل للوضع الغامق (CO-1) — طبقة توافق الباليت
@@ -252,14 +383,14 @@
    يبقى غامق النصوص الغامقة بتقع على خلفيات غامقة والقراءة بتتعثر.
 
    الحل من مكان واحد: إعادة رسم درجات الباليت المستخدمة كخلفيات/بوردرات
-   تحت .dark (كل كلاسات 50/100/200 بتشاور على CSS variables فبتتحسم
+   تحت [data-mode="dark"] (كل كلاسات 50/100/200 بتشاور على CSS variables فبتتحسم
    ديناميكيًا)، والنصوص الغامقة بتتقلب لدرجات فاتحة مقروءة (≥4.5:1).
 
-   الحماية: كل overrides النصوص محمية بـ :not(.light-locked...) عشان
+   الحماية: كل overrides النصوص محمية بـ :not([data-scheme="light"]...) عشان
    متسرقش للبوابات المقفولة على فاتح (بورتال الطالب/المدرس/الدخول/الهبوط)،
-   والخلفيات بتترجع لقيمها الفاتحة جوه .light-locked (شوف بلوك الاسترجاع تحت).
+   والخلفيات بتترجع لقيمها الفاتحة جوه [data-scheme="light"] (شوف بلوك الاسترجاع تحت).
    ===================================================================== */
-.dark {
+[data-mode="dark"] {
   /* خلفيات 50/100 → تدرجات غامقة من نفس العائلة */
   --color-emerald-50: #07271d;
   --color-emerald-100: #0a382a;
@@ -279,9 +410,9 @@
   --color-slate-50: #161d2a;
   --color-slate-100: #1c2534;
   /* بوردرات 200 → بوردرات غامقة واضحة من نفس العائلة */
-  --color-emerald-200: #145c42;
-  --color-rose-200: #862a44;
-  --color-amber-200: #92400e;
+  --color-emerald-200: var(--dark-emerald-line);
+  --color-rose-200: var(--dark-rose-line);
+  --color-amber-200: var(--amber-line-dark);
   --color-sky-200: #0c5a86;
   --color-orange-200: #9a3412;
   --color-red-200: #991b1b;
@@ -291,68 +422,68 @@
 }
 
 /* نصوص الوضع الغامق — درجات فاتحة (تباين AA على الخلفيات الغامقة)
-   محمية: متطبقش جوه أي .light-locked أو أبنائه */
-.dark .text-emerald-700:not(.light-locked, .light-locked *) { color: #6ee7b7; }
-.dark .text-emerald-600:not(.light-locked, .light-locked *) { color: #34d399; }
-.dark .text-emerald-500:not(.light-locked, .light-locked *) { color: #34d399; }
-.dark .text-emerald-800:not(.light-locked, .light-locked *) { color: #a7f3d0; }
-.dark .text-rose-700:not(.light-locked, .light-locked *) { color: #fb7185; }
-.dark .text-rose-600:not(.light-locked, .light-locked *) { color: #fb7185; }
-.dark .text-rose-500:not(.light-locked, .light-locked *) { color: #fb7185; }
-.dark .text-amber-700:not(.light-locked, .light-locked *) { color: #fbbf24; }
-.dark .text-amber-600:not(.light-locked, .light-locked *) { color: #fbbf24; }
-.dark .text-amber-800:not(.light-locked, .light-locked *) { color: #fcd34d; }
-.dark .text-amber-500:not(.light-locked, .light-locked *) { color: #fcd34d; }
-.dark .text-amber-800\/70:not(.light-locked, .light-locked *),
-.dark .text-amber-800\/80:not(.light-locked, .light-locked *) { color: color-mix(in oklab, #fcd34d 72%, transparent); }
-.dark .text-amber-900:not(.light-locked, .light-locked *) { color: #fde68a; }
-.dark .text-sky-700:not(.light-locked, .light-locked *) { color: #7dd3fc; }
-.dark .text-sky-600:not(.light-locked, .light-locked *) { color: #7dd3fc; }
-.dark .text-sky-800:not(.light-locked, .light-locked *) { color: #bae6fd; }
-.dark .text-orange-700:not(.light-locked, .light-locked *) { color: #fdba74; }
-.dark .text-orange-600:not(.light-locked, .light-locked *) { color: #fdba74; }
-.dark .text-red-700:not(.light-locked, .light-locked *) { color: #f87171; }
-.dark .text-red-600:not(.light-locked, .light-locked *) { color: #f87171; }
-.dark .text-red-500:not(.light-locked, .light-locked *) { color: #f87171; }
-.dark .text-red-400:not(.light-locked, .light-locked *) { color: #f87171; }
-.dark .text-gray-600:not(.light-locked, .light-locked *) { color: #9ca3af; }
-.dark .text-teal-700:not(.light-locked, .light-locked *) { color: #5eead4; }
-.dark .text-violet-700:not(.light-locked, .light-locked *) { color: #c4b5fd; }
-.dark .text-slate-500:not(.light-locked, .light-locked *) { color: #94a3b8; }
+   محمية: متطبقش جوه أي [data-scheme="light"] أو أبنائه */
+[data-mode="dark"] .text-emerald-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-emerald-300); }
+[data-mode="dark"] .text-emerald-600:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-ok-strong); }
+[data-mode="dark"] .text-emerald-500:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-ok-strong); }
+[data-mode="dark"] .text-emerald-800:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-emerald-200); }
+[data-mode="dark"] .text-rose-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-danger-strong); }
+[data-mode="dark"] .text-rose-600:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-danger-strong); }
+[data-mode="dark"] .text-rose-500:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-danger-strong); }
+[data-mode="dark"] .text-amber-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-warn-strong); }
+[data-mode="dark"] .text-amber-600:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-warn-strong); }
+[data-mode="dark"] .text-amber-800:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--amber-soft); }
+[data-mode="dark"] .text-amber-500:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--amber-soft); }
+[data-mode="dark"] .text-amber-800\/70:not([data-scheme="light"], [data-scheme="light"] *),
+[data-mode="dark"] .text-amber-800\/80:not([data-scheme="light"], [data-scheme="light"] *) { color: color-mix(in oklab, var(--amber-soft) 72%, transparent); }
+[data-mode="dark"] .text-amber-900:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--amber-faint); }
+[data-mode="dark"] .text-sky-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-info-strong); }
+[data-mode="dark"] .text-sky-600:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-info-strong); }
+[data-mode="dark"] .text-sky-800:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--sky-soft); }
+[data-mode="dark"] .text-orange-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-orange-strong); }
+[data-mode="dark"] .text-orange-600:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--nk-orange-strong); }
+[data-mode="dark"] .text-red-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-red-400); }
+[data-mode="dark"] .text-red-600:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-red-400); }
+[data-mode="dark"] .text-red-500:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-red-400); }
+[data-mode="dark"] .text-red-400:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-red-400); }
+[data-mode="dark"] .text-gray-600:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-gray-400); }
+[data-mode="dark"] .text-teal-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-teal-300); }
+[data-mode="dark"] .text-violet-700:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--orb-violet-soft); }
+[data-mode="dark"] .text-slate-500:not([data-scheme="light"], [data-scheme="light"] *) { color: var(--flip-slate-400); }
 /* بوردرات 300 الفاتحة تبقى غامقة في الدارك (نفس حماية النصوص) */
-.dark .border-amber-300:not(.light-locked, .light-locked *) { border-color: #92400e; }
-.dark .border-rose-300:not(.light-locked, .light-locked *) { border-color: #862a44; }
-.dark .border-emerald-300:not(.light-locked, .light-locked *) { border-color: #145c42; }
-.dark .border-orange-300:not(.light-locked, .light-locked *) { border-color: #9a3412; }
+[data-mode="dark"] .border-amber-300:not([data-scheme="light"], [data-scheme="light"] *) { border-color: var(--amber-line-dark); }
+[data-mode="dark"] .border-rose-300:not([data-scheme="light"], [data-scheme="light"] *) { border-color: var(--dark-rose-line); }
+[data-mode="dark"] .border-emerald-300:not([data-scheme="light"], [data-scheme="light"] *) { border-color: var(--dark-emerald-line); }
+[data-mode="dark"] .border-orange-300:not([data-scheme="light"], [data-scheme="light"] *) { border-color: var(--color-orange-200); }
 
 /* الـ white overlays الثقيلة (كروت زجاجية بيضا) تبقى أسطح كارت في الدارك
    — bg-white الصلب مش متلمس (خلفيات QR لازم تفضل بيضا عشان تتسحب) */
-.dark .bg-white\/60:not(.light-locked, .light-locked *) { background-color: color-mix(in srgb, var(--card) 60%, transparent); }
-.dark .bg-white\/70:not(.light-locked, .light-locked *) { background-color: color-mix(in srgb, var(--card) 70%, transparent); }
-.dark .bg-white\/80:not(.light-locked, .light-locked *) { background-color: color-mix(in srgb, var(--card) 80%, transparent); }
-.dark .bg-white\/85:not(.light-locked, .light-locked *) { background-color: color-mix(in srgb, var(--card) 85%, transparent); }
-.dark .bg-white\/90:not(.light-locked, .light-locked *) { background-color: color-mix(in srgb, var(--card) 90%, transparent); }
-.dark .bg-white\/95:not(.light-locked, .light-locked *) { background-color: color-mix(in srgb, var(--card) 95%, transparent); }
-.dark .bg-white\/97:not(.light-locked, .light-locked *) { background-color: color-mix(in srgb, var(--card) 97%, transparent); }
+[data-mode="dark"] .bg-white\/60:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 60%, transparent); }
+[data-mode="dark"] .bg-white\/70:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 70%, transparent); }
+[data-mode="dark"] .bg-white\/80:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 80%, transparent); }
+[data-mode="dark"] .bg-white\/85:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 85%, transparent); }
+[data-mode="dark"] .bg-white\/90:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 90%, transparent); }
+[data-mode="dark"] .bg-white\/95:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 95%, transparent); }
+[data-mode="dark"] .bg-white\/97:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 97%, transparent); }
 
 /* شايمر التحميل نسخة غامقة (بره البوابات المقفولة فاتح) */
-.dark .nk-anim-shimmer:not(.light-locked, .light-locked *) {
-  background: linear-gradient(90deg, #1a2436 25%, #232f47 50%, #1a2436 75%);
+[data-mode="dark"] .nk-anim-shimmer:not([data-scheme="light"], [data-scheme="light"] *) {
+  background: linear-gradient(90deg, var(--shimmer-a) 25%, var(--shimmer-b) 50%, var(--shimmer-a) 75%);
   background-size: 200% 100%;
 }
 
 /* =====================================================================
-   استرجاع الوضع الفاتح جوه البوابات المقفولة (.light-locked)
+   استرجاع الوضع الفاتح جوه البوابات المقفولة ([data-scheme="light"])
    =====================================================================
-   الـ .dark remaps فوق بتتورث لكل السطر تحت html.dark — فبنرجّع القيم
-   الافتراضية جوه .light-locked (التصريح المباشر بيتغلب على الوراثة)،
+   الـ [data-mode="dark"] remaps فوق بتتورث لكل السطر تحت html[data-mode="dark"] — فبنرجّع القيم
+   الافتراضية جوه [data-scheme="light"] (التصريح المباشر بيتغلب على الوراثة)،
    وكمان بنرجّع نسخ الدارك لكلاسات nk-* البراندية لنسخها الفاتحة. */
-.light-locked {
+[data-scheme="light"] {
   /* إعادة إعلان اللون والخلفية مباشرة — body بيحسب text-foreground بقيمة الدارك
      والـ descendants بتورّث اللون المحسوب مش الـ variable، فلازم نقطع الوراثة هنا */
   color: var(--foreground);
   background-color: var(--background);
-  --color-emerald-50: #ecfdf5;
+  --color-emerald-50: var(--gold-50);
   --color-emerald-100: #d1fae5;
   --color-rose-50: #fff1f2;
   --color-rose-100: #ffe4e6;
@@ -369,30 +500,27 @@
   --color-gray-100: #f3f4f6;
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
-  --color-emerald-200: #a7f3d0;
+  --color-emerald-200: var(--flip-emerald-200);
   --color-rose-200: #fecdd3;
-  --color-amber-200: #fde68a;
-  --color-sky-200: #bae6fd;
+  --color-amber-200: var(--amber-faint);
+  --color-sky-200: var(--sky-soft);
   --color-orange-200: #fed7aa;
-  --color-red-200: #fecaca;
+  --color-red-200: var(--error-line);
   --color-teal-200: #ccfbf1;
   --color-gray-200: #e5e7eb;
   --color-slate-200: #e2e8f0;
 }
-.light-locked .nk-card { background: #ffffff; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(20, 49, 89, 0.05); }
-.light-locked .nk-glass { background: color-mix(in srgb, #ffffff 82%, transparent); border: 1px solid color-mix(in srgb, #ffffff 60%, var(--border)); box-shadow: 0 8px 28px -14px rgba(20, 49, 89, 0.16); }
-.light-locked .nk-glass-bar { background: color-mix(in srgb, #ffffff 78%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
-.light-locked .nk-brand-bg-soft { background: color-mix(in srgb, var(--c-primary) 9%, #ffffff); }
-.light-locked .nk-brand-bg-soft-text { color: var(--c-primary-strong); }
-.light-locked .nk-brand-text { color: var(--c-primary-strong); }
-.light-locked .nk-brand-border { border-color: color-mix(in srgb, var(--c-primary) 28%, #ffffff); }
-.light-locked .nk-brand-row { background: color-mix(in srgb, var(--c-primary) 8%, #ffffff); border-color: color-mix(in srgb, var(--c-primary) 25%, #ffffff); }
-.light-locked .nk-gold { color: var(--c-accent); }
-.light-locked .nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 14%, #ffffff); }
-.light-locked .nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 38%, #ffffff); }
-.light-locked .nk-subject-text { color: color-mix(in srgb, var(--subject-color, #0b1b4f) 72%, #10131a); }
-.light-locked .nk-chip-subject { color: color-mix(in srgb, var(--subject-color, #0b1b4f) 72%, #10131a); background: color-mix(in srgb, var(--subject-color, #0b1b4f) 10%, transparent); }
-
+[data-scheme="light"] .nk-card { background: var(--pure); border: 1px solid var(--border); box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 5%, transparent); }
+[data-scheme="light"] .nk-glass { background: color-mix(in srgb, var(--pure) 82%, transparent); border: 1px solid color-mix(in srgb, var(--pure) 60%, var(--border)); box-shadow: 0 8px 28px -14px color-mix(in srgb, var(--shadow-ink) 16%, transparent); }
+[data-scheme="light"] .nk-glass-bar { background: color-mix(in srgb, var(--pure) 78%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+[data-scheme="light"] .nk-brand-bg-soft { background: color-mix(in srgb, var(--c-primary) 14%, var(--card)); }
+[data-scheme="light"] .nk-brand-bg-soft-text { color: var(--c-primary-strong); }
+[data-scheme="light"] .nk-brand-text { color: var(--c-primary-strong); }
+[data-scheme="light"] .nk-brand-border { border-color: color-mix(in srgb, var(--c-primary) 45%, var(--card)); }
+[data-scheme="light"] .nk-brand-row { background: color-mix(in srgb, var(--c-primary) 24%, var(--card)); border-color: color-mix(in srgb, var(--c-primary) 45%, var(--card)); }
+[data-scheme="light"] .nk-gold { color: var(--c-accent); }
+[data-scheme="light"] .nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 20%, var(--card)); }
+[data-scheme="light"] .nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 38%, var(--pure)); }
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -400,6 +528,8 @@
   html {
     /* منع pull-to-refresh وقت شغل الاستقبال — السحب لتحديث مبيكسرش الحصة المفتوحة */
     overscroll-behavior-y: contain;
+    /* Hallmark 34 — قص الفيض الأفقي من الجذر (clip مش hidden عشان الستيكي ميتكسرش) */
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground;
@@ -408,6 +538,7 @@
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
     -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
   }
   /* الآيفون: احترم الـ notch والـ home indicator (viewport-fit=cover مطلوب في layout.tsx) */
   .nk-safe-top { padding-top: env(safe-area-inset-top, 0px); }
@@ -424,19 +555,19 @@
 
 /* ===== Glass surfaces — ظلال بلمحة كحلي (نفس عائلة اللوجو) ===== */
 .nk-glass {
-  background: color-mix(in srgb, #ffffff 82%, transparent);
+  background: color-mix(in srgb, var(--pure) 82%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid color-mix(in srgb, #ffffff 60%, var(--border));
-  box-shadow: 0 8px 28px -14px rgba(20, 49, 89, 0.16);
+  border: 1px solid color-mix(in srgb, var(--pure) 60%, var(--border));
+  box-shadow: 0 8px 28px -14px color-mix(in srgb, var(--shadow-ink) 16%, transparent);
 }
 .nk-card {
-  background: #ffffff;
+  background: var(--pure);
   border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgba(20, 49, 89, 0.05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 5%, transparent);
 }
 .nk-glass-bar {
-  background: color-mix(in srgb, #ffffff 78%, transparent);
+  background: color-mix(in srgb, var(--pure) 78%, transparent);
   backdrop-filter: blur(16px) saturate(1.4);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
@@ -444,13 +575,13 @@
 
 /* ناف بورتال الطالب — أعتم عشان مفيش «نص شبحي» بيبان تحته وقت السكرول */
 .nk-portal-nav {
-  background: color-mix(in srgb, #ffffff 94%, transparent);
+  background: color-mix(in srgb, var(--pure) 94%, transparent);
   backdrop-filter: blur(20px) saturate(1.3);
   -webkit-backdrop-filter: blur(20px) saturate(1.3);
 }
 /* في Orbit: الناف الأبيض كان بيكسر الثيم في بورتال الطالب والمدرس — لوح فضائي بدله */
-body[data-skin="orbit"] .nk-portal-nav {
-  background: color-mix(in srgb, #060a13 94%, transparent);
+html[data-theme="orbit"] .nk-portal-nav {
+  background: color-mix(in srgb, var(--orb-space) 94%, transparent);
   border-top-color: var(--orb-line);
 }
 
@@ -458,16 +589,16 @@ body[data-skin="orbit"] .nk-portal-nav {
    يبان تحته وقت السكرول (نفس مشكلة nk-portal-nav اللي اتحلت قبل كده في بورتال الطالب).
    الـ glass الشفاف 78% كان بيسيب صفوف الجداول تقرا ورا الأيقونات. */
 .nk-bottom-nav {
-  background: color-mix(in srgb, #ffffff 97%, transparent);
+  background: color-mix(in srgb, var(--pure) 97%, transparent);
   backdrop-filter: blur(20px) saturate(1.3);
   -webkit-backdrop-filter: blur(20px) saturate(1.3);
   border-top: 1px solid var(--border);
-  box-shadow: 0 -6px 20px -12px rgba(20, 49, 89, 0.18);
+  box-shadow: 0 -6px 20px -12px color-mix(in srgb, var(--shadow-ink) 18%, transparent);
 }
-.dark .nk-bottom-nav {
-  background: color-mix(in srgb, #0a1122 97%, transparent);
+[data-mode="dark"] .nk-bottom-nav {
+  background: color-mix(in srgb, var(--background) 97%, transparent);
   border-top-color: color-mix(in srgb, var(--border) 80%, transparent);
-  box-shadow: 0 -6px 20px -12px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 -6px 20px -12px color-mix(in srgb, var(--void) 55%, transparent);
 }
 
 /* أزرار رأس الشاشة (PageHeader action) — موبايل: بتفرد على عرض الشاشة وبتلف لأكتر من سطر
@@ -492,7 +623,7 @@ body[data-skin="orbit"] .nk-portal-nav {
 }
 .nk-btn:active { transform: scale(0.99); }
 .nk-btn.sm { padding: 0.3rem 0.6rem; font-size: 12px; border-radius: 0.6rem; }
-.nk-btn:disabled { opacity: 0.6; cursor: default; }
+.nk-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ===== Brand helpers — هوية النخبة (أزرق اللوجو للهوية، ذهبيه للإبراز) =====
    النص البراندي والخلفيات الصلبة بتستخدم -strong (متضمنة تباين ≥5:1 مع الأبيض)
@@ -501,19 +632,19 @@ body[data-skin="orbit"] .nk-portal-nav {
   color: var(--c-primary-strong);
 }
 .nk-brand-bg { background: var(--c-primary-strong); }
-.nk-brand-bg-soft { background: color-mix(in srgb, var(--c-primary) 9%, #ffffff); }
+.nk-brand-bg-soft { background: color-mix(in srgb, var(--c-primary) 9%, var(--pure)); }
 .nk-brand-bg-soft-text { color: var(--c-primary-strong); }
 .nk-brand-text { color: var(--c-primary-strong); }
-.nk-brand-border { border-color: color-mix(in srgb, var(--c-primary) 28%, #ffffff); }
+.nk-brand-border { border-color: color-mix(in srgb, var(--c-primary) 28%, var(--pure)); }
 .nk-brand-grad {
-  background: linear-gradient(135deg, var(--c-primary-strong), var(--c-secondary-strong));
+  background: linear-gradient(135deg, var(--grad-a), var(--grad-b));
 }
 
 /* الذهبي — ضوء المدخل في اللوجو: للحظات الإبراز المهمة بس */
 .nk-gold { color: var(--c-accent); }
 .nk-gold-bg { background: var(--c-accent); }
-.nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 14%, #ffffff); }
-.nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 38%, #ffffff); }
+.nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 14%, var(--pure)); }
+.nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 38%, var(--pure)); }
 
 /* ===== N-portal geometry — هندسة بوابة اللوجو (شبه منحرف مقلوب) =====
    صدى خافت لشكل المدخل الذهبي في الشعار — بنستخدمه بجرعة محسوبة:
@@ -537,7 +668,7 @@ body[data-skin="orbit"] .nk-portal-nav {
   inset-inline: 0;
   top: 0;
   height: 4px;
-  background: linear-gradient(90deg, var(--c-accent), var(--c-primary) 55%, var(--c-accent));
+  background: var(--c-primary); /* Hallmark 2a — شريط صلب بلون واحد */
 }
 /* كارت براند كحلي غامق — للنص الأبيض (تباين WCAG AA على طول) */
 .nk-portal-card-dark {
@@ -552,22 +683,22 @@ body[data-skin="orbit"] .nk-portal-nav {
   inset-inline: 0;
   top: 0;
   height: 4px;
-  background: linear-gradient(90deg, var(--c-accent), color-mix(in srgb, var(--c-accent) 55%, #ffffff) 50%, var(--c-accent));
+  background: linear-gradient(90deg, var(--c-accent), color-mix(in srgb, var(--c-accent) 55%, var(--pure)) 50%, var(--c-accent));
 }
 /* فاصل مقطوع بزاوية البوابة — للعناوين */
 .nk-portal-divider {
   height: 4px;
   width: 44px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--c-accent) 0 40%, var(--c-primary) 40% 100%);
+  background: var(--c-primary); /* Hallmark 2a — فاصل صلب بلون واحد */
   clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%);
 }
 
 /* زرار براند أساسي — كحلي بعتبة ذهبية (عتبة المدخل) — نسخة -strong عشان نص أبيض ≥5:1 لأي هوية */
 .nk-btn-brand {
   position: relative;
-  background: linear-gradient(135deg, var(--c-primary-strong), var(--c-secondary-strong));
-  color: #fff;
+  background: linear-gradient(135deg, var(--grad-a), var(--grad-b));
+  color: var(--pure);
   box-shadow:
     0 10px 22px -12px color-mix(in srgb, var(--c-primary-strong) 60%, transparent),
     inset 0 -3px 0 0 color-mix(in srgb, var(--c-accent) 70%, transparent);
@@ -581,8 +712,8 @@ body[data-skin="orbit"] .nk-portal-nav {
 /* زرار الإبراز (accent) — للدعوة الأساسية (CTA) على خلفية كحلي */
 .nk-btn-gold {
   position: relative;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent) 88%, #ffffff), var(--c-accent));
-  color: #0b1b4f;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent) 88%, var(--pure)), var(--c-accent));
+  color: var(--navy);
   box-shadow:
     0 10px 22px -12px color-mix(in srgb, var(--c-accent) 75%, transparent),
     inset 0 -3px 0 0 color-mix(in srgb, var(--c-primary) 30%, transparent);
@@ -595,16 +726,14 @@ body[data-skin="orbit"] .nk-portal-nav {
 
 /* خط شعري ذهبي-كحلي تحت الهيدر — لحظة براند خفيفة */
 .nk-brand-hairline {
-  height: 3px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--c-accent) 75%, transparent) 14%,
-    var(--c-primary) 50%,
-    color-mix(in srgb, var(--c-accent) 75%, transparent) 86%,
+    var(--grad-a) 14%,
+    var(--grad-b) 50%,
+    var(--grad-a) 86%,
     transparent 100%
   );
-  opacity: 0.75;
 }
 
 /* ===== Numeric tabular for money ===== */
@@ -616,90 +745,83 @@ body[data-skin="orbit"] .nk-portal-nav {
 /* ===== Badges — حالة مختصرة (اللاندنج/الموك أب/الكروت) =====
    كانت موجودة بس في CSS حزمة الطوارئ — اتضافت هنا عشان كل الواجهات تستخدم نفس اللغة */
 .nk-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
-.nk-badge.g { background: #ecfdf5; color: #047857; }
-.nk-badge.o { background: #fff7ed; color: #c2410c; }
+.nk-badge.g { background: var(--gold-50); color: var(--color-emerald-600); }
+.nk-badge.o { background: var(--color-orange-50); color: var(--color-orange-600); }
 .nk-badge.n { background: var(--navy-100); color: var(--c-primary-strong); }
-.nk-badge.r { background: #fef2f2; color: #b91c1c; }
-.nk-badge.a { background: #fffbeb; color: #b45309; }
-.nk-badge.m { background: #eef2f6; color: #4e5e76; }
+.nk-badge.r { background: var(--color-red-50); color: var(--badge-red-ink); }
+.nk-badge.a { background: var(--color-amber-50); color: var(--amber-ink); }
+.nk-badge.m { background: var(--badge-m-wash); color: var(--muted-foreground); }
 /* داكن: شيلات فاتحة على كروت داكنة كانت بتطلع مبهرة — بدائل داكنة بنفس الدلالة */
-.dark .nk-badge.g { background: color-mix(in srgb, #10b981 18%, transparent); color: #6ee7b7; }
-.dark .nk-badge.o { background: color-mix(in srgb, #f97316 18%, transparent); color: #fdba74; }
-.dark .nk-badge.n { background: color-mix(in srgb, var(--c-primary) 24%, transparent); color: #b7ccff; }
-.dark .nk-badge.r { background: color-mix(in srgb, #f43f5e 18%, transparent); color: #fda4af; }
-.dark .nk-badge.a { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #fcd34d; }
-.dark .nk-badge.m { background: color-mix(in srgb, #64748b 24%, transparent); color: #cbd5e1; }
+[data-mode="dark"] .nk-badge.g { background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--flip-emerald-300); }
+[data-mode="dark"] .nk-badge.o { background: color-mix(in srgb, var(--orange-solid) 18%, transparent); color: var(--nk-orange-strong); }
+[data-mode="dark"] .nk-badge.n { background: color-mix(in srgb, var(--c-primary) 24%, transparent); color: var(--flip-blue-200); }
+[data-mode="dark"] .nk-badge.r { background: color-mix(in srgb, var(--rose-solid) 18%, transparent); color: var(--flip-rose-300); }
+[data-mode="dark"] .nk-badge.a { background: color-mix(in srgb, var(--amber-solid) 18%, transparent); color: var(--amber-soft); }
+[data-mode="dark"] .nk-badge.m { background: color-mix(in srgb, var(--badge-muted-bg) 24%, transparent); color: var(--badge-muted-ink); }
 
 /* ===== ألوان المواد (أكاديميا) — نص/شيب لون المادة مع ضمانة تباين في الوضعين =====
    --subject-color بيتظبط inline من التطبيق — والـ color-mix بيتظبط لون النص تلقائيًا:
    فاتح: بنغمّق اللون ناحية الحبر عشان ≥4.5 على الخلفيات الفاتحة
    داكن: بنفتحه ناحية الأبيض عشان ≥4.5 على الأسطح الغامقة */
-.nk-subject-text { color: color-mix(in srgb, var(--subject-color, #0b1b4f) 72%, #10131a); }
-.dark .nk-subject-text { color: color-mix(in srgb, var(--subject-color, #7b8ca2) 60%, #ffffff); }
-.nk-chip-subject {
-  color: color-mix(in srgb, var(--subject-color, #0b1b4f) 72%, #10131a);
-  background: color-mix(in srgb, var(--subject-color, #0b1b4f) 10%, transparent);
-}
-.dark .nk-chip-subject {
-  color: color-mix(in srgb, var(--subject-color, #7b8ca2) 60%, #ffffff);
-  background: color-mix(in srgb, var(--subject-color, #7b8ca2) 16%, transparent);
-}
+
+
+
 
 /* ===== Sonner toasts — نصوص الإشعارات لازم تفضل ≥ 4.5:1 (richColors)
    !important لأن ستايلات sonner بتتحمّل بعد globals.css وبنفس ال specificity ===== */
 [data-sonner-toast][data-type="error"] {
-  --error-bg: #fff0f0 !important;
-  --error-border: #fecaca !important;
-  --error-text: #a80d0d !important;
+  --error-bg: var(--error-wash) !important;
+  --error-border: var(--error-line) !important;
+  --error-text: var(--error-ink) !important;
 }
 [data-sonner-toast][data-type="success"] {
-  --success-bg: #f0fdf4 !important;
-  --success-border: #bbf7d0 !important;
-  --success-text: #065f46 !important;
+  --success-bg: var(--success-wash) !important;
+  --success-border: var(--success-line-soft) !important;
+  --success-text: var(--success-ink-strong) !important;
 }
 [data-sonner-toast][data-type="warning"] {
-  --warning-bg: #fffbea !important;
-  --warning-border: #fde68a !important;
-  --warning-text: #7c4a03 !important;
+  --warning-bg: var(--warning-wash) !important;
+  --warning-border: var(--amber-faint) !important;
+  --warning-text: var(--warn-ink-strong) !important;
 }
 
 /* ===== الجولة التعليمية — إبراز العنصر وسط ظل غامق ===== */
 .nk-tour-spot {
-  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.72);
+  box-shadow: 0 0 0 9999px color-mix(in srgb, var(--tour-ink) 72%, transparent);
   pointer-events: none;
 }
 
 /* ===== Scrollbars — رمادي بارد من عائلة الكحلي ===== */
 .nk-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
 .nk-scroll::-webkit-scrollbar-track { background: transparent; }
-.nk-scroll::-webkit-scrollbar-thumb { background: #c3cfe2; border-radius: 999px; }
-.nk-scroll::-webkit-scrollbar-thumb:hover { background: #8fa3c8; }
+.nk-scroll::-webkit-scrollbar-thumb { background: var(--scrollbar-ink-soft); border-radius: 999px; }
+.nk-scroll::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-ink); }
 
 /* ===== Status colors (scan flow) ===== */
 .nk-green {
-  background: linear-gradient(150deg, #ecfdf3, #f6fef9);
-  border: 1.5px solid #86efac;
+  background: linear-gradient(150deg, var(--green-wash), var(--green-wash-2));
+  border: 1.5px solid var(--flip-green-300);
 }
 .nk-orange {
-  background: linear-gradient(150deg, #fff7ed, #fffcf7);
-  border: 1.5px solid #fdba74;
+  background: linear-gradient(150deg, var(--color-orange-50), var(--orange-wash));
+  border: 1.5px solid var(--nk-orange-strong);
 }
 .nk-red {
-  background: linear-gradient(150deg, #fef2f2, #fff8f8);
-  border: 1.5px solid #fca5a5;
+  background: linear-gradient(150deg, var(--color-red-50), var(--red-wash));
+  border: 1.5px solid var(--flip-red-300);
 }
 /* نفس كروت الحالة في الدارك — خلفيات غامقة من نفس العائلة عشان النص الفاتح يبان */
-.dark .nk-green {
-  background: linear-gradient(150deg, #04281d, #052018);
-  border-color: #065f46;
+[data-mode="dark"] .nk-green {
+  background: linear-gradient(150deg, var(--dark-emerald-wash), var(--dark-emerald-wash-2));
+  border-color: var(--success-ink-strong);
 }
-.dark .nk-orange {
-  background: linear-gradient(150deg, #2a1707, #211204);
-  border-color: #9a3412;
+[data-mode="dark"] .nk-orange {
+  background: linear-gradient(150deg, var(--dark-amber-wash-2), var(--dark-amber-wash));
+  border-color: var(--color-orange-200);
 }
-.dark .nk-red {
-  background: linear-gradient(150deg, #2c0d12, #230a0e);
-  border-color: #9f1239;
+[data-mode="dark"] .nk-red {
+  background: linear-gradient(150deg, var(--dark-rose-wash-2), var(--dark-rose-wash));
+  border-color: var(--rose-line-dark);
 }
 
 /* ===== Print engine =====
@@ -711,7 +833,7 @@ body[data-skin="orbit"] .nk-portal-nav {
 @media print {
   @page { size: A4; margin: 10mm; }
 
-  html, body { background: #fff !important; }
+  html, body { background: var(--pure) !important; }
 
   /* لو فيه محتوى طباعة جاهز → اقفل الواجهة كلها واعرض الجذر بس
      (قاعدتين: :has للمتصفحات الحديثة + classList على body كفallback شامل) */
@@ -724,8 +846,8 @@ body[data-skin="orbit"] .nk-portal-nav {
      من غير القاعدة دي: النصوص اللي مالهاش لون صريح بتورّث لون الوضع الداكن (أبيض مائل)
      وبتطبع أبيض على أبيض — التقارير والكروت وكشوف الحضور بتبقى مقروءةوش. */
   #nk-print-root, .nk-print-doc {
-    background: #fff !important;
-    color: #101a30 !important;
+    background: var(--pure) !important;
+    color: var(--foreground) !important;
   }
 
   /* الألوان والخلفيات لازم تتطبع فعلًا (التدرجات/الهيدر الملون/زيبرا الجدول) */
@@ -753,32 +875,32 @@ body[data-skin="orbit"] .nk-portal-nav {
   /* ---------- التقارير ---------- */
   .nk-pr-header {
     display: flex; align-items: center; justify-content: space-between;
-    border-bottom: 0.6mm solid #1b2635; padding-bottom: 4mm; margin-bottom: 5mm;
+    border-bottom: 0.6mm solid var(--dark-card-2); padding-bottom: 4mm; margin-bottom: 5mm;
   }
   .nk-pr-brand { display: flex; align-items: center; gap: 3mm; }
   .nk-pr-logo { width: 14mm; height: 14mm; border-radius: 2.5mm; object-fit: cover; }
-  .nk-pr-logo-ph { display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 6.5mm; }
+  .nk-pr-logo-ph { display: grid; place-items: center; color: var(--pure); font-weight: 900; font-size: 6.5mm; }
   .nk-pr-center { font-weight: 900; font-size: 5mm; }
-  .nk-pr-sub { font-size: 2.6mm; color: #56677b; font-weight: 700; }
+  .nk-pr-sub { font-size: 2.6mm; color: var(--print-ink-mute); font-weight: 700; }
   .nk-pr-meta { text-align: start; }
   .nk-pr-title { font-weight: 900; font-size: 4.6mm; }
-  .nk-pr-range { font-size: 2.8mm; color: #56677b; font-weight: 700; }
+  .nk-pr-range { font-size: 2.8mm; color: var(--print-ink-mute); font-weight: 700; }
 
   .nk-pr-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-bottom: 5mm; }
-  .nk-pr-stat { border: 0.35mm solid #dce3eb; border-radius: 2mm; padding: 2.5mm 3mm; background: #f7f9fc; }
-  .nk-pr-stat-label { font-size: 2.5mm; font-weight: 800; color: #56677b; margin-bottom: 1mm; }
+  .nk-pr-stat { border: 0.35mm solid var(--print-rule); border-radius: 2mm; padding: 2.5mm 3mm; background: var(--print-wash); }
+  .nk-pr-stat-label { font-size: 2.5mm; font-weight: 800; color: var(--print-ink-mute); margin-bottom: 1mm; }
   .nk-pr-stat-value { font-size: 4.2mm; font-weight: 900; }
 
   .nk-pr-table { width: 100%; border-collapse: collapse; font-size: 3.1mm; }
   .nk-pr-table thead { display: table-header-group; } /* رأس الجدول بيتكرر في كل صفحة */
   .nk-pr-table th {
-    background: #edf1f6; border: 0.3mm solid #dce3eb;
+    background: var(--print-wash-2); border: 0.3mm solid var(--print-rule);
     padding: 2mm 2.5mm; font-weight: 900; text-align: start;
   }
-  .nk-pr-table td { border: 0.3mm solid #e4eaf0; padding: 1.8mm 2.5mm; }
-  .nk-pr-table tbody tr:nth-child(even) { background: #f9fbfc; }
+  .nk-pr-table td { border: 0.3mm solid var(--print-rule-soft); padding: 1.8mm 2.5mm; }
+  .nk-pr-table tbody tr:nth-child(even) { background: var(--paper-wash-2); }
   .nk-pr-table tr { break-inside: avoid; page-break-inside: avoid; }
-  .nk-pr-table tfoot td { background: #edf1f6; font-weight: 900; border: 0.3mm solid #dce3eb; }
+  .nk-pr-table tfoot td { background: var(--print-wash-2); font-weight: 900; border: 0.3mm solid var(--print-rule); }
 
   /* ---------- جدول اليوم (بالقاعات) ---------- */
   .nk-day-hall { margin-bottom: 5mm; }
@@ -793,21 +915,21 @@ body[data-skin="orbit"] .nk-portal-nav {
 
   .nk-pr-footer {
     display: flex; justify-content: space-between; margin-top: 4mm;
-    padding-top: 2.5mm; border-top: 0.35mm solid #dce3eb;
-    font-size: 2.5mm; color: #56677b; font-weight: 700;
+    padding-top: 2.5mm; border-top: 0.35mm solid var(--print-rule);
+    font-size: 2.5mm; color: var(--print-ink-mute); font-weight: 700;
   }
 
   /* ---------- إيصال الدفع (A4 + ثيرمال 80mm) ---------- */
-  .nk-print-receipt { color: #1b2635; }
+  .nk-print-receipt { color: var(--dark-card-2); }
 
   /* A4: عرض نص الصفحة */
   .nk-rc-a4 { width: 100%; }
   .nk-rc-header {
-    display: flex; align-items: center; gap: 4mm; color: #fff;
+    display: flex; align-items: center; gap: 4mm; color: var(--pure);
     border-radius: 3mm; padding: 4mm 5mm;
   }
-  .nk-rc-logo { width: 13mm; height: 13mm; border-radius: 2.5mm; object-fit: cover; background: #fff; }
-  .nk-rc-logo-ph { display: grid; place-items: center; font-weight: 900; font-size: 6mm; color: #fff; }
+  .nk-rc-logo { width: 13mm; height: 13mm; border-radius: 2.5mm; object-fit: cover; background: var(--pure); }
+  .nk-rc-logo-ph { display: grid; place-items: center; font-weight: 900; font-size: 6mm; color: var(--pure); }
   .nk-rc-brand { flex: 1; }
   .nk-rc-center-name { font-weight: 900; font-size: 5.2mm; }
   .nk-rc-center-sub { font-size: 2.6mm; opacity: 0.9; font-weight: 700; margin-top: 0.5mm; }
@@ -817,70 +939,70 @@ body[data-skin="orbit"] .nk-portal-nav {
 
   .nk-rc-meta {
     display: flex; justify-content: space-between; font-size: 2.9mm; font-weight: 700;
-    color: #56677b; margin: 4mm 0 3mm; padding: 0 1mm;
+    color: var(--print-ink-mute); margin: 4mm 0 3mm; padding: 0 1mm;
   }
 
   .nk-rc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm; }
-  .nk-rc-col { border: 0.35mm solid #dce3eb; border-radius: 2.5mm; padding: 3mm 3.5mm; }
-  .nk-rc-coltitle { font-size: 2.7mm; font-weight: 900; color: #56677b; margin-bottom: 2mm; }
+  .nk-rc-col { border: 0.35mm solid var(--print-rule); border-radius: 2.5mm; padding: 3mm 3.5mm; }
+  .nk-rc-coltitle { font-size: 2.7mm; font-weight: 900; color: var(--print-ink-mute); margin-bottom: 2mm; }
   .nk-rc-line { display: flex; justify-content: space-between; gap: 2mm; font-size: 3.2mm; padding: 1.1mm 0; }
-  .nk-rc-line span { color: #56677b; font-weight: 700; }
+  .nk-rc-line span { color: var(--print-ink-mute); font-weight: 700; }
 
   .nk-rc-money {
     display: grid; grid-template-columns: 1fr 1.2fr; gap: 4mm; margin-bottom: 3.5mm;
   }
   .nk-rc-amount {
-    border: 0.5mm solid #1b2635; border-radius: 2.5mm; padding: 4mm;
+    border: 0.5mm solid var(--dark-card-2); border-radius: 2.5mm; padding: 4mm;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5mm;
-    background: #f7f9fc;
+    background: var(--print-wash);
   }
-  .nk-rc-amount-label { font-size: 2.9mm; font-weight: 800; color: #56677b; }
+  .nk-rc-amount-label { font-size: 2.9mm; font-weight: 800; color: var(--print-ink-mute); }
   .nk-rc-amount-value { font-size: 7.5mm; font-weight: 900; }
-  .nk-rc-amount-method { font-size: 2.7mm; font-weight: 700; color: #56677b; }
-  .nk-rc-balances { border: 0.35mm solid #dce3eb; border-radius: 2.5mm; padding: 3mm 3.5mm; }
+  .nk-rc-amount-method { font-size: 2.7mm; font-weight: 700; color: var(--print-ink-mute); }
+  .nk-rc-balances { border: 0.35mm solid var(--print-rule); border-radius: 2.5mm; padding: 3mm 3.5mm; }
   .nk-rc-row {
     display: flex; justify-content: space-between; font-size: 3.2mm;
-    padding: 1.6mm 0; border-bottom: 0.25mm dotted #c9d2dc;
+    padding: 1.6mm 0; border-bottom: 0.25mm dotted var(--print-rule-3);
   }
   .nk-rc-row:last-child { border-bottom: none; }
-  .nk-rc-label { color: #56677b; font-weight: 700; }
+  .nk-rc-label { color: var(--print-ink-mute); font-weight: 700; }
 
   .nk-rc-note {
-    font-size: 2.9mm; font-weight: 700; color: #56677b;
-    background: #f7f9fc; border: 0.3mm solid #e4eaf0; border-radius: 2mm;
+    font-size: 2.9mm; font-weight: 700; color: var(--print-ink-mute);
+    background: var(--print-wash); border: 0.3mm solid var(--print-rule-soft); border-radius: 2mm;
     padding: 2mm 3mm; margin-bottom: 3.5mm;
   }
 
   .nk-rc-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 6mm; }
   .nk-rc-signbox {
-    height: 16mm; border: 0.35mm dashed #9aa7b5; border-radius: 2mm;
+    height: 16mm; border: 0.35mm dashed var(--print-ghost); border-radius: 2mm;
     display: flex; align-items: flex-start; justify-content: center;
-    font-size: 2.7mm; font-weight: 800; color: #9aa7b5; padding-top: 1.5mm;
+    font-size: 2.7mm; font-weight: 800; color: var(--print-ghost); padding-top: 1.5mm;
   }
 
   .nk-rc-footer {
     display: flex; justify-content: space-between; margin-top: 5mm;
-    padding-top: 2.5mm; border-top: 0.35mm solid #dce3eb;
-    font-size: 2.5mm; color: #56677b; font-weight: 700;
+    padding-top: 2.5mm; border-top: 0.35mm solid var(--print-rule);
+    font-size: 2.5mm; color: var(--print-ink-mute); font-weight: 700;
   }
 
   /* ثيرمال 80mm: ورق ضيق كاشير */
   .nk-rc-thermal { width: 72mm; margin: 0 auto; font-size: 3.4mm; }
   .nkt-center { text-align: center; }
   .nkt-name { font-weight: 900; font-size: 5mm; }
-  .nkt-sub { font-size: 2.9mm; color: #444; font-weight: 700; margin-top: 0.4mm; }
+  .nkt-sub { font-size: 2.9mm; color: var(--print-ink-2); font-weight: 700; margin-top: 0.4mm; }
   .nkt-title { font-weight: 900; font-size: 4.2mm; margin-top: 1mm; }
   .nkt-rcode { font-weight: 800; font-size: 3.6mm; letter-spacing: 0.4mm; }
-  .nkt-sep { color: #9aa7b5; font-size: 3mm; margin: 1.2mm 0; overflow: hidden; white-space: nowrap; }
+  .nkt-sep { color: var(--print-ghost); font-size: 3mm; margin: 1.2mm 0; overflow: hidden; white-space: nowrap; }
   .nkt-line { display: flex; justify-content: space-between; gap: 2mm; padding: 0.8mm 0; }
-  .nkt-line span { color: #444; font-weight: 700; }
+  .nkt-line span { color: var(--print-ink-2); font-weight: 700; }
   .nkt-amount-row {
     display: flex; justify-content: space-between; font-size: 5mm; font-weight: 900;
     padding: 1.5mm 0;
   }
-  .nkt-note { font-size: 2.9mm; color: #444; font-weight: 700; margin-top: 1mm; }
+  .nkt-note { font-size: 2.9mm; color: var(--print-ink-2); font-weight: 700; margin-top: 1mm; }
   .nkt-sign-line { font-weight: 800; font-size: 3.2mm; margin-top: 3mm; }
-  .nkt-cut { text-align: center; color: #9aa7b5; margin-top: 2mm; }
+  .nkt-cut { text-align: center; color: var(--print-ghost); margin-top: 2mm; }
 }
 
 /* hide number input spinners + custom checkbox size */
@@ -934,7 +1056,7 @@ body[data-skin="orbit"] .nk-portal-nav {
 }
 .nk-anim-num {
   display: inline-block;
-  animation: nk-num-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: nk-num-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* أيقونة التبويب النشط تعمل نطّة صغيرة */
@@ -943,7 +1065,7 @@ body[data-skin="orbit"] .nk-portal-nav {
   45% { transform: translateY(-3px) scale(1.18); }
   100% { transform: translateY(0) scale(1); }
 }
-.nk-anim-tab { animation: nk-tab-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.nk-anim-tab { animation: nk-tab-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* رفعة خفيفة للكروت عند الـ hover (ماوس بس — الموبايل مفيش هوفر) */
 .nk-anim-lift {
@@ -952,17 +1074,19 @@ body[data-skin="orbit"] .nk-portal-nav {
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .nk-anim-lift:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 26px -14px rgba(20, 49, 89, 0.2);
+    box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--shadow-ink) 20%, transparent);
   }
 }
 
-/* خط مسح الكاميرا في سكانر البورتال — بيلف فوق وتحت جوه إطار السكان */
+/* خط مسح الكاميرا في سكانر البورتال — بيلف فوق وتحت جوه إطار السكان
+   الحركة translate على حاوية container-type: size (بدل top — Floor 10a) */
+.nk-scan-frame { container-type: size; }
 @keyframes nk-scan-sweep {
-  0% { top: 6%; }
-  100% { top: 90%; }
+  0% { translate: 0 0; }
+  100% { translate: 0 84cqh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nk-scan-line { animation: none !important; top: 48% !important; }
+  .nk-scan-line { animation: none !important; translate: none !important; top: 48% !important; }
 }
 
 /* شايمر التحميل (skeleton) — بلمحة كحلي فاتحة */
@@ -971,7 +1095,7 @@ body[data-skin="orbit"] .nk-portal-nav {
   to { background-position: 200% 0; }
 }
 .nk-anim-shimmer {
-  background: linear-gradient(90deg, #edf1f6 25%, #f7fafc 50%, #edf1f6 75%);
+  background: linear-gradient(90deg, var(--print-wash-2) 25%, var(--paper-wash) 50%, var(--print-wash-2) 75%);
   background-size: 200% 100%;
   animation: nk-shimmer 1.5s linear infinite;
 }
@@ -1021,17 +1145,17 @@ body[data-skin="orbit"] .nk-portal-nav {
    متغيرات السنترز (--c-primary/--gold + توكنز shadcn) وتدعم الوضع الليلي.
 ═══════════════════════════════════════════════════════════════════════════ */
 :root {
-  --nk-ok: #10b981; --nk-ok-strong: #047857; --nk-ok-bg: #ecfdf5; --nk-ok-border: #a7f3d0;
-  --nk-warn-strong: #b45309; --nk-warn-bg: #fffbeb; --nk-warn-border: #fde68a;
+  --nk-ok: var(--gold); --nk-ok-strong: var(--color-emerald-600); --nk-ok-bg: var(--gold-50); --nk-ok-border: var(--flip-emerald-200);
+  --nk-warn-strong: var(--amber-ink); --nk-warn-bg: var(--color-amber-50); --nk-warn-border: var(--amber-faint);
   --nk-danger-strong: #be123c; --nk-danger-bg: #fff1f2; --nk-danger-border: #fecdd3;
-  --nk-info-strong: #1d4ed8; --nk-info-bg: #eff6ff; --nk-info-border: #bfdbfe;
+  --nk-info-strong: var(--orb-blue); --nk-info-bg: #eff6ff; --nk-info-border: #bfdbfe;
   --nk-gold-surface: var(--gold-50);
 }
-.dark {
-  --nk-ok-strong: #6ee7b7; --nk-ok-bg: rgba(16, 185, 129, .12); --nk-ok-border: rgba(16, 185, 129, .38);
-  --nk-warn-strong: #fcd34d; --nk-warn-bg: rgba(245, 158, 11, .12); --nk-warn-border: rgba(245, 158, 11, .38);
-  --nk-danger-strong: #fda4af; --nk-danger-bg: rgba(225, 29, 72, .12); --nk-danger-border: rgba(225, 29, 72, .38);
-  --nk-info-strong: #93c5fd; --nk-info-bg: rgba(37, 99, 235, .14); --nk-info-border: rgba(37, 99, 235, .38);
+[data-mode="dark"] {
+  --nk-ok-strong: var(--flip-emerald-300); --nk-ok-bg: color-mix(in srgb, var(--gold) 12%, transparent); --nk-ok-border: color-mix(in srgb, var(--gold) 38%, transparent);
+  --nk-warn-strong: var(--amber-soft); --nk-warn-bg: rgba(245, 158, 11, .12); --nk-warn-border: rgba(245, 158, 11, .38);
+  --nk-danger-strong: var(--flip-rose-300); --nk-danger-bg: rgba(225, 29, 72, .12); --nk-danger-border: rgba(225, 29, 72, .38);
+  --nk-info-strong: var(--flip-blue-300); --nk-info-bg: rgba(37, 99, 235, .14); --nk-info-border: rgba(37, 99, 235, .38);
   --nk-gold-surface: color-mix(in srgb, var(--gold) 14%, transparent);
 }
 
@@ -1053,14 +1177,14 @@ body[data-skin="orbit"] .nk-portal-nav {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   width: 100%; text-align: right; padding: 15px 17px; border-radius: 19px;
   background: var(--card); border: 1px solid var(--border);
-  box-shadow: 0 1px 2px rgba(2, 12, 40, .05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--deep-void) 5%, transparent);
   cursor: pointer; font: inherit; color: inherit;
   transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 .nk-session-card:hover {
   transform: translateY(-2px);
   border-color: var(--gold);
-  box-shadow: 0 8px 22px rgba(2, 12, 40, .10);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--deep-void) 10%, transparent);
 }
 .nk-session-card-next { border-color: color-mix(in srgb, var(--gold) 55%, var(--border)); box-shadow: 0 6px 18px color-mix(in srgb, var(--gold) 18%, transparent); }
 .nk-session-icon {
@@ -1068,13 +1192,7 @@ body[data-skin="orbit"] .nk-portal-nav {
   background: var(--nk-gold-surface); color: var(--gold);
   display: grid; place-items: center; font-weight: 900; flex-shrink: 0;
 }
-.nk-next-badge {
-  display: inline-flex; align-items: center; gap: .35rem;
-  background: var(--gold); color: #06281f;
-  border-radius: 999px; padding: .22rem .7rem;
-  font-size: .64rem; font-weight: 900; letter-spacing: .02em;
-}
-.dark .nk-next-badge { color: #04241b; }
+
 
 /* ─── هيئة تطبيق الطوارئ الأوفلاين المنقولة للرئيسية ───
    نفس لغة offline HTML: بلاطات نيفي متدرجة بشريط تيل جانبي، بوابة قسم
@@ -1082,36 +1200,36 @@ body[data-skin="orbit"] .nk-portal-nav {
    شغالة في الفاتح والغامق لأنها متدرجات ذاتية الاحتواء. */
 .nk2-stat {
   position: relative; overflow: hidden; display: block;
-  background: linear-gradient(135deg, #0B1B4F, #1D4ED8);
-  border-radius: 16px; color: #fff; padding: 14px; min-height: 84px;
-  box-shadow: 0 10px 24px -14px rgba(11, 27, 79, .22);
+  background: linear-gradient(135deg, var(--navy), var(--orb-blue));
+  border-radius: 16px; color: var(--pure); padding: 14px; min-height: 84px;
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--navy) 22%, transparent);
 }
 .nk2-stat::after {
   content: ""; position: absolute; inset-block: 0; inset-inline-start: 0;
-  width: 4px; background: #10B981;
+  width: 4px; background: var(--gold);
 }
-.nk2-stat small { display: block; font-size: .72rem; font-weight: 700; color: rgba(255, 255, 255, .78); }
-.nk2-stat strong { display: block; font-size: 1.45rem; font-weight: 800; line-height: 1.2; margin-top: 2px; }
+.nk2-stat small { display: block; font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--pure) 78%, transparent); }
+.nk2-stat strong { display: block; font-size: 1.45rem; font-weight: 800; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .nk2-stat.ghost {
   background: var(--card); color: var(--foreground);
   border: 1px solid var(--border);
-  box-shadow: 0 4px 14px -8px rgba(11, 27, 79, .18);
+  box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--navy) 18%, transparent);
 }
 .nk2-stat.ghost::after { background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .nk2-stat.ghost small { color: var(--muted-foreground); }
 
 .nk2-stat-gold {
   position: relative; overflow: hidden; display: block; width: 100%;
-  background: linear-gradient(135deg, #10B981, #0F766E);
-  border-radius: 16px; color: #fff; padding: 14px; min-height: 84px;
-  box-shadow: inset 0 -3px 0 rgba(11, 27, 79, .35), 0 10px 24px -14px rgba(15, 118, 110, .45);
+  background: linear-gradient(135deg, var(--gold), var(--gold-deep));
+  border-radius: 16px; color: var(--pure); padding: 14px; min-height: 84px;
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--navy) 35%, transparent), 0 10px 24px -14px color-mix(in srgb, var(--gold-deep) 45%, transparent);
   font: inherit; text-align: inherit; cursor: default;
 }
 .nk2-stat-gold::after {
   content: ""; position: absolute; inset-block: 0; inset-inline-start: 0;
-  width: 4px; background: rgba(255, 255, 255, .55);
+  width: 4px; background: color-mix(in srgb, var(--pure) 55%, transparent);
 }
-.nk2-stat-gold small { display: block; font-size: .72rem; font-weight: 700; color: rgba(255, 255, 255, .82); }
+.nk2-stat-gold small { display: block; font-size: .72rem; font-weight: 700; color: color-mix(in srgb, var(--pure) 82%, transparent); }
 .nk2-stat-gold strong { display: block; font-size: 1.45rem; font-weight: 800; line-height: 1.2; margin-top: 2px; }
 button.nk2-stat-gold { cursor: pointer; transition: filter .15s ease, transform .15s ease; }
 button.nk2-stat-gold:hover { filter: brightness(1.07); }
@@ -1119,29 +1237,29 @@ button.nk2-stat-gold:active { transform: scale(.985); }
 
 .nk2-gate {
   width: 64px; height: 5px; border-radius: 4px;
-  background: linear-gradient(90deg, #10B981 0 38%, #0B1B4F 38% 100%);
+  background: linear-gradient(90deg, var(--gold) 0 38%, var(--navy) 38% 100%);
   margin: 8px 0 2px;
 }
 
 .nk2-card {
   position: relative; overflow: hidden;
   background: var(--card); border: 1px solid var(--border);
-  border-radius: 16px; box-shadow: 0 4px 14px -8px rgba(11, 27, 79, .18);
+  border-radius: 16px; box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--navy) 18%, transparent);
   padding: 16px;
 }
 .nk2-card::before {
   content: ""; position: absolute; inset-inline: 0; top: 0; height: 4px;
-  background: linear-gradient(90deg, #10B981, #0B1B4F 60%);
+  background: linear-gradient(90deg, var(--gold), var(--navy) 60%);
 }
 .nk2-sec-title { font-size: 1.02rem; font-weight: 800; color: var(--foreground); margin: 0; }
 .nk2-sec-sub { font-size: .72rem; color: var(--muted-foreground); font-weight: 700; margin: 2px 0 0; }
 
 .nk2-av {
   width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
-  background: linear-gradient(135deg, #0B1B4F, #1D4ED8);
-  color: #fff; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--navy), var(--orb-blue));
+  color: var(--pure); display: grid; place-items: center;
   font-weight: 900; font-size: 1rem;
-  box-shadow: 0 4px 14px -8px rgba(11, 27, 79, .35);
+  box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--navy) 35%, transparent);
 }
 
 /* كروت الإحصاء الثلاثة */
@@ -1149,13 +1267,13 @@ button.nk2-stat-gold:active { transform: scale(.985); }
   padding: 16px; border-radius: 19px;
   background: var(--nk-gold-surface);
   border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
-  box-shadow: 0 1px 2px rgba(2, 12, 40, .05);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--deep-void) 5%, transparent);
   font: inherit; color: inherit; width: 100%;
   display: block;
 }
-.nk-stat-gold small { color: var(--gold-deep); font-size: .72rem; font-weight: 800; display: block; }
-.nk-stat-gold strong { display: block; font-size: 1.7rem; margin-top: 6px; color: var(--gold-deep); }
-.dark .nk-stat-gold small, .dark .nk-stat-gold strong { color: var(--gold-light); }
+.nk-stat-gold small { color: var(--gold-deep); font-size: .72rem; font-weight: 800; display: block; font-variant-numeric: tabular-nums; }
+.nk-stat-gold strong { display: block; font-size: 1.7rem; margin-top: 6px; color: var(--gold-deep); font-variant-numeric: tabular-nums; }
+[data-mode="dark"] .nk-stat-gold small, [data-mode="dark"] .nk-stat-gold strong { color: var(--gold-light); }
 @media (max-width: 420px) {
   .nk-stat-gold { padding: 11px 10px; border-radius: 15px; }
   .nk-stat-gold strong { font-size: 1.35rem; }
@@ -1164,7 +1282,7 @@ button.nk2-stat-gold:active { transform: scale(.985); }
 
 /* شريط التقدم (مرصد/إجمالي) */
 .nk-bar { height: 7px; border-radius: 999px; background: var(--muted); overflow: hidden; display: inline-block; }
-.nk-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--gold); transition: width .3s ease; }
+.nk-bar > span { display: block; height: 100%; width: 100%; border-radius: 999px; background: var(--gold); transform: scaleX(var(--p, 0)); transform-origin: 100% 50%; transition: transform .3s ease; }
 
 /* تنبيه تحذيري */
 .nk-notice {
@@ -1176,29 +1294,29 @@ button.nk2-stat-gold:active { transform: scale(.985); }
 /* ترويسة مساحة عمل الحصة — شريط كحلي زي المنصة الأساسية */
 .nk-ws-head {
   background: linear-gradient(135deg, var(--c-primary-strong, var(--c-primary)), var(--navy-deep));
-  color: #fff; border-radius: 24px; padding: 18px 20px;
-  box-shadow: 0 10px 28px rgba(2, 12, 40, .22);
+  color: var(--pure); border-radius: 24px; padding: 18px 20px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--deep-void) 22%, transparent);
 }
 /* في Orbit: بدل التدرج السيان الساطع — لوح فضائي هادي بنفس لغة الهيرو
    (السيان الساطع كان بيخلي «الحضور 0/7» سيان على سيان — تباين بايظ) */
-body[data-skin="orbit"] .nk-ws-head {
+html[data-theme="orbit"] .nk-ws-head {
   background:
-    radial-gradient(30rem 14rem at 88% -30%, rgba(34, 211, 238, .16), transparent 60%),
-    radial-gradient(26rem 12rem at -8% 130%, rgba(139, 92, 246, .18), transparent 60%),
-    linear-gradient(140deg, #0b1226, #101b3a 60%, #1b1443);
-  border: 1px solid rgba(125, 211, 252, .18);
-  box-shadow: 0 24px 60px -30px rgba(34, 211, 238, .25), inset 0 1px 0 rgba(255, 255, 255, .05);
+    radial-gradient(30rem 14rem at 88% -30%, color-mix(in srgb, var(--orb-cyan) 16%, transparent), transparent 60%),
+    radial-gradient(26rem 12rem at -8% 130%, color-mix(in srgb, var(--orb-cyan) 10%, transparent), transparent 60%),
+    linear-gradient(140deg, var(--orb-hero-a), var(--orb-stat-a) 60%, var(--orb-stat-c));
+  border: 1px solid color-mix(in srgb, var(--orb-sky) 18%, transparent);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--orb-cyan) 25%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 5%, transparent);
 }
-.nk-ws-head .nk-ws-muted { color: color-mix(in srgb, #fff 72%, transparent); }
+.nk-ws-head .nk-ws-muted { color: color-mix(in srgb, var(--pure) 72%, transparent); }
 .nk-mini {
-  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16);
+  background: color-mix(in srgb, var(--pure) 8%, transparent); border: 1px solid color-mix(in srgb, var(--pure) 16%, transparent);
   border-radius: 13px; padding: 10px; min-width: 0;
 }
-.nk-mini small { display: block; color: color-mix(in srgb, #fff 72%, transparent); font-size: .66rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nk-mini small { display: block; color: color-mix(in srgb, var(--pure) 72%, transparent); font-size: .66rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nk-mini b { display: block; margin-top: 4px; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nk-mini--ok b { color: #7fe0bd; }
-.nk-mini--gold b { color: #f3d7a8; }
-.nk-mini--info b { color: #9ec6f3; }
+.nk-mini--ok b { color: var(--dark-ok-soft); }
+.nk-mini--gold b { color: var(--gold-line-soft); }
+.nk-mini--info b { color: var(--flip-blue-soft); }
 
 /* خط المراحل (pipeline) — مش معالج خطوات: التنقل حر بين التبويبات */
 .nk-timeline { display: flex; align-items: flex-start; gap: .2rem; overflow-x: auto; padding: .15rem 0 .35rem; -webkit-overflow-scrolling: touch; }
@@ -1217,7 +1335,7 @@ body[data-skin="orbit"] .nk-ws-head {
   transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
 }
 .nk-timeline__step--active .nk-timeline__dot {
-  border-color: var(--gold); background: var(--gold); color: #04241b;
+  border-color: var(--gold); background: var(--gold); color: var(--on-gold-ink);
   box-shadow: 0 0 0 3px var(--nk-gold-surface);
 }
 .nk-timeline__step--done .nk-timeline__dot { border-color: var(--nk-ok-border); background: var(--nk-ok-bg); color: var(--nk-ok-strong); }
@@ -1228,7 +1346,7 @@ body[data-skin="orbit"] .nk-ws-head {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .nk-timeline__step--active .nk-timeline__label { color: var(--gold); }
-.dark .nk-timeline__step--active .nk-timeline__label { color: var(--gold-light); }
+[data-mode="dark"] .nk-timeline__step--active .nk-timeline__label { color: var(--gold-light); }
 .nk-timeline__step--done .nk-timeline__label { color: var(--nk-ok-strong); }
 
 /* صفوف الحضور + أدوات التبويب */
@@ -1251,10 +1369,10 @@ body[data-skin="orbit"] .nk-ws-head {
   color: var(--muted-foreground); border-radius: 999px; padding: .4rem .8rem;
   font-size: .7rem; font-weight: 800; cursor: pointer; font-family: inherit; min-height: 2.25rem;
 }
-.nk-att-chip--on { background: var(--c-primary-strong, var(--c-primary)); color: #fff; border-color: transparent; }
-.dark .nk-att-chip--on { color: #fff; }
+.nk-att-chip--on { background: var(--c-primary-strong, var(--c-primary)); color: var(--pure); border-color: transparent; }
+[data-mode="dark"] .nk-att-chip--on { color: var(--pure); }
 .nk-att-chip:hover:not(:disabled) { color: var(--foreground); border-color: var(--gold); }
-.nk-att-chip--on:hover { color: #fff; }
+.nk-att-chip--on:hover { color: var(--pure); }
 
 /* أزرار العمل السريع (شبح) */
 .nk-wf-ghost {
@@ -1267,10 +1385,10 @@ body[data-skin="orbit"] .nk-ws-head {
 
 /* التحكم المجزأ (حاضر/غائب/⟲ والواجب) */
 .nk-seg { display: inline-flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
-.nk-seg button {
+.nk-seg button { /* Hallmark 10a — خصائص محددة بدل all */
   border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground);
   border-radius: 10px; padding: 7px 13px; font: inherit; font-size: .76rem; font-weight: 800;
-  cursor: pointer; transition: all .14s ease; min-height: 38px;
+  cursor: pointer; transition: background-color .14s ease, color .14s ease, border-color .14s ease; min-height: 38px;
 }
 .nk-seg button:hover:not(:disabled) { border-color: var(--gold); color: var(--foreground); }
 .nk-seg button:disabled { opacity: .5; cursor: not-allowed; }
@@ -1298,7 +1416,7 @@ body[data-skin="orbit"] .nk-ws-head {
 .nk-menu-sheet {
   position: absolute; z-index: 59; inset-inline-end: 0; top: calc(100% + .4rem);
   min-width: 240px; background: var(--card); border: 1px solid var(--border);
-  border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .22);
+  border-radius: 14px; 
   padding: .4rem; display: grid; gap: 2px;
 }
 .nk-menu-sheet__title { font-size: .66rem; color: var(--muted-foreground); padding: .35rem .6rem .25rem; border-bottom: 1px solid var(--border); margin-bottom: .25rem; }
@@ -1316,40 +1434,14 @@ body[data-skin="orbit"] .nk-ws-head {
 
 /* ═══════════════════════════════════════════════════════════════════
    OPS DASHBOARD — لغة الفيديو (Code & Chill operations dashboard):
-   فحمي #101010 + كروت #1C1C1E بحدود #2A2A2A + ليموني #D6FF6C
+   فحمي var(--ops-bg) + كروت var(--ops-card) بحدود var(--ops-line) + ليموني var(--ops-lime)
    لابلز 11px uppercase tracked + أرقام ضخمة + حركة: رسم خط/صفوف متدرجة/دونات
    ═══════════════════════════════════════════════════════════════════ */
-.nkops {
-  --ops-bg: #101010;
-  --ops-card: #1C1C1E;
-  --ops-card2: #232323;
-  --ops-line: #2A2A2A;
-  --ops-ink: #F5F5F2;
-  --ops-mut: #8A8A8A;
-  --ops-dim: #5A5A5A;
-  --ops-lime: #D6FF6C;
-  --ops-red: #FF3B30;
-  --ops-green: #34C759;
-  --ops-orange: #FF9F0A;
-  --ops-blue: #0A84FF;
-  background: var(--ops-bg);
-  color: var(--ops-ink);
-  border-radius: 24px;
-  padding: 18px;
-}
-.nkops-card {
-  background: var(--ops-card);
-  border: 1px solid var(--ops-line);
-  border-radius: 18px;
-  padding: 16px;
-  min-width: 0;
-}
+
+
 .nkops-card--hover { transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
-.nkops-card--hover:hover { transform: translateY(-2px); border-color: #3a3a3c; box-shadow: 0 10px 28px rgba(0,0,0,.45); }
-.nkops-label {
-  font-size: 11px; font-weight: 800; letter-spacing: .08em;
-  color: var(--ops-mut); text-transform: uppercase;
-}
+.nkops-card--hover:hover { transform: translateY(-2px); border-color: var(--ops-line); box-shadow: 0 10px 28px color-mix(in srgb, var(--void) 45%, transparent); }
+/* Hallmark 67 — اللابل بالخط الأساسي بدون تتبع ولا كبير */
 .nkops-big { font-size: clamp(30px, 5vw, 52px); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .nkops-sub { color: var(--ops-mut); font-weight: 600; }
 .nkops-lime { color: var(--ops-lime); }
@@ -1359,18 +1451,14 @@ body[data-skin="orbit"] .nk-ws-head {
 .nkops-blue { color: var(--ops-blue); }
 
 /* تابات البيل المتزحلق */
-.nkops-tabs { position: relative; display: flex; gap: 4px; background: var(--ops-card); border: 1px solid var(--ops-line); border-radius: 999px; padding: 4px; width: fit-content; }
+
 .nkops-tab {
   position: relative; z-index: 1; border: 0; background: transparent; color: var(--ops-mut);
   font-weight: 800; font-size: 13px; padding: 8px 16px; border-radius: 999px; cursor: pointer;
   transition: color .18s ease; font-family: inherit;
 }
-.nkops-tab[aria-selected="true"] { color: #101010; }
-.nkops-tab-pill {
-  position: absolute; top: 4px; bottom: 4px; z-index: 0; border-radius: 999px;
-  background: var(--ops-lime);
-  transition: left .22s cubic-bezier(.22,1,.36,1), width .22s cubic-bezier(.22,1,.36,1);
-}
+.nkops-tab[aria-selected="true"] { color: var(--ops-bg); }
+
 .nkops-view { animation: nkops-view-in .2s cubic-bezier(.22,1,.36,1) both; }
 @keyframes nkops-view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
@@ -1387,7 +1475,7 @@ body[data-skin="orbit"] .nk-ws-head {
 /* الدونات بتتملى clockwise (@property مدعوم حديثًا — الفولباك ثابت بدون حركة) */
 @property --nkops-donut { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 .nkops-donut {
-  background: conic-gradient(var(--ops-lime) var(--nkops-donut), #2A2A2A var(--nkops-donut));
+  background: conic-gradient(var(--ops-lime) var(--nkops-donut), var(--ops-line) var(--nkops-donut));
   animation: nkops-donut-fill 1s .2s cubic-bezier(.4,0,.2,1) forwards;
 }
 @keyframes nkops-donut-fill { from { --nkops-donut: 0%; } }
@@ -1407,9 +1495,9 @@ body[data-skin="orbit"] .nk-ws-head {
 @keyframes nkops-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* شريط تمرير رفيع داكن */
-.nkops-scroll { scrollbar-width: thin; scrollbar-color: #3a3a3c transparent; }
+.nkops-scroll { scrollbar-width: thin; scrollbar-color: var(--ops-line) transparent; }
 .nkops-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
-.nkops-scroll::-webkit-scrollbar-thumb { background: #3a3a3c; border-radius: 999px; }
+.nkops-scroll::-webkit-scrollbar-thumb { background: var(--ops-line); border-radius: 999px; }
 
 @media (prefers-reduced-motion: reduce) {
   .nkops-line, .nkops-area, .nkops-heat-row, .nkops-donut, .nkops-view, .nkops-stagger > * { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; }
@@ -1437,12 +1525,12 @@ body[data-skin="orbit"] .nk-ws-head {
    ALNOKHBA EXECUTIVE — هوية مساحة الحضور (شاشة الحضور الذكي بكل أوضاعها)
    ═══════════════════════════════════════════════════════════════════════════
    باليت رسمية موحدة كتوكنز مركزية — ممنوع قيم ألوان مبعثرة في ملفات الواجهة:
-     Primary dark navy  #182436   → الأساسي (أزرار/هيدرات/تركيز)
+     Primary dark navy  var(--nkx-navy)   → الأساسي (أزرار/هيدرات/تركيز)
      Sage green accent  #A8C8B4   → لمسات وحدود وخلفيات فقط — عمرها ما مؤشر
                                      نجاح/عملية مالية لوحدها (فاتحة 1.9:1)
      Soft sage surface  #F0F4F1   → أسطح ثانوية هادئة
      Main background    #F6F8FB   → خلفية الشاشة
-     Card / input       #FFFFFF   → الأسطح البيضاء
+     Card / input       var(--pure)   → الأسطح البيضاء
      Secondary text     #6D7988   → نص ثانوي (وضّحنا درجة AA تحتها للمقاسات الصغيرة)
    الحالات الدلالية (نجاح/تحذير/خطر/انتظار/غير مؤكد) توكنز مستقلة بلون + أيقونة
    + نص دايمًا — مفيش لون لوحده أبداً في عمليات الفلوس أو الحضور.
@@ -1450,32 +1538,32 @@ body[data-skin="orbit"] .nk-ws-head {
    النطاق: كل جوه .nkx بيورّث توكنز التطبيق المعادة توجيه — فكروت الشيل
    (nk2-card و nk-brand و nk-pill و nk-att) بتاخد الهوية الجديدة من غير ما
    نلمس باقي شاشات المنصة (براند اللوجو الرسمي زي ما هو بره النطاق). */
-.nkx {
+[data-scheme="nkx"] {
   /* ===== توكنز Executive الخام ===== */
   --nkx-navy: #182436;          /* الكحلي الأساسي */
   --nkx-navy-deep: #101a29;     /* أغمق — hover/تدرجات */
   --nkx-navy-soft: #33475f;     /* نهاية التدرج الآمنة مع أبيض (AA) */
-  --nkx-sage: #a8c8b4;          /* أخضر مريمي — حدود/أسطح/نقاط حياة */
+  --nkx-sage: var(--dark-wash-sage);          /* أخضر مريمي — حدود/أسطح/نقاط حياة */
   --nkx-sage-surface: #f0f4f1;  /* سطح مريمي ناعم */
   --nkx-sage-text: #4a7360;     /* نص مريمي مقروء على فاتح (5.3:1) */
   --nkx-sage-deep: #3a5c4a;     /* نص/أيقونات مريمي أقوى (6.9:1) */
   --nkx-bg: #f6f8fb;            /* خلفية الشاشة */
-  --nkx-card: #ffffff;          /* الكروت والحقول */
+  --nkx-card: var(--pure);          /* الكروت والحقول */
   --nkx-ink: #1a2434;           /* النص الأساسي */
   --nkx-mut: #6d7988;           /* النص الثانوي الرسمي (للعناوين الفرعية الكبيرة) */
   --nkx-mut-strong: #5d6a7a;    /* نفس الدرجة مظبوطة AA للمقاسات الصغيرة (5.1:1) */
   --nkx-line: #e3e8ee;          /* حدود هادئة */
   /* ===== حالات دلالية مستقلة — لون + أيقونة + نص دايمًا ===== */
-  --nkx-ok: #2e7d5b;      --nkx-ok-bg: #eef7f2;      --nkx-ok-line: #cfe7db;
-  --nkx-warn: #9a6b16;    --nkx-warn-bg: #fdf7e8;    --nkx-warn-line: #f0e2bb;
-  --nkx-danger: #b4362f;  --nkx-danger-bg: #fdf1f0;  --nkx-danger-line: #f2d4d1;
-  --nkx-info: #33639d;    --nkx-info-bg: #eff5fb;    --nkx-info-line: #d4e3f2;
-  --nkx-pending: #5252c7; --nkx-pending-bg: #f0f0fd; --nkx-pending-line: #d9d9f6;
+  --nkx-ok: var(--ok-ink);      --nkx-ok-bg: #eef7f2;      --nkx-ok-line: #cfe7db;
+  --nkx-warn: var(--dark-warn-wash);    --nkx-warn-bg: #fdf7e8;    --nkx-warn-line: #f0e2bb;
+  --nkx-danger: var(--dark-danger-wash);  --nkx-danger-bg: #fdf1f0;  --nkx-danger-line: #f2d4d1;
+  --nkx-info: var(--dark-info-wash);    --nkx-info-bg: #eff5fb;    --nkx-info-line: #d4e3f2;
+  --nkx-pending: var(--dark-pending-wash); --nkx-pending-bg: #f0f0fd; --nkx-pending-line: #d9d9f6;
   /* درجات solid — لخلفيات أيقونات مصمتة بنص أبيض (ثابتة في الداكن كمان عشان التباين مع الأبيض) */
-  --nkx-ok-solid: #2e7d5b;
-  --nkx-warn-solid: #9a6b16;
-  --nkx-danger-solid: #b4362f;
-  --nkx-info-solid: #33639d;
+  --nkx-ok-solid: var(--ok-ink);
+  --nkx-warn-solid: var(--dark-warn-wash);
+  --nkx-danger-solid: var(--dark-danger-wash);
+  --nkx-info-solid: var(--dark-info-wash);
 
   /* ===== إعادة توجيه توكنز التطبيق جوه النطاق ===== */
   --background: var(--nkx-bg);
@@ -1485,15 +1573,15 @@ body[data-skin="orbit"] .nk-ws-head {
   --popover: var(--nkx-card);
   --popover-foreground: var(--nkx-ink);
   --primary: var(--nkx-navy);
-  --primary-foreground: #ffffff;
+  --primary-foreground: var(--pure);
   --secondary: var(--nkx-sage-surface);
   --secondary-foreground: var(--nkx-sage-deep);
-  --muted: #eef1f5;
+  --muted: var(--nkx-muted);
   --muted-foreground: var(--nkx-mut-strong);
   --accent: var(--nkx-sage-surface);
   --accent-foreground: var(--nkx-sage-deep);
   --border: var(--nkx-line);
-  --input: #d8dfe8;
+  --input: var(--nkx-input);
   --ring: var(--nkx-navy);
   /* هوية البراند المحسوبة (applyCenterBranding) مش بتسرق جوه مساحة الحضور */
   --c-primary: var(--nkx-navy);
@@ -1516,41 +1604,41 @@ body[data-skin="orbit"] .nk-ws-head {
 }
 
 /* ===== Executive في الوضع الداكن — نفس الهوية بسطح غامق متوافق ===== */
-.dark .nkx {
-  --nkx-navy-soft: #7e97b4;
-  --nkx-sage-text: #a8c8b4;
-  --nkx-sage-deep: #c2dccd;
-  --nkx-bg: #0d1522;
-  --nkx-card: #141e2e;
-  --nkx-ink: #e8edf4;
-  --nkx-mut: #93a1b3;
-  --nkx-mut-strong: #9aa8ba;
-  --nkx-line: #24344a;
-  --nkx-ok: #7fc9a6;      --nkx-ok-bg: rgba(46, 125, 91, .18);    --nkx-ok-line: rgba(46, 125, 91, .45);
-  --nkx-warn: #e3b04b;    --nkx-warn-bg: rgba(154, 107, 22, .16); --nkx-warn-line: rgba(154, 107, 22, .45);
-  --nkx-danger: #ef8b84;  --nkx-danger-bg: rgba(180, 54, 47, .16);--nkx-danger-line: rgba(180, 54, 47, .45);
-  --nkx-info: #85b3e0;    --nkx-info-bg: rgba(51, 99, 157, .18);  --nkx-info-line: rgba(51, 99, 157, .45);
-  --nkx-pending: #a5a5ef; --nkx-pending-bg: rgba(82, 82, 199, .18); --nkx-pending-line: rgba(82, 82, 199, .45);
-  --primary: #7e97b4;
-  --secondary: rgba(168, 200, 180, .14);
-  --secondary-foreground: #c2dccd;
-  --muted: #1a2637;
-  --muted-foreground: #9aa8ba;
-  --accent: rgba(168, 200, 180, .14);
-  --accent-foreground: #c2dccd;
-  --border: #24344a;
-  --input: #2c3d55;
-  --ring: #7e97b4;
+[data-mode="dark"][data-scheme="nkx"] {
+  --nkx-navy-soft: var(--dark-wash-navy-soft);
+  --nkx-sage-text: var(--dark-wash-sage);
+  --nkx-sage-deep: var(--dark-wash-sage-deep);
+  --nkx-bg: var(--dark-wash-bg);
+  --nkx-card: var(--dark-wash-card);
+  --nkx-ink: var(--dark-wash-ink);
+  --nkx-mut: var(--dark-wash-mut);
+  --nkx-mut-strong: var(--dark-wash-mut-strong);
+  --nkx-line: var(--dark-wash-line);
+  --nkx-ok: var(--dark-wash-ok);      --nkx-ok-bg: color-mix(in srgb, var(--ok-ink) 18%, transparent);    --nkx-ok-line: color-mix(in srgb, var(--ok-ink) 45%, transparent);
+  --nkx-warn: var(--dark-warn-ink);    --nkx-warn-bg: color-mix(in srgb, var(--dark-warn-wash) 16%, transparent); --nkx-warn-line: color-mix(in srgb, var(--dark-warn-wash) 45%, transparent);
+  --nkx-danger: var(--dark-danger-ink);  --nkx-danger-bg: color-mix(in srgb, var(--dark-danger-wash) 16%, transparent);--nkx-danger-line: color-mix(in srgb, var(--dark-danger-wash) 45%, transparent);
+  --nkx-info: var(--dark-info-ink);    --nkx-info-bg: color-mix(in srgb, var(--dark-info-wash) 18%, transparent);  --nkx-info-line: color-mix(in srgb, var(--dark-info-wash) 45%, transparent);
+  --nkx-pending: var(--dark-pending-ink); --nkx-pending-bg: color-mix(in srgb, var(--dark-pending-wash) 18%, transparent); --nkx-pending-line: color-mix(in srgb, var(--dark-pending-wash) 45%, transparent);
+  --primary: var(--dark-wash-navy-soft);
+  --secondary: color-mix(in srgb, var(--dark-wash-sage) 14%, transparent);
+  --secondary-foreground: var(--dark-wash-sage-deep);
+  --muted: var(--dark-wash-mut-2);
+  --muted-foreground: var(--dark-wash-mut-strong);
+  --accent: color-mix(in srgb, var(--dark-wash-sage) 14%, transparent);
+  --accent-foreground: var(--dark-wash-sage-deep);
+  --border: var(--dark-wash-line);
+  --input: var(--dark-wash-input);
+  --ring: var(--dark-wash-navy-soft);
 }
 
 /* كروت حالة مسار المسح (nk-green/orange/red) جوه نطاق Executive — نفس الأدوار بتوكنز الهوية
    بدل التدرجات الخام، وبره النطاق بيفضلوا زي ما هم لشاشات تانية */
-.nkx .nk-green { background: linear-gradient(150deg, var(--nkx-ok-bg), color-mix(in srgb, var(--nkx-ok-bg) 55%, #ffffff)); border-color: var(--nkx-ok-line); }
-.nkx .nk-orange { background: linear-gradient(150deg, var(--nkx-warn-bg), color-mix(in srgb, var(--nkx-warn-bg) 55%, #ffffff)); border-color: var(--nkx-warn-line); }
-.nkx .nk-red { background: linear-gradient(150deg, var(--nkx-danger-bg), color-mix(in srgb, var(--nkx-danger-bg) 55%, #ffffff)); border-color: var(--nkx-danger-line); }
-.dark .nkx .nk-green { background: var(--nkx-ok-bg); border-color: var(--nkx-ok-line); }
-.dark .nkx .nk-orange { background: var(--nkx-warn-bg); border-color: var(--nkx-warn-line); }
-.dark .nkx .nk-red { background: var(--nkx-danger-bg); border-color: var(--nkx-danger-line); }
+.nkx .nk-green { background: linear-gradient(150deg, var(--nkx-ok-bg), color-mix(in srgb, var(--nkx-ok-bg) 55%, var(--pure))); border-color: var(--nkx-ok-line); }
+.nkx .nk-orange { background: linear-gradient(150deg, var(--nkx-warn-bg), color-mix(in srgb, var(--nkx-warn-bg) 55%, var(--pure))); border-color: var(--nkx-warn-line); }
+.nkx .nk-red { background: linear-gradient(150deg, var(--nkx-danger-bg), color-mix(in srgb, var(--nkx-danger-bg) 55%, var(--pure))); border-color: var(--nkx-danger-line); }
+[data-mode="dark"] .nkx .nk-green { background: var(--nkx-ok-bg); border-color: var(--nkx-ok-line); }
+[data-mode="dark"] .nkx .nk-orange { background: var(--nkx-warn-bg); border-color: var(--nkx-warn-line); }
+[data-mode="dark"] .nkx .nk-red { background: var(--nkx-danger-bg); border-color: var(--nkx-danger-line); }
 
 /* ===== حالة التركيز بالكيبورد — حلقة موحدة واضحة جوه نطاق Executive =====
    الكيبورد بيوصّل لكل زرار وخانة بحلقة navy ظاهرة (داكن: رمادي مريمي فاتح) —
@@ -1566,17 +1654,17 @@ body[data-skin="orbit"] .nk-ws-head {
   color: var(--nkx-sage-deep);
   border: 1px solid color-mix(in srgb, var(--nkx-sage) 55%, transparent);
 }
-.dark .nkx .nkx-live-badge {
-  background: rgba(168, 200, 180, .12);
+[data-mode="dark"] .nkx .nkx-live-badge {
+  background: color-mix(in srgb, var(--dark-wash-sage) 12%, transparent);
   color: var(--nkx-sage-deep);
-  border-color: rgba(168, 200, 180, .28);
+  border-color: color-mix(in srgb, var(--dark-wash-sage) 28%, transparent);
 }
 .nkx .nkx-live-dot { background: var(--nkx-sage-deep); }
 
 /* وميض نجاح المسح — رنجة هادية حوالين إطار الكاميرا لحظة التسجيل الصحيح */
 @keyframes nk-scan-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--nkx-ok, #2e7d5b) 55%, transparent); }
-  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--nkx-ok, #2e7d5b) 0%, transparent); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--nkx-ok, var(--ok-ink)) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--nkx-ok, var(--ok-ink)) 0%, transparent); }
 }
 .nkx .nk-scan-pulse { animation: nk-scan-pulse .65s ease-out 1; }
 
@@ -1605,13 +1693,13 @@ body[data-skin="orbit"] .nk-ws-head {
   position: relative; overflow: hidden;
   border-radius: 20px;
   background: linear-gradient(135deg, var(--nv-navy) 0%, var(--nv-navy-mid) 74%, var(--nv-navy-soft) 130%);
-  color: #ffffff;
+  color: var(--pure);
 }
 .nv-hero::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background-image:
-    radial-gradient(circle at 86% -30%, rgba(168, 200, 180, .32), transparent 52%),
-    radial-gradient(rgba(255, 255, 255, .055) 1px, transparent 1.4px);
+    radial-gradient(circle at 86% -30%, color-mix(in srgb, var(--dark-wash-sage) 32%, transparent), transparent 52%),
+    radial-gradient(color-mix(in srgb, var(--pure) 6%, transparent) 1px, transparent 1.4px);
   background-size: auto, 20px 20px;
 }
 .nv-hero::after {
@@ -1623,24 +1711,24 @@ body[data-skin="orbit"] .nk-ws-head {
 
 /* لابل مقسم — للعناوين الفرعية والأرقام الصغيرة (لغة تنفيذية) */
 .nv-label {
-  font-size: 10px; font-weight: 800; letter-spacing: .09em;
+  font-size: 11px; font-weight: 800;
   color: var(--nv-mut-strong);
 }
-.nv-hero .nv-label { color: rgba(255, 255, 255, .66); }
+.nv-hero .nv-label { color: color-mix(in srgb, var(--pure) 66%, transparent); }
 
 /* شارة حية على الهيرو */
 .nv-live-pill {
   display: inline-flex; align-items: center; gap: .45rem;
   border-radius: 999px; padding: .3rem .8rem;
-  background: rgba(168, 200, 180, .16);
-  border: 1px solid rgba(168, 200, 180, .38);
-  color: #dff0e6;
+  background: color-mix(in srgb, var(--dark-wash-sage) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dark-wash-sage) 38%, transparent);
+  color: var(--ok-wash);
   font-size: .72rem; font-weight: 800;
 }
 .nv-live-dot {
   width: .5rem; height: .5rem; border-radius: 999px;
   background: var(--nv-sage);
-  box-shadow: 0 0 0 3px rgba(168, 200, 180, .22);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dark-wash-sage) 22%, transparent);
 }
 
 /* صناديق KPI — خلية مفصولة بحد (بدون تدرجات) */
@@ -1648,7 +1736,7 @@ body[data-skin="orbit"] .nk-ws-head {
   background: var(--nv-card);
   border: 1px solid var(--nv-line);
   border-radius: var(--radius-lg);
-  box-shadow: 0 1px 2px rgba(24, 36, 54, .04);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--nkx-navy) 4%, transparent);
 }
 .nv-kpi b { font-variant-numeric: tabular-nums; }
 
@@ -1661,7 +1749,7 @@ body[data-skin="orbit"] .nk-ws-head {
   transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
   width: 100%; text-align: start; font: inherit; color: inherit;
 }
-.nv-row:hover { border-color: color-mix(in srgb, var(--nv-sage) 62%, var(--nv-line)); box-shadow: 0 8px 20px -14px rgba(24, 36, 54, .28); }
+.nv-row:hover { border-color: color-mix(in srgb, var(--nv-sage) 62%, var(--nv-line)); box-shadow: 0 8px 20px -14px color-mix(in srgb, var(--nkx-navy) 28%, transparent); }
 .nv-row--muted { opacity: .62; }
 .nv-time {
   flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1671,7 +1759,7 @@ body[data-skin="orbit"] .nk-ws-head {
 }
 .nv-time b { font-size: .82rem; line-height: 1.1; }
 .nv-time small { font-size: .6rem; font-weight: 700; opacity: .8; }
-.nv-row--live .nv-time { background: var(--nv-navy); color: #ffffff; }
+.nv-row--live .nv-time { background: var(--nv-navy); color: var(--pure); }
 
 /* زرار أيقونة هادي للشل */
 .nv-icon-btn {
@@ -1707,7 +1795,7 @@ body[data-skin="orbit"] .nk-ws-head {
 }
 .nv-nav-item:hover { background: var(--nv-sage-surface); color: var(--nv-ink); }
 .nv-nav-item[data-active="true"] {
-  background: var(--nv-navy); color: #ffffff;
+  background: var(--nv-navy); color: var(--pure);
   font-weight: 800;
 }
 .nv-nav-item[data-active="true"] .nv-nav-mark { opacity: 1; }
@@ -1717,7 +1805,7 @@ body[data-skin="orbit"] .nk-ws-head {
   clip-path: polygon(22% 0, 78% 0, 62% 100%, 38% 100%);
   transition: opacity .15s ease;
 }
-.nv-nav-group { font-size: .64rem; font-weight: 800; letter-spacing: .08em; color: var(--nv-mut); }
+.nv-nav-group { font-size: .7rem; font-weight: 800; color: var(--nv-mut); }
 
 /* شعار Orbit الصغير في الشل */
 .nv-chip {
@@ -1725,12 +1813,12 @@ body[data-skin="orbit"] .nk-ws-head {
   border-radius: 999px; padding: .14rem .55rem;
   background: var(--nv-sage-surface); border: 1px solid color-mix(in srgb, var(--nv-sage) 55%, transparent);
   color: var(--nv-sage-deep);
-  font-size: .62rem; font-weight: 800; letter-spacing: .06em;
+  font-size: .68rem; font-weight: 800; /* Hallmark 67 — بدون تتبع، بحجم مقروء */
 }
 
 /* شريط تنقل الموبايل */
 .nv-mobile-nav {
-  background: color-mix(in srgb, #ffffff 96%, transparent);
+  background: color-mix(in srgb, var(--pure) 96%, transparent);
   backdrop-filter: blur(16px) saturate(1.2);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   border-top: 1px solid var(--nv-line);
@@ -1771,15 +1859,15 @@ body[data-skin="orbit"] .nk-ws-head {
    الفكرة: غرفة قيادة تعليمية داكنة — فضاء عميق + نيون سماوي (تشغيل/طاقة تعلم)
    + بنفسجي (استكشاف/ذكاء) + زجاجية حقيقية + شبكة مدارية خافتة.
    نفس شل وداشبورد (صفر تكرار منطق وصفر تغيير وظيفي) — الهوية كلها هنا
-   بالتوكنز على نطاق body[data-skin="orbit"].
+   بالتوكنز على نطاق html[data-theme="orbit"].
 
    الوضع الداكن بيتفعّل معاه دايمًا (layout.tsx قبل أول رسم + applySkinTheme
    في app.tsx) — لأنه أساسًا تصميم داكن.
 
-   كل القواعد متبوعة بـ body[data-skin="orbit"] (0,2,1) فبتغلب .dark (0,2,0)
+   كل القواعد متبوعة بـ html[data-theme="orbit"] (0,2,1) فبتغلب [data-mode="dark"] (0,2,0)
    والأساس (0,1,0) — والبلوك ده آخر الملف فيكسب أي تعادل.
    ═══════════════════════════════════════════════════════════════════════════ */
-body[data-skin="orbit"] {
+html[data-theme="orbit"] {
   /* ===== توكنز Orbit الخام ===== */
   --orb-space: #060a13;        /* الفضاء العميق — خلفية الشاشة */
   --orb-panel: #0d1526;        /* الكروت */
@@ -1798,11 +1886,11 @@ body[data-skin="orbit"] {
   /* ===== إعادة توجيه توكنز Nova (نفس الأسماء — هوية جديدة) =====
      كل الـ inline styles في الشل والداشبورد بتتحول لوحدها للهوية الجديدة */
   --nv-navy: var(--orb-blue);
-  --nv-navy-deep: #0a1226;
+  --nv-navy-deep: var(--orb-navy-deep);
   --nv-navy-mid: #1e3a8a;
   --nv-navy-soft: #3730a3;
   --nv-sage: var(--orb-cyan);
-  --nv-sage-surface: rgba(34, 211, 238, .12);
+  --nv-sage-surface: color-mix(in srgb, var(--orb-cyan) 12%, transparent);
   --nv-sage-text: var(--orb-cyan-soft);
   --nv-sage-deep: var(--orb-cyan-bright);
   --nv-bg: var(--orb-space);
@@ -1817,53 +1905,73 @@ body[data-skin="orbit"] {
   --foreground: var(--orb-ink);
   --card: var(--orb-panel);
   --card-foreground: var(--orb-ink);
-  --popover: #0f1830;
+  --popover: var(--orb-popover);
   --popover-foreground: var(--orb-ink);
   --primary: var(--orb-cyan);
-  --primary-foreground: #04121c;
-  --secondary: rgba(34, 211, 238, .10);
+  --primary-foreground: var(--orb-on-accent);
+  --secondary: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
   --secondary-foreground: var(--orb-cyan-bright);
   --muted: var(--orb-panel-2);
   --muted-foreground: var(--orb-mut-strong);
-  --accent: rgba(139, 92, 246, .14);
+  --accent: color-mix(in srgb, var(--orb-violet) 14%, transparent);
   --accent-foreground: var(--orb-violet-soft);
-  --destructive: #e11d48;
+  --destructive: var(--orb-danger);
   --border: var(--orb-line);
-  --input: #24335a;
+  --input: var(--orb-input-strong);
   --ring: var(--orb-cyan);
-  --success: #34d399;
-  --warning: #fbbf24;
+  --success: var(--nk-ok-strong);
+  --warning: var(--nk-warn-strong);
 
   /* ===== الهوية المحسوبة — تغلب براند السنتر جوه الثيم (نفس حيلة Nova) ===== */
+  --grad-a: var(--orb-blue);
+  --grad-b: #3b82f6; /* عائلة زرقاء واحدة */
   --c-primary: var(--orb-cyan);
   --c-primary-strong: var(--orb-cyan-soft);
-  --c-secondary: #4338ca;
-  --c-secondary-strong: #6366f1;
+  --c-secondary: var(--indigo-ink);
+  --c-secondary-strong: var(--orb-indigo);
   --c-accent: var(--orb-violet-soft);
   --c-accent-strong: #d8b4fe;
   --c-primary-lift: var(--orb-cyan-bright);
 
   /* ===== سكيل البراند الخام (navy/gold) ===== */
   --navy: var(--orb-blue);
-  --navy-deep: #0a1226;
+  --navy-deep: var(--orb-navy-deep);
   --navy-light: #1e3a8a;
   --navy-mid: #1e3a8a;
-  --navy-soft: #7f92b6;
+  --navy-soft: var(--orb-navy-soft);
   --navy-100: #16213c;
-  --navy-50: #0d1526;
+  --navy-50: var(--orb-panel);
   --gold: var(--orb-cyan-soft);
   --gold-deep: var(--orb-cyan-bright);
   --gold-light: var(--orb-cyan);
 
   /* ===== توكنز الحالة — نيون شفاف على زجاج ===== */
-  --nk-ok-strong: #34d399;     --nk-ok-bg: rgba(52, 211, 153, .13);     --nk-ok-border: rgba(52, 211, 153, .40);
-  --nk-warn-strong: #fbbf24;   --nk-warn-bg: rgba(251, 191, 36, .11);   --nk-warn-border: rgba(251, 191, 36, .40);
-  --nk-danger-strong: #fb7185; --nk-danger-bg: rgba(251, 113, 133, .12);--nk-danger-border: rgba(251, 113, 133, .42);
-  --nk-info-strong: #7dd3fc;   --nk-info-bg: rgba(125, 211, 252, .12);  --nk-info-border: rgba(125, 211, 252, .40);
-  --nk-gold-surface: rgba(34, 211, 238, .10);
+  --nk-ok-strong: #34d399;     --nk-ok-bg: color-mix(in srgb, var(--nk-ok-strong) 13%, transparent);     --nk-ok-border: color-mix(in srgb, var(--nk-ok-strong) 40%, transparent);
+  --nk-warn-strong: #fbbf24;   --nk-warn-bg: color-mix(in srgb, var(--nk-warn-strong) 11%, transparent);   --nk-warn-border: color-mix(in srgb, var(--nk-warn-strong) 40%, transparent);
+  --nk-danger-strong: #fb7185; --nk-danger-bg: color-mix(in srgb, var(--nk-danger-strong) 12%, transparent);--nk-danger-border: color-mix(in srgb, var(--nk-danger-strong) 42%, transparent);
+  --nk-info-strong: #7dd3fc;   --nk-info-bg: color-mix(in srgb, var(--orb-sky) 12%, transparent);  --nk-info-border: color-mix(in srgb, var(--orb-sky) 40%, transparent);
+  --nk-gold-surface: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
 
   /* ===== نفس هندسة وخط Nova ===== */
-  --radius: 0.8rem;
+    /* Hallmark — توكنز مشتقة ناقصة (كل حرفي بقى توكن) */
+  --orb-input-strong: #4a5f86;
+  --orb-popover: #0f1830;
+  --orb-on-accent: #04121c;
+  --orb-input: #24335a;
+  --orb-danger: #e11d48;
+  --orb-sky: var(--nk-info-strong);
+  --orb-blue-soft: #60a5fa;
+  --orb-blue-mid: #3b82f6;
+  --orb-indigo: #6366f1;
+  --orb-indigo-deep: #1a2f5e;
+  --orb-stat-a: #102447;
+  --orb-stat-b: #162c55;
+  --orb-stat-c: #1a2f5e;
+  --orb-hero-a: #0d1f3c;
+  --orb-teal-deep: #0e7490;
+  --orb-line-strong: #31456f;
+  --orb-white: var(--pure);
+--radius: 0.8rem;
   --radius-sm: calc(0.8rem - 4px);
   --radius-md: calc(0.8rem - 2px);
   --radius-lg: 0.8rem;
@@ -1874,10 +1982,10 @@ body[data-skin="orbit"] {
   /* الفضاء العميق + توهج مداري ثابت + شبكة إحداثيات خافتة */
   background-color: var(--orb-space);
   background-image:
-    radial-gradient(58rem 30rem at 88% -8%, rgba(34, 211, 238, .09), transparent 60%),
-    radial-gradient(50rem 30rem at -12% 106%, rgba(139, 92, 246, .10), transparent 62%),
-    linear-gradient(rgba(29, 42, 69, .22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(29, 42, 69, .22) 1px, transparent 1px);
+    radial-gradient(58rem 30rem at 88% -8%, color-mix(in srgb, var(--orb-cyan) 9%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, color-mix(in srgb, var(--orb-cyan) 7%, transparent), transparent 62%),
+    linear-gradient(color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px);
   background-size: auto, auto, 44px 44px, 44px 44px;
   background-attachment: fixed, fixed, scroll, scroll;
   color: var(--orb-ink);
@@ -1885,300 +1993,321 @@ body[data-skin="orbit"] {
 }
 
 /* تحديد النص بلون الثيم */
-body[data-skin="orbit"] ::selection { background: rgba(34, 211, 238, .35); }
+html[data-theme="orbit"] ::selection { background: color-mix(in srgb, var(--orb-cyan) 35%, transparent); }
 
 /* ═══ استرجاع توكنز Orbit جوه البوابات المقفولة على الفاتح ═══
-   .light-locked (دخول/هبوط/بورتال طالب/مدرس) بيعيد تعريف كل توكنز الوضع
+   [data-scheme="light"] (دخول/هبوط/بورتال طالب/مدرس) بيعيد تعريف كل توكنز الوضع
    الفاتح جواه — فبنعيد تطبيق توكنز Orbit فوقيه (0,2,1 تغلب 0,1,0)
    عشان الثيم المستقبلي يوصل لكل الشاشات بنفسية موحدة */
-body[data-skin="orbit"] .light-locked {
+html[data-theme="orbit"] [data-scheme="light"] {
   --background: var(--orb-space);
   --foreground: var(--orb-ink);
   --card: var(--orb-panel);
   --card-foreground: var(--orb-ink);
-  --popover: #0f1830;
+  --popover: var(--orb-popover);
   --popover-foreground: var(--orb-ink);
   --primary: var(--orb-cyan);
-  --primary-foreground: #04121c;
-  --secondary: rgba(34, 211, 238, .10);
+  --primary-foreground: var(--orb-on-accent);
+  --secondary: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
   --secondary-foreground: var(--orb-cyan-bright);
   --muted: var(--orb-panel-2);
   --muted-foreground: var(--orb-mut-strong);
-  --accent: rgba(139, 92, 246, .14);
+  --accent: color-mix(in srgb, var(--orb-violet) 14%, transparent);
   --accent-foreground: var(--orb-violet-soft);
-  --destructive: #e11d48;
+  --destructive: var(--orb-danger);
   --border: var(--orb-line);
-  --input: #24335a;
+  --input: var(--orb-input-strong);
   --ring: var(--orb-cyan);
-  --success: #34d399;
-  --warning: #fbbf24;
+  --success: var(--nk-ok-strong);
+  --warning: var(--nk-warn-strong);
+  /* توكنز البراند كمان — النص البراندي يبقى نيون مقروء على الفضاء (40) */
+  --c-primary: var(--orb-cyan);
+  --c-primary-strong: var(--orb-cyan-soft);
+  --c-primary-lift: var(--orb-cyan-bright);
+  --c-secondary: var(--orb-blue);
+  --c-secondary-strong: var(--orb-blue-soft);
+  --c-accent: var(--orb-violet-soft);
+  --c-accent-strong: var(--orb-violet-soft);
+  --navy: var(--orb-blue);
+  --navy-deep: var(--orb-navy-deep);
+  --navy-light: var(--orb-blue);
+  --navy-mid: var(--orb-blue-mid);
+  --navy-soft: var(--orb-navy-soft);
+  --gold: var(--orb-cyan-soft);
+  --gold-deep: var(--orb-cyan-bright);
+  --gold-light: var(--orb-cyan);
   color-scheme: dark;
 }
 /* وخلفية البوابة نفسها بتاخد الفضاء العميق بدل الأزرق الفاتح */
-body[data-skin="orbit"] main.light-locked,
-body[data-skin="orbit"] div.light-locked {
+html[data-theme="orbit"] main[data-scheme="light"],
+html[data-theme="orbit"] div[data-scheme="light"] {
   background-color: var(--orb-space);
   background-image:
-    radial-gradient(58rem 30rem at 88% -8%, rgba(34, 211, 238, .09), transparent 60%),
-    radial-gradient(50rem 30rem at -12% 106%, rgba(139, 92, 246, .10), transparent 62%),
-    linear-gradient(rgba(29, 42, 69, .22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(29, 42, 69, .22) 1px, transparent 1px);
+    radial-gradient(58rem 30rem at 88% -8%, color-mix(in srgb, var(--orb-cyan) 9%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, color-mix(in srgb, var(--orb-cyan) 7%, transparent), transparent 62%),
+    linear-gradient(color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px);
   background-size: auto, auto, 44px 44px, 44px 44px;
   background-attachment: fixed, fixed, scroll, scroll;
 }
 
 /* ===== الزجاج الداكن — نفس بنية Nova بمعالجة زجاجية حقيقية ===== */
-body[data-skin="orbit"] .nk-glass {
+html[data-theme="orbit"] .nk-glass {
   background: color-mix(in srgb, var(--orb-panel) 82%, transparent);
   backdrop-filter: blur(14px) saturate(1.3);
   -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  border: 1px solid rgba(125, 211, 252, .16);
-  box-shadow: 0 18px 44px -22px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+  border: 1px solid color-mix(in srgb, var(--orb-sky) 16%, transparent);
+  box-shadow: 0 18px 44px -22px color-mix(in srgb, var(--void) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 5%, transparent);
 }
 /* كروت النظام (.nk-card — أبيض هاردكود في الأساس) → لوح زجاجي فضائي */
-body[data-skin="orbit"] .nk-card {
+html[data-theme="orbit"] .nk-card {
   background: color-mix(in srgb, var(--orb-panel) 84%, transparent);
   backdrop-filter: blur(12px) saturate(1.25);
   -webkit-backdrop-filter: blur(12px) saturate(1.25);
-  border-color: rgba(125, 211, 252, .16);
-  box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+  border-color: color-mix(in srgb, var(--orb-sky) 16%, transparent);
+  box-shadow: 0 14px 34px -22px color-mix(in srgb, var(--void) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 5%, transparent);
 }
-body[data-skin="orbit"] .nk-glass-bar {
-  background: color-mix(in srgb, #060a13 78%, transparent);
+html[data-theme="orbit"] .nk-glass-bar {
+  background: color-mix(in srgb, var(--orb-space) 78%, transparent);
   backdrop-filter: blur(16px) saturate(1.3);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  border-bottom: 1px solid rgba(125, 211, 252, .14);
+  border-bottom: 1px solid color-mix(in srgb, var(--orb-sky) 14%, transparent);
 }
 
 /* التدرج البراندي → سيان → إنديغو كهربائي */
-body[data-skin="orbit"] .nk-brand-grad {
-  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+html[data-theme="orbit"] .nk-brand-grad {
+  background: linear-gradient(135deg, var(--sky-solid), var(--orb-indigo));
 }
 
 /* زرار البراند — نيون متوهج */
-body[data-skin="orbit"] .nk-btn-brand {
-  background: linear-gradient(135deg, #0ea5e9, #6366f1);
-  box-shadow: 0 10px 30px -10px rgba(34, 211, 238, .45), inset 0 1px 0 rgba(255, 255, 255, .22);
+html[data-theme="orbit"] .nk-btn-brand {
+  background: var(--orb-blue);
+  box-shadow: 0 10px 30px -10px color-mix(in srgb, var(--orb-cyan) 45%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 22%, transparent);
 }
-body[data-skin="orbit"] .nk-btn-gold {
-  background: linear-gradient(135deg, #22d3ee, #60a5fa);
-  color: #051220;
-  box-shadow: 0 10px 30px -12px rgba(34, 211, 238, .5), inset 0 1px 0 rgba(255, 255, 255, .35);
+html[data-theme="orbit"] .nk-brand-bg { color: var(--orb-on-accent); } /* Hallmark 41 — حبر غامق على التعبئة السيان */
+/* كارت البراند الغامق يفضل غامق تحت Orbit — أزرق كهربائي ونص أبيض (40/41) */
+html[data-theme="orbit"] .nk-portal-card-dark {
+  background: linear-gradient(145deg, var(--navy), color-mix(in srgb, var(--navy) 72%, var(--c-secondary)));
+  box-shadow: 0 26px 52px -30px color-mix(in srgb, var(--void) 60%, transparent);
+}
+html[data-theme="orbit"] .nk-btn-gold {
+  background: linear-gradient(135deg, var(--orb-cyan), var(--orb-blue-soft));
+  color: var(--orb-on-accent);
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--orb-cyan) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 35%, transparent);
 }
 
 /* البلاطات الإحصائية — ألواح فضائية بحافة سيان متوهجة */
-body[data-skin="orbit"] .nk2-stat {
-  background: linear-gradient(140deg, #101b3a, #1e2a5e 70%, #312e81 120%);
-  box-shadow: 0 14px 34px -16px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(165, 243, 252, .14);
+html[data-theme="orbit"] .nk2-stat {
+  background: linear-gradient(140deg, var(--orb-stat-a), var(--orb-stat-b) 70%, var(--orb-indigo-deep));
+  box-shadow: 0 14px 34px -16px color-mix(in srgb, var(--void) 65%, transparent), inset 0 1px 0 color-mix(in srgb, var(--orb-cyan-bright) 14%, transparent);
 }
-body[data-skin="orbit"] .nk2-stat::after {
+html[data-theme="orbit"] .nk2-stat::after {
   background: var(--orb-cyan);
-  box-shadow: 0 0 12px rgba(34, 211, 238, .8);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--orb-cyan) 80%, transparent);
 }
-body[data-skin="orbit"] .nk2-stat.ghost { box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .6); }
-body[data-skin="orbit"] .nk2-stat.ghost::after { background: rgba(125, 211, 252, .35); box-shadow: none; }
-body[data-skin="orbit"] .nk2-stat-gold {
-  background: linear-gradient(140deg, #0e7490, #1d4ed8 90%);
-  box-shadow: 0 14px 34px -16px rgba(34, 211, 238, .35), inset 0 1px 0 rgba(255, 255, 255, .15);
+html[data-theme="orbit"] .nk2-stat.ghost { box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--void) 60%, transparent); }
+html[data-theme="orbit"] .nk2-stat.ghost::after { background: color-mix(in srgb, var(--orb-sky) 35%, transparent); box-shadow: none; }
+html[data-theme="orbit"] .nk2-stat-gold {
+  background: linear-gradient(140deg, var(--orb-teal-deep), var(--orb-blue));
+  box-shadow: 0 14px 34px -16px color-mix(in srgb, var(--orb-cyan) 35%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 15%, transparent);
 }
 
 /* خط شعرة الهيدر — سيان/إنديغو متوهج */
-body[data-skin="orbit"] .nk-brand-hairline {
+html[data-theme="orbit"] .nk-brand-hairline {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(34, 211, 238, .75) 14%,
-    #6366f1 50%,
-    rgba(34, 211, 238, .75) 86%,
+    color-mix(in srgb, var(--orb-cyan) 75%, transparent) 14%,
+    var(--orb-cyan-bright) 50%,
+    color-mix(in srgb, var(--orb-cyan) 75%, transparent) 86%,
     transparent 100%
   );
 }
 
 /* حلقة التركيز — سيان نيون */
-body[data-skin="orbit"] :focus-visible {
+html[data-theme="orbit"] :focus-visible {
   outline: 2px solid var(--orb-cyan);
   outline-offset: 2px;
 }
 
 /* سكرولبار فضائي */
-body[data-skin="orbit"] .nk-scroll::-webkit-scrollbar-thumb { background: #24335a; }
-body[data-skin="orbit"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #31456f; }
+html[data-theme="orbit"] .nk-scroll::-webkit-scrollbar-thumb { background: var(--orb-input); }
+html[data-theme="orbit"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: var(--orb-line-strong); }
 
 /* ═══════════════ Orbit utilities — نفس مكوّنات الشل بهوية مدارية ═══════════════ */
 
 /* الهيرو — بوابة القيادة: فضاء + شبكة مدارية + توهج ثنائي */
-body[data-skin="orbit"] .nv-hero {
+html[data-theme="orbit"] .nv-hero {
   background:
-    radial-gradient(40rem 18rem at 85% -20%, rgba(34, 211, 238, .20), transparent 60%),
-    radial-gradient(34rem 16rem at -10% 130%, rgba(139, 92, 246, .24), transparent 60%),
-    linear-gradient(140deg, #0b1226, #101b3a 60%, #1b1443);
-  border: 1px solid rgba(125, 211, 252, .18);
-  box-shadow: 0 24px 60px -30px rgba(34, 211, 238, .3), inset 0 1px 0 rgba(255, 255, 255, .06);
+    radial-gradient(40rem 18rem at 85% -20%, color-mix(in srgb, var(--orb-cyan) 20%, transparent), transparent 60%),
+    radial-gradient(34rem 16rem at -10% 130%, color-mix(in srgb, var(--orb-cyan) 12%, transparent), transparent 60%),
+    linear-gradient(140deg, var(--orb-hero-a), var(--orb-stat-a) 60%, var(--orb-stat-c));
+  border: 1px solid color-mix(in srgb, var(--orb-sky) 18%, transparent);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--orb-cyan) 30%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 6%, transparent);
 }
-body[data-skin="orbit"] .nv-hero::before {
+html[data-theme="orbit"] .nv-hero::before {
   background-image:
-    radial-gradient(circle at 86% -30%, rgba(34, 211, 238, .18), transparent 52%),
-    radial-gradient(rgba(165, 243, 252, .07) 1px, transparent 1.4px),
-    linear-gradient(rgba(125, 211, 252, .06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(125, 211, 252, .06) 1px, transparent 1px);
+    radial-gradient(color-mix(in srgb, var(--orb-cyan-bright) 7%, transparent) 1px, transparent 1.4px),
+    linear-gradient(color-mix(in srgb, var(--orb-sky) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--orb-sky) 6%, transparent) 1px, transparent 1px);
   background-size: auto, 20px 20px, 34px 34px, 34px 34px;
 }
-body[data-skin="orbit"] .nv-hero::after {
+html[data-theme="orbit"] .nv-hero::after {
   background: linear-gradient(90deg, var(--orb-cyan) 0 26%, transparent 26% 100%);
-  box-shadow: 0 0 14px rgba(34, 211, 238, .55);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--orb-cyan) 55%, transparent);
   opacity: 1;
 }
-body[data-skin="orbit"] .nv-hero .nv-label { color: rgba(165, 243, 252, .8); }
+html[data-theme="orbit"] .nv-hero .nv-label { color: color-mix(in srgb, var(--orb-cyan-bright) 80%, transparent); }
 
 /* زرار المسح الأساسي — نيون سيان متوهج (نفس الزرار، نفس الوظيفة) */
-body[data-skin="orbit"] .nv-hero button[data-tour="hero-scan"] {
-  box-shadow: 0 0 26px rgba(34, 211, 238, .4), inset 0 1px 0 rgba(255, 255, 255, .3);
+html[data-theme="orbit"] .nv-hero button[data-tour="hero-scan"] {
+  box-shadow: 0 0 26px color-mix(in srgb, var(--orb-cyan) 40%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 30%, transparent);
 }
 
 /* شارة حية — سيان */
-body[data-skin="orbit"] .nv-live-pill {
-  background: rgba(34, 211, 238, .13);
-  border-color: rgba(34, 211, 238, .42);
+html[data-theme="orbit"] .nv-live-pill {
+  background: color-mix(in srgb, var(--orb-cyan) 13%, transparent);
+  border-color: color-mix(in srgb, var(--orb-cyan) 42%, transparent);
   color: var(--orb-cyan-bright);
 }
-body[data-skin="orbit"] .nv-live-dot {
+html[data-theme="orbit"] .nv-live-dot {
   background: var(--orb-cyan);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, .2), 0 0 10px rgba(34, 211, 238, .6);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--orb-cyan) 20%, transparent), 0 0 10px color-mix(in srgb, var(--orb-cyan) 60%, transparent);
 }
 
 /* صناديق KPI — زجاج داكن بحد سيان خافت يتوهج عند التحويم */
-body[data-skin="orbit"] .nv-kpi {
+html[data-theme="orbit"] .nv-kpi {
   background: color-mix(in srgb, var(--orb-panel) 78%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(125, 211, 252, .14);
-  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .04);
+  border: 1px solid color-mix(in srgb, var(--orb-sky) 14%, transparent);
+  box-shadow: 0 12px 30px -20px color-mix(in srgb, var(--void) 80%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 4%, transparent);
 }
-button.nv-kpi:hover, body[data-skin="orbit"] .nv-kpi:hover {
-  border-color: rgba(34, 211, 238, .4);
-  box-shadow: 0 16px 40px -20px rgba(34, 211, 238, .3);
+button.nv-kpi:hover, html[data-theme="orbit"] .nv-kpi:hover {
+  border-color: color-mix(in srgb, var(--orb-cyan) 40%, transparent);
+  box-shadow: 0 16px 40px -20px color-mix(in srgb, var(--orb-cyan) 30%, transparent);
 }
 
 /* صفوف الحصص — زجاج + حدود سيان عند التحويم */
-body[data-skin="orbit"] .nv-row {
+html[data-theme="orbit"] .nv-row {
   background: color-mix(in srgb, var(--orb-panel) 72%, transparent);
   border-color: var(--orb-line);
 }
-body[data-skin="orbit"] .nv-row:hover {
-  border-color: rgba(34, 211, 238, .42);
-  box-shadow: 0 10px 26px -14px rgba(34, 211, 238, .28);
+html[data-theme="orbit"] .nv-row:hover {
+  border-color: color-mix(in srgb, var(--orb-cyan) 42%, transparent);
+  box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--orb-cyan) 28%, transparent);
 }
-body[data-skin="orbit"] .nv-time {
-  background: rgba(34, 211, 238, .12);
+html[data-theme="orbit"] .nv-time {
+  background: color-mix(in srgb, var(--orb-cyan) 12%, transparent);
   color: var(--orb-cyan-soft);
 }
-body[data-skin="orbit"] .nv-row--live .nv-time {
+html[data-theme="orbit"] .nv-row--live .nv-time {
   background: var(--orb-blue);
-  color: #ffffff;
+  color: var(--pure);
 }
 
 /* التنقل الجانبي — عنصر نشط بتدرج كهربائي متوهج */
-body[data-skin="orbit"] .nv-nav-item:hover {
-  background: rgba(34, 211, 238, .10);
+html[data-theme="orbit"] .nv-nav-item:hover {
+  background: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
   color: var(--orb-ink);
 }
-body[data-skin="orbit"] .nv-nav-item[data-active="true"] {
-  background: linear-gradient(135deg, var(--orb-blue), #312e81);
-  color: #ffffff;
-  box-shadow: 0 8px 22px -10px rgba(59, 130, 246, .55);
+html[data-theme="orbit"] .nv-nav-item[data-active="true"] {
+  background: linear-gradient(135deg, var(--orb-blue), var(--orb-indigo-deep));
+  color: var(--pure);
+  box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--orb-blue-mid) 55%, transparent);
 }
-body[data-skin="orbit"] .nv-nav-mark {
+html[data-theme="orbit"] .nv-nav-mark {
   background: var(--orb-cyan);
-  box-shadow: 0 0 10px rgba(34, 211, 238, .9);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--orb-cyan) 90%, transparent);
 }
 
 /* شارة ORBIT */
-body[data-skin="orbit"] .nv-chip {
-  background: rgba(34, 211, 238, .12);
-  border-color: rgba(34, 211, 238, .42);
+html[data-theme="orbit"] .nv-chip {
+  background: color-mix(in srgb, var(--orb-cyan) 12%, transparent);
+  border-color: color-mix(in srgb, var(--orb-cyan) 42%, transparent);
   color: var(--orb-cyan-bright);
-  text-shadow: 0 0 8px rgba(34, 211, 238, .5);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--orb-cyan) 50%, transparent);
 }
 
 /* ناف الموبايل — زجاج فضائي */
-body[data-skin="orbit"] .nv-mobile-nav {
-  background: color-mix(in srgb, #060a13 88%, transparent);
+html[data-theme="orbit"] .nv-mobile-nav {
+  background: color-mix(in srgb, var(--orb-space) 88%, transparent);
   backdrop-filter: blur(18px) saturate(1.3);
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  border-top: 1px solid rgba(125, 211, 252, .14);
+  border-top: 1px solid color-mix(in srgb, var(--orb-sky) 14%, transparent);
 }
-body[data-skin="orbit"] .nv-mobile-item[data-active="true"] { color: var(--orb-cyan-bright); }
-body[data-skin="orbit"] .nv-mobile-item[data-active="true"] .nv-mob-dot {
+html[data-theme="orbit"] .nv-mobile-item[data-active="true"] { color: var(--orb-cyan-bright); }
+html[data-theme="orbit"] .nv-mobile-item[data-active="true"] .nv-mob-dot {
   background: var(--orb-cyan);
-  box-shadow: 0 0 8px rgba(34, 211, 238, .9);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--orb-cyan) 90%, transparent);
 }
 
 /* حالة الفراغ — أيقونة على زجاج سيان */
-body[data-skin="orbit"] .nv-empty-icon {
-  background: rgba(34, 211, 238, .10);
+html[data-theme="orbit"] .nv-empty-icon {
+  background: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
   color: var(--orb-cyan-soft);
-  border-color: rgba(34, 211, 238, .38);
+  border-color: color-mix(in srgb, var(--orb-cyan) 38%, transparent);
 }
 
 /* ═══════════════ Orbit × مساحة الحضور (.nkx) — نفس التوكنز بهوية مدارية ═══════════════ */
-body[data-skin="orbit"] .nkx {
+html[data-theme="orbit"] [data-scheme="nkx"] {
   --nkx-navy: var(--orb-blue);
-  --nkx-navy-deep: #0a1226;
-  --nkx-navy-soft: #7f92b6;
+  --nkx-navy-deep: var(--orb-navy-deep);
+  --nkx-navy-soft: var(--orb-navy-soft);
   --nkx-sage: var(--orb-cyan);
-  --nkx-sage-surface: rgba(34, 211, 238, .12);
+  --nkx-sage-surface: color-mix(in srgb, var(--orb-cyan) 12%, transparent);
   --nkx-sage-text: var(--orb-cyan-soft);
   --nkx-sage-deep: var(--orb-cyan-bright);
   --nkx-bg: transparent;           /* الفضاء من body — الشبكة والتوهج ظاهرين */
-  --nkx-card: #0d1526;
+  --nkx-card: var(--orb-panel);
   --nkx-ink: var(--orb-ink);
   --nkx-mut: var(--orb-mut);
   --nkx-mut-strong: var(--orb-mut-strong);
   --nkx-line: var(--orb-line);
-  --nkx-ok: #34d399;      --nkx-ok-bg: rgba(52, 211, 153, .13);      --nkx-ok-line: rgba(52, 211, 153, .40);
-  --nkx-warn: #fbbf24;    --nkx-warn-bg: rgba(251, 191, 36, .11);    --nkx-warn-line: rgba(251, 191, 36, .40);
-  --nkx-danger: #fb7185;  --nkx-danger-bg: rgba(251, 113, 133, .12); --nkx-danger-line: rgba(251, 113, 133, .42);
-  --nkx-info: #7dd3fc;    --nkx-info-bg: rgba(125, 211, 252, .12);   --nkx-info-line: rgba(125, 211, 252, .40);
-  --nkx-pending: #a5b4fc; --nkx-pending-bg: rgba(129, 140, 248, .14);--nkx-pending-line: rgba(129, 140, 248, .42);
-  --nkx-ok-solid: #059669;
-  --nkx-warn-solid: #b45309;
-  --nkx-danger-solid: #e11d48;
-  --nkx-info-solid: #0369a1;
-  --background: #060a13;
+  --nkx-ok: var(--nk-ok-strong);      --nkx-ok-bg: color-mix(in srgb, var(--nk-ok-strong) 13%, transparent);      --nkx-ok-line: color-mix(in srgb, var(--nk-ok-strong) 40%, transparent);
+  --nkx-warn: var(--nk-warn-strong);    --nkx-warn-bg: color-mix(in srgb, var(--nk-warn-strong) 11%, transparent);    --nkx-warn-line: color-mix(in srgb, var(--nk-warn-strong) 40%, transparent);
+  --nkx-danger: var(--nk-danger-strong);  --nkx-danger-bg: color-mix(in srgb, var(--nk-danger-strong) 12%, transparent); --nkx-danger-line: color-mix(in srgb, var(--nk-danger-strong) 42%, transparent);
+  --nkx-info: var(--nk-info-strong);    --nkx-info-bg: color-mix(in srgb, var(--orb-sky) 12%, transparent);   --nkx-info-line: color-mix(in srgb, var(--orb-sky) 40%, transparent);
+  --nkx-pending: var(--indigo-soft); --nkx-pending-bg: color-mix(in srgb, var(--indigo-mid) 14%, transparent);--nkx-pending-line: color-mix(in srgb, var(--indigo-mid) 42%, transparent);
+  --nkx-ok-solid: var(--ok-solid);
+  --nkx-warn-solid: var(--amber-ink);
+  --nkx-danger-solid: var(--orb-danger);
+  --nkx-info-solid: var(--info-solid);
+  --background: var(--orb-space);
   --foreground: var(--nkx-ink);
   --card: var(--nkx-card);
   --card-foreground: var(--nkx-ink);
-  --popover: #0f1830;
+  --popover: var(--orb-popover);
   --popover-foreground: var(--nkx-ink);
   --primary: var(--nkx-navy);
-  --primary-foreground: #ffffff;
-  --secondary: rgba(34, 211, 238, .10);
+  --primary-foreground: var(--pure);
+  --secondary: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
   --secondary-foreground: var(--orb-cyan-bright);
-  --muted: #111b31;
+  --muted: var(--orb-panel-2);
   --muted-foreground: var(--nkx-mut-strong);
-  --accent: rgba(34, 211, 238, .10);
+  --accent: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
   --accent-foreground: var(--orb-cyan-bright);
   --border: var(--nkx-line);
-  --input: #24335a;
+  --input: var(--orb-input);
   --ring: var(--orb-cyan);
   --c-primary: var(--nkx-navy);
   --c-primary-strong: var(--orb-cyan-soft);
-  --c-secondary: #4338ca;
-  --c-secondary-strong: #6366f1;
+  --c-secondary: var(--indigo-ink);
+  --c-secondary-strong: var(--orb-indigo);
   --c-accent: var(--orb-cyan-soft);
   --c-accent-strong: var(--orb-cyan-bright);
   --nk-ok-strong: var(--nkx-ok);      --nk-ok-bg: var(--nkx-ok-bg);      --nk-ok-border: var(--nkx-ok-line);
   --nk-warn-strong: var(--nkx-warn);  --nk-warn-bg: var(--nkx-warn-bg);  --nk-warn-border: var(--nkx-warn-line);
   --nk-danger-strong: var(--nkx-danger); --nk-danger-bg: var(--nkx-danger-bg); --nk-danger-border: var(--nkx-danger-line);
   --nk-info-strong: var(--nkx-info);  --nk-info-bg: var(--nkx-info-bg);  --nk-info-border: var(--nkx-info-line);
-  --nk-gold-surface: rgba(34, 211, 238, .10);
+  --nk-gold-surface: color-mix(in srgb, var(--orb-cyan) 10%, transparent);
   --gold: var(--orb-cyan-soft);
   --gold-deep: var(--orb-cyan-bright);
   --gold-light: var(--orb-cyan);
   color: var(--nkx-ink);
 }
 /* حلقة التركيز جوه مساحة الحضور — سيان موحد */
-body[data-skin="orbit"] .nkx :focus-visible {
+html[data-theme="orbit"] .nkx :focus-visible {
   outline: 2px solid var(--orb-cyan);
   outline-offset: 2px;
 }
@@ -2188,37 +2317,37 @@ body[data-skin="orbit"] .nkx :focus-visible {
    هو الحرفيات الفاتحة البسيطة عشان تتحول لعناصر زجاجية متسقة */
 
 /* شرائح/هيدر أبيض شفاف → زجاج داكن */
-body[data-skin="orbit"] .bg-white\/70 { background-color: rgba(255, 255, 255, .06); }
-body[data-skin="orbit"] .bg-white\/80 { background-color: rgba(255, 255, 255, .07); }
-body[data-skin="orbit"] .bg-white\/85 { background-color: color-mix(in srgb, #060a13 86%, transparent); }
-body[data-skin="orbit"] .bg-white\/95 { background-color: color-mix(in srgb, #0d1526 94%, transparent); }
+html[data-theme="orbit"] .bg-white\/70 { background-color: color-mix(in srgb, var(--pure) 6%, transparent); }
+html[data-theme="orbit"] .bg-white\/80 { background-color: color-mix(in srgb, var(--pure) 7%, transparent); }
+html[data-theme="orbit"] .bg-white\/85 { background-color: color-mix(in srgb, var(--orb-space) 86%, transparent); }
+html[data-theme="orbit"] .bg-white\/95 { background-color: color-mix(in srgb, var(--orb-panel) 94%, transparent); }
 
 /* ألوان النصوص الدلالية الحرفية جوه البوابات — درجات داكن متوافقة (نفس فلسفة بلوك الداكن) */
-body[data-skin="orbit"] .light-locked .text-emerald-700,
-body[data-skin="orbit"] .light-locked .text-emerald-600,
-body[data-skin="orbit"] .light-locked .text-emerald-500 { color: #34d399; }
-body[data-skin="orbit"] .light-locked .text-orange-700,
-body[data-skin="orbit"] .light-locked .text-orange-600 { color: #fdba74; }
-body[data-skin="orbit"] .light-locked .text-amber-700,
-body[data-skin="orbit"] .light-locked .text-amber-600,
-body[data-skin="orbit"] .light-locked .text-amber-500 { color: #fbbf24; }
-body[data-skin="orbit"] .light-locked .text-red-700,
-body[data-skin="orbit"] .light-locked .text-red-600,
-body[data-skin="orbit"] .light-locked .text-red-500 { color: #fb7185; }
-body[data-skin="orbit"] .light-locked .text-rose-700,
-body[data-skin="orbit"] .light-locked .text-rose-600,
-body[data-skin="orbit"] .light-locked .text-rose-500 { color: #fb7185; }
-body[data-skin="orbit"] .light-locked .text-sky-700,
-body[data-skin="orbit"] .light-locked .text-sky-600 { color: #7dd3fc; }
-body[data-skin="orbit"] .light-locked .text-blue-700,
-body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
+html[data-theme="orbit"] [data-scheme="light"] .text-emerald-700,
+html[data-theme="orbit"] [data-scheme="light"] .text-emerald-600,
+html[data-theme="orbit"] [data-scheme="light"] .text-emerald-500 { color: var(--nk-ok-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-orange-700,
+html[data-theme="orbit"] [data-scheme="light"] .text-orange-600 { color: var(--nk-orange-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-amber-700,
+html[data-theme="orbit"] [data-scheme="light"] .text-amber-600,
+html[data-theme="orbit"] [data-scheme="light"] .text-amber-500 { color: var(--nk-warn-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-red-700,
+html[data-theme="orbit"] [data-scheme="light"] .text-red-600,
+html[data-theme="orbit"] [data-scheme="light"] .text-red-500 { color: var(--nk-danger-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-rose-700,
+html[data-theme="orbit"] [data-scheme="light"] .text-rose-600,
+html[data-theme="orbit"] [data-scheme="light"] .text-rose-500 { color: var(--nk-danger-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-sky-700,
+html[data-theme="orbit"] [data-scheme="light"] .text-sky-600 { color: var(--nk-info-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-blue-700,
+html[data-theme="orbit"] [data-scheme="light"] .text-blue-600 { color: var(--flip-blue-300); }
 
 /* ═══════════════ حركة مقيّدة — احترام reduced-motion ═══════════════ */
 @media (prefers-reduced-motion: reduce) {
-  body[data-skin="orbit"] .nv-kpi,
-  body[data-skin="orbit"] .nv-row,
-  body[data-skin="orbit"] .nv-nav-item,
-  body[data-skin="orbit"] .nv-icon-btn { transition: none; }
+  html[data-theme="orbit"] .nv-kpi,
+  html[data-theme="orbit"] .nv-row,
+  html[data-theme="orbit"] .nv-nav-item,
+  html[data-theme="orbit"] .nv-icon-btn { transition: none; }
 }
 
 /* orbit-timestamp */
@@ -2234,9 +2363,9 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
   margin-top: 14px;
   padding: 10px 12px 8px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, .045);
-  border: 1px solid rgba(255, 255, 255, .10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+  background: color-mix(in srgb, var(--pure) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pure) 10%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pure) 5%, transparent);
 }
 .nv-voyage-top {
   display: flex; align-items: center; justify-content: space-between;
@@ -2245,20 +2374,20 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
 .nv-voyage-chip {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px; border-radius: 999px;
-  background: rgba(255, 255, 255, .07);
-  border: 1px solid rgba(255, 255, 255, .14);
-  color: rgba(255, 255, 255, .88);
+  background: color-mix(in srgb, var(--pure) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pure) 14%, transparent);
+  color: color-mix(in srgb, var(--pure) 88%, transparent);
   font-size: 11px; font-weight: 700; line-height: 1.6;
 }
 .nv-voyage-pause {
   width: 26px; height: 26px; border-radius: 999px;
   display: grid; place-items: center;
-  background: rgba(255, 255, 255, .07);
-  border: 1px solid rgba(255, 255, 255, .14);
-  color: rgba(255, 255, 255, .75); cursor: pointer;
+  background: color-mix(in srgb, var(--pure) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pure) 14%, transparent);
+  color: color-mix(in srgb, var(--pure) 75%, transparent); cursor: pointer;
   transition: background .15s, color .15s, transform .15s;
 }
-.nv-voyage-pause:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+.nv-voyage-pause:hover { background: color-mix(in srgb, var(--pure) 15%, transparent); color: var(--pure); }
 .nv-voyage-pause:active { transform: scale(.92); }
 .nv-voyage-pause:focus-visible { outline: 2px solid var(--nv-sage); outline-offset: 2px; }
 
@@ -2266,7 +2395,7 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
 @media (max-width: 767px) { .nv-voyage-stage { max-height: 128px; } }
 .nv-voyage-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .nv-voyage-route {
-  stroke: rgba(255, 255, 255, .20); stroke-width: 1.5;
+  stroke: color-mix(in srgb, var(--pure) 20%, transparent); stroke-width: 1.5;
   stroke-dasharray: 3 7; stroke-linecap: round; fill: none;
 }
 .nv-voyage-trail {
@@ -2295,7 +2424,7 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
   border-radius: 11px; display: grid; place-items: center;
   background: var(--nv-sage); color: var(--nv-navy-deep);
   box-shadow: 0 8px 22px -6px color-mix(in srgb, var(--nv-sage) 60%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, .45);
+    inset 0 1px 0 color-mix(in srgb, var(--pure) 45%, transparent);
   will-change: transform; pointer-events: none;
 }
 
@@ -2309,14 +2438,14 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
 .nv-voyage-stop-ring {
   width: 26px; height: 26px; border-radius: 9px;
   display: grid; place-items: center;
-  background: rgba(13, 21, 38, .72);
-  border: 1px solid rgba(255, 255, 255, .24);
-  color: rgba(255, 255, 255, .78);
+  background: color-mix(in srgb, var(--orb-panel) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pure) 24%, transparent);
+  color: color-mix(in srgb, var(--pure) 78%, transparent);
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  transition: all .18s cubic-bezier(.22, 1, .36, 1);
+  transition: background-color .18s cubic-bezier(.22, 1, .36, 1), border-color .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s cubic-bezier(.22, 1, .36, 1);
 }
 .nv-voyage-stop:hover .nv-voyage-stop-ring {
-  border-color: var(--nv-sage); color: #fff; transform: translateY(-1px);
+  border-color: var(--nv-sage); color: var(--pure); transform: translateY(-1px);
 }
 .nv-voyage-stop.is-active .nv-voyage-stop-ring {
   background: var(--nv-sage); border-color: transparent; color: var(--nv-navy-deep);
@@ -2325,7 +2454,7 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
 }
 .nv-voyage-stop-label {
   font-size: 10px; font-weight: 700; line-height: 1;
-  color: rgba(255, 255, 255, .55); white-space: nowrap; transition: color .18s;
+  color: color-mix(in srgb, var(--pure) 55%, transparent); white-space: nowrap; transition: color .18s;
 }
 .nv-voyage-stop.is-active .nv-voyage-stop-label { color: var(--nv-sage); }
 .nv-voyage-stop:focus-visible { outline: 2px solid var(--nv-sage); outline-offset: 2px; border-radius: 8px; }

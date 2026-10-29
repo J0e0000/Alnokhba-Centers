@@ -77,7 +77,7 @@ export function BooksView({ user }: { user: SessionUser }) {
     <div className="space-y-4">
       <PageHeader
         title="الكتب"
-        subtitle="المخزون والمبيعات — كل عملية بيع بتتسجل وبتدخل في حسابات السنتر"
+        subtitle="المخزون والمبيعات، كل عملية بيع بتتسجل وبتدخل في حسابات السنتر"
         action={isManager ? (
           <div className="flex items-center gap-2">
             <button
@@ -124,7 +124,7 @@ export function BooksView({ user }: { user: SessionUser }) {
           <div className="flex items-center gap-2.5 mb-2">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
             <p className="text-sm font-extrabold text-amber-800 dark:text-amber-200">
-              {data.stats.lowStockList.length === 1 ? "كتاب قرب يخلص — زوّد مخزونه" : `${data.stats.lowStockList.length} كتب قربت تخلص — زوّد مخزونها`}
+              {data.stats.lowStockList.length === 1 ? "كتاب قرب يخلص، زوّد مخزونه" : `${data.stats.lowStockList.length} كتب قربت تخلص، زوّد مخزونها`}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -159,7 +159,7 @@ export function BooksView({ user }: { user: SessionUser }) {
             icon={<PackageOpen className="w-8 h-8" />}
             title={data.books.length === 0 ? "مفيش كتب مسجلة لسه" : "مفيش كتاب بالبحث ده"}
             hint={data.books.length === 0
-              ? (isManager ? 'دوس على "إضافة كتاب" وسجّل أول كتاب عندك على الرف.' : "المدير لسه مسجّلش كتب — أول ما يضيفها هتظهر هنا.")
+              ? (isManager ? 'دوس على "إضافة كتاب" وسجّل أول كتاب عندك على الرف.' : "المدير لسه مسجّلش كتب، أول ما يضيفها هتظهر هنا.")
               : `مفيش نتيجة لـ "${q}"`}
           />
         </div>
@@ -207,7 +207,7 @@ export function BooksView({ user }: { user: SessionUser }) {
                       {b.soldQtyToday > 0 ? (
                         <span className="text-xs font-bold nk-num" dir="ltr">{b.soldQtyToday} × · {fmt(b.soldTotalToday)} ج</span>
                       ) : (
-                        <span className="text-xs text-muted-foreground font-semibold">—</span>
+                        <span className="text-xs text-muted-foreground font-semibold">لا يوجد</span>
                       )}
                     </td>
                     <td className="px-3 py-3">
@@ -329,7 +329,7 @@ function SellBookDialog({ book, onClose, onDone }: {
 
   useEffect(() => {
     if (book) { setQty(1); setMode("student"); setPicked(null); setWalkinName(""); setMethod("CASH"); setBuyerQuery("");
-      // مفتاح idempotency جديد لكل بيعة — يحمي من الضغط المزدوج
+      // مفتاح idempotency جديد لكل بيعة، يحمي من الضغط المزدوج
       setIdemKey(`sale-${book.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`); }
   }, [book]);
 
@@ -552,7 +552,7 @@ function BookFormDialog({ open, editing, onClose, onSaved }: {
             <Field label="اسم الكتاب" required>
               <input className={inputCls(false)} value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="كتاب الفيزياء — الأول الثانوي" />
+                placeholder="كتاب الفيزياء، الأول الثانوي" />
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
@@ -576,10 +576,10 @@ function BookFormDialog({ open, editing, onClose, onSaved }: {
                   onChange={(e) => setForm((f) => ({ ...f, price: e.target.value.replace(/[^\d.]/g, "") }))}
                   placeholder="150" />
               </Field>
-              <Field label="سعر التكلفة (جنيه) — اختياري">
+              <Field label="سعر التكلفة (جنيه)، اختياري">
                 <input dir="ltr" inputMode="decimal" className={inputCls(false)} value={form.costPrice}
                   onChange={(e) => setForm((f) => ({ ...f, costPrice: e.target.value.replace(/[^\d.]/g, "") }))}
-                  placeholder="100 — للتقارير الربحية" />
+                  placeholder="100، للتقارير الربحية" />
               </Field>
             </div>
 
@@ -594,14 +594,14 @@ function BookFormDialog({ open, editing, onClose, onSaved }: {
               <Field label="حد إعادة الطلب">
                 <input dir="ltr" inputMode="numeric" className={inputCls(false)} value={form.reorderThreshold}
                   onChange={(e) => setForm((f) => ({ ...f, reorderThreshold: e.target.value.replace(/[^\d]/g, "") }))}
-                  placeholder="3 — التنبيه لما المخزون يوصل الرقم ده" />
+                  placeholder="3، التنبيه لما المخزون يوصل الرقم ده" />
               </Field>
             </div>
 
             <Field label="ملاحظات (اختياري)">
               <input className={inputCls(false)} value={form.notes}
                 onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                placeholder="الطبعة الجديدة — مطبعة النخبة" />
+                placeholder="الطبعة الجديدة، مطبعة النخبة" />
             </Field>
 
             <div className="flex gap-2 pt-1">
@@ -730,8 +730,8 @@ function RestockDialog({ book, onClose, onDone }: {
     try {
       await api("/api/books", { method: "PATCH", body: { id: bk.id, addStock: qty } });
       toast.success(qty > 0
-        ? `تم توريد ${qty} نسخة — المتاح دلوقتي ${bk.stock + qty}.`
-        : `تم خصم ${-qty} نسخة — المتاح دلوقتي ${bk.stock + qty}.`);
+        ? `تم توريد ${qty} نسخة، المتاح دلوقتي ${bk.stock + qty}.`
+        : `تم خصم ${-qty} نسخة، المتاح دلوقتي ${bk.stock + qty}.`);
       onDone();
     } catch { /* toast shown */ } finally { setBusy(false); }
   }
@@ -800,7 +800,7 @@ function DeleteBookDialog({ book, onClose, onDone }: {
     setBusy(true);
     try {
       const res = await api<{ archived?: boolean }>(`/api/books?id=${bk.id}`, { method: "DELETE" });
-      toast.success(res.archived ? "الكتاب اتأرشف — سجل المبيعات القديمة اتحفظ." : "تم حذف الكتاب.");
+      toast.success(res.archived ? "الكتاب اتأرشف، سجل المبيعات القديمة اتحفظ." : "تم حذف الكتاب.");
       onDone();
     } catch { /* toast shown */ } finally { setBusy(false); }
   }

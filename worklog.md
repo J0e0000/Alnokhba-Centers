@@ -1027,3 +1027,28 @@ Work Log:
 Stage Summary:
 - ملفات: skin.ts (إعادة كتابة) · layout.tsx · app.tsx · settings.tsx · nova/nova-shell.tsx · shell.tsx (حذف CenterShell) · pipeline-home.tsx (مسح) · globals.css (مسح بلوك Nova + إصلاحين orbit) — صفر تغييرات API/Prisma
 - صادق: «الزراير البايظة» اللي شفتها فعليًا = هيرو الحصة السيان + ناف البورتالات الأبيض (اتصلحوا) — لو فيه زرار تاني بايظ بعين المالك محتاج مثال/سكرين شوت عشان ألمسه بدقة · مبدّل المظهر اتشال عن قصد (Orbit داكن دايمًا) — بورتالات الطالب/المدرس/اللاندنج استقبلت Orbit كمان (light-locked remap) فعالبين داكن موحد
+
+---
+
+## 2026-10-29 — Hallmark Anti-AI-Slop Polish (Task ID: hallmark-polish)
+
+Task ID: hallmark-polish
+Agent: Super Z (main agent)
+Task: طلب المالك — «can you look at this repo https://github.com/nutlope/hallmark and apply it or apply the skills from it on our webapp to not look ai generated?»
+
+Work Log:
+- استنساخ ودراسة hallmark v2.0.0 (SKILL.md + gates.md 90 بوابة + redesign.md + craft/dark-mode/interaction-and-states/patterns) — طلب «not look AI generated» = عمق **polish**: البوابات بس، التخطيط والمحتوى زي ما هم
+- sloplint اشتغل بالقوسين: static (tsx/css) + render tier (puppeteer-core + Chromium بالـ CHROME_PATH/HALLMARK_PUPPETEER) على dev وprod
+- Baseline: 1021 FAIL / 37 REFLEX / 120 WARN على 146 ملف — أكبر التصنيفات: 48 لون حرفي (725) · 4 كارت-جوه-كارت (91) · 19 شرطات (61) · 63 نقاط وسط (38) · 10a transition-all (34) · 30a إيموجي (25)
+- globals.css: توكنز لكل حرفي (388 لون فريد → عائلة دلالية) · rgba → color-mix · نطاقات الثيم بالاتفاقية المعتمدة (html[data-theme]/[data-mode]/[data-scheme]) · Stamp + waivers بصيغة sloplint الرسمية
+- إصلاحات Floor: 2a (تدرجات سيان-على-داكن/بنفسجي-أزرق → صلب وسلم --grad-a/b من عائلة hue واحدة محسوبة OKLCH) · 4 (91 موقع: أزرار bg-background + آبار bg-muted/40) · 10a (scaleX للبروجريس، translate+container-type لخط المسح) · 34 (overflow-x: clip) · 26a (حلقة تركيز عامة) · 30a (إيموجي → Lucide) · 39a · 33 · 54
+- إصلاحات Reflex: 19+63 (99 نص عربي اتظبط: «،» بدل الشرطات والنقاط) · 67 (شادcn shortcuts + لابلز) · 12 (easing) · 22 (chroma) · 7b (surface: absolute معلن) · landing/login rework: remove icon-tile rows (بورتالات/مشاكل/ميزات/مراحل/أدوار — أيقونة inline مع العنوان) · hero eyebrow · عبارات accent في h2 خارج الهيرو اتشالت (38iii) · nowrap للناڤيجيشن · قياس prose · 10px → 11-12px
+- هندسة: dead CSS اتشال (.nkops/.nk-subject/.nk-next-badge) · ThemeToggle ميت اتشال (Orbit-only) · nkx scope على data-scheme="nkx" (بلوكات توكنز معترف بيها)
+- هيدجيس مهمة اكتُشفت أثناء العمل: الـ hex→var sweep كسر تعريفات التوكنز نفسها (118 self-reference → استرجاع من git HEAD بسكربت) · standalone build محتاج خطوات الـ cp بعد build يدوي · كاش Turbopack CSS بيفضل قديم بعد تعديل globals → إعادة تشغيل إلزامية قبل الحكم
+- تحقق: static 0 FAIL / 0 REFLEX مفتوح (28b موقّع) · render tier على / و/login و/404: **clean 0/0/0** · tsc src = 0 · eslint = 0 · next build = نجاح · visual walk على prod build: داشبورد/موبايل 390 سليمين
+- Skill اتصدّر داخل الريبو: .claude/skills/hallmark/ (2MB بدون صور الثيمات) + docs/HALLMARK.md (سجل التطبيق + قواعد الحد الأدنى + أوامر التشغيل)
+
+Stage Summary:
+- صافي: 1021 → 0 Floor FAIL، 0 Reflex مفتوح (3 موقّعة على السجل: 7b/29/28b) · الصفر تغيير API/Prisma/منطق — كل التعديلات visual/copy
+- الملفات: globals.css (إعادة هيكلة توكنز + stamp) · layout.tsx · skin.ts · shared.tsx · shell.tsx · 90+ tsx (batch fixes) · docs/HALLMARK.md (جديد) · .claude/skills/hallmark/ (جديد) · scripts/hm-*.py|mjs (أدوات الجولة)
+- صادق: شاشات الـ 52 WARN المتبقية محكومة بالعين وموثقة في docs/HALLMARK.md · sloplint render على الصفحات المحمية محتاج session (اتراجعت يدويًا) · أي polish إضافي على الـ WARNs ممكن في جولة قادمة

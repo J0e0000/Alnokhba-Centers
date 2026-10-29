@@ -1,5 +1,5 @@
 "use client";
-/* عناصر عرض مشتركة داخل المختبر — كلها عرض فقط، بلا شبكة. */
+/* عناصر عرض مشتركة داخل المختبر، كلها عرض فقط، بلا شبكة. */
 
 import React from "react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Check, Loader2, CloudOff, CircleCheck } from "lucide-react";
 /* شارة حالة الحفظ */
 export function SaveChip({ save, offline }: { save: SaveState; offline: boolean }) {
   if (offline && save === "queued")
-    return <span className="nk-badge o"><CloudOff className="w-3 h-3" /> في الطابور — هتتسجل لما الشبكة ترجع</span>;
+    return <span className="nk-badge o"><CloudOff className="w-3 h-3" /> في الطابور، وهتتسجل لما الشبكة ترجع</span>;
   if (save === "saving")
     return <span className="nk-badge n"><Loader2 className="w-3 h-3 animate-spin" /> بيتسجل…</span>;
   if (save === "saved")
@@ -19,7 +19,7 @@ export function SaveChip({ save, offline }: { save: SaveState; offline: boolean 
   return <span className="nk-badge n"><Check className="w-3 h-3" /> الحفظ تلقائي</span>;
 }
 
-/* أزرار حالة الحضور — تكست صغير + حجم لمس مريح */
+/* أزرار حالة الحضور، تكست صغير + حجم لمس مريح */
 const ATT_ORDER: AttStatus[] = ["PRESENT", "LATE", "EXCUSED"];
 const ATT_STYLE: Record<AttStatus, string> = {
   PRESENT: "bg-emerald-600 text-white border-emerald-600",
@@ -49,7 +49,7 @@ export function AttButtons({
           aria-pressed={current === s}
           onClick={() => onPick(s)}
           className={cn(
-            "border font-bold transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50",
+            "border font-bold transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50",
             btn,
             current === s
               ? ATT_STYLE[s]
@@ -66,7 +66,7 @@ export function AttButtons({
           onClick={onClear}
           title="إلغاء التسجيل (يرجع لغير محضور)"
           className={cn(
-            "border border-border bg-card text-muted-foreground hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40 rounded-xl font-bold transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50",
+            "border border-border bg-card text-muted-foreground hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40 rounded-xl font-bold transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50",
             size === "sm" ? "h-8 px-2 text-[11px] rounded-lg" : "h-9 px-3 text-xs",
           )}
         >
@@ -77,7 +77,7 @@ export function AttButtons({
   );
 }
 
-/* صف طالب موحد — بيوصل مستوى الصف حسب الحالة */
+/* صف طالب موحد، بيوصل مستوى الصف حسب الحالة */
 export function StudentRow({
   name, code, mark, weakCount, usualLate, expanded, onToggleExpand, actions, extra,
 }: {
@@ -164,12 +164,12 @@ export function attendanceSummary(state: OptionState) {
   const late = marks.filter((m) => m.status === "LATE").length;
   const excused = marks.filter((m) => m.status === "EXCUSED").length;
   const absent = STUDENTS.length - marks.length;
-  const collected = present * pricePiastres + late * pricePiastres; // المتأخر بيتحاسب في الإنتاج — محاكاة مبسطة
+  const collected = present * pricePiastres + late * pricePiastres; // المتأخر بيتحاسب في الإنتاج، محاكاة مبسطة
   const weaknesses = Object.values(state.weaknesses).reduce((a, w) => a + w.length, 0);
   return { present, late, excused, absent, marked: marks.length, total: STUDENTS.length, collected, weaknesses, collectedText: egp(collected) };
 }
 
-/* قفل الحصة — تأكيد */
+/* قفل الحصة، تأكيد */
 export function CloseConfirm({
   open, onOpenChange, summary, onConfirm, requireAttendanceDone,
 }: {
@@ -189,7 +189,7 @@ export function CloseConfirm({
       confirmLabel="تأكيد القفل وإثبات الحساب"
       onConfirm={onConfirm}
       blocked={blocked}
-      blockedReason="مفيش أي حضور مسجل — سجّل حضور الأول"
+      blockedReason="مفيش أي حضور مسجل، سجّل حضور الأول"
     >
       <div className="grid grid-cols-4 gap-2 mb-1">
         <MiniStat label="حاضر" value={summary.present} tone="ok" />
@@ -253,9 +253,9 @@ export function SessionInfoBar({ right }: { right?: React.ReactNode }) {
   return (
     <div className="nk-card rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <div className="font-extrabold nk-brand-text">فيزياء — ثانوية عامة</div>
+        <div className="font-extrabold nk-brand-text">فيزياء، ثانوية عامة</div>
         <div className="text-xs text-muted-foreground mt-0.5">
-          أ. كريم منصور · قاعة A · <span dir="ltr" className="nk-num">5:00–6:30</span> م · <span className="nk-num" dir="ltr">75</span> ج/حصة
+          أ. كريم منصور، قاعة A، <span dir="ltr" className="nk-num">5:00-6:30</span> م، <span className="nk-num" dir="ltr">75</span> ج/حصة
         </div>
       </div>
       {right}

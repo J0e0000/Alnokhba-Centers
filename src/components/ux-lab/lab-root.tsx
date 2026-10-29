@@ -1,5 +1,5 @@
 "use client";
-/* جذر المختبر — غلاف معزول + قياس نقرات فعلي بـ capture listener + تنقل بين البدائل.
+/* جذر المختبر، غلاف معزول + قياس نقرات فعلي بـ capture listener + تنقل بين البدائل.
    القياس: أي لمسة على عنصر تفاعلي داخل نطاق البديل النشط بتتحسب (clicks) —
    وانتقالات الشاشات بتتحسب من عمليات التنقل نفسها في المخزن. */
 
@@ -16,15 +16,15 @@ import OptionQuick from "./option-quick";
 import OptionQuickPlus from "./option-quick-plus";
 import OptionGuided from "./option-guided";
 import OptionCockpit from "./option-cockpit";
-import { FlaskConical, ShieldCheck, Scale, Zap, QrCode, ListChecks, Gauge, Home as HomeIcon, RotateCcw, WifiOff, MousePointerClick, Route, Timer, BookOpenCheck, Trash2, BadgeCheck } from "lucide-react";
+import { FlaskConical, ShieldCheck, Scale, Zap, QrCode, ListChecks, Gauge, Home as HomeIcon, RotateCcw, WifiOff, MousePointerClick, Route, Timer, BookOpenCheck, Trash2, BadgeCheck, X, Check } from "lucide-react";
 
-/* قرار المالك المسجّل من الجولة السابقة (15/10/2026 · 6:57 ص) — نسخة السريعة+ مبنيّة عليه حرفيًا.
-   القرار قابل للتراجع في أي وقت من تبويب «اختياري» — ومش بيتطبق على الإنتاج غير بموافقة صريحة. */
+/* قرار المالك المسجّل من الجولة السابقة (15/10/2026 · 6:57 ص)، نسخة السريعة+ مبنيّة عليه حرفيًا.
+   القرار قابل للتراجع في أي وقت من تبويب «اختياري»، ومش بيتطبق على الإنتاج غير بموافقة صريحة. */
 const OWNER_DECISION = {
   at: "15/10/2026 · 6:57 ص",
   option: "السريعة (quick)",
-  note: "عجبته جدًا لأنها بسيطة ومباشرة ومفيهاش أسئلة كتير — اللي بيستخدمها مش سوبر يوزر",
-  asks: ["إضافة QR للحصة — يبقى بضغطة واحدة", "تبسيط الإشعارات الذكية لاتنيني: حاضر أو غايب بس"],
+  note: "عجبته جدًا لأنها بسيطة ومباشرة ومفيهاش أسئلة كتير، اللي بيستخدمها مش سوبر يوزر",
+  asks: ["إضافة QR للحصة، يبقى بضغطة واحدة", "تبسيط الإشعارات الذكية لاتنيني: حاضر أو غايب بس"],
 };
 
 const OPTION_ICONS: Record<OptionId, React.ReactNode> = {
@@ -80,7 +80,9 @@ function LabInner() {
       {/* لافتة العزلة */}
       <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900 px-4 py-2 text-center text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center justify-center gap-1.5 flex-wrap">
         <ShieldCheck className="w-3.5 h-3.5" />
-        مختبر معزول 100% — بيانات اصطناعية ({STUDENTS.length} طلاب وهميين) · صفر اتصال بالسيرفر · صفر كتابة على الإنتاج
+        <span>مختبر معزول 100%، بيانات اصطناعية ({STUDENTS.length} طلاب وهميين)</span>
+        <span>صفر اتصال بالسيرفر</span>
+        <span>صفر كتابة على الإنتاج</span>
         <span dir="ltr" className="opacity-60">/ux-lab</span>
       </div>
 
@@ -100,7 +102,7 @@ function LabInner() {
                 aria-current={active === t.key}
                 onClick={() => lab.setActive(t.key)}
                 className={cn(
-                  "h-9 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 flex items-center gap-1.5",
+                  "h-9 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 flex items-center gap-1.5",
                   active === t.key ? "nk-brand-grad text-white shadow-sm" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                 )}
               >
@@ -123,7 +125,7 @@ function LabInner() {
                 type="button"
                 onClick={() => lab.setOffline(!lab.offline)}
                 aria-pressed={lab.offline}
-                title="محاكاة انقطاع الشبكة — الحفظ يتحول لطابور والقفل يُرفض"
+                title="محاكاة انقطاع الشبكة، الحفظ يتحول لطابور والقفل يُرفض"
                 className={cn(
                   "h-8 px-2.5 rounded-xl border text-[11px] font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                   lab.offline ? "bg-amber-500 text-white border-amber-500" : "bg-card text-muted-foreground border-border hover:bg-muted/60",
@@ -162,31 +164,31 @@ function LabInner() {
 function Home() {
   const lab = useLab();
   const cards: { id: OptionId; body: string; best: string }[] = [
-    { id: "quickplus", body: "السريعة الأصلية زي ما هي بالظبط — مضافة عليها طلباك: زرار QR واحد بيفتح كود بيتجدد كل 10 ثواني، وإشعار أولياء أمور بقانون واحد: حاضر أو غايب. مفيش أي سؤال زيادة.", best: "قرارك المختار — الاستقبال والمدرس المشغول" },
+    { id: "quickplus", body: "السريعة الأصلية زي ما هي بالظبط، مضافة عليها طلباك: زرار QR واحد بيفتح كود بيتجدد كل 10 ثواني، وإشعار أولياء أمور بقانون واحد: حاضر أو غايب. مفيش أي سؤال زيادة.", best: "قرارك المختار، الاستقبال والمدرس المشغول" },
     { id: "quick", body: "افتراض «الكل حاضر» بضغطة، وتصلّح الاستثناءات بس، وتقفل من نفس الشاشة. مصممة لأقل نقرات ممكنة.", best: "الاستقبال والمدرس المشغول" },
     { id: "guided", body: "3 مراحل واضحة (حضور ← ملاحظات ← مراجعة) بإتمام صريح لكل مرحلة، والقفل مش بيحصل غير لما الحضور يتسجل.", best: "الانضباط والتوثيق التربوي" },
-    { id: "cockpit", body: "شاشة حية واحدة: القائمة + العدادات + القفل قدامك في نفس اللحظة — صفر انتقالات، والتفاصيل تحت كتمة.", best: "الإشراف اللحظي واتخاذ القرار" },
+    { id: "cockpit", body: "شاشة حية واحدة: القائمة + العدادات + القفل قدامك في نفس اللحظة، صفر انتقالات، والتفاصيل تحت كتمة.", best: "الإشراف اللحظي واتخاذ القرار" },
   ];
 
   return (
     <div className="nk-anim-in">
       <div className="nk-card rounded-3xl p-6 mb-3 nk-brand-grad nk-portal-card text-white border-transparent">
-        <h1 className="text-2xl font-extrabold flex items-center gap-2"><FlaskConical className="w-6 h-6" /> مختبر تدفّق الحصة — النخبة</h1>
+        <h1 className="text-2xl font-extrabold flex items-center gap-2"><FlaskConical className="w-6 h-6" /> مختبر تدفّق الحصة، النخبة</h1>
         <p className="text-sm mt-2 opacity-90 leading-relaxed">
-          نفس الحصة الاصطناعية ({SCENARIO.groupName} · {SCENARIO.teacherName} · {SCENARIO.room} · {SCENARIO.time}) شغالة في
+          نفس الحصة الاصطناعية ({SCENARIO.groupName}، {SCENARIO.teacherName}، {SCENARIO.room}، {SCENARIO.time}) شغالة في
           <b> 4 تصاميم تشغيلية</b>: 3 مدارس مختلفة + «السريعة+» المبنية على قرارك المسجّل. جرّب كل بديل من أول فتح الحصة
-          لحد القفل والخلاصة، شوف عدادات نقراتك الحية، قارن الأرقام المُقاسة، وسجّل اختيارك بتعليق — القرار مش بيتطبق
+          لحد القفل والخلاصة، شوف عدادات نقراتك الحية، قارن الأرقام المُقاسة، وسجّل اختيارك بتعليق، والقرار مش بيتطبق
           على الإنتاج غير لما توافق بنفسك بعدين.
         </p>
         <div className="flex flex-wrap gap-1.5 mt-3">
-          <span className="nk-badge" style={{ background: "rgba(255,255,255,.18)", color: "#fff" }}>❌ مفيش صور ثابتة — كله تفاعلي فعلي</span>
-          <span className="nk-badge" style={{ background: "rgba(255,255,255,.18)", color: "#fff" }}>❌ مفيش أي كتابة على بيانات حقيقية</span>
-          <span className="nk-badge" style={{ background: "rgba(255,255,255,.18)", color: "#fff" }}>✓ قياس نقرات فعلي من الـ DOM</span>
-          <span className="nk-badge" style={{ background: "rgba(255,255,255,.18)", color: "#fff" }}>✓ RTL + موبايل + داكن</span>
+          <span className="nk-badge inline-flex items-center gap-1" style={{ background: "var(--on-dark-chip)", color: "var(--paper)" }}><X className="w-3 h-3" />مفيش صور ثابتة، كله تفاعلي فعلي</span>
+          <span className="nk-badge inline-flex items-center gap-1" style={{ background: "var(--on-dark-chip)", color: "var(--paper)" }}><X className="w-3 h-3" />مفيش أي كتابة على بيانات حقيقية</span>
+          <span className="nk-badge inline-flex items-center gap-1" style={{ background: "var(--on-dark-chip)", color: "var(--paper)" }}><Check className="w-3 h-3" />قياس نقرات فعلي من الـ DOM</span>
+          <span className="nk-badge inline-flex items-center gap-1" style={{ background: "var(--on-dark-chip)", color: "var(--paper)" }}><Check className="w-3 h-3" />RTL + موبايل + داكن</span>
         </div>
       </div>
 
-      {/* شريط قرار المالك المسجّل — مصدر بناء السريعة+ */}
+      {/* شريط قرار المالك المسجّل، مصدر بناء السريعة+ */}
       <div className="nk-card rounded-3xl p-4 mb-3 border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20">
         <div className="flex items-start gap-3">
           <span className="w-10 h-10 rounded-2xl bg-emerald-600 grid place-items-center text-white shrink-0"><BadgeCheck className="w-5 h-5" /></span>
@@ -199,12 +201,12 @@ function Home() {
             <ul className="mt-2 space-y-1">
               {OWNER_DECISION.asks.map((a) => (
                 <li key={a} className="text-xs font-bold flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />{a} — <span className="text-emerald-700 dark:text-emerald-300">تنفيذت في «السريعة+» تحت ✓</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />{a}، <span className="text-emerald-700 dark:text-emerald-300">تنفيذت في «السريعة+» تحت ✓</span>
                 </li>
               ))}
             </ul>
             <p className="text-[11px] text-muted-foreground mt-2">
-              جرّبها ولو عجبتك بنطبّقها على المنتج الحقيقي بعد موافقتك الصريحة بس — والقرار ده قابل للتراجع في أي وقت.
+              جرّبها ولو عجبتك بنطبّقها على المنتج الحقيقي بعد موافقتك الصريحة بس، والقرار ده قابل للتراجع في أي وقت.
             </p>
           </div>
         </div>
@@ -232,16 +234,16 @@ function Home() {
 
       <div className="grid sm:grid-cols-2 gap-3 mt-3">
         <Button variant="outline" size="lg" className="h-14 rounded-3xl justify-start px-5" onClick={() => lab.setActive("compare")}>
-          <Scale className="w-5 h-5 text-primary" /> <span className="text-start"><b>جدول المقارنة المُقاسة</b><br /><span className="text-xs font-normal text-muted-foreground">نقرات، انتقالات، قرارات، مخاطر — بالأرقام</span></span>
+          <Scale className="w-5 h-5 text-primary" /> <span className="text-start"><b>جدول المقارنة المُقاسة</b><br /><span className="text-xs font-normal text-muted-foreground">نقرات، انتقالات، قرارات، مخاطر، بالأرقام</span></span>
         </Button>
         <Button variant="outline" size="lg" className="h-14 rounded-3xl justify-start px-5" onClick={() => lab.setActive("choice")}>
-          <BookOpenCheck className="w-5 h-5 text-emerald-600" /> <span className="text-start"><b>سجّل اختيارك + تعليقك</b><br /><span className="text-xs font-normal text-muted-foreground">محليًا وقابل للتراجع — بدون تطبيق تلقائي</span></span>
+          <BookOpenCheck className="w-5 h-5 text-emerald-600" /> <span className="text-start"><b>سجّل اختيارك + تعليقك</b><br /><span className="text-xs font-normal text-muted-foreground">محليًا وقابل للتراجع، بدون تطبيق تلقائي</span></span>
         </Button>
       </div>
 
       <div className="nk-card rounded-3xl p-4 mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          كل بديل حالته مستقلة تمامًا — التنقل بينهم مش بيكسر أي حاجة، والعدادات بتتصفّر بإعادة التعيين.
+          كل بديل حالته مستقلة تمامًا، التنقل بينهم مش بيكسر أي حاجة، والعدادات بتتصفّر بإعادة التعيين.
         </p>
         <Button variant="ghost" size="sm" className="rounded-xl text-destructive hover:text-destructive" onClick={() => { lab.resetAll(); }}>
           <Trash2 className="w-3.5 h-3.5" /> إعادة تعيين المختبر كله

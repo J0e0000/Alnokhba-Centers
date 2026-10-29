@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 
 // ملاحظة أمان: اتشالت حسابات الدخول السريع التجريبية وح passwords الافتراضية من الكود
-// كلها — كانت بتتشحن جوا باندل المتصفح حتى لو متخبية. الدخول دلوقتي بكتابة
+// كلها، كانت بتتشحن جوا باندل المتصفح حتى لو متخبية. الدخول دلوقتي بكتابة
 // اسم المستخدم وكلمة السر فقط (وبيانات تجريبية موجودة في prisma/seed.ts للتطوير بس).
 
 export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void }) {
@@ -19,10 +19,10 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
-  // الصفحة مفتوحة جوه إطار مدمج (معاينة شات/ويب فيو)؟ — سفاري ومتصفحات صارمة بتمنع
+  // الصفحة مفتوحة جوه إطار مدمج (معاينة شات/ويب فيو)؟، سفاري ومتصفحات صارمة بتمنع
   // كوكي الجلسة جوه الإطارات فبيحصل «دخول → خروج فوري»؛ الحل المضمون تبويب مستقل
   const [embedded, setEmbedded] = useState(false);
-  // وضع تجريبي مؤقت (Vercel من غير قاعدة بيانات)؟ — نحذّر صريح بدل «دخول وخروج» غامض
+  // وضع تجريبي مؤقت (Vercel من غير قاعدة بيانات)؟، نحذّر صريح بدل «دخول وخروج» غامض
   const [dbDemo, setDbDemo] = useState(false);
   useEffect(() => {
     try { setEmbedded(window.self !== window.top); } catch { setEmbedded(true); }
@@ -61,8 +61,8 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
   }
 
   return (
-    <main className="light-locked min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
-      {/* soft brand blobs — كحلي اللوجو + لمسة ذهبية */}
+    <main data-scheme="light" className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
+      {/* soft brand blobs، كحلي اللوجو + لمسة ذهبية */}
       <div aria-hidden className="pointer-events-none absolute -top-24 -start-24 w-96 h-96 rounded-full opacity-[0.14] nk-brand-bg blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-32 -end-24 w-[28rem] h-[28rem] rounded-full opacity-[0.10] nk-brand-bg blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute top-1/3 end-[-6rem] w-72 h-72 rounded-full opacity-[0.08] nk-gold-bg blur-3xl" />
@@ -74,18 +74,18 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
             <h1 className="text-2xl font-extrabold mt-1 nk-brand-text">AlNokhba Management</h1>
             <span className="block nk-portal-divider mx-auto mt-2" aria-hidden />
             <p className="text-sm text-muted-foreground mt-1.5">
-              نظام تشغيل السنترات — حضور وحسابات من غير وجع دماغ
+              نظام تشغيل السنترات: حضور وحسابات من غير وجع دماغ
             </p>
           </div>
         </div>
 
         {/* ===== تحذير الإطار المدمج ===== */}
-        {/* وضع تجريبي مؤقت — مفيش قاعدة بيانات مرتبطة (تحذير أحمر صريح بدل فشل غامض) */}
+        {/* وضع تجريبي مؤقت، ومفيش قاعدة بيانات مرتبطة (تحذير أحمر صريح بدل فشل غامض) */}
         {dbDemo && (
           <div className="mb-3 rounded-2xl border-2 border-red-300 bg-red-50 p-4 text-red-900">
             <p className="flex items-center gap-2 text-sm font-extrabold">
               <TriangleAlert className="w-4.5 h-4.5 shrink-0" />
-              وضع تجريبي مؤقت — مفيش قاعدة بيانات مرتبطة
+              وضع تجريبي مؤقت، ومفيش قاعدة بيانات مرتبطة
             </p>
             <p className="mt-1.5 text-xs font-bold leading-relaxed">
               الجلسات والبيانات مش بتتحفظ، وممكن تطلع من الحساب مع أي تحميل.
@@ -103,7 +103,7 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
               النظام مفتوح جوه صفحة تانية (إطار مدمج)
             </p>
             <p className="mt-1.5 text-xs font-bold leading-relaxed">
-              بعض المتصفحات بتمنع الجلسة جوه الإطارات المدمجة — فبتحصل «دخول وخروج فوري».
+              بعض المتصفحات بتمنع الجلسة جوه الإطارات المدمجة، فبتحصل «دخول وخروج فوري».
               لو حصلك كده، افتح النظام في تبويب مستقل وهتشتغل عادي.
             </p>
             <button
@@ -162,7 +162,7 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
             {busy ? "جاري الدخول..." : "دخول"}
           </button>
 
-          {/* سجل حساب جديد — بيروح للأدمن موافقة وتعيين لسنتر */}
+          {/* سجل حساب جديد، بيروح للأدمن موافقة وتعيين لسنتر */}
           <button
             type="button"
             onClick={() => setSignupOpen(true)}
@@ -174,9 +174,9 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
 
         </form>
 
-        <p className="text-center text-[11px] text-muted-foreground mt-5 flex items-center justify-center gap-1.5">
+        <p className="text-center text-xs text-muted-foreground mt-5 flex items-center justify-center gap-1.5">
           <Smartphone className="w-3.5 h-3.5" />
-          AlNokhba Management — منصة إدارة السنترات التعليمية
+          AlNokhba Management، منصة إدارة السنترات التعليمية
         </p>
 
         <div className="mt-3 grid gap-2 mx-auto w-fit">
@@ -204,7 +204,7 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
         </div>
       </div>
 
-      {/* ===== تسجيل حساب جديد (طلب انضمام — بيمشي للأدمن موافقة) ===== */}
+      {/* ===== تسجيل حساب جديد (طلب انضمام، بيمشي للأدمن موافقة) ===== */}
       <SignupDialog open={signupOpen} onClose={() => setSignupOpen(false)} />
     </main>
   );
@@ -225,7 +225,7 @@ function SignupDialog({ open, onClose }: { open: boolean; onClose: () => void })
         method: "POST",
         body: { action: "signup", ...form },
       });
-      toast.success(res.message || "تم استلام طلبك — إدارة AlNokhba Management هتراجعه.", { duration: 7000 });
+      toast.success(res.message || "تم استلام طلبك، إدارة AlNokhba Management هتراجعه.", { duration: 7000 });
       setDone(true);
     } catch {
       // toast already shown
@@ -244,7 +244,7 @@ function SignupDialog({ open, onClose }: { open: boolean; onClose: () => void })
             <UserPlus className="w-5 h-5 nk-brand-text" /> تسجيل حساب جديد
           </DialogTitle>
           <DialogDescription>
-            سجّل بياناتك — إدارة AlNokhba Management هتوصّلها فورًا، وبتعيينك لسنترك هتقدر تسجل دخول عادي.
+            سجّل بياناتك، إدارة AlNokhba Management هتوصّلها فورًا، وبتعيينك لسنترك هتقدر تسجل دخول عادي.
           </DialogDescription>
         </DialogHeader>
 
@@ -256,7 +256,7 @@ function SignupDialog({ open, onClose }: { open: boolean; onClose: () => void })
             <p className="text-sm font-extrabold">طلبك وصل لإدارة AlNokhba Management ✦</p>
             <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
               هيتم مراجعة طلبك وتعيينك لسنتر. بمجرد الموافقة هتقدر تسجل دخول بنفس
-              اسم المستخدم وكلمة السر اللي اخترتهم — وهيوصلك إشعار فور اتخاذ القرار.
+              اسم المستخدم وكلمة السر اللي اخترتهم، وهيوصلك إشعار فور اتخاذ القرار.
             </p>
             <button
               onClick={() => { onClose(); setDone(false); }}
@@ -323,7 +323,7 @@ function SignupDialog({ open, onClose }: { open: boolean; onClose: () => void })
                 disabled={busy}
                 required
               />
-              <p className="text-[10px] text-muted-foreground font-bold">عشان نكلّمك لو احتجنا توضيح على الطلب</p>
+              <p className="text-xs text-muted-foreground font-bold">عشان نكلّمك لو احتجنا توضيح على الطلب</p>
             </div>
             <div className="flex gap-2">
               <button

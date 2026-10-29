@@ -34,7 +34,7 @@ const AUDIENCE_TYPES = [
   { id: "SUBJECT", label: "مادة" },
 ] as const;
 
-/** خيارات مدة صلاحية الصورة — الافتراضي 24 ساعة (حد أقصى أسبوع على السيرفر) */
+/** خيارات مدة صلاحية الصورة، الافتراضي 24 ساعة (حد أقصى أسبوع على السيرفر) */
 const TTL_OPTIONS = [
   { h: 6, label: "6 ساعات" },
   { h: 24, label: "24 ساعة" },
@@ -46,17 +46,17 @@ const MAX_IMAGES = 3;
 
 /**
  * ضغط الصورة على جهاز الناشر (canvas → JPEG q0.82، أطول ضلع 1600px)
- * — مفيش مكتبات ولا ضغط على السيرفر. اللي بتفشل بتترفع زي ما هي لو تحت الحد.
+ *، مفيش مكتبات ولا ضغط على السيرفر. اللي بتفشل بتترفع زي ما هي لو تحت الحد.
  */
 async function compressImage(file: File): Promise<File> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
     throw new Error("الصور المسموحة JPG / PNG / WebP بس.");
   }
-  if (file.size <= 150 * 1024) return file; // صغيرة أصلًا — مفيش داعي
+  if (file.size <= 150 * 1024) return file; // صغيرة أصلًا، مفيش داعي
   const img = await createImageBitmap(file).catch(() => null);
   if (!img) {
     if (file.size <= 2 * 1024 * 1024) return file;
-    throw new Error("الصورة أكبر من 2MB — اضغطها وجرب تاني.");
+    throw new Error("الصورة أكبر من 2MB، اضغطها وجرب تاني.");
   }
   const MAX_SIDE = 1600;
   const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
@@ -79,7 +79,7 @@ function kb(size: number): string {
   return size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)}MB` : `${Math.round(size / 1024)}KB`;
 }
 
-/** عرض الإعلانات — لو embedded (جوّه تاب الرسائل) من غير هيدر منفصل */
+/** عرض الإعلانات، لو embedded (جوّه تاب الرسائل) من غير هيدر منفصل */
 export function AnnouncementsView({ user, embedded }: { user: SessionUser; embedded?: boolean }) {
   const [data, setData] = useState<AnnouncementsData | null>(null);
   const [title, setTitle] = useState("");
@@ -89,7 +89,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null); // إعلان مستني تأكيد الحذف
   const [deleting, setDeleting] = useState(false);
-  // الصور المؤقتة — الاختيار محلي + معاينة، والرفع بيحصل مع النشر نفسه
+  // الصور المؤقتة، الاختيار محلي + معاينة، والرفع بيحصل مع النشر نفسه
   const [picked, setPicked] = useState<{ file: File; url: string }[]>([]);
   const [ttlHours, setTtlHours] = useState<number>(24);
 
@@ -101,7 +101,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
 
   useEffect(() => { load(); }, [load]);
 
-  // المدرس: خيارات النشر مجموعاته هو بس — نقفل النوع على «مجموعة» أول ما الداتا توصل
+  // المدرس: خيارات النشر مجموعاته هو بس، نقفل النوع على «مجموعة» أول ما الداتا توصل
   useEffect(() => {
     if (teacherOnly) setAudienceType("GROUP");
   }, [teacherOnly]);
@@ -122,13 +122,13 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
     const room = MAX_IMAGES - picked.length;
     if (room <= 0) { toast.error(`أقصى ${MAX_IMAGES} صور للإعلان.`); return; }
     const taking = Array.from(list).slice(0, room);
-    if (taking.length < list.length) toast.error(`أقصى ${MAX_IMAGES} صور — اتاخد أول ${room}.`);
+    if (taking.length < list.length) toast.error(`أقصى ${MAX_IMAGES} صور، اتاخد أول ${room}.`);
     for (const f of taking) {
       if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
-        toast.error(`«${f.name}» مش صورة مدعومة — المسموح JPG / PNG / WebP.`);
+        toast.error(`«${f.name}» مش صورة مدعومة، المسموح JPG / PNG / WebP.`);
         continue;
       }
-      if (f.size > 20 * 1024 * 1024) { toast.error(`«${f.name}» كبيرة أوي — اختار صورة أصغر.`); continue; }
+      if (f.size > 20 * 1024 * 1024) { toast.error(`«${f.name}» كبيرة أوي، اختار صورة أصغر.`); continue; }
       setPicked((ps) => [...ps, { file: f, url: URL.createObjectURL(f) }]);
     }
   }
@@ -147,7 +147,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
     if (audienceType !== "ALL" && !audienceId) { toast.error(`اختار ${audienceType === "GRADE" ? "المرحلة" : audienceType === "GROUP" ? "المجموعة" : "المادة"}.`); return; }
     setBusy(true);
     try {
-      // ضغط محلي قبل الرفع — فشل الضغط لصورة واحدة بيوقف النشر برسالة واضحة
+      // ضغط محلي قبل الرفع، فشل الضغط لصورة واحدة بيوقف النشر برسالة واضحة
       const files: File[] = [];
       for (const p of picked) {
         try { files.push(await compressImage(p.file)); }
@@ -164,8 +164,8 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
       const res = await fetch("/api/announcements", { method: "POST", body: fd, cache: "no-store" });
       if (res.status === 401) { window.location.reload(); return; }
       const json = await res.json().catch(() => ({})) as { error?: string; message?: string; images?: number };
-      if (!res.ok) throw new Error(json.error ?? "النشر ماعملش — جرب تاني.");
-      toast.success(json.images ? `${json.message} (${json.images} صورة — بتنتهي بعد ${TTL_OPTIONS.find((t) => t.h === ttlHours)?.label ?? `${ttlHours} ساعة`})` : json.message);
+      if (!res.ok) throw new Error(json.error ?? "النشر ماعملش، جرب تاني.");
+      toast.success(json.images ? `${json.message} (${json.images} صورة، بتنتهي بعد ${TTL_OPTIONS.find((t) => t.h === ttlHours)?.label ?? `${ttlHours} ساعة`})` : json.message);
       setTitle("");
       setBody("");
       setAudienceType(teacherOnly ? "GROUP" : "ALL");
@@ -174,11 +174,11 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
       setTtlHours(24);
       load();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "النشر ماعملش — جرب تاني.");
+      toast.error(e instanceof Error ? e.message : "النشر ماعملش، جرب تاني.");
     } finally { setBusy(false); }
   }
 
-  /** حذف إعلان منشور — مدير أو صاحب الإعلان (السيرفر بيفرض) — optimistic: بيختفي فورًا ويرجع لو فشل */
+  /** حذف إعلان منشور، مدير أو صاحب الإعلان (السيرفر بيفرض)، optimistic: بيختفي فورًا ويرجع لو فشل */
   async function removeAnnouncement(id: string) {
     if (deleting) return;
     const snapshot = data;
@@ -190,8 +190,8 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
       const res = await api<{ message: string }>(`/api/announcements/${id}`, { method: "DELETE" });
       toast.success(res.message ?? "الإعلان اتمسح.");
     } catch (e) {
-      setData(snapshot); // رجّع القايمة زي ما كانت — الحذف ماعملش
-      toast.error(e instanceof Error ? e.message : "الحذف ماعملش — جرب تاني.");
+      setData(snapshot); // رجّع القايمة زي ما كانت، الحذف ماعملش
+      toast.error(e instanceof Error ? e.message : "الحذف ماعملش، جرب تاني.");
     } finally {
       setDeleting(false);
     }
@@ -231,7 +231,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value.slice(0, 600))}
-              placeholder="اكتب الإعلان ببساطة — الطالب هيقرأه على موبايله"
+              placeholder="اكتب الإعلان ببساطة، الطالب هيقرأه على موبايله"
               className="w-full min-h-[90px] rounded-xl border-2 border-input bg-card px-3.5 py-2.5 font-semibold text-sm resize-none focus-visible:outline-none focus-visible:border-[color:var(--c-primary)]"
               disabled={busy}
             />
@@ -278,7 +278,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
                 className="w-full h-12 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm focus-visible:outline-none focus-visible:border-[color:var(--c-primary)]"
                 disabled={busy}
               >
-                <option value="">— اختار —</option>
+                <option value="">اختار</option>
                 {options.map((o) => (
                   <option key={o.id} value={o.id}>{o.name}</option>
                 ))}
@@ -286,7 +286,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
             )}
             {teacherOnly && options.length === 0 && (
               <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                مفيش مجموعات مرتبطة بحسابك — كلم الإدارة تربط حسابك بمجموعاتك من الجداول.
+                مفيش مجموعات مرتبطة بحسابك، كلم الإدارة تربط حسابك بمجموعاتك من الجداول.
               </p>
             )}
           </div>
@@ -295,7 +295,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
           <div>
             <label className="text-sm font-bold mb-1.5 flex items-center gap-1.5">
               <ImagePlus className="w-4 h-4 text-muted-foreground" /> صور مرفقة
-              <span className="text-[10px] font-bold text-muted-foreground/70">(اختياري — أقصى {MAX_IMAGES})</span>
+              <span className="text-[10px] font-bold text-muted-foreground/70">(اختياري، أقصى {MAX_IMAGES})</span>
             </label>
             {picked.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-2">
@@ -352,7 +352,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
             </div>
             {picked.length > 0 && (
               <p className="text-[10px] font-bold text-muted-foreground/80 mt-1.5 leading-relaxed">
-                الصور بتتضغط على جهازك قبل الرفع وبتتشال أوتوماتيك بعد المدة المختارة — بعدها الإعلان يفضل ظاهر بنصه من غير الصورة.
+                الصور بتتضغط على جهازك قبل الرفع وبتتشال أوتوماتيك بعد المدة المختارة، بعدها الإعلان يفضل ظاهر بنصه من غير الصورة.
               </p>
             )}
           </div>
@@ -366,7 +366,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
             نشر الإعلان
           </button>
           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
-            الإعلان بيظهر للطالب في تاب «الإعلانات» في البورتال (/portal) — ولو فعّل تنبيهات الموبايل بيوصله Push كمان. الطلاب اللي مش في الجمهور مش بيوصّلهم خالص.
+            الإعلان بيظهر للطالب في تاب «الإعلانات» في البورتال (/portal)، ولو فعّل تنبيهات الموبايل بيوصله Push كمان. الطلاب اللي مش في الجمهور مش بيوصّلهم خالص.
           </p>
         </div>
       </SectionCard>
@@ -412,7 +412,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
                         ))}
                         <span className="text-[10px] font-bold text-muted-foreground">
                           {liveImages.length > 0
-                            ? `${liveImages.length} صورة — بتشال بعد شوية`
+                            ? `${liveImages.length} صورة، بتشال بعد شوية`
                             : `${expiredImages.length} صورة انتهت`}
                         </span>
                       </div>
@@ -443,7 +443,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
                   )}
                 </div>
                 {confirming && (
-                  <p className="text-[11px] font-bold text-rose-600 mt-1 m-0">دوس زرار الحذف تاني للتأكيد — هيتشال من بورتال {a.recipients} طالب.</p>
+                  <p className="text-[11px] font-bold text-rose-600 mt-1 m-0">دوس زرار الحذف تاني للتأكيد، هيتشال من بورتال {a.recipients} طالب.</p>
                 )}
               </li>
               );

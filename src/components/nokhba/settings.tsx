@@ -21,9 +21,9 @@ import {
 import { PermissionsEditorDialog, StaffModulesEditorDialog, type EditorStaff } from "./user-editors";
 
 /* ============================================================
-   تنبيهات الواتساب (opt-in) — المدير بيفعّل نوع التنبيه وحد الرصيد
+   تنبيهات الواتساب (opt-in)، المدير بيفعّل نوع التنبيه وحد الرصيد
    ويسجّل ملاحظة الموافقة (الوالد وافق يستقبل رسايل).
-   بدون التفعيل ده، أزرار الواتساب في النظام كله مقفولة — ده شرط الأمانة.
+   بدون التفعيل ده، أزرار الواتساب في النظام كله مقفولة، ده شرط الأمانة.
 ============================================================ */
 function WhatsAppAlertsCard() {
   const [cfg, setCfg] = useState<{
@@ -52,7 +52,7 @@ function WhatsAppAlertsCard() {
   const thresholdEGP = (cfg.waLowBalanceThreshold / 100).toLocaleString("en-EG");
 
   return (
-    <SectionCard title="تنبيهات الواتساب — تفعيل من المدير" icon={<MessageCircle className="w-4 h-4" />}>
+    <SectionCard title="تنبيهات الواتساب، تفعيل من المدير" icon={<MessageCircle className="w-4 h-4" />}>
       <div className="space-y-3">
         <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-3">
           <label className="flex items-center justify-between gap-3 cursor-pointer">
@@ -71,7 +71,7 @@ function WhatsAppAlertsCard() {
             <span>
               <span className="block text-sm font-extrabold">تنبيه الرصيد المنخفض</span>
               <span className="block text-[11px] text-muted-foreground font-semibold">
-                طابور رسايل للطلاب اللي عليهم فلوس — الحد الحالي: {thresholdEGP} ج
+                طابور رسايل للطلاب اللي عليهم فلوس، الحد الحالي: {thresholdEGP} ج
               </span>
             </span>
             <Switch checked={cfg.waLowBalanceEnabled} disabled={busy}
@@ -100,7 +100,7 @@ function WhatsAppAlertsCard() {
 
         <div className="space-y-1.5">
           <label htmlFor="wa-consent" className="text-xs font-bold text-muted-foreground">
-            ملاحظة الموافقة (شيفا) — سجّل مين من الأولياء وافق يستقبل رسايل
+            ملاحظة الموافقة (شيفا)، سجّل مين من الأولياء وافق يستقبل رسايل
           </label>
           <textarea id="wa-consent" rows={2} disabled={busy}
             className="w-full rounded-xl border border-input bg-card px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -113,7 +113,7 @@ function WhatsAppAlertsCard() {
         </div>
 
         <p className="text-[11px] text-muted-foreground font-semibold leading-relaxed">
-          التسليم يدوي في كل الأحوال: النظام بيجهّز الرسالة ويفتح محادثة واتساب لولي الأمر —
+          التسليم يدوي في كل الأحوال: النظام بيجهّز الرسالة ويفتح محادثة واتساب لولي الأمر،
           والإرسال الفعلي بيبقى بضغطة منك. مفيش إرسال أوتوماتيك بدون موافقة صريحة.
         </p>
       </div>
@@ -122,9 +122,9 @@ function WhatsAppAlertsCard() {
 }
 
 /* ============================================================
-   زكي — العقل الذكي: توصيل أي موديل متوافق مع OpenAI (اختياري).
+   زكي، العقل الذكي: توصيل أي موديل متوافق مع OpenAI (اختياري).
    من غير موديل → المخ الحتمي المدمج شغال بنفس الأدوات والصلاحيات.
-   المفتاح بيتخزن سيرفري ومش بيرجع للعرض — الذيل بس.
+   المفتاح بيتخزن سيرفري ومش بيرجع للعرض، الذيل بس.
 ============================================================ */
 function AgentBrainTab() {
   const [cfg, setCfg] = useState<{ baseUrl: string; model: string; hasKey: boolean; keyTail: string; envConfigured: boolean } | null>(null);
@@ -156,7 +156,7 @@ function AgentBrainTab() {
       if (clearKey) body.agentLlmClearKey = true;
       await api("/api/settings", { method: "PATCH", body });
       setApiKey("");
-      toast.success("إعدادات العقل الذكي اتحفظت — زكي هيستخدمها من أول محادثة جديدة.");
+      toast.success("إعدادات العقل الذكي اتحفظت، زكي هيستخدمها من أول محادثة جديدة.");
       await load();
     } catch { /* toast من api */ } finally { setBusy(false); }
   }
@@ -170,9 +170,9 @@ function AgentBrainTab() {
         body: { baseUrl, model, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) },
       });
       setTestResult(r.ok
-        ? { ok: true, text: `الموديل رد في ${r.latencyMs}ms — «${r.sample ?? "تمام"}»` }
+        ? { ok: true, text: `الموديل رد في ${r.latencyMs}ms، «${r.sample ?? "تمام"}»` }
         : { ok: false, text: r.error ?? "فشل الاتصال." });
-    } catch { setTestResult({ ok: false, text: "فشل الاختبار — جرب تاني." }); } finally { setTesting(false); }
+    } catch { setTestResult({ ok: false, text: "فشل الاختبار، جرب تاني." }); } finally { setTesting(false); }
   }
 
   if (!cfg) return <Loading />;
@@ -180,21 +180,27 @@ function AgentBrainTab() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="زكي — العقل الذكي" subtitle="وصّل زكي بأي موديل ذكي متوافق مع OpenAI — أو خلّيه بالمخ المدمج" />
+      <PageHeader title="زكي، العقل الذكي" subtitle="وصّل زكي بأي موديل ذكي متوافق مع OpenAI، أو خلّيه بالمخ المدمج" />
       <SectionCard title="موديل زكي اللغوي (اختياري)" icon={<Sparkles className="w-4 h-4" />}>
         <div className="space-y-3">
           <div className="rounded-xl border nk-brand-border nk-brand-bg-soft p-3.5 text-xs font-bold leading-relaxed space-y-1">
             <p className="font-black text-sm">زكي شغال دلوقتي بـ: {cfg.envConfigured ? "موديل من إعدادات السيرفر" : cfg.baseUrl && cfg.model ? "الموديل الموصّل من هنا" : "المخ المدمج (بدون موديل خارجي)"}</p>
             <p className="text-muted-foreground">
               المخ المدمج بيفهم الطلبات الشائعة وينفذها بنفس الأدوات والصلاحيات والتأكيد.
-              لو توصّلت موديل ذكي (OpenAI أو OpenRouter أو Groq أو أي خدمة متوافقة، أو سيرفر محلي زي Ollama) — زكي هيفهم أي صيغة وتلقائية أكتر.
+              لو توصّلت موديل ذكي (OpenAI أو OpenRouter أو Groq أو أي خدمة متوافقة، أو سيرفر محلي زي Ollama)، زكي هيفهم أي صيغة وتلقائية أكتر.
             </p>
             <p className="text-muted-foreground">
               موديلات مفتوحة المصدر قوية في العربي (كلها تشتغل من OpenRouter أو Groq أو Ollama):
-              <span dir="ltr" className="font-extrabold nk-brand-text"> Qwen3 · Llama 3.3 70B · ALLaM 7B/13B · Jais 30B · Falcon-H1-Arabic </span>
-              — كلها بتدعم function calling فتقدر تشغّل أدوات زكي كاملة.
+              <span dir="ltr" className="font-extrabold nk-brand-text inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 align-middle">
+                <span>Qwen3</span>
+                <span>Llama 3.3 70B</span>
+                <span>ALLaM 7B/13B</span>
+                <span>Jais 30B</span>
+                <span>Falcon-H1-Arabic</span>
+              </span>
+              كلها بتدعم function calling، فتقدر تشغّل أدوات زكي كاملة.
             </p>
-            {cfg.envConfigured && <p className="text-amber-600 dark:text-amber-400">ملحوظة: إعدادات السيرفر (ENV) عندها الأولوية — الإعداد من هنا بيتجاهل لحد ما تتشال من الـ ENV.</p>}
+            {cfg.envConfigured && <p className="text-amber-600 dark:text-amber-400">ملحوظة: إعدادات السيرفر (ENV) عندها الأولوية، الإعداد من هنا بيتجاهل لحد ما تتشال من الـ ENV.</p>}
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -217,7 +223,7 @@ function AgentBrainTab() {
             </label>
             <input id="llm-key" dir="ltr" type="password" disabled={busy} className={inputCls(false)} value={apiKey}
               onChange={(e) => setApiKey(e.target.value)} placeholder={cfg.hasKey ? "اتركه فاضي لو مش هتغيّره" : "sk-..."} autoComplete="new-password" />
-            <p className="text-[10.5px] text-muted-foreground font-semibold">المفتاح بيتخزن على السيرفر بس ومش بيظهر لأي حد تاني — حتى في سجل العمليات بيتسجل مقنّع.</p>
+            <p className="text-[10.5px] text-muted-foreground font-semibold">المفتاح بيتخزن على السيرفر بس ومش بيظهر لأي حد تاني، حتى في سجل العمليات بيتسجل مقنّع.</p>
           </div>
 
           {testResult && (
@@ -250,7 +256,7 @@ function AgentBrainTab() {
   );
 }
 
-/* لون نص مقروء فوق أي لون براند (داكن للخلفيات الفاتحة — زي الذهبي على كحلي)
+/* لون نص مقروء فوق أي لون براند (داكن للخلفيات الفاتحة، زي الذهبي على كحلي)
    عشان معاينة الهوية والرقائق الملونة تفضل واضحة مهما كان اختيار السنتر */
 function readableOn(bg: string | null | undefined): string {
   const m = /^#?([0-9a-f]{6})$/i.exec((bg ?? "").trim());
@@ -270,7 +276,7 @@ const TABS = [
   { id: "modules", label: "أقسام المنتج", icon: <Grid3x3 className="w-4 h-4" /> },
   { id: "whatsapp", label: "قوالب واتساب", icon: <MessageCircle className="w-4 h-4" /> },
   { id: "staff", label: "الموظفين", icon: <Users className="w-4 h-4" /> },
-  { id: "agent", label: "زكي — العقل الذكي", icon: <Sparkles className="w-4 h-4" /> },
+  { id: "agent", label: "زكي، العقل الذكي", icon: <Sparkles className="w-4 h-4" /> },
   { id: "prefs", label: "تفضيلاتي", icon: <SlidersHorizontal className="w-4 h-4" /> },
   { id: "audit", label: "سجل العمليات", icon: <ScrollText className="w-4 h-4" /> },
 ] as const;
@@ -295,7 +301,7 @@ export function SettingsView({ user, onBrandingChanged }: { user: SessionUser; o
       </div>
 
       {tab === "branding" && <BrandingTab user={user} onBrandingChanged={onBrandingChanged} />}
-      {/* الحضور (قدرات المركز) للمدير بس — السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
+      {/* الحضور (قدرات المركز) للمدير بس، السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
       {tab === "attendance" && user.role === "MANAGER" && <AttendanceTab />}
       {tab === "modules" && user.role === "MANAGER" && <ModulesTab />}
       {tab === "whatsapp" && <WhatsAppTab />}
@@ -304,7 +310,7 @@ export function SettingsView({ user, onBrandingChanged }: { user: SessionUser; o
       {tab === "prefs" && <PersonalPrefsTab />}
       {tab === "audit" && <AuditTab />}
 
-      {/* بصمة الإصدار — المدير بيقارنها بآخر commit عشان يتأكد إن التحديث وصل لجهازه */}
+      {/* بصمة الإصدار، المدير بيقارنها بآخر commit عشان يتأكد إن التحديث وصل لجهازه */}
       <p className="text-center text-[10.5px] font-bold text-muted-foreground/60 pt-1" dir="ltr">
         AlNokhba Management · build {process.env.NEXT_PUBLIC_BUILD_ID ?? "—"}
       </p>
@@ -339,7 +345,7 @@ function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandin
     setBusy(true);
     try {
       const res = await api<{ branding: Branding }>("/api/settings", { method: "PATCH", body: form });
-      toast.success("تم حفظ هوية السنتر — بتظهر في كل حتة.");
+      toast.success("تم حفظ هوية السنتر، بتظهر في كل حتة.");
       applyCenterBranding(res.branding as unknown as SessionUser["center"]);
       onBrandingChanged({ ...user.center!, ...res.branding } as SessionUser["center"]);
     } catch { /* toast */ } finally { setBusy(false); }
@@ -349,7 +355,7 @@ function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandin
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 400 * 1024) {
-      toast.error("اللوجو كبير — ارفع صورة أقل من 400KB.");
+      toast.error("اللوجو كبير، ارفع صورة أقل من 400KB.");
       return;
     }
     const reader = new FileReader();
@@ -373,7 +379,7 @@ function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandin
 
           <div className="flex items-end gap-3">
             <div className="flex-1">
-              <Field label="اللوجو" hint="PNG أو JPG — صغير وأنيق">
+              <Field label="اللوجو" hint="PNG أو JPG، صغير وأنيق">
                 <button onClick={() => fileRef.current?.click()} className="w-full h-11 rounded-xl border-2 border-dashed border-input bg-card font-bold text-sm flex items-center justify-center gap-2 hover:bg-muted/40">
                   <Upload className="w-4 h-4" /> {form.logo ? "غيّر اللوجو" : "ارفع لوجو"}
                 </button>
@@ -440,7 +446,7 @@ function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandin
             </div>
 
             {/* scan result preview */}
-            <div className="rounded-2xl border p-3.5" style={{ borderColor: preview.primaryColor, background: `color-mix(in srgb, ${preview.primaryColor} 6%, #fff)` }}>
+            <div className="rounded-2xl border p-3.5" style={{ borderColor: preview.primaryColor, background: `color-mix(in srgb, ${preview.primaryColor} 6%, var(--paper))` }}>
               <p className="text-xs font-bold" style={{ color: darkenForAA(preview.primaryColor) }}>الطالب مسجل في المجموعة دي</p>
               <div className="flex gap-2 mt-2">
                 <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold" style={{ background: darkenForAA(preview.primaryColor), color: readableOn(darkenForAA(preview.primaryColor)) }}>الحصة 65 ج</span>
@@ -526,7 +532,7 @@ function WhatsAppTab() {
       </button>
 
       {loading ? <Loading /> : templates.length === 0 ? (
-        <div className="nk-card rounded-2xl"><EmptyState title="مفيش قوالب" hint="اعمل أول قالب — مثلاً تأكيد حضور." /></div>
+        <div className="nk-card rounded-2xl"><EmptyState title="مفيش قوالب" hint="اعمل أول قالب، مثلاً تأكيد حضور." /></div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {templates.map((t) => (
@@ -541,7 +547,7 @@ function WhatsAppTab() {
                   }} className="text-rose-500 hover:text-rose-600 p-1 dark:text-rose-400" aria-label="حذف"><Trash2 className="w-4 h-4" /></button>
                 </div>
               </div>
-              <p className="mt-2 text-sm font-semibold leading-relaxed whitespace-pre-wrap bg-[#e7ffdb] dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-3">{t.body}</p>
+              <p className="mt-2 text-sm font-semibold leading-relaxed whitespace-pre-wrap bg-[var(--ok-wash-mint)] dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-3">{t.body}</p>
             </div>
           ))}
         </div>
@@ -573,7 +579,7 @@ function WhatsAppTab() {
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground font-semibold">
-                توقيع السنتر بيتراسل أوتوماتيك في آخر الرسالة — اتأكد من هوية السنتر في تاب "هوية السنتر".
+                توقيع السنتر بيتراسل أوتوماتيك في آخر الرسالة، اتأكد من هوية السنتر في تاب "هوية السنتر".
               </p>
               <div className="flex gap-2">
                 <button onClick={save} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5">حفظ</button>
@@ -648,14 +654,14 @@ function StaffTab() {
                       صلاحياته: {s.permissions.length} صلاحية من {PERMISSION_IDS.length}
                     </p>
                   )}
-                  {/* ربط حساب المدرس بكيانه في الجدول — الداشبورد بيفلتر حصصه بيه */}
+                  {/* ربط حساب المدرس بكيانه في الجدول، الداشبورد بيفلتر حصصه بيه */}
                   {s.role === "TEACHER" && (
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5">
                       <span className="text-xs font-bold min-w-0 truncate">
                         {s.teacherRefName ? `مربوط بـ: ${s.teacherRefName}` : "مش مربوط بمدرس في الجدول"}
                       </span>
                       <button onClick={() => setLinkFor(s)}
-                        className="shrink-0 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-muted/50 transition">
+                        className="shrink-0 rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-muted/50 transition">
                         {s.teacherRefName ? "تغيير" : "ربط"}
                       </button>
                     </div>
@@ -666,7 +672,7 @@ function StaffTab() {
                       <ShieldCheck className="w-3.5 h-3.5" /> الصلاحيات
                     </button>
                     <button onClick={() => setModsFor(toEditor(s))}
-                      className="rounded-xl border border-border bg-card hover:bg-muted/50 font-extrabold px-3 py-2 text-xs flex items-center justify-center gap-1.5 transition">
+                      className="rounded-xl border border-border bg-background hover:bg-muted/50 font-extrabold px-3 py-2 text-xs flex items-center justify-center gap-1.5 transition">
                       <Grid3x3 className="w-3.5 h-3.5" /> الأقسام والميزات
                     </button>
                   </div>
@@ -686,7 +692,7 @@ function StaffTab() {
                     <button onClick={() => {
                       const pw = prompt("كلمة سر جديدة (6 حروف على الأقل):");
                       if (pw) patch(s.id, { password: pw });
-                    }} className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold">
+                    }} className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-bold">
                       تغيير الباسورد
                     </button>
                   </div>
@@ -789,7 +795,7 @@ function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
               onChange={(e) => setForm({ ...form, canAddStudents: e.target.checked })} />
           </label>
           {form.role === "TEACHER" && (
-            <Field label="ربطه بمدرس من الجدول" hint="عشان داشبورده يعرض حصصه هو بس — اختياري">
+            <Field label="ربطه بمدرس من الجدول" hint="عشان داشبورده يعرض حصصه هو بس، اختياري">
               <select className={inputCls(false)} value={form.teacherRefId} onChange={(e) => setForm({ ...form, teacherRefId: e.target.value })}>
                 <option value="">من غير ربط (بيشوف جدول السنتر كله)</option>
                 {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -808,7 +814,7 @@ function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
 
 // ============================= AUDIT =============================
 
-/** حوار ربط حساب مدرس (موظف) بكيان مدرس من الجدول — الداشبورد بيفلتر حصصه بيه */
+/** حوار ربط حساب مدرس (موظف) بكيان مدرس من الجدول، الداشبورد بيفلتر حصصه بيه */
 function LinkTeacherDialog({ staff, onClose, onSaved }: {
   staff: { id: string; name: string; teacherRefId?: string | null };
   onClose: () => void;
@@ -828,7 +834,7 @@ function LinkTeacherDialog({ staff, onClose, onSaved }: {
     setBusy(true);
     try {
       await api("/api/staff", { method: "PATCH", body: { id: staff.id, teacherRefId: val || null } });
-      toast.success(val ? "اتربط بالمدرس — داشبورده هيعرض حصصه بس." : "اتفك الربط — هيشوف جدول السنتر كله.");
+      toast.success(val ? "اتربط بالمدرس، داشبورده هيعرض حصصه بس." : "اتفك الربط، هيشوف جدول السنتر كله.");
       onSaved();
     } catch { /* toast */ } finally { setBusy(false); }
   }
@@ -888,7 +894,7 @@ function AuditTab() {
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold">
-                      <span className="text-muted-foreground font-semibold">{l.userName}</span> — {l.action}
+                      <span className="text-muted-foreground font-semibold">{l.userName}</span>، {l.action}
                     </p>
                     <p className="text-[11px] text-muted-foreground font-semibold">
                       {new Date(l.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
@@ -944,7 +950,7 @@ function PersonalPrefsTab() {
         method: "PUT",
         body: { theme: "dark", language, prefs },
       });
-      toast.success("تم حفظ تفضيلاتك — بتتطبق مع كل دخول.");
+      toast.success("تم حفظ تفضيلاتك، بتتطبق مع كل دخول.");
     } catch { /* toast */ } finally { setBusy(false); }
   }
 
@@ -958,16 +964,16 @@ function PersonalPrefsTab() {
             <label className="text-xs font-bold block mb-1.5">هوية النظام</label>
             <div className="rounded-xl border-2 py-2.5 px-3 border-border bg-card flex items-center gap-2.5">
               <span className="w-2 h-2 rounded-full bg-[var(--orb-cyan)] shadow-[0_0_8px_var(--orb-cyan)] shrink-0" aria-hidden />
-              <span className="block text-xs font-extrabold">Orbit — المستقبلي (فضاء داكن + نيون)</span>
+              <span className="block text-xs font-extrabold">Orbit (المستقبلي: فضاء داكن + نيون)</span>
               <span className="block text-[10px] font-bold text-muted-foreground ms-auto">هوية النظام الوحيدة</span>
             </div>
             <p className="text-[10.5px] font-bold text-muted-foreground mt-1.5">
-              «Orbit» هو شكل النظام المستقر — مبيتحولش. داكن دايمًا بنفس الوظائف بالظبط.
+              «Orbit» هو شكل النظام المستقر، مبيتحولش. داكن دايمًا بنفس الوظائف بالظبط.
             </p>
           </div>
 
           <div>
-            <label className="text-xs font-bold block mb-1.5">اللغة المفضلة (للتوسعات الجاية — الواجهة عربي حاليًا)</label>
+            <label className="text-xs font-bold block mb-1.5">اللغة المفضلة (للتوسعات الجاية، الواجهة عربي حاليًا)</label>
             <select
               value={language}
               onChange={(e) => { setLanguage(e.target.value); void save(); }}
@@ -993,7 +999,7 @@ function PersonalPrefsTab() {
           </div>
 
           <p className="text-[11px] font-bold text-muted-foreground">
-            تفضيلاتك محفوظة على حسابك — بتتبعك على أي جهاز، ومش بتأثر على هوية السنتر.
+            تفضيلاتك محفوظة على حسابك، بتتبعك على أي جهاز، ومش بتأثر على هوية السنتر.
           </p>
         </div>
       </SectionCard>

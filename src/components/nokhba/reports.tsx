@@ -70,7 +70,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
     api<Academics>("/api/academics", { silent: true }).then(setAcad).catch(() => {});
   }, []);
 
-  // بحث الطالب للفلتر — debounce خفيف
+  // بحث الطالب للفلتر، debounce خفيف
   useEffect(() => {
     if (!studentName.trim() || studentId) { setStudentMatches([]); return; }
     const t = setTimeout(() => {
@@ -106,7 +106,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
   })();
 
   const hasExtraFilters = subjectId || teacherId || groupId || studentId;
-  // فتح الفلاتر الإضافية لوحدها لما فلتر يتفعّل (progressive disclosure) — ref effect أضمن من prop في React 19
+  // فتح الفلاتر الإضافية لوحدها لما فلتر يتفعّل (progressive disclosure)، ref effect أضمن من prop في React 19
   const extraFiltersRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (hasExtraFilters && extraFiltersRef.current && !extraFiltersRef.current.open) {
@@ -122,7 +122,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
     <div className="space-y-4">
       <PageHeader
         title="التقارير"
-        subtitle="تقارير مالية شاملة — بالفلاتر والتصدير"
+        subtitle="تقارير مالية شاملة، بالفلاتر والتصدير"
         action={
           <div className="flex gap-2">
             {user.role === "ADMIN" && (
@@ -134,7 +134,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
             <button
               onClick={() => data && print(
                 <PrintableReport data={data} center={user.center} />,
-                `${data.title} — ${user.center?.name ?? "AlNokhba Management"}`,
+                `${data.title}، ${user.center?.name ?? "AlNokhba Management"}`,
               )}
               className="nk-brand-bg text-white font-extrabold rounded-xl px-3.5 py-2.5 shadow flex items-center gap-1.5 text-sm">
               <Printer className="w-4 h-4" /> طباعة / PDF
@@ -152,7 +152,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
           <div className="col-span-2 md:col-span-2">
             <label className="text-xs font-bold block mb-1">نوع التقرير</label>
             <select value={type} onChange={(e) => setType(e.target.value)}
-              className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm">
+              className="w-full h-11 rounded-xl border-2 border-input bg-background px-3 font-bold text-sm">
               {REPORT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
           </div>
@@ -176,13 +176,13 @@ export function ReportsView({ user }: { user: SessionUser }) {
           ].map((p) => (
             <button key={p.label} onClick={() => { setFrom(p.from); setTo(p.to); }}
               className={cn("rounded-full border px-3 py-1.5 text-xs font-bold transition",
-                from === p.from && to === p.to ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground")}>
+                from === p.from && to === p.to ? "nk-brand-bg text-white border-transparent" : "bg-background border-border text-muted-foreground")}>
               {p.label}
             </button>
           ))}
         </div>
 
-        {/* فلاتر إضافية — مطوية افتراضيًا (progressive disclosure) — بتفتح لوحدها لو في فلتر شغال */}
+        {/* فلاتر إضافية، مطوية افتراضيًا (progressive disclosure)، بتفتح لوحدها لو في فلتر شغال */}
         <details ref={extraFiltersRef} className="group border-t border-border/60 pt-3">
           <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
@@ -203,7 +203,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
             <div>
               <label className="text-xs font-bold block mb-1">المادة</label>
               <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}
-                className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm">
+                className="w-full h-11 rounded-xl border-2 border-input bg-background px-3 font-bold text-sm">
                 <option value="">كل المواد</option>
                 {acad?.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
@@ -211,7 +211,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
             <div>
               <label className="text-xs font-bold block mb-1">المدرس</label>
               <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)}
-                className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm">
+                className="w-full h-11 rounded-xl border-2 border-input bg-background px-3 font-bold text-sm">
                 <option value="">كل المدرسين</option>
                 {acad?.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
@@ -219,7 +219,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
             <div>
               <label className="text-xs font-bold block mb-1">المجموعة</label>
               <select value={groupId} onChange={(e) => setGroupId(e.target.value)}
-                className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm">
+                className="w-full h-11 rounded-xl border-2 border-input bg-background px-3 font-bold text-sm">
                 <option value="">كل المجموعات</option>
                 {acad?.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
@@ -246,7 +246,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
                     />
                   </div>
                   {studentMatches.length > 0 && (
-                    <div className="absolute z-20 top-full mt-1 inset-x-0 rounded-xl border border-border bg-card shadow-lg overflow-hidden max-h-48 overflow-y-auto nk-scroll">
+                    <div className="absolute z-20 top-full mt-1 inset-x-0 rounded-xl border border-border bg-background shadow-lg overflow-hidden max-h-48 overflow-y-auto nk-scroll">
                       {studentMatches.map((m) => (
                         <button
                           key={m.id}
@@ -264,7 +264,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
             </div>
           </div>
           <p className="text-[11px] text-muted-foreground font-semibold mt-2.5">
-            الفلاتر بتشتغل على التقارير اللي بتها — مثلاً فلتر المدرس مع «الإيراد حسب المدرس» أو مستحقاته، وفلتر الطالب مع مستحقات/أرصدة الطلاب وسجل الدفع.
+            الفلاتر بتشتغل على التقارير اللي بتها، مثلاً فلتر المدرس مع «الإيراد حسب المدرس» أو مستحقاته، وفلتر الطالب مع مستحقات/أرصدة الطلاب وسجل الدفع.
           </p>
         </details>
       </div>
@@ -291,7 +291,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
             </div>
           )}
 
-          {/* chart — نظرة بيانية على الصفوف المالية (spec §6: charts where useful) */}
+          {/* chart، نظرة بيانية على الصفوف المالية (spec §6: charts where useful) */}
           {(() => {
             const labelCol = data.columns[0]?.key;
             const moneyCol = data.columns.find((c) => c.type === "money")?.key;
@@ -302,7 +302,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
             }));
             return (
               <div className="nk-card rounded-2xl p-4 print:hidden">
-                <h3 className="text-xs font-extrabold text-muted-foreground mb-3">نظرة بيانية (أول 14 صف — بالجنيه)</h3>
+                <h3 className="text-xs font-extrabold text-muted-foreground mb-3">نظرة بيانية (أول 14 صف، بالجنيه)</h3>
                 <div className="h-56" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={series} margin={{ bottom: 10 }}>

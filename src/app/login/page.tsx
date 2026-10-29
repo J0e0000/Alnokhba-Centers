@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { LoginScreen } from "@/components/nokhba/login";
 import { api, type SessionUser } from "@/components/nokhba/lib";
 
-/* بوابة الدخول الموحدة — /login
+/* بوابة الدخول الموحدة، /login
    جلسة موجودة؟ → التطبيق المناسب حسب النطاق (أكاديميا / سنترز).
    بعد الدخول: النطاق هو اللي بيحدد الوجهة (scope-aware redirect).
-   ?next=/path — وجهة داخلية اختيارية (لسباق تسجيل حضور الموظفين من /c/…) —
+   ?next=/path، وجهة داخلية اختيارية (لسباق تسجيل حضور الموظفين من /c/…) —
    مسموح بس بمسار داخلي يبدأ بـ "/" (حماية open-redirect). */
 export default function LoginPage() {
   const router = useRouter();
@@ -27,7 +27,7 @@ export default function LoginPage() {
     return "/app";
   };
 
-  // جلسة موجودة؟ يبقى مفيش لازمة لشاشة الدخول — ادخل
+  // جلسة موجودة؟ يبقى مفيش لازمة لشاشة الدخول، ادخل
   useEffect(() => {
     api<{ user: SessionUser | null }>("/api/auth", { silent: true })
       .then((d) => {
@@ -39,7 +39,7 @@ export default function LoginPage() {
   return (
     <LoginScreen
       onLogin={(user) => {
-        // تحميل كامل للنظام المناسب — حالة نظيفة من أول وجديد
+        // تحميل كامل للنظام المناسب، حالة نظيفة من أول وجديد
         window.location.href = destFor(user);
       }}
     />

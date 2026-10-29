@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import {
   Home, CalendarDays, MessageSquareText, LogOut, LogIn, QrCode, ChevronLeft,
   Clock, MapPin, UserRound, Smartphone, CheckCheck, Loader2, BellRing, Wallet, X, RefreshCw,
-  GraduationCap, TrendingUp, Megaphone,
+  GraduationCap, TrendingUp, Megaphone, Bell, AlarmClock, Undo2, Scale, CheckCircle2, BookOpen,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, smartPhoneDigits, formatTime12, dayNameAR, formatDateAR } from "@/lib/normalize";
@@ -81,7 +82,7 @@ type MessagesData = {
 
 type TabId = "home" | "schedule" | "messages" | "announcements";
 
-/** إعلانات الطالب — metadata الصور بس، البايتات بتيجي من راوت مصادق */
+/** إعلانات الطالب، metadata الصور بس، البايتات بتيجي من راوت مصادق */
 type PortalAnnouncementItem = {
   id: string; title: string; body: string;
   audienceName: string; createdAt: string; createdByName: string;
@@ -93,7 +94,7 @@ type PortalAnnImage = { id: string; expired: boolean };
 /**
  * شبكة صور إعلان مشتركة (تاب الإعلانات + كارت الرسالة في الرسائل) —
  * الصورة بتتجيب من راوت مصادق بكوكي البورتال (مفيش روابط عامة).
- * المنتهية أو اللي فشل تحميلها بتظهر placeholder واضح — والنص بيفضل موجود دايمًا.
+ * المنتهية أو اللي فشل تحميلها بتظهر placeholder واضح، والنص بيفضل موجود دايمًا.
  */
 function AnnouncementImages({ images, title }: { images: PortalAnnImage[]; title: string }) {
   const [broken, setBroken] = useState<Record<string, boolean>>({});
@@ -128,12 +129,28 @@ function AnnouncementImages({ images, title }: { images: PortalAnnImage[]; title
   );
 }
 
-/** بوب-أب الرسايل الجديدة — نمط فيسبوك/إنستجرام */
+/** أيقونات رسايل البورتال، من نوع الإشعار لأيقونة lucide (البديل الإيموجي) */
+const NOTIF_ICONS: Record<string, LucideIcon> = {
+  ANNOUNCEMENT: Megaphone,
+  SCHEDULE_CHANGE: CalendarDays,
+  TIME_CHANGE: AlarmClock,
+  LOCATION_CHANGE: MapPin,
+  PAYMENT: Wallet,
+  REFUND: Undo2,
+  ADJUSTMENT: Scale,
+  ATTENDANCE: CheckCircle2,
+};
+function notifIcon(type?: string, className = "w-5 h-5"): React.ReactNode {
+  const Cmp = (type && NOTIF_ICONS[type]) || Bell;
+  return <Cmp className={className} aria-hidden="true" />;
+}
+
+/** بوب-أب الرسايل الجديدة، نمط فيسبوك/إنستجرام */
 type ToastMsg = {
   key: string;
   title: string;
   body: string;
-  icon: string;
+  icon: React.ReactNode;
   closing: boolean;
 };
 
@@ -141,15 +158,15 @@ type ToastMsg = {
 
 let audioCtx: AudioContext | null = null;
 
-/** فتح قناة الصوت — لازم لمسة من المستخدم الأول (سياسة المتصفحات) */
+/** فتح قناة الصوت، لازم لمسة من المستخدم الأول (سياسة المتصفحات) */
 function unlockAudio() {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
     if (audioCtx.state === "suspended") void audioCtx.resume().catch(() => {});
-  } catch { /* المتصفح مش داعم — مفيش مشكلة */ }
+  } catch { /* المتصفح مش داعم، مفيش مشكلة */ }
 }
 
-/** نغمة وصول رسالة — دينج-دينج قصيرة وهادية (Web Audio — من غير أي ملف صوت) */
+/** نغمة وصول رسالة، دينج-دينج قصيرة وهادية (Web Audio، من غير أي ملف صوت) */
 function playChime() {
   try {
     if (!audioCtx || audioCtx.state !== "running") return; // لسه مفيش لمسة → البانر لوحده كفاية
@@ -177,9 +194,9 @@ function playChime() {
 export function PortalApp() {
   const [boot, setBoot] = useState<"loading" | "login" | "app" | "offline">("loading");
   const [home, setHome] = useState<HomeData | null>(null);
-  // قدرات المركز — البورتال بيعرض بس طرق الحضور المفعّلة (والسيرفر بيفرضها على الـ API)
+  // قدرات المركز، البورتال بيعرض بس طرق الحضور المفعّلة (والسيرفر بيفرضها على الـ API)
   const caps = home?.capabilities ?? defaultCapabilityMap();
-  // deep-link: /portal?tab=schedule|messages|announcements — بتفتح التاب المطلوب على طول
+  // deep-link: /portal?tab=schedule|messages|announcements، بتفتح التاب المطلوب على طول
   const [tab, setTab] = useState<TabId>(() => {
     try {
       const t = new URLSearchParams(window.location.search).get("tab");
@@ -198,7 +215,7 @@ export function PortalApp() {
     setPushState(currentPushState());
   }, [boot]);
 
-  // برومبت تلقائي مرة واحدة لكل جلسة تصفح — أول ما الطالب يدخل البورتال
+  // برومبت تلقائي مرة واحدة لكل جلسة تصفح، أول ما الطالب يدخل البورتال
   useEffect(() => {
     if (boot !== "app" || pushState !== "default") return;
     try {
@@ -206,7 +223,7 @@ export function PortalApp() {
       sessionStorage.setItem("nk-push-asked", "1");
     } catch { /* ignore */ }
     let alive = true;
-    // مهلة قصيرة عشان الصفحة تثبت — برومبت المتصفح بيفتح لوحده
+    // مهلة قصيرة عشان الصفحة تثبت، برومبت المتصفح بيفتح لوحده
     const t = setTimeout(async () => {
       const st = await enablePortalPush();
       if (alive) setPushState(st);
@@ -218,8 +235,8 @@ export function PortalApp() {
     setPushState("enabling");
     const st = await enablePortalPush();
     setPushState(st);
-    if (st === "granted") toast.success("تم تفعيل التنبيهات 🔔 — الرسايل هتوصلک فورًا");
-    else if (st === "denied") toast.info("التنبيهات اترفض من المتصفح — فعّلها من إعدادات الموقع (أيقونة القفل جنب اللينك).", { duration: 8000 });
+    if (st === "granted") toast.success("تم تفعيل التنبيهات 🔔، الرسايل هتوصلک فورًا");
+    else if (st === "denied") toast.info("التنبيهات اترفض من المتصفح، فعّلها من إعدادات الموقع (أيقونة القفل جنب اللينك).", { duration: 8000 });
     else if (st === "ios-browser") toast.info("على الآيفون: زرار المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة وفعّل التنبيهات.", { duration: 9000 });
   }
 
@@ -228,7 +245,7 @@ export function PortalApp() {
     try { return new URLSearchParams(window.location.search).get("scan") === "1"; } catch { return false; }
   });
 
-  // push/notificationclick بيوّجّه لتاب معين — نقرأ التاب من url الإشعار نفسه
+  // push/notificationclick بيوّجّه لتاب معين، نقرأ التاب من url الإشعار نفسه
   const navigateFromUrl = useCallback((url?: string) => {
     try {
       const t = url ? new URL(url, window.location.origin).searchParams.get("tab") : null;
@@ -238,7 +255,7 @@ export function PortalApp() {
     window.dispatchEvent(new CustomEvent("nk-portal-refresh"));
   }, []);
 
-  // تحديث بيانات الرئيسية (الرصيد + الجدول + الإعلانات) — بيتطلب من زرار التحديث ومن إشعار جديد
+  // تحديث بيانات الرئيسية (الرصيد + الجدول + الإعلانات)، بيتطلب من زرار التحديث ومن إشعار جديد
   const refreshHome = useCallback(async () => {
     setHomeRefreshing(true);
     try {
@@ -268,7 +285,7 @@ export function PortalApp() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.key !== key)), 260);
   }, []);
 
-  const pushToast = useCallback((title: string, body: string, icon = "🔔") => {
+  const pushToast = useCallback((title: string, body: string, icon: React.ReactNode = notifIcon()) => {
     const key = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((t) => [...t.slice(-2), { key, title, body, icon, closing: false }]);
     playChime();
@@ -295,7 +312,7 @@ export function PortalApp() {
       const d = e.data as { type?: string; payload?: { title?: string; body?: string }; url?: string } | null;
       if (!d) return;
       if (d.type === "nk-push" && d.payload?.title) {
-        pushToast(d.payload.title, d.payload.body ?? "", "🔔");
+        pushToast(d.payload.title, d.payload.body ?? "");
         setUnread((u) => u + 1);
         window.dispatchEvent(new CustomEvent("nk-portal-refresh"));
       } else if (d.type === "nk-navigate") {
@@ -307,8 +324,8 @@ export function PortalApp() {
     return () => navigator.serviceWorker.removeEventListener("message", onMsg);
   }, [boot, pushToast, navigateFromUrl]);
 
-  // فحص دوري كل 12 ثانية (بس والصفحة ظاهرة) — أي رسالة جديدة → بانر + صوت + تحديث البادج
-  // (كان 30 ثانية — بقى 12 عشان الإشعار يوصل بسرعة)
+  // فحص دوري كل 12 ثانية (بس والصفحة ظاهرة)، أي رسالة جديدة → بانر + صوت + تحديث البادج
+  // (كان 30 ثانية، بقى 12 عشان الإشعار يوصل بسرعة)
   useEffect(() => {
     if (boot !== "app") return;
     let alive = true;
@@ -327,10 +344,10 @@ export function PortalApp() {
         const fresh = d.notifications.filter((n) => !seenIds.current.has(n.id));
         d.notifications.forEach((n) => seenIds.current.add(n.id));
         setUnread(d.unread);
-        // البوش بيدي بانر لوحده — مفيش داعي نتكرر
+        // البوش بيدي بانر لوحده، مفيش داعي نتكرر
         if (fresh.length > 0 && document.visibilityState === "visible") {
           for (const n of fresh.slice(0, 3)) {
-            pushToast(n.title, n.body, n.typeMeta.icon);
+            pushToast(n.title, n.body, notifIcon(n.type));
           }
           window.dispatchEvent(new CustomEvent("nk-portal-refresh"));
         }
@@ -365,15 +382,15 @@ export function PortalApp() {
     let alive = true;
     void (async () => {
       try {
-        // ===== ديب-لينك QR: /portal?qr=<توكن> — طلب المالك «ابعت qr link» =====
+        // ===== ديب-لينك QR: /portal?qr=<توكن>، طلب المالك «ابعت qr link» =====
         // لينك الطالب بيفتح البورتال مسجّل على طول من غير كود ولا موبايل.
         let qrToken: string | null = null;
         try { qrToken = new URLSearchParams(window.location.search).get("qr"); } catch { /* ignore */ }
         if (qrToken) {
           try {
             await papi("/api/portal", { method: "POST", body: { action: "qr-login", token: qrToken }, silent: true });
-          } catch { /* توكن غلط/قديم — نكمل لشاشة الدخول العادية */ }
-          // نشيل التوكن من العنوان — ميتنسخش ويتبعت بالغلط
+          } catch { /* توكن غلط/قديم، نكمل لشاشة الدخول العادية */ }
+          // نشيل التوكن من العنوان، ميتنسخش ويتبعت بالغلط
           try { window.history.replaceState(null, "", "/portal"); } catch { /* ignore */ }
         }
         const d = await papi<HomeData>("/api/portal", { silent: true });
@@ -393,21 +410,21 @@ export function PortalApp() {
           }
         } catch { /* ignore */ }
       } catch (e) {
-        // انقطاع نت لحظي ≠ تسجيل خروج — شاشة الأوفلاين (اللي كانت معمولة ومش بتوصل أبدًا) بقت بتشتغل دلوقتي
+        // انقطاع نت لحظي ≠ تسجيل خروج، شاشة الأوفلاين (اللي كانت معمولة ومش بتوصل أبدًا) بقت بتشتغل دلوقتي
         if (alive) setBoot((e as Error & { status?: number })?.status === 0 ? "offline" : "login");
       }
     })();
     return () => { alive = false; };
   }, []);
 
-  // إعادة محاولة الإقلاع بعد انقطاع النت — إعادة تحميل بسيطة وآمنة
+  // إعادة محاولة الإقلاع بعد انقطاع النت، إعادة تحميل بسيطة وآمنة
   const retryBoot = useCallback(() => {
     if (typeof window !== "undefined") window.location.reload();
   }, []);
 
   if (boot === "loading") {
     return (
-      <div className="light-locked min-h-screen grid place-items-center bg-background">
+      <div data-scheme="light" className="min-h-screen grid place-items-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <AlNokhbaMark size={52} />
           <span className="w-7 h-7 rounded-full border-[3px] border-[var(--c-primary)] border-t-transparent animate-spin" />
@@ -416,15 +433,15 @@ export function PortalApp() {
     );
   }
 
-  // النت واقع مؤقتًا — الجلسة محفوظة على الجهاز، مفيش تسجيل خروج
+  // النت واقع مؤقتًا، الجلسة محفوظة على الجهاز، مفيش تسجيل خروج
   if (boot === "offline") {
     return (
-      <div className="light-locked min-h-screen grid place-items-center bg-background p-6">
+      <div data-scheme="light" className="min-h-screen grid place-items-center bg-background p-6">
         <div className="nk-card rounded-3xl p-8 max-w-sm w-full text-center space-y-4">
           <AlNokhbaMark size={44} />
           <h1 className="text-lg font-extrabold nk-brand-text">النت واقع مؤقتًا</h1>
           <p className="text-sm text-muted-foreground font-semibold leading-relaxed">
-            مش قدرنا نوصل للسيرفر دلوقتي — بس حسابك محفوظ على الجهاز ومش هتخرج من نفسك.
+            مش قدرنا نوصل للسيرفر دلوقتي، بس حسابك محفوظ على الجهاز ومش هتخرج من نفسك.
             اتصلك رجع؟ دوس «جرب تاني».
           </p>
           <button
@@ -450,7 +467,7 @@ export function PortalApp() {
   }
 
   return (
-    <div className="light-locked min-h-screen flex flex-col bg-background nk-safe-top">
+    <div data-scheme="light" className="min-h-screen flex flex-col bg-background nk-safe-top">
       {/* ===== بوب-أب الرسايل الجديدة (زي فيسبوك/إنستجرام) ===== */}
       {toasts.length > 0 && (
         <div className="fixed top-3 inset-x-3 z-[60] mx-auto max-w-lg flex flex-col gap-2 pointer-events-none" dir="rtl" aria-live="polite">
@@ -511,7 +528,7 @@ export function PortalApp() {
         </div>
       </header>
 
-      {/* ===== بانر التنبيهات الأحمر — ظاهر طول ما الإشعارات مش مفعّلة (طلب المالك) ===== */}
+      {/* ===== بانر التنبيهات الأحمر، ظاهر طول ما الإشعارات مش مفعّلة (طلب المالك) ===== */}
       {pushState && pushState !== "granted" && pushState !== "unsupported" && (
         <div className="w-full mx-auto max-w-lg px-4 pt-3" role="alert">
           <div className="rounded-2xl border-2 border-red-300 bg-red-50 text-red-900 px-4 py-3 flex items-center gap-3 shadow-sm nk-anim-in">
@@ -519,12 +536,12 @@ export function PortalApp() {
             <div className="flex-1 min-w-0">
               <p className="font-extrabold text-[13px] leading-snug m-0">
                 {pushState === "denied"
-                  ? "التنبيهات متقفلة من المتصفح — ممكن تفوتك رسايل مهمة"
+                  ? "التنبيهات متقفلة من المتصفح، ممكن تفوتك رسايل مهمة"
                   : pushState === "ios-browser"
                     ? "التنبيهات محتاجة إضافة التطبيق للشاشة الرئيسية"
                     : pushState === "enabling"
                       ? "بنفّع التنبيهات…"
-                      : "التنبيهات مش مفعّلة — ممكن تفوتك رسايل مهمة"}
+                      : "التنبيهات مش مفعّلة، ممكن تفوتك رسايل مهمة"}
               </p>
               <p className="text-[11px] font-semibold opacity-80 m-0">
                 {pushState === "denied"
@@ -546,7 +563,7 @@ export function PortalApp() {
 
       {/* ===== content ===== */}
       <main className="flex-1 w-full mx-auto max-w-lg px-4 py-4 pb-28">
-        {/* حركة دخول لكل تابة — المفتاح بيعيد التشغيل مع كل تنقل */}
+        {/* حركة دخول لكل تابة، المفتاح بيعيد التشغيل مع كل تنقل */}
         <div key={tab} className="nk-anim-view">
           {tab === "home" && <PortalHome data={home} onGoTab={setTab} onRefresh={refreshHome} refreshing={homeRefreshing} caps={caps} />}
           {tab === "schedule" && <PortalSchedule />}
@@ -555,7 +572,7 @@ export function PortalApp() {
         </div>
       </main>
 
-      {/* ===== bottom nav — تابات: الرئيسية / جدولي / الإعلانات / الرسائل ===== */}
+      {/* ===== bottom nav، تابات: الرئيسية / جدولي / الإعلانات / الرسائل ===== */}
       <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل الطالب">
         <div className="mx-auto max-w-lg grid grid-cols-4 h-16">
           {([
@@ -587,7 +604,7 @@ export function PortalApp() {
         </div>
       </nav>
 
-      {/* ===== زرار سكان الحضور العائم + الشيت — بس لو المسح الذاتي مفعّل في المركز ===== */}
+      {/* ===== زرار سكان الحضور العائم + الشيت، بس لو المسح الذاتي مفعّل في المركز ===== */}
       {caps.student_self_scan.enabled && caps.dynamic_qr.enabled && (
         <>
           <PortalScanFab onClick={() => setScanOpen(true)} />
@@ -619,11 +636,11 @@ function PortalLogin({ onSuccess }: { onSuccess: () => void }) {
     // تسجيل أرقام ذكي: أي صيغة (بدون صفر / دولية / عربية) بتتطبّع للوطني قبل الإرسال
     const p = smartPhoneDigits(phone);
     if (c.length !== 5) {
-      toast.error("اكتب كود الطالب — 5 أرقام (من كارته أو من الاستقبال).");
+      toast.error("اكتب كود الطالب، 5 أرقام (من كارته أو من الاستقبال).");
       return;
     }
     if (p.length !== 11) {
-      toast.error("اكتب رقم الموبايل المتسجّل عند السنتر (بتاع الطالب أو ولي الأمر) — 11 رقم.");
+      toast.error("اكتب رقم الموبايل المتسجّل عند السنتر (بتاع الطالب أو ولي الأمر)، 11 رقم.");
       return;
     }
     setBusy(true);
@@ -638,7 +655,7 @@ function PortalLogin({ onSuccess }: { onSuccess: () => void }) {
   }
 
   return (
-    <main className="light-locked min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
+    <main data-scheme="light" className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
       <div aria-hidden className="pointer-events-none absolute -top-24 -start-24 w-96 h-96 rounded-full opacity-[0.16] nk-brand-bg blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-32 -end-24 w-[28rem] h-[28rem] rounded-full opacity-[0.12] nk-brand-bg blur-3xl" />
 
@@ -647,7 +664,7 @@ function PortalLogin({ onSuccess }: { onSuccess: () => void }) {
           <AlNokhbaMark size={56} />
           <div>
             <h1 className="text-2xl font-extrabold mt-1">بورتال الطالب</h1>
-            <p className="text-sm text-muted-foreground mt-1">كودك + رقم موبايلك — وبيتفتح على طول</p>
+            <p className="text-sm text-muted-foreground mt-1">كودك + رقم موبايلك، وبيتفتح على طول</p>
           </div>
         </div>
 
@@ -676,7 +693,7 @@ function PortalLogin({ onSuccess }: { onSuccess: () => void }) {
               <Smartphone className="w-4 h-4 text-muted-foreground" /> رقم الموبايل
             </label>
             <SmartPhoneInput id="pphone" value={phone} onChange={setPhone} disabled={busy} className="[&>input]:h-12 [&>input]:text-base" />
-            <p className="text-[10px] font-bold text-muted-foreground">رقم الطالب أو ولي الأمر المتسجّل عند السنتر — بأي صيغة (+2 لوحدها).</p>
+            <p className="text-[10px] font-bold text-muted-foreground">رقم الطالب أو ولي الأمر المتسجّل عند السنتر، بأي صيغة (+2 لوحدها).</p>
           </div>
 
           <button
@@ -705,7 +722,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
   const s = data.student!;
   const first = s.name.split(" ")[0];
   const nl = data.nextLesson;
-  // الرصيد من الداتابيز بالقروش (100 قرش = جنيه) — بنحوّله جنيه للعرض
+  // الرصيد من الداتابيز بالقروش (100 قرش = جنيه)، بنحوّله جنيه للعرض
   const bal = Math.round(data.balance) / 100;
   const balText = bal > 0 ? `${fmtEgp(bal)} ج` : bal < 0 ? `${fmtEgp(Math.abs(bal))} ج` : "0 ج";
 
@@ -713,7 +730,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
     <div className="space-y-4 nk-anim-stagger">
       {/* greeting */}
       <div>
-        <h2 className="text-2xl font-extrabold">أهلاً يا <span className="nk-brand-text">{first}</span> 👋</h2>
+        <h2 className="text-2xl font-extrabold">أهلاً يا <span className="nk-brand-text">{first}</span></h2>
         {s.gradeName && <p className="text-sm text-muted-foreground font-bold mt-0.5">{s.gradeName}</p>}
       </div>
 
@@ -755,7 +772,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
              "بيتحسب تلقائيًا من الدفعات والحصص."}
           </p>
         </div>
-        {/* زرار التحديث — يجيب الرصيد الحالي من السنتر علطول */}
+        {/* زرار التحديث، يجيب الرصيد الحالي من السنتر علطول */}
         <button
           onClick={() => onRefresh()}
           disabled={refreshing}
@@ -772,7 +789,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
         </button>
       </section>
 
-      {/* نظرة التقدم — حضور */}
+      {/* نظرة التقدم، حضور */}
       {data.progress && data.progress.attendanceRate != null && (
         <section className="nk-card nk-anim-lift rounded-2xl p-4">
           <h3 className="text-xs font-extrabold text-muted-foreground mb-3 flex items-center gap-1.5">
@@ -803,7 +820,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
               </span>
             </div>
             <p className="text-sm text-muted-foreground font-bold mt-1">
-              {formatDateAR(nl.date)} · {nl.dayName} · {formatTime12(nl.startTime)} — {formatTime12(nl.endTime)}
+              {formatDateAR(nl.date)} · {nl.dayName} · {formatTime12(nl.startTime)}، {formatTime12(nl.endTime)}
             </p>
             <p className="text-xs text-muted-foreground font-semibold mt-1 flex items-center gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {formatTime12(nl.startTime)}</span>
@@ -812,17 +829,17 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
             </p>
           </>
         ) : (
-          <p className="text-sm font-bold text-muted-foreground py-2">مفيش حصص في جدولك حاليًا — راجع الاستقبال.</p>
+          <p className="text-sm font-bold text-muted-foreground py-2">مفيش حصص في جدولك حاليًا، راجع الاستقبال.</p>
         )}
       </section>
 
-      {/* QR — دايمًا في المتناول (بس لو كروت الطلاب مفعّلة في المركز) */}
+      {/* QR، دايمًا في المتناول (بس لو كروت الطلاب مفعّلة في المركز) */}
       {caps.static_qr.enabled && (
       <section data-tour="portal-qr" className="nk-card nk-anim-lift rounded-2xl p-5 text-center relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -top-16 -end-16 w-40 h-40 rounded-full opacity-[0.08] nk-brand-bg blur-2xl" />
         <h3 className="font-extrabold text-base mb-1">كود الطالب</h3>
         <p className="text-[11px] text-muted-foreground font-bold mb-3">ورّي الـ QR ده عند دخول السنتر</p>
-        <div className="mx-auto w-44 h-44 rounded-2xl border-2 border-border bg-card p-2 shadow-sm">
+        <div className="mx-auto w-44 h-44 rounded-2xl border-2 border-border bg-background p-2 shadow-sm">
           <img src={s.qrDataUrl} alt={`QR ${s.code}`} className="w-full h-full object-contain" />
         </div>
         <div className="mt-3 flex items-center justify-center gap-2">
@@ -852,7 +869,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
         <h3 className="text-xs font-extrabold text-muted-foreground mb-2">آخر إعلان</h3>
         {data.lastAnnouncement ? (
           <button onClick={() => onGoTab("announcements")} className="text-start w-full">
-            <p className="font-extrabold text-sm">📢 {data.lastAnnouncement.title}</p>
+            <p className="font-extrabold text-sm flex items-center gap-1.5"><Megaphone className="w-4 h-4 shrink-0" />{data.lastAnnouncement.title}</p>
             <p className="text-xs text-muted-foreground font-semibold mt-1 line-clamp-2 leading-relaxed">{data.lastAnnouncement.body}</p>
             <p className="text-[10px] font-bold nk-brand-text mt-1.5">شوف كل الإعلانات ←</p>
           </button>
@@ -908,13 +925,13 @@ function PortalSchedule() {
       {data.empty ? (
         <div className="nk-card rounded-2xl p-6 text-center">
           <CalendarDays className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
-          <p className="font-bold text-sm">لسه مفيش جدول — بمجرد ما الاستقبال يسجلك في مجموعة، الجدول هيظهر هنا تلقائيًا.</p>
+          <p className="font-bold text-sm">لسه مفيش جدول، بمجرد ما الاستقبال يسجلك في مجموعة، الجدول هيظهر هنا تلقائيًا.</p>
         </div>
       ) : (
         <>
           {data.nextLesson && (
             <p className="text-[11px] font-bold text-muted-foreground bg-muted/60 border border-border rounded-xl px-3 py-2">
-              جدولك بيتحدث تلقائيًا من مجموعاتك — {data.subjects.join("، ")}
+              جدولك بيتحدث تلقائيًا من مجموعاتك، {data.subjects.join("، ")}
             </p>
           )}
           {data.week.map((d) => (
@@ -943,7 +960,7 @@ function PortalSchedule() {
                         )}
                       >
                         <span className="nk-num font-extrabold text-sm whitespace-nowrap" dir="ltr">{formatTime12(l.startTime)}</span>
-                        <span className="text-2xl leading-none">{["📘", "📗", "📕", "📙", "📔", "📗"][i % 6]}</span>
+                        <span className="text-2xl leading-none grid place-items-center"><BookOpen className="w-6 h-6" /></span>
                         <div className="min-w-0 flex-1">
                           <p className="font-extrabold text-sm truncate">{l.subject}</p>
                           <p className="text-[10px] font-bold opacity-75 truncate">
@@ -970,7 +987,7 @@ function PortalSchedule() {
 
 export type PortalPushState = "granted" | "default" | "denied" | "unsupported" | "ios-browser" | "enabling";
 
-/** حالة صلاحية الإشعارات دلوقتي — آمنة على السيرفر (كل الفحوصات browser-side) */
+/** حالة صلاحية الإشعارات دلوقتي، آمنة على السيرفر (كل الفحوصات browser-side) */
 export function currentPushState(): PortalPushState {
   if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
     if (isIOS() && !isStandalone()) return "ios-browser";
@@ -981,7 +998,7 @@ export function currentPushState(): PortalPushState {
 }
 
 /**
- * تفعيل التنبيهات — صلاحية المتصفح + اشتراك الخادم. بيرجّع الحالة الجديدة.
+ * تفعيل التنبيهات، صلاحية المتصفح + اشتراك الخادم. بيرجّع الحالة الجديدة.
  * (المنطق الموحّد للبرومبت الفوري عند الدخول ولزرار تاب الرسايل)
  */
 export async function enablePortalPush(): Promise<PortalPushState> {
@@ -1001,13 +1018,13 @@ export async function enablePortalPush(): Promise<PortalPushState> {
       });
       await papi("/api/portal/push", { method: "POST", body: { subscription: sub.toJSON() } });
     }
-  } catch { /* الصلاحية اتحصلت — الاشتراك ممكن يتظبط من تاب الرسايل بعدين */ }
+  } catch { /* الصلاحية اتحصلت، الاشتراك ممكن يتظبط من تاب الرسايل بعدين */ }
   return "granted";
 }
 
-// ============================= Messages (الرسائل — إعلانات + إشعارات في مكان واحد) =============================
+// ============================= Messages (الرسائل، إعلانات + إشعارات في مكان واحد) =============================
 
-// آيفون؟ (الآيباد بيتنكر إنه ماك — بنكشفه باللمس)
+// آيفون؟ (الآيباد بيتنكر إنه ماك، بنكشفه باللمس)
 function isIOS(): boolean {
   if (typeof navigator === "undefined") return false;
   const ua = navigator.userAgent;
@@ -1059,7 +1076,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
     } catch { /* ignore */ }
   }
 
-  /** تفعيل التنبيهات — اختياري تمامًا، الرفض مش بيأثر على أي حاجة */
+  /** تفعيل التنبيهات، اختياري تمامًا، الرفض مش بيأثر على أي حاجة */
   async function enablePush() {
     if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
       // آيفون سفاري جوّه المتصفح: التنبيهات محتاجة تضاف للشاشة الرئيسية الأول (iOS 16.4+)
@@ -1067,13 +1084,13 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
         toast.info("على الآيفون: دوس زرار المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة ← فعّل التنبيهات من هنا.", { duration: 8000 });
         return;
       }
-      toast.info("المتصفح ده مش بيدعم التنبيهات — البورتال شغال من غيرها عادي.");
+      toast.info("المتصفح ده مش بيدعم التنبيهات، البورتال شغال من غيرها عادي.");
       return;
     }
     try {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") {
-        toast.info("تمام — البورتال هيشتغل عادي، والرسايل هتفضل جوّه التطبيق بس.");
+        toast.info("تمام، البورتال هيشتغل عادي، والرسايل هتفضل جوّه التطبيق بس.");
         setPushOn(false);
         return;
       }
@@ -1088,7 +1105,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
       setPushOn(true);
       toast.success("تم تفعيل التنبيهات 🔔");
     } catch {
-      toast.error("حصلت مشكلة في تفعيل التنبيهات — جرب تاني بعدين.");
+      toast.error("حصلت مشكلة في تفعيل التنبيهات، جرب تاني بعدين.");
     }
   }
 
@@ -1112,7 +1129,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
         )}
       </div>
 
-      {/* push enable — اختياري */}
+      {/* push enable، اختياري */}
       {pushOn === false && (
         <>
           <button
@@ -1124,14 +1141,14 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
             </span>
             <span className="flex-1 min-w-0">
               <span className="block font-extrabold text-sm">فعّل تنبيهات الموبايل</span>
-              <span className="block text-[11px] font-semibold text-muted-foreground">إشعار بصوت يوصلك حتى لو الموقع مقفول — الدفعات والإعلانات وتغييرات المواعيد فورًا.</span>
+              <span className="block text-[11px] font-semibold text-muted-foreground">إشعار بصوت يوصلك حتى لو الموقع مقفول، الدفعات والإعلانات وتغييرات المواعيد فورًا.</span>
             </span>
             <ChevronLeft className="w-4 h-4 text-muted-foreground shrink-0" />
           </button>
           {/* آيفون جوّه سفاري: التنبيهات محتاجة التطبيق يتضاف للشاشة الرئيسية الأول */}
           {isIOS() && !isStandalone() && (
             <p className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-[12px] font-semibold text-amber-800 leading-relaxed">
-              على الآيفون: التنبيهات بتشتغل لما تضيف التطبيق للشاشة الرئيسية — دوس زرار المشاركة ⬆️ فوق في سفاري ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتح التطبيق من الأيقونة وفعّل التنبيهات.
+              على الآيفون: التنبيهات بتشتغل لما تضيف التطبيق للشاشة الرئيسية، دوس زرار المشاركة ⬆️ فوق في سفاري ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتح التطبيق من الأيقونة وفعّل التنبيهات.
             </p>
           )}
         </>
@@ -1140,7 +1157,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
       {data.notifications.length === 0 ? (
         <div className="nk-card rounded-2xl p-6 text-center">
           <MessageSquareText className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
-          <p className="font-bold text-sm">مفيش رسايل لسه — كل إعلانات السنتر هتظهر هنا.</p>
+          <p className="font-bold text-sm">مفيش رسايل لسه، كل إعلانات السنتر هتظهر هنا.</p>
         </div>
       ) : (
         <>
@@ -1165,7 +1182,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
 }
 
 /**
- * كارت الرسالة — نفس شكل الإعلان اللي المدير/الاستقبال بينشروه:
+ * كارت الرسالة، نفس شكل الإعلان اللي المدير/الاستقبال بينشروه:
  * عنوان بارز + نص + سطر ميتا (الجمهور · المرسل · الوقت) + نقطة جديد
  */
 function MessageCard({ n, onOpen }: { n: MessagesData["notifications"][number]; onOpen: (id: string) => void }) {
@@ -1178,10 +1195,11 @@ function MessageCard({ n, onOpen }: { n: MessagesData["notifications"][number]; 
         n.read ? "nk-card" : "bg-amber-50/70 border-amber-200",
       )}
     >
-      <span className="text-xl leading-none mt-0.5 shrink-0">{n.typeMeta.icon}</span>
+      <span className="text-xl leading-none mt-0.5 shrink-0">{notifIcon(n.type)}</span>
       <span className="flex-1 min-w-0">
         <span className="flex items-center gap-2 flex-wrap">
-          <span className="font-extrabold text-sm">{isAnn ? `📢 ${n.title}` : n.title}</span>
+          {isAnn && <Megaphone className="w-4 h-4 shrink-0" />}
+          <span className="font-extrabold text-sm">{n.title}</span>
           {!n.read && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" aria-label="جديد" />}
         </span>
         <span className="block text-sm font-semibold text-foreground/80 mt-1.5 leading-relaxed whitespace-pre-line">{n.body}</span>
@@ -1214,7 +1232,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-// ============================= Announcements (الإعلانات — قسم مستقل) =============================
+// ============================= Announcements (الإعلانات، قسم مستقل) =============================
 
 function PortalAnnouncements() {
   const [data, setData] = useState<PortalAnnouncementItem[] | null>(null);
@@ -1223,7 +1241,7 @@ function PortalAnnouncements() {
     try {
       const d = await papi<{ announcements: PortalAnnouncementItem[] }>("/api/portal/announcements", { silent: true });
       setData(d.announcements ?? []);
-    } catch { /* ignore — الشاشة بتعيد المحاولة مع أي refresh */ }
+    } catch { /* ignore، الشاشة بتعيد المحاولة مع أي refresh */ }
   }, []);
 
   useEffect(() => {
@@ -1245,7 +1263,7 @@ function PortalAnnouncements() {
       {data.length === 0 ? (
         <div className="nk-card rounded-2xl p-6 text-center">
           <Megaphone className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
-          <p className="font-bold text-sm">مفيش إعلانات لسه — إعلانات السنتر بتاعتك هتظهر هنا.</p>
+          <p className="font-bold text-sm">مفيش إعلانات لسه، إعلانات السنتر بتاعتك هتظهر هنا.</p>
         </div>
       ) : (
         data.map((a) => <AnnouncementCard key={a.id} a={a} />)
@@ -1256,19 +1274,19 @@ function PortalAnnouncements() {
 
 /**
  * كارت إعلان الطالب: العنوان + النص + الصور (لو لسه شغالة) + الناشر + التاريخ.
- * الصورة المنتهية بتظهر placeholder واضح — النص بيفضل موجود دايمًا.
- * الصور بتتجيب من راوت مصادق (كوكي البورتال) — مفيش روابط عامة.
+ * الصورة المنتهية بتظهر placeholder واضح، النص بيفضل موجود دايمًا.
+ * الصور بتتجيب من راوت مصادق (كوكي البورتال)، مفيش روابط عامة.
  */
 function AnnouncementCard({ a }: { a: PortalAnnouncementItem }) {
   return (
     <article className="nk-card rounded-2xl p-4 space-y-2.5">
-      <p className="font-extrabold text-sm leading-snug">📢 {a.title}</p>
+      <p className="font-extrabold text-sm leading-snug flex items-center gap-1.5"><Megaphone className="w-4 h-4 shrink-0" />{a.title}</p>
       <p className="text-sm font-semibold text-foreground/80 leading-relaxed whitespace-pre-line">{a.body}</p>
       <AnnouncementImages images={a.images} title={a.title} />
       <p className="text-[10px] font-bold text-muted-foreground flex items-center gap-1.5 flex-wrap">
         <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{a.audienceName}</span>
-        <span>· من {a.createdByName}</span>
-        <span>· {timeAgo(a.createdAt)}</span>
+        <span>من {a.createdByName}</span>
+        <span>{timeAgo(a.createdAt)}</span>
       </p>
     </article>
   );
@@ -1292,7 +1310,7 @@ function unitAR(n: number, one: string, two: string, few: string): string {
 function CenterSpinner() {
   return (
     <div className="py-10 space-y-3" aria-busy="true" aria-label="جاري التحميل">
-      {/* سكيلتون شايمر — المكان بيتملأ بدل سبينر مركزي بارد */}
+      {/* سكيلتون شايمر، المكان بيتملأ بدل سبينر مركزي بارد */}
       <div className="nk-anim-shimmer h-24 rounded-2xl" />
       <div className="nk-anim-shimmer h-16 rounded-2xl" />
       <div className="nk-anim-shimmer h-40 rounded-2xl" />

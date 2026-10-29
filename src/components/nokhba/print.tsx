@@ -6,15 +6,16 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { fmt, formatDateAR, todayStr, BRAND_DEFAULTS, normalizeCenterBranding } from "./lib";
 import type { CenterInfo } from "./lib";
+import { Phone } from "lucide-react";
 
 /* ============================================================
    طباعة مركزية قوية (محرك مقاوم لكل المتصفحات):
    - المحتوى المطلوب طباعته بيتحط في #nk-print-root (portal على body)
    - في وضع الطباعة كل أبناء body بتتقفل ما عدا الجذر ده
-     (classList على body + :has — شغال حتى في متصفحات من غير :has)
+     (classList على body + :has، شغال حتى في متصفحات من غير :has)
    - print-color-adjust:exact → الألوان والخلفيات بتتطبع فعلاً
    - بنستنى الصور (QR) تحمّل قبل ما نفتح حوار الطباعة
-   - Safari/iOS: window.print() مش بيقفّل الجافاسكريبت — فممنوع أي
+   - Safari/iOS: window.print() مش بيقفّل الجافاسكريبت، فممنوع أي
      مؤقّت يقفل الجذر أثناء الحوار (كان بيطبع صفحات فاضية)
    - لو المتصفح منع window.print() تمامًا (iframe مقيّد/ويب فيو):
      نكتشفها خلال 700ms ونفتح نافذة طباعة مستقلة بنفس التنسيق
@@ -29,7 +30,7 @@ export function usePrint() {
 }
 
 /* ---------- تباين نصوص البراند (نص دايمًا مقروء فوق أي لون سنتر) ----------
-   السنتر ممكن يختار ألوان فاتحة (أصفر/ليموني) — الأبيض فوقيها بيبقى مش باين.
+   السنتر ممكن يختار ألوان فاتحة (أصفر/ليموني)، الأبيض فوقيها بيبقى مش باين.
    بنحسب إضاءة اللون ونختار الحبر المناسب: أبيض فوق الغامق، كحلي فوق الفاتح. */
 function hexLum(hex: string): number {
   const h = (hex || "").replace("#", "");
@@ -40,18 +41,18 @@ function hexLum(hex: string): number {
   return 0.2126 * f(((n >> 16) & 255) / 255) + 0.7152 * f(((n >> 8) & 255) / 255) + 0.0722 * f((n & 255) / 255);
 }
 
-/** حبر النص فوق تدرج البراند — أبيض أو كحلي غامق حسب إضاءة اللونين */
+/** حبر النص فوق تدرج البراند، أبيض أو كحلي غامق حسب إضاءة اللونين */
 export function brandInk(...bgs: string[]): string {
   const avg = bgs.reduce((s, c) => s + hexLum(c), 0) / Math.max(1, bgs.length);
   return avg > 0.45 ? "#1b2635" : "#ffffff";
 }
 
-/** لون نص براند فوق خلفية فاتحة (tint 12%) — لو اللون فاتح نستبدله بالكحلي */
+/** لون نص براند فوق خلفية فاتحة (tint 12%)، لو اللون فاتح نستبدله بالكحلي */
 export function brandOnLight(c: string): string {
   return hexLum(c) > 0.45 ? "#1b2635" : c;
 }
 
-/** نسخ كل تنسيقات الصفحة (style tags + stylesheets) — لنافذة الطباعة الاحتياطية */
+/** نسخ كل تنسيقات الصفحة (style tags + stylesheets)، لنافذة الطباعة الاحتياطية */
 async function collectPageCss(): Promise<string> {
   const parts: string[] = [];
   document.querySelectorAll("head style").forEach((s) => parts.push(s.textContent ?? ""));
@@ -61,13 +62,13 @@ async function collectPageCss(): Promise<string> {
       try {
         const res = await fetch(l.href, { cache: "force-cache" });
         if (res.ok) parts.push(await res.text());
-      } catch { /* تجاهل — التنسيق الأساسي جاي من الـ style tags */ }
+      } catch { /* تجاهل، التنسيق الأساسي جاي من الـ style tags */ }
     }),
   );
   return parts.join("\n");
 }
 
-/** نافذة طباعة مستقلة — الطريق الاحتياطي لما window.print() يتمنع في الـ iframe المقيّد */
+/** نافذة طباعة مستقلة، الطريق الاحتياطي لما window.print() يتمنع في الـ iframe المقيّد */
 async function openPrintWindow(node: HTMLElement, title: string): Promise<boolean> {
   const w = window.open("", "_blank");
   if (!w) return false;
@@ -106,7 +107,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
     const prev = document.title;
     if (req.title) document.title = req.title;
     prevTitle.current = prev;
-    // فallback لمتصفحات من غير :has() — class على body
+    // فallback لمتصفحات من غير :has()، class على body
     document.body.classList.add("nk-printing");
 
     // إيصال ثيرمال → حقن @page بمقاس ورق 80mm (بيتشال مع تنظيف الطباعة)
@@ -152,11 +153,11 @@ export function PrintProvider({ children }: { children: ReactNode }) {
         );
       }
       if (cancelled) return;
-      try { window.print(); } catch { /* بعض الويب فيو بترمي — التعامل تحت */ }
+      try { window.print(); } catch { /* بعض الويب فيو بترمي، التعامل تحت */ }
 
-      // لو المتصفح منع/تجاهل الطباعة (iframe مقيّد — مفيش beforeprint):
+      // لو المتصفح منع/تجاهل الطباعة (iframe مقيّد، مفيش beforeprint):
       // نجرب نافذة طباعة مستقلة، ولو اتمنعت نشرح للمستخدم.
-      // ملاحظة: ما نقفلش الجذر هنا — في Safari الحوار مش بيقفّل JS
+      // ملاحظة: ما نقفلش الجذر هنا، في Safari الحوار مش بيقفّل JS
       // والقفل بيحصل مع afterprint أو أول ما طلب طباعة جديد يجي.
       setTimeout(async () => {
         if (cancelled || sawBeforePrint) return;
@@ -175,7 +176,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
     };
     run();
 
-    // سقف أمان واسع لو afterprint مأجلتش خالص — مفيش سباق Safari (60ث آمنة)
+    // سقف أمان واسع لو afterprint مأجلتش خالص، مفيش سباق Safari (60ث آمنة)
     const safety = setTimeout(cleanup, 60_000);
 
     return () => {
@@ -202,7 +203,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
 }
 
 /* ============================================================
-   1) كروت الطلاب للطباعة — شبكة بمقاس كارت البنك مع خطوط قص
+   1) كروت الطلاب للطباعة، شبكة بمقاس كارت البنك مع خطوط قص
 ============================================================ */
 
 type CardData = {
@@ -215,7 +216,7 @@ export function PrintableCards({ cards, center, includeBacks }: { cards: CardDat
       {cards.map((c, i) => (
         <CardForPrint key={c.code} card={c} center={center} index={i} />
       ))}
-      {/* الأضهر بعد الأوشا كلها — صفحة مستقلة يسهل الطباعة على الوجهين أو اللصق */}
+      {/* الأضهر بعد الأوشا كلها، صفحة مستقلة يسهل الطباعة على الوجهين أو اللصق */}
       {includeBacks && cards.map((c) => (
         <CardBackForPrint key={`back-${c.code}`} card={c} center={center} />
       ))}
@@ -223,56 +224,56 @@ export function PrintableCards({ cards, center, includeBacks }: { cards: CardDat
   );
 }
 
-/** نسخة الطباعة من ضهر الكارت — شريط مغناطيسي + تعليمات + صندوق الكود (بدون ظلال) */
+/** نسخة الطباعة من ضهر الكارت، شريط مغناطيسي + تعليمات + صندوق الكود (بدون ظلال) */
 function CardBackForPrint({ card, center }: { card: CardData; center: CenterInfo | null }) {
   const primary = normalizeCenterBranding(center)?.primaryColor ?? BRAND_DEFAULTS.primary;
   const secondary = normalizeCenterBranding(center)?.secondaryColor ?? BRAND_DEFAULTS.secondary;
   return (
-    <div className="nk-print-card" style={{ width: "85.6mm", height: "53.98mm", borderRadius: "3mm", overflow: "hidden", border: "0.4mm dashed #b9c6cc", background: "#fff", position: "relative", color: "#1b2635", direction: "rtl" }}>
+    <div className="nk-print-card" style={{ width: "85.6mm", height: "53.98mm", borderRadius: "3mm", overflow: "hidden", border: "0.4mm dashed var(--card-hairline)", background: "var(--paper)", position: "relative", color: "var(--card-title-ink)", direction: "rtl" }}>
       <div style={{ height: "8mm", marginTop: "4mm", background: `linear-gradient(120deg, ${primary}, ${secondary})` }} />
       <div style={{ display: "flex", gap: "3mm", padding: "3mm 4mm 0", alignItems: "flex-start" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: "2.9mm", fontWeight: 800, marginBottom: "1.4mm" }}>تعليمات الكارت</div>
           {[
-            "الكارت شخصي لصاحبه — مينفعش يتدى لحد تاني.",
+            "الكارت شخصي لصاحبه، مينفعش يتدى لحد تاني.",
             "الحضور بمسح الـ QR اللي في وش الكارت عند الاستقبال.",
             "لو الكارت ضاع كلّم الاستقبال فورًا لإصدار بديل.",
           ].map((tip, i) => (
-            <div key={i} style={{ fontSize: "2.25mm", fontWeight: 700, color: "#5c6f77", display: "flex", gap: "1.2mm", marginBottom: "1mm", lineHeight: 1.35 }}>
+            <div key={i} style={{ fontSize: "2.25mm", fontWeight: 700, color: "var(--card-ink)", display: "flex", gap: "1.2mm", marginBottom: "1mm", lineHeight: 1.35 }}>
               <span style={{ color: brandOnLight(secondary), fontWeight: 900 }}>•</span>
               <span>{tip}</span>
             </div>
           ))}
         </div>
-        <div style={{ width: "26mm", background: `color-mix(in srgb, ${primary} 10%, #fff)`, borderRadius: "2mm", padding: "1.6mm 2.2mm", textAlign: "center" }}>
-          <div style={{ fontSize: "2mm", fontWeight: 800, color: "#5c6f77" }}>كود الطالب</div>
+        <div style={{ width: "26mm", background: `color-mix(in srgb, ${primary} 10%, var(--paper))`, borderRadius: "2mm", padding: "1.6mm 2.2mm", textAlign: "center" }}>
+          <div style={{ fontSize: "2mm", fontWeight: 800, color: "var(--card-ink)" }}>كود الطالب</div>
           <div style={{ fontSize: "4.2mm", fontWeight: 900, letterSpacing: "0.9mm", color: brandOnLight(primary), fontVariantNumeric: "tabular-nums", lineHeight: 1.2 }}>{card.code}</div>
-          <div style={{ fontSize: "1.9mm", fontWeight: 700, color: "#5c6f77", marginTop: "0.6mm", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.name}</div>
+          <div style={{ fontSize: "1.9mm", fontWeight: 700, color: "var(--card-ink)", marginTop: "0.6mm", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.name}</div>
         </div>
       </div>
-      <div style={{ position: "absolute", bottom: 0, insetInline: 0, height: "9mm", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4mm", borderTop: "0.3mm solid #eef2f3", background: "#fafcfc" }}>
-        <span style={{ fontSize: "2.2mm", fontWeight: 700, color: "#5c6f77" }}>
+      <div style={{ position: "absolute", bottom: 0, insetInline: 0, height: "9mm", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4mm", borderTop: "0.3mm solid var(--card-wash)", background: "var(--card-foot-wash)" }}>
+        <span style={{ fontSize: "2.2mm", fontWeight: 700, color: "var(--card-ink)" }}>
           {center?.phone ? `☎ ${center.phone}` : ""}{center?.address ? ` · ${center.address.slice(0, 40)}` : ""}
         </span>
-        <span style={{ fontSize: "2mm", color: "#9aa8ae", fontWeight: 800, letterSpacing: "0.3mm" }}>{center?.name ?? "السنتر"} · ALNOKHBA</span>
+        <span style={{ fontSize: "2mm", color: "var(--card-ink-soft)", fontWeight: 800, letterSpacing: "0.3mm" }}>{center?.name ?? "السنتر"} · ALNOKHBA</span>
       </div>
     </div>
   );
 }
 
-/** نسخة الطباعة من الكارت — نفس تصميم الشاشة لكن بدون ظلال وبتدرجات قابلة للطباعة */
+/** نسخة الطباعة من الكارت، نفس تصميم الشاشة لكن بدون ظلال وبتدرجات قابلة للطباعة */
 function CardForPrint({ card, center, index }: { card: CardData; center: CenterInfo | null; index: number }) {
   const primary = normalizeCenterBranding(center)?.primaryColor ?? BRAND_DEFAULTS.primary;
   const secondary = normalizeCenterBranding(center)?.secondaryColor ?? BRAND_DEFAULTS.secondary;
   const headerInk = brandInk(primary, secondary);
   return (
-    <div className="nk-print-card" style={{ width: "85.6mm", height: "53.98mm", borderRadius: "3mm", overflow: "hidden", border: "0.4mm dashed #b9c6cc", background: "#fff", position: "relative", color: "#1b2635" }}>
+    <div className="nk-print-card" style={{ width: "85.6mm", height: "53.98mm", borderRadius: "3mm", overflow: "hidden", border: "0.4mm dashed var(--card-hairline)", background: "var(--paper)", position: "relative", color: "var(--card-title-ink)" }}>
       <div style={{ height: "13mm", background: `linear-gradient(120deg, ${primary}, ${secondary})`, display: "flex", alignItems: "center", gap: "2.5mm", padding: "0 4mm", color: headerInk }}>
         {center?.logo ? (
-          <img src={center.logo} alt="" style={{ height: "8.5mm", width: "8.5mm", borderRadius: "2mm", objectFit: "cover", background: "#fff", border: "0.4mm solid rgba(255,255,255,.7)" }} />
+          <img src={center.logo} alt="" style={{ height: "8.5mm", width: "8.5mm", borderRadius: "2mm", objectFit: "cover", background: "var(--paper)", border: "0.4mm solid var(--on-brand-ring)" }} />
         ) : (
           /* لوجو النظام الأساسي على الكارت المطبوع */
-          <img src="/logo.png?v=2" alt="" style={{ height: "8.5mm", width: "8.5mm", borderRadius: "2mm", objectFit: "contain", background: "#fff", border: "0.4mm solid rgba(255,255,255,.7)", padding: "0.4mm" }} />
+          <img src="/logo.png?v=2" alt="" style={{ height: "8.5mm", width: "8.5mm", borderRadius: "2mm", objectFit: "contain", background: "var(--paper)", border: "0.4mm solid var(--on-brand-ring)", padding: "0.4mm" }} />
         )}
         <div style={{ lineHeight: 1.15 }}>
           <div style={{ fontSize: "3.6mm", fontWeight: 800 }}>{center?.name ?? "السنتر"}</div>
@@ -284,29 +285,29 @@ function CardForPrint({ card, center, index }: { card: CardData; center: CenterI
       <div style={{ display: "flex", height: "calc(100% - 13mm - 8mm)", padding: "2.5mm 4mm", gap: "3mm", alignItems: "center" }}>
         <div style={{ flex: 1, minWidth: 0, direction: "rtl" }}>
           <div style={{ fontSize: "4.1mm", fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.name}</div>
-          <div style={{ fontSize: "2.8mm", color: "#5c6f77", fontWeight: 700, marginTop: "1mm" }}>
+          <div style={{ fontSize: "2.8mm", color: "var(--card-ink)", fontWeight: 700, marginTop: "1mm" }}>
             {card.grade}{card.group ? ` · مجموعة ${card.group}` : ""}
           </div>
-          <div style={{ marginTop: "2mm", display: "inline-flex", alignItems: "center", gap: "1.5mm", background: `color-mix(in srgb, ${primary} 12%, #fff)`, borderRadius: "2mm", padding: "1mm 2.5mm" }}>
+          <div style={{ marginTop: "2mm", display: "inline-flex", alignItems: "center", gap: "1.5mm", background: `color-mix(in srgb, ${primary} 12%, var(--paper))`, borderRadius: "2mm", padding: "1mm 2.5mm" }}>
             <span style={{ fontSize: "2.4mm", fontWeight: 800, color: brandOnLight(secondary) }}>كود الطالب</span>
             <span style={{ fontSize: "4.6mm", fontWeight: 900, letterSpacing: "1.2mm", color: brandOnLight(primary), fontVariantNumeric: "tabular-nums" }}>{card.code}</span>
           </div>
         </div>
-        <img src={card.qrDataUrl} alt="QR" style={{ width: "26mm", height: "26mm", borderRadius: "2mm", border: "0.3mm solid #e2e8eb", padding: "0.6mm" }} />
+        <img src={card.qrDataUrl} alt="QR" style={{ width: "26mm", height: "26mm", borderRadius: "2mm", border: "0.3mm solid var(--card-line)", padding: "0.6mm" }} />
       </div>
 
-      <div style={{ position: "absolute", bottom: 0, insetInline: 0, height: "8mm", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4mm", borderTop: "0.3mm solid #eef2f3", background: "#fafcfc" }}>
-        <span style={{ fontSize: "2.3mm", fontWeight: 700, color: "#5c6f77", direction: "rtl" }}>
+      <div style={{ position: "absolute", bottom: 0, insetInline: 0, height: "8mm", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 4mm", borderTop: "0.3mm solid var(--card-wash)", background: "var(--card-foot-wash)" }}>
+        <span style={{ fontSize: "2.3mm", fontWeight: 700, color: "var(--card-ink)", direction: "rtl" }}>
           {center?.phone ? `☎ ${center.phone}` : ""}{center?.address ? ` · ${center.address.slice(0, 42)}` : ""}
         </span>
-        <span style={{ fontSize: "2mm", color: "#9aa8ae", fontWeight: 700, letterSpacing: "0.3mm" }}>#{String(index + 1).padStart(3, "0")}</span>
+        <span style={{ fontSize: "2mm", color: "var(--card-ink-soft)", fontWeight: 700, letterSpacing: "0.3mm" }}>#{String(index + 1).padStart(3, "0")}</span>
       </div>
     </div>
   );
 }
 
 /* ============================================================
-   3) إيصال دفع — نسخة A4 + نسخة ثيرمال 80mm
+   3) إيصال دفع، نسخة A4 + نسخة ثيرمال 80mm
 ============================================================ */
 
 export type ReceiptData = {
@@ -351,10 +352,10 @@ function receiptStamp(data: ReceiptData): string {
   const d = new Date(data.receipt.createdAt);
   const date = d.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-  return `${date} — ${time}`;
+  return `${date}، ${time}`;
 }
 
-/** صف تفصيلة في الإيصال (module-level — مش بيتعمل كل render) */
+/** صف تفصيلة في الإيصال (module-level، مش بيتعمل كل render) */
 function RcRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="nk-rc-row" style={strong ? { fontWeight: 900 } : undefined}>
@@ -364,7 +365,7 @@ function RcRow({ label, value, strong }: { label: string; value: string; strong?
   );
 }
 
-/** A4 receipt — نصف ورقة، هيدر براند + تفاصيل + توقيع */
+/** A4 receipt، نصف ورقة، هيدر براند + تفاصيل + توقيع */
 export function PrintableReceiptA4({ data, center }: { data: ReceiptData; center: CenterInfo | null }) {
   const primary = normalizeCenterBranding(center)?.primaryColor ?? BRAND_DEFAULTS.primary;
   const secondary = normalizeCenterBranding(center)?.secondaryColor ?? BRAND_DEFAULTS.secondary;
@@ -381,7 +382,7 @@ export function PrintableReceiptA4({ data, center }: { data: ReceiptData; center
           <img src={data.center.logo} alt="" className="nk-rc-logo" />
         ) : (
           /* لوجو النظام الأساسي على الإيصال */
-          <img src="/logo.png?v=2" alt="" className="nk-rc-logo" style={{ objectFit: "contain", background: "#fff" }} />
+          <img src="/logo.png?v=2" alt="" className="nk-rc-logo" style={{ objectFit: "contain", background: "var(--paper)" }} />
         )}
         <div className="nk-rc-brand">
           <div className="nk-rc-center-name">{data.center.name}</div>
@@ -393,7 +394,7 @@ export function PrintableReceiptA4({ data, center }: { data: ReceiptData; center
         </div>
       </div>
 
-      {/* meta strip — التاريخ والوقت باينين + الموظف المسؤول عن العملية */}
+      {/* meta strip، التاريخ والوقت باينين + الموظف المسؤول عن العملية */}
       <div className="nk-rc-meta">
         <span>التاريخ والوقت: <b className="nk-num" dir="ltr">{receiptStamp(data)}</b></span>
         <span>الموظف المسؤول: <b>{r.issuedByName}</b></span>
@@ -455,13 +456,13 @@ export function PrintableReceiptA4({ data, center }: { data: ReceiptData; center
 
       <div className="nk-rc-footer">
         <span>{data.center.address ? `${data.center.address} · ` : ""}{data.center.phone ? `☎ ${data.center.phone}` : ""}</span>
-        <span>هذا الإيصال دليل معاملة — يُرجى الاحتفاظ به</span>
+        <span>هذا الإيصال دليل معاملة، يُرجى الاحتفاظ به</span>
       </div>
     </div>
   );
 }
 
-/** Thermal 80mm receipt — طباعة كاشير مضغوطة */
+/** Thermal 80mm receipt، طباعة كاشير مضغوطة */
 export function PrintableReceiptThermal({ data, center }: { data: ReceiptData; center: CenterInfo | null }) {
   const r = data.receipt;
   const s = data.student;
@@ -471,7 +472,7 @@ export function PrintableReceiptThermal({ data, center }: { data: ReceiptData; c
       <div className="nkt-center">
         <div className="nkt-name">{data.center.name}</div>
         {data.center.slogan ? <div className="nkt-sub">{data.center.slogan}</div> : null}
-        {data.center.phone ? <div className="nkt-sub nk-num" dir="ltr">☎ {data.center.phone}</div> : null}
+        {data.center.phone ? <div className="nkt-sub nk-num" dir="ltr"><Phone className="inline w-[2.6mm] h-[2.6mm] align-[-0.4mm]" /> {data.center.phone}</div> : null}
         <div className="nkt-sep">──────────────────────</div>
         <div className="nkt-title">{t.title}</div>
         {r.number ? <div className="nkt-rcode nk-num" dir="ltr">{r.number}</div> : null}
@@ -494,7 +495,7 @@ export function PrintableReceiptThermal({ data, center }: { data: ReceiptData; c
       <div className="nkt-sep">──────────────────────</div>
       <div className="nkt-center">
         <div className="nkt-sign-line">توقيع المستلم: ....................</div>
-        <div className="nkt-sub" style={{ marginTop: "2mm" }}>الإيصال دليل معاملة — يُرجى الاحتفاظ به</div>
+        <div className="nkt-sub" style={{ marginTop: "2mm" }}>الإيصال دليل معاملة، يُرجى الاحتفاظ به</div>
       </div>
       <div className="nkt-cut">✂ ──────────────────</div>
     </div>
@@ -526,7 +527,7 @@ export function PrintableReport({ data, center }: { data: PrintableReportData; c
             <img src={center.logo} alt="" className="nk-pr-logo" />
           ) : (
             /* لوجو النظام الأساسي على التقارير المطبوعة */
-            <img src="/logo.png?v=2" alt="" className="nk-pr-logo" style={{ objectFit: "contain", background: "#fff" }} />
+            <img src="/logo.png?v=2" alt="" className="nk-pr-logo" style={{ objectFit: "contain", background: "var(--paper)" }} />
           )}
           <div>
             <div className="nk-pr-center">{center?.name ?? data.centerName}</div>
@@ -575,7 +576,7 @@ export function PrintableReport({ data, center }: { data: PrintableReportData; c
                     dir={numeric ? "ltr" : undefined}
                     style={{
                       ...(numeric ? { textAlign: "start" } : {}),
-                      ...(c.type === "money" && Number(v) < 0 ? { color: "#dc2626", fontWeight: 800 } : {}),
+                      ...(c.type === "money" && Number(v) < 0 ? { color: "var(--print-danger)", fontWeight: 800 } : {}),
                     }}>
                     {c.type === "money" ? fmt(Number(v)) :
                      c.type === "date" ? formatDateAR(String(v)) :
@@ -637,7 +638,7 @@ export function PrintableDaySchedule({ dayLabel, dateStr, halls, center }: {
             <img src={center.logo} alt="" className="nk-pr-logo" />
           ) : (
             /* لوجو النظام الأساسي على التقارير المطبوعة */
-            <img src="/logo.png?v=2" alt="" className="nk-pr-logo" style={{ objectFit: "contain", background: "#fff" }} />
+            <img src="/logo.png?v=2" alt="" className="nk-pr-logo" style={{ objectFit: "contain", background: "var(--paper)" }} />
           )}
           <div>
             <div className="nk-pr-center">{center?.name ?? "السنتر"}</div>
@@ -651,15 +652,15 @@ export function PrintableDaySchedule({ dayLabel, dateStr, halls, center }: {
       </div>
 
       {totalSlots === 0 ? (
-        <div style={{ textAlign: "center", padding: "18mm 0", fontWeight: 800, color: "#71828a" }}>
+        <div style={{ textAlign: "center", padding: "18mm 0", fontWeight: 800, color: "var(--card-ink-cool)" }}>
           مفيش حصص مجدولة يوم {dayLabel}
         </div>
       ) : (
         halls.map((hall) => (
           <div key={hall.name} className="nk-day-hall" style={{ breakInside: "avoid" }}>
-            <div className="nk-day-hall-title" style={{ background: `color-mix(in srgb, ${primary} 10%, #fff)`, borderInlineStart: `1.2mm solid ${primary}` }}>
+            <div className="nk-day-hall-title" style={{ background: `color-mix(in srgb, ${primary} 10%, var(--paper))`, borderInlineStart: `1.2mm solid ${primary}` }}>
               <span style={{ fontWeight: 900, fontSize: "4.2mm", color: secondary }}>{hall.name || "بدون قاعة"}</span>
-              <span className="nk-num" style={{ fontSize: "3mm", fontWeight: 800, color: "#71828a" }}>
+              <span className="nk-num" style={{ fontSize: "3mm", fontWeight: 800, color: "var(--card-ink-cool)" }}>
                 {hall.slots.length} حصة{hall.capacity ? ` · سعة ${hall.capacity} طالب` : ""}
               </span>
             </div>
@@ -676,9 +677,9 @@ export function PrintableDaySchedule({ dayLabel, dateStr, halls, center }: {
                 {hall.slots.map((s, i) => (
                   <tr key={i}>
                     <td className="nk-num" dir="ltr" style={{ fontWeight: 800, textAlign: "start" }}>
-                      {formatTime12Safe(s.startTime)} – {formatTime12Safe(s.endTime)}
+                      {formatTime12Safe(s.startTime)} - {formatTime12Safe(s.endTime)}
                     </td>
-                    <td style={{ fontWeight: 800 }}>{s.subject} — {s.grade} {s.groupName}</td>
+                    <td style={{ fontWeight: 800 }}>{s.subject}، {s.grade} {s.groupName}</td>
                     <td>{s.teacher}</td>
                     <td className="nk-num" dir="ltr" style={{ textAlign: "center" }}>{s.students}</td>
                   </tr>
@@ -706,7 +707,7 @@ function formatTime12Safe(hm: string): string {
 }
 
 /* ============================================================
-   5) كشف حضور حصة — ورقة توقيع للمدرس
+   5) كشف حضور حصة، ورقة توقيع للمدرس
 ============================================================ */
 
 export type AttendanceSheetData = {
@@ -744,9 +745,9 @@ export function PrintableAttendanceSheet({ data, center }: { data: AttendanceShe
           </div>
         </div>
         <div className="nk-pr-meta">
-          <div className="nk-pr-title">{s.subject} — {s.grade} {s.groupName}</div>
+          <div className="nk-pr-title">{s.subject}، {s.grade} {s.groupName}</div>
           <div className="nk-pr-range">
-            {formatDateAR(s.date)} · {formatTime12Safe(s.startTime)} – {formatTime12Safe(s.endTime)}{s.room ? ` · ${s.room}` : ""}
+            {formatDateAR(s.date)} · {formatTime12Safe(s.startTime)} - {formatTime12Safe(s.endTime)}{s.room ? ` · ${s.room}` : ""}
           </div>
         </div>
       </div>
@@ -791,7 +792,7 @@ export function PrintableAttendanceSheet({ data, center }: { data: AttendanceShe
                 <td className="nk-num" dir="ltr" style={{ textAlign: "center", fontWeight: 800 }}>{i + 1}</td>
                 <td style={{ fontWeight: 800 }}>{a.name}</td>
                 <td className="nk-num" dir="ltr">{a.code}</td>
-                <td style={{ textAlign: "center", fontWeight: a.status === "PRESENT" ? 700 : 900, color: a.status === "PRESENT" ? undefined : "#b45309" }}>
+                <td style={{ textAlign: "center", fontWeight: a.status === "PRESENT" ? 700 : 900, color: a.status === "PRESENT" ? undefined : "var(--print-caution)" }}>
                   {a.status === "PRESENT" ? "حاضر" : a.status === "LATE" ? "متأخر" : "بعذر"}
                 </td>
                 <td></td>
@@ -804,10 +805,10 @@ export function PrintableAttendanceSheet({ data, center }: { data: AttendanceShe
       {/* المحضروش */}
       {data.absent.length > 0 && (
         <>
-          <div className="nk-day-hall-title" style={{ background: "#fdf2f2", borderInlineStart: "1.2mm solid #dc2626", marginTop: "5mm" }}>
-            <span style={{ fontWeight: 900, fontSize: "3.8mm", color: "#b91c1c" }}>مسجلين ومحضروش ({data.absent.length})</span>
+          <div className="nk-day-hall-title" style={{ background: "var(--print-danger-wash)", borderInlineStart: "1.2mm solid var(--print-danger)", marginTop: "5mm" }}>
+            <span style={{ fontWeight: 900, fontSize: "3.8mm", color: "var(--print-danger-deep)" }}>مسجلين ومحضروش ({data.absent.length})</span>
           </div>
-          <div style={{ fontSize: "3.2mm", fontWeight: 700, lineHeight: 2, color: "#374151" }}>
+          <div style={{ fontSize: "3.2mm", fontWeight: 700, lineHeight: 2, color: "var(--print-body)" }}>
             {data.absent.map((a) => `${a.name} (${a.code})`).join(" · ")}
           </div>
         </>

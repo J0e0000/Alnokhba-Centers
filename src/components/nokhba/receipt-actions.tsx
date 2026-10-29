@@ -9,9 +9,9 @@ import { PrintableReceiptA4, PrintableReceiptThermal, type ReceiptData } from ".
 import { cn } from "@/lib/utils";
 
 /**
- * ReceiptActions — يظهر بعد أي دفعة ناجحة.
+ * ReceiptActions، يظهر بعد أي دفعة ناجحة.
  * زرارين طباعة واضحين على طول (من غير منيو مخفي):
- *   1) «طباعة الإيصال» → A4 (ولي الأمر) — الزرار الرئيسي الأخضر
+ *   1) «طباعة الإيصال» → A4 (ولي الأمر)، الزرار الرئيسي الأخضر
  *   2) «ثيرمال 80مم» → نسخة الكاشير
  * مبيدّعيش إن الإيصال اتطبع غير لما أمر الطباعة نفسه يتفتح فعلاً.
  */
@@ -32,7 +32,7 @@ export function ReceiptActions({ txnId, center, size = "sm" }: {
         mode === "a4"
           ? <PrintableReceiptA4 data={data} center={center} />
           : <PrintableReceiptThermal data={data} center={center} />,
-        `إيصال ${data.receipt.number} — ${data.center.name}`,
+        `إيصال ${data.receipt.number}، ${data.center.name}`,
       );
     } catch { /* toast already shown */ } finally { setBusy(null); }
   }
@@ -64,7 +64,7 @@ export function ReceiptActions({ txnId, center, size = "sm" }: {
 }
 
 /**
- * TransactionPrintButton — زرار طباعة صغير لأي معاملة (دفع / استرداد / تسوية)
+ * TransactionPrintButton، زرار طباعة صغير لأي معاملة (دفع / استرداد / تسوية)
  * بيتحط في صفوف سجل الدفعات وكشف حساب الطالب. ضغطة واحدة → إيصال A4
  * فيه التاريخ والوقت واسم الموظف اللي عمل المعاملة.
  */
@@ -83,7 +83,7 @@ export function TransactionPrintButton({ txnId, center, title }: {
       const data = await api<ReceiptData>(`/api/receipts?txnId=${txnId}`);
       print(
         <PrintableReceiptA4 data={data} center={center} />,
-        `إيصال ${data.receipt.number ?? "معاملة"} — ${data.center.name}`,
+        `إيصال ${data.receipt.number ?? "معاملة"}، ${data.center.name}`,
       );
     } catch { /* toast already shown */ } finally { setBusy(false); }
   }
@@ -101,7 +101,7 @@ export function TransactionPrintButton({ txnId, center, title }: {
 }
 
 /**
- * PrintSettingsButton — إعدادات الطباعة التلقائية (لكل موظف على حدة):
+ * PrintSettingsButton، إعدادات الطباعة التلقائية (لكل موظف على حدة):
  * تشغيل/إيقاف الطباعة التلقائية بعد كل دفعة + اختيار الصيغة (ثيرمال 80mm أو A4).
  * بتتحدث على السيرفر فبتلاحق الموظف في أي جهاز.
  */
@@ -121,8 +121,8 @@ export function PrintSettingsButton({ user }: { user: SessionUser }) {
       window.dispatchEvent(new CustomEvent("nk-user-updated", { detail: res.user }));
       toast.success(
         nextAuto
-          ? `الطباعة التلقائية شغالة — كل دفعة هتجهز إيصال ${nextFormat === "A4" ? "A4" : "ثيرمال"} فورًا.`
-          : "الطباعة التلقائية اتقفلت — الإيصال بضغطة زرار عادي.",
+          ? `الطباعة التلقائية شغالة، كل دفعة هتجهز إيصال ${nextFormat === "A4" ? "A4" : "ثيرمال"} فورًا.`
+          : "الطباعة التلقائية اتقفلت، الإيصال بضغطة زرار عادي.",
       );
       setOpen(false);
     } catch { /* toast shown */ } finally { setBusy(false); }
@@ -198,7 +198,7 @@ export function PrintSettingsButton({ user }: { user: SessionUser }) {
                   type="button"
                   disabled={busy}
                   onClick={() => save(false, format)}
-                  className="w-full rounded-xl border-2 border-border bg-card px-3 py-2.5 text-xs font-extrabold text-muted-foreground hover:bg-muted/50 transition flex items-center justify-center gap-1.5"
+                  className="w-full rounded-xl border-2 border-border bg-background px-3 py-2.5 text-xs font-extrabold text-muted-foreground hover:bg-muted/50 transition flex items-center justify-center gap-1.5"
                 >
                   <BellOff className="w-4 h-4" /> {busy ? "..." : "اقفل الطباعة التلقائية"}
                 </button>

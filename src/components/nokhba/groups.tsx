@@ -65,14 +65,14 @@ export function GroupsView() {
             <Plus className="w-4.5 h-4.5" /> مجموعة جديدة
           </button>
           {data.groups.length === 0 ? (
-            <div className="nk-card rounded-2xl"><EmptyState title="مفيش مجموعات" hint="اعمل أول مجموعة — مثلاً: فيزياء للأول الثانوي مجموعة A." /></div>
+            <div className="nk-card rounded-2xl"><EmptyState title="مفيش مجموعات" hint="اعمل أول مجموعة، مثلاً: فيزياء للأول الثانوي مجموعة A." /></div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {data.groups.map((g) => (
                 <div key={g.id} className="nk-card rounded-2xl p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-extrabold">{g.subject} — {g.grade}</h3>
+                      <h3 className="font-extrabold">{g.subject}، {g.grade}</h3>
                       <p className="text-xs text-muted-foreground font-semibold mt-0.5">مجموعة {g.name}{g.teacher ? ` · ${g.teacher}` : " · بدون مدرس"}</p>
                     </div>
                     <Chip className="bg-muted border-border shrink-0"><Banknote className="w-3 h-3" /> {fmt(g.price)} ج</Chip>
@@ -84,7 +84,7 @@ export function GroupsView() {
                     {g.room && <Chip className="bg-card border-border">{g.room}</Chip>}
                     {g.whatsapp && (
                       <a href={g.whatsapp} target="_blank" rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-xs font-bold text-emerald-600 hover:bg-emerald-500/10 transition">
+                        className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-bold text-emerald-600 hover:bg-emerald-500/10 transition">
                         <MessageCircle className="w-3 h-3" /> جروب الواتساب
                       </a>
                     )}
@@ -156,7 +156,7 @@ export function GroupsView() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {data.teachers.map((t) => {
                 const groups = data.groups.filter((g) => g.teacherId === t.id);
-                // التحويل الموحّد (كود مصر 20 مش 2) — البناء اليدوي القديم كان بيطلع 21014996636 وواتساب بيرفضه
+                // التحويل الموحّد (كود مصر 20 مش 2)، البناء اليدوي القديم كان بيطلع 21014996636 وواتساب بيرفضه
                 const waNum = t.phone ? toWaNumber(t.phone) : null;
                 const waLink = waNum
                   ? `https://wa.me/${waNum}?text=${encodeURIComponent(
@@ -221,7 +221,7 @@ function AcademicDialog({ mode, editId, data, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [regenBusy, setRegenBusy] = useState(false);
   const existing = useMemoExisting(mode, editId, data);
-  // initial state computed once on mount — dialog is conditionally rendered so it remounts
+  // initial state computed once on mount، dialog is conditionally rendered so it remounts
   const [form, setForm] = useState(() => {
     const base = {
       name: "", gradeId: data.grades[0]?.id ?? "", subjectId: data.subjects[0]?.id ?? "",
@@ -263,7 +263,7 @@ function AcademicDialog({ mode, editId, data, onClose, onSaved }: {
 
   async function regenCode() {
     if (!editId || regenBusy) return;
-    if (!confirm("هيتولّد كود جديد للمدرس — الكود القديم مش هيعبّر بعد كده. متأكد؟")) return;
+    if (!confirm("هيتولّد كود جديد للمدرس، الكود القديم مش هيعبّر بعد كده. متأكد؟")) return;
     setRegenBusy(true);
     try {
       const res = await api<{ loginCode: string | null }>("/api/academics", {
@@ -317,7 +317,7 @@ function AcademicDialog({ mode, editId, data, onClose, onSaved }: {
                   <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
                 </Field>
               </div>
-              <Field label="جروب واتساب أولياء الأمور" hint="لينك الدعوة — اختياري، وبيظهر للي مهمّم بإدارة المجموعة">
+              <Field label="جروب واتساب أولياء الأمور" hint="لينك الدعوة، اختياري، وبيظهر للي مهمّم بإدارة المجموعة">
                 <input dir="ltr" className={cn(inputCls(false), "text-xs")} value={form.whatsapp}
                   onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} placeholder="https://chat.whatsapp.com/AbCdEf..." />
               </Field>
@@ -348,7 +348,7 @@ function AcademicDialog({ mode, editId, data, onClose, onSaved }: {
                     </button>
                   </div>
                   <p className="text-[10px] font-bold text-muted-foreground leading-relaxed">
-                    المدرس بيدخل من <span dir="ltr" className="nk-num">/teacher</span> بموبايله + الكود ده — بيشوف جدوله وطلابه ومستحقاته.
+                    المدرس بيدخل من <span dir="ltr" className="nk-num">/teacher</span> بموبايله + الكود ده، بيشوف جدوله وطلابه ومستحقاته.
                   </p>
                 </div>
               )}

@@ -26,9 +26,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /* ============================================================
-   مساحة عمل الحصة — خط الأنابيب بثلاث مراحل:
+   مساحة عمل الحصة، خط الأنابيب بثلاث مراحل:
    ① الحضور  ② المراجعة  ③ التقرير (رسائل أولياء الأمور + الإنهاء)
-   الخط مش معالج خطوات (wizard) — التنقل حر بين المراحل، والحضور بيتحفظ
+   الخط مش معالج خطوات (wizard)، التنقل حر بين المراحل، والحضور بيتحفظ
    لحظيًا، والقفل قرار صريح (الحفظ ≠ الإنهاء).
    محفوظ من السنترز: المسح والـ QR، الحسابات (تحميل/نصيب مدرس)،
    المدفوعات، الاعتمادات (إلغاء/إعادة فتح)، الطباعة والتصدير، مضادات الغش.
@@ -54,7 +54,7 @@ type SessionDetail = {
   absent: { studentId: string; name: string; code: string; phone: string | null; parentPhone: string | null }[];
 };
 
-// محاولات الحضور العام (نجاح/رفض) — مصدر قسم "النشاط المشبوه" (device-locked attendance)
+// محاولات الحضور العام (نجاح/رفض)، مصدر قسم "النشاط المشبوه" (device-locked attendance)
 type CheckInAttemptRow = {
   id: string; outcome: string; studentName: string | null; studentCode: string | null;
   riskScore: number; riskFlags: string[]; deviceTail: string | null; ip: string | null; at: string;
@@ -88,7 +88,7 @@ type SessionPayments = {
   payments: { id: string; type: string; amount: number; method: string | null; createdAt: string; student: { name: string; code: string } | null; receiptNumber: string | null }[];
 };
 
-// ===== مراحل الخط — حضور، مراجعة، تقرير =====
+// ===== مراحل الخط، حضور، مراجعة، تقرير =====
 type TabKey = "attendance" | "review" | "report";
 const TABS: { key: TabKey; n: number; title: string; sub: string }[] = [
   { key: "attendance", n: 1, title: "الحضور", sub: "سجّل حاضر وغائب" },
@@ -119,7 +119,7 @@ type RosterRow = {
 };
 
 /**
- * مساحة عمل الحصة — خط أنابيب 3 مراحل.
+ * مساحة عمل الحصة، خط أنابيب 3 مراحل.
  * نفس مكان العمل للكل: المدير والاستقبال (الدور بيحدد الأزرار المتاحة).
  */
 export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab, qrFullscreen }: {
@@ -137,7 +137,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
     setTabState(k);
     writeStage(sessionId, { tab: k });
   }, [sessionId]);
-  // وضع تعديل حصة قديمة اتشال — الحضور القديم بيتعدل بإعادة فتح الحصة (عشان الحسابات)
+  // وضع تعديل حصة قديمة اتشال، الحضور القديم بيتعدل بإعادة فتح الحصة (عشان الحسابات)
   const [autoFullQr, setAutoFullQr] = useState<boolean>(qrFullscreen === true);
   const [closeOpen, setCloseOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
@@ -151,7 +151,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [attempts, setAttempts] = useState<AttemptsRes | null>(null);
   const [logOpen, setLogOpen] = useState(false);
-  // تنبيهات محلية لكل طالب (تم الحفظ) — نفس إحساس المنصة الأساسية
+  // تنبيهات محلية لكل طالب (تم الحفظ)، نفس إحساس المنصة الأساسية
   const [savedFlash, setSavedFlash] = useState<Record<string, boolean>>({});
   const flashTimer = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   // قفزة «عرض الغائبين» من التقرير → الحضور مفلتر على الغايبين
@@ -172,7 +172,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
     return () => { clearInterval(t); clearInterval(t2); };
   }, [load, loadAttempts]);
 
-  // حصة مقفولة/ملغاة والمرحلة مش محددة؟ افتح على التقرير مباشرة — ده اللي جاي له
+  // حصة مقفولة/ملغاة والمرحلة مش محددة؟ افتح على التقرير مباشرة، ده اللي جاي له
   const stepChosen = useRef(!!initialTab);
   useEffect(() => {
     if (data && !stepChosen.current) {
@@ -213,7 +213,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
         }}
         center={user.center}
       />,
-      `كشف حضور ${data.session.subject} — ${data.session.date}`,
+      `كشف حضور ${data.session.subject}، ${data.session.date}`,
     );
   }
 
@@ -286,10 +286,10 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
         body: { bulk: true, sessionId },
       });
       if (res.marked === 0) {
-        toast.info("كل المسجلين متسجلين خلاص — مفيش حاجة تتعلّم.");
+        toast.info("كل المسجلين متسجلين خلاص، مفيش حاجة تتعلّم.");
       } else {
         feedback("success");
-        toast.success(`تم تعليم ${res.marked} طالب حاضر — إجمالي قيمة الحصص ${fmt(res.totalCharge)} ج.`);
+        toast.success(`تم تعليم ${res.marked} طالب حاضر، إجمالي قيمة الحصص ${fmt(res.totalCharge)} ج.`);
       }
       setBulkOpen(false);
       load();
@@ -303,7 +303,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
 
   async function submitCancel() {
     if (cancelReason.trim().length < 3) {
-      toast.error("اكتب سبب الإلغاء (3 حروف على الأقل) — بيتحفظ في السجل.");
+      toast.error("اكتب سبب الإلغاء (3 حروف على الأقل)، بيتحفظ في السجل.");
       return;
     }
     setCancelBusy(true);
@@ -313,7 +313,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
         await api(`/api/sessions/${sessionId}`, {
           method: "POST", body: { action: "cancel", reason: cancelReason },
         });
-        toast.success("الحصة اتلغت — والسبب متسجل في سجل العمليات.");
+        toast.success("الحصة اتلغت، والسبب متسجل في سجل العمليات.");
         setCancelOpen(false);
         setCancelReason("");
       } else {
@@ -321,7 +321,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
           method: "POST",
           body: { type: "SESSION_CANCEL", sessionId, reason: cancelReason },
         });
-        toast.success(`تم إرسال طلب الإلغاء للمدير (${res.request.number}) — هتوصلك النتيجة بالإشعار.`);
+        toast.success(`تم إرسال طلب الإلغاء للمدير (${res.request.number})، هتوصلك النتيجة بالإشعار.`);
         setCancelOpen(false);
         setCancelReason("");
       }
@@ -344,7 +344,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
       if (isOpenMode) {
         showSuccess({
           message: "تم قفل الحصة بنجاح",
-          sub: `اتسجل ${res.economics.presentCount} طالب · الحصة دي حضور مفتوح — مفيش كشف ولا غياب`,
+          sub: `اتسجل ${res.economics.presentCount} طالب · الحصة دي حضور مفتوح، مفيش كشف ولا غياب`,
           printLabel: "تصدير CSV",
           onPrint: () => downloadCsv(),
         });
@@ -357,7 +357,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
           undoLabel: "تراجع",
           onUndo: async () => {
             await api(`/api/sessions/${sessionId}`, { method: "POST", body: { action: "reopen", reason: "تراجع من شريط النجاح بعد القفل" } });
-            toast.success("رجّعنا الحصة شغالة تاني — الحسابات اتلغت بحركة عكسية.");
+            toast.success("رجّعنا الحصة شغالة تاني، الحسابات اتلغت بحركة عكسية.");
             window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
             load();
           },
@@ -374,7 +374,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
     setBusy(true);
     try {
       await api(`/api/sessions/${sessionId}`, { method: "POST", body: { action: "reopen", reason: reopenReason } });
-      toast.success("تم فتح الحصة تاني — الحسابات القديمة اتلغت بحركة عكسية.");
+      toast.success("تم فتح الحصة تاني، الحسابات القديمة اتلغت بحركة عكسية.");
       window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
       setReopenOpen(false);
       setReopenReason("");
@@ -412,7 +412,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
 
   if (!data || !s || !e) return <Loading />;
 
-  const isOpenSession = isOpenMode; // حضور مفتوح — مفيش كشف
+  const isOpenSession = isOpenMode; // حضور مفتوح، مفيش كشف
   const canCancelDirect = userCan(user, "CANCEL_SESSION");
   const canCancelRequest = userCanRequest(user, "REQUEST_SESSION_CANCELLATION");
   const canEnd = userCan(user, "END_SESSION");
@@ -433,17 +433,17 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
               ) : (
                 <span className="nk-pill-live"><span className="w-2 h-2 rounded-full bg-current animate-pulse" /> جارية الآن</span>
               )}
-              <span className="text-[10px] font-black tracking-widest opacity-70">SESSION WORKSPACE</span>
+              <span className="text-[10px] font-black opacity-70">Session workspace</span>
             </div>
             <h1 className="font-black text-base md:text-lg leading-snug min-w-0 truncate mt-1">
-              {isOpenSession ? s.subject : `${s.subject} — ${s.grade} ${s.groupName}`}
+              {isOpenSession ? s.subject : `${s.subject}، ${s.grade} ${s.groupName}`}
             </h1>
             <p className="text-xs font-bold nk-ws-muted mt-1 flex items-center gap-1.5 flex-wrap">
               <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span className="nk-num">{formatTime12(s.startTime)} – {formatTime12(s.endTime)}</span>
-              {s.room && <span>· {s.room}</span>}
-              {!isOpenSession && <span>· {s.teacher}</span>}
-              {isOpenSession && <span>· حضور مفتوح</span>}
+              <span className="nk-num">{formatTime12(s.startTime)}-{formatTime12(s.endTime)}</span>
+              {s.room && <span>{s.room}</span>}
+              {!isOpenSession && <span>{s.teacher}</span>}
+              {isOpenSession && <span>حضور مفتوح</span>}
             </p>
           </div>
 
@@ -490,7 +490,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
           </DropdownMenu>
         </div>
 
-        {/* الملخص المصغر الدائم — عمره ما بيختفي مع تنقل المراحل */}
+        {/* الملخص المصغر الدائم، عمره ما بيختفي مع تنقل المراحل */}
         <div className={cn("grid gap-2 mt-4", isOpenSession ? "grid-cols-2" : "grid-cols-3")}>
           <div className="nk-mini"><small>{isOpenSession ? "المسجلين" : "الطلاب"}</small><b dir="ltr" className="text-end">{isOpenSession ? data.attendance.length : rosterTotal}</b></div>
           <div className="nk-mini nk-mini--ok"><small>الحضور</small><b dir="ltr" className="text-end">{isOpenSession ? data.attendance.length : `${presentCount} / ${rosterTotal}`}</b></div>
@@ -498,7 +498,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
         </div>
       </div>
 
-      {/* ===== ٢ · خط المراحل — تنقل حر (مش معالج خطوات) ===== */}
+      {/* ===== ٢ · خط المراحل، تنقل حر (مش معالج خطوات) ===== */}
       {!cancelled && (
         <div className="nk-timeline" role="tablist" aria-label="مراحل الحصة" data-tour="session-tabs">
           {visibleTabs.map((k, i) => {
@@ -574,12 +574,12 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
         />
       )}
 
-      {/* الحصة الملغاة — السجل المحفوظ */}
+      {/* الحصة الملغاة، السجل المحفوظ */}
       {cancelled && (
         <div className="space-y-3.5 nk-anim-view">
           <div className="flex items-center gap-2.5 rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-sm font-bold text-rose-800 dark:text-rose-200">
             <CalendarX className="w-4.5 h-4.5 shrink-0" />
-            الحصة ملغاة — الحضور اللي اتسجل قبل الإلغاء محفوظ زي ما هو تحت.
+            الحصة ملغاة، والحضور اللي اتسجل قبل الإلغاء محفوظ زي ما هو تحت.
           </div>
           <AttendanceTable data={data} printAttendance={printAttendance} showPrint />
           <SuspiciousCard attempts={attempts} />
@@ -600,13 +600,13 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
               <SummaryRow label="إجمالي الخصم من أرصدة الطلاب" value={fmtE(s.price * unmarked)} strong highlight />
             </div>
             <p className="text-[11px] text-muted-foreground font-semibold leading-relaxed">
-              كل طالب من دول هيُخصم من رصيده سعر الحصة تلقائيًا. لو في طالب غايب فعلًا ومش عايز تعلّمه — ألغِ وعلم الباقي بالمسح الفردي.
+              كل طالب من دول هيُخصم من رصيده سعر الحصة تلقائيًا. لو في طالب غايب فعلًا ومش عايز تعلّمه، ألغِ وعلم الباقي بالمسح الفردي.
             </p>
             <div className="flex gap-2">
               <button onClick={bulkMarkAll} disabled={busy}
                 className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 shadow active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2">
                 {busy ? <Loader2 className="w-4.5 h-4.5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
-                تأكيد — علّم الكل ({unmarked})
+                تأكيد، علّم الكل ({unmarked})
               </button>
               <button onClick={() => setBulkOpen(false)} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
             </div>
@@ -626,7 +626,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
                 <>
                   <SummaryRow label="الحصة" value={s.subject} />
                   <SummaryRow label="إجمالي الحضور المسجل" value={String(data.attendance.length)} strong highlight />
-                  <SummaryRow label="نوع الحصة" value="حضور مفتوح — بدون كشف" />
+                  <SummaryRow label="نوع الحصة" value="حضور مفتوح، بدون كشف" />
                 </>
               ) : (
                 <>
@@ -645,13 +645,13 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
             </div>
             {isOpenSession ? (
               <p className="text-[11px] font-bold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
-                مفيش كشف مستهدف للحصة دي — فمفيش غياب ولا حسابات. بعد الإنهاء تقدر تصدّر CSV بالأسماء المسجلة.
+                مفيش كشف مستهدف للحصة دي، فمفيش غياب ولا حسابات. بعد الإنهاء تقدر تصدّر CSV بالأسماء المسجلة.
               </p>
             ) : (
               <>
                 {unmarked > 0 && (
                   <p className="text-[11px] font-bold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
-                    في {unmarked} طالب لم يُرصد — الإنهاء بيحوّل غير المرصد إلى غائب تلقائي (زي المنصة الأساسية)، ومفيش محتاج تعلّم حد غايب بإيدك.
+                    في {unmarked} طالب لم يُرصد، الإنهاء بيحوّل غير المرصد إلى غائب تلقائي (زي المنصة الأساسية)، ومفيش محتاج تعلّم حد غايب بإيدك.
                   </p>
                 )}
                 <p className="text-[11px] text-muted-foreground font-semibold">
@@ -685,13 +685,13 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
             <div className="rounded-2xl bg-muted/60 border p-4 space-y-1.5 text-sm">
               <SummaryRow label="الحصة" value={s.subject} />
               <SummaryRow label="المجموعة" value={`${s.grade} ${s.groupName}`} />
-              <SummaryRow label="الميعاد" value={`${formatTime12(s.startTime)} — ${formatTime12(s.endTime)}`} />
+              <SummaryRow label="الميعاد" value={`${formatTime12(s.startTime)}، ${formatTime12(s.endTime)}`} />
               <SummaryRow label="حضر لحد دلوقتي" value={String(e.presentCount)} strong />
             </div>
             <p className="text-[11px] font-bold text-muted-foreground leading-relaxed bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 text-amber-800 dark:text-amber-200 flex gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               {canCancelDirect
-                ? "الحصة مش هتقبل حضور بعد الإلغاء. الحضور والخصومات اللي اتسجلت قبل كده هتفضل زي ما هي — مفيش حاجة بتتمسح."
+                ? "الحصة مش هتقبل حضور بعد الإلغاء. الحضور والخصومات اللي اتسجلت قبل كده هتفضل زي ما هي، مفيش حاجة بتتمسح."
                 : "الطلب بيروح للمدير يقرر فيه. لحد ما يرد، الحصة شغالة عادي. لو قفل الحصة قبل القرار، الطلب بيتقفل من غير تنفيذ."}
             </p>
             <div className="space-y-1.5">
@@ -721,7 +721,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
           <div className="space-y-3">
             <p className="text-sm font-bold bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-xl px-3.5 py-2.5 text-amber-800 dark:text-amber-200 flex gap-2">
               <AlertTriangle className="w-4.5 h-4.5 shrink-0 mt-0.5" />
-              إعادة الفتح بتعمل حركة عكسية على الحسابات (مش مسح) — محتاجين سبب واضح.
+              إعادة الفتح بتعمل حركة عكسية على الحسابات (مش مسح)، محتاجين سبب واضح.
             </p>
             <textarea value={reopenReason} onChange={(e) => setReopenReason(e.target.value)}
               className="w-full min-h-[70px] rounded-xl border-2 border-input bg-card px-3.5 py-2.5 font-semibold text-sm resize-none"
@@ -755,7 +755,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
               {isOpenSession && s.studentCodeLength && <InfoCell label="طول الكود" value={`${s.studentCodeLength} أرقام`} mono />}
             </div>
             <p className="text-[11px] font-bold text-muted-foreground bg-muted/50 rounded-xl px-3 py-2 leading-relaxed">
-              الحفظ مش إنهاء — الحضور بيتسجل لحظيًا وبيفضل محفوظ لو خرجت ورجعت. الإنهاء بيتعمل من مرحلة «التقرير».
+              الحفظ مش إنهاء، الحضور بيتسجل لحظيًا وبيفضل محفوظ لو خرجت ورجعت. الإنهاء بيتعمل من مرحلة «التقرير».
             </p>
           </div>
         </DialogContent>
@@ -775,7 +775,7 @@ function buildIssues(
 }
 
 /* ============================================================
-   ① مرحلة الحضور — الكشف التفاعلي (من المنصة الأساسية) + أدوات السنترز:
+   ① مرحلة الحضور، الكشف التفاعلي (من المنصة الأساسية) + أدوات السنترز:
       قائمة الكشف بضغطة واحدة لكل طالب (حاضر/متأخر/⟲ مسح) + بحث وفلاتر
       وعلّم الكل، وتحتها أدوات المسح (كود الحصة + المسح المدمج) محفوظة.
 ============================================================ */
@@ -812,7 +812,7 @@ function AttendanceStage({ data, user, caps, sessionId, roster, isOpenSession, c
     if (!q) return;
     const row = roster.find((r) => r.code === q);
     if (!row) {
-      toast.error(`مفيش طالب بالكود ${q} في كشف الحصة دي — تأكد من الكود.`);
+      toast.error(`مفيش طالب بالكود ${q} في كشف الحصة دي، تأكد من الكود.`);
       return;
     }
     quickMarkByRow(row);
@@ -832,18 +832,18 @@ function AttendanceStage({ data, user, caps, sessionId, roster, isOpenSession, c
         quickMarkByRow(row);
         setCamOn(false);
       } else if (res.student) {
-        toast.error(`${res.student.name} مش في كشف الحصة دي — الطالب ده لمجموعة تانية.`);
+        toast.error(`${res.student.name} مش في كشف الحصة دي، الطالب ده لمجموعة تانية.`);
       } else {
-        toast.error(res.message ?? "المسح مش معروف — جرب تاني.");
+        toast.error(res.message ?? "المسح مش معروف، جرب تاني.");
       }
     } catch {
-      toast.error("الطلب وصلش للسيرفر — جرب تاني.");
+      toast.error("الطلب وصلش للسيرفر، جرب تاني.");
     } finally {
       setCamBusy(false);
     }
   }
 
-  // قفزة «عرض الغائبين» من التقرير — تعديل وقت الرندر (نمط React الرسمي بدل effect)
+  // قفزة «عرض الغائبين» من التقرير، تعديل وقت الرندر (نمط React الرسمي بدل effect)
   const [appliedIntent, setAppliedIntent] = useState(0);
   if (absentIntent !== appliedIntent) {
     setAppliedIntent(absentIntent);
@@ -871,7 +871,7 @@ function AttendanceStage({ data, user, caps, sessionId, roster, isOpenSession, c
 
   return (
     <div className="space-y-3 nk-anim-view">
-      {/* زرار إتمام المرحلة — أعلى التاب (نفس مكان المنصة الأساسية) */}
+      {/* زرار إتمام المرحلة، أعلى التاب (نفس مكان المنصة الأساسية) */}
       {!closed && !isOpenSession && (
         <div className="flex justify-end">
           <button
@@ -885,11 +885,11 @@ function AttendanceStage({ data, user, caps, sessionId, roster, isOpenSession, c
       {closed && (
         <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-sm font-bold text-muted-foreground">
           <DoorClosed className="w-4.5 h-4.5 shrink-0" />
-          الحصة منتهية — الحضور ده السجل النهائي. تعديله للمدير (إعادة فتح).
+          الحصة منتهية، الحضور ده السجل النهائي. تعديله للمدير (إعادة فتح).
         </div>
       )}
 
-      {/* ===== تسجيل سريع — اكتب الكود أو امسح لكل طالب (بدل القلب على الكشف كله) ===== */}
+      {/* ===== تسجيل سريع، اكتب الكود أو امسح لكل طالب (بدل القلب على الكشف كله) ===== */}
       {!isOpenSession && !closed && editable && (
         <div className="nk2-card !p-3">
           <div className="flex gap-2 items-stretch">
@@ -922,18 +922,18 @@ function AttendanceStage({ data, user, caps, sessionId, roster, isOpenSession, c
             </div>
           )}
           <p className="text-[11px] font-bold text-muted-foreground mt-2 mb-0">
-            الحضور الأصلي بيقدر يتسجل بـ 3 طرق: ضغطة على الاسم في الكشف · كتابة الكود · سكان الطالب بالكاميرا.
+            الحضور الأصلي بيقدر يتسجل بـ 3 طرق: ضغطة على الاسم في الكشف، كتابة الكود، أو سكان الطالب بالكاميرا.
           </p>
         </div>
       )}
 
-      {/* أدوات البحث والفلاتر — زي المنصة الأساسية */}
+      {/* أدوات البحث والفلاتر، زي المنصة الأساسية */}
       {!isOpenSession && (
         <>
           <div className="nk-att-tools">
             <input
               className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm font-semibold flex-1 min-w-0"
-              placeholder="🔍 اكتب اسم الطالب..."
+              placeholder="اكتب اسم الطالب..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               enterKeyHint="search"
@@ -966,7 +966,7 @@ function AttendanceStage({ data, user, caps, sessionId, roster, isOpenSession, c
         </>
       )}
 
-      {/* ===== الكشف التفاعلي — ضغطة واحدة لكل طالب (نقل من المنصة الأساسية) ===== */}
+      {/* ===== الكشف التفاعلي، ضغطة واحدة لكل طالب (نقل من المنصة الأساسية) ===== */}
       {!isOpenSession && (
         <div className="grid gap-1.5 nk-att-list">
           {visible.map((r) => {
@@ -1034,13 +1034,13 @@ function AttendanceStage({ data, user, caps, sessionId, roster, isOpenSession, c
         </div>
       )}
 
-      {/* ===== أدوات السنترز المحفوظة — المسح المدمج هو الأداة الأساسية (فوق) وكود الحصة تحته اختياري ===== */}
+      {/* ===== أدوات السنترز المحفوظة، المسح المدمج هو الأداة الأساسية (فوق) وكود الحصة تحته اختياري ===== */}
       {!closed && (caps.static_qr.enabled || caps.name_attendance.enabled) && (
         !isOpenSession ? (
           <FoldSection
             title="المسح المدمج"
             icon={<ScanLine className="w-4 h-4" />}
-            collapsedSummary={<span className="text-[11px] font-bold text-muted-foreground hidden sm:block">كشف الحصة — نفس محرك شاشة الحضور</span>}
+            collapsedSummary={<span className="text-[11px] font-bold text-muted-foreground hidden sm:block">كشف الحصة، نفس محرك شاشة الحضور</span>}
           >
             <ScanView user={user} embedded sessionOverride={sessionId} clearSessionOverride={() => {}} />
           </FoldSection>
@@ -1072,8 +1072,8 @@ void ReceiptText;
 void Download;
 
 /* ============================================================
-   ② مرحلة المراجعة — فحص خفيف قبل الإنهاء:
-      كشف الحضور + ملاحظات قبل الإنهاء — مش بيمنع الإنهاء.
+   ② مرحلة المراجعة، فحص خفيف قبل الإنهاء:
+      كشف الحضور + ملاحظات قبل الإنهاء، مش بيمنع الإنهاء.
 ============================================================ */
 function ReviewStage({ isOpenSession, closed, rosterTotal, presentCount, unmarked, issues, onGoTo }: {
   isOpenSession: boolean; closed: boolean; rosterTotal: number; presentCount: number; unmarked: number;
@@ -1092,7 +1092,7 @@ function ReviewStage({ isOpenSession, closed, rosterTotal, presentCount, unmarke
     <div className="space-y-3 nk-anim-view">
       <div className="flex justify-end">
         <button className="rounded-xl px-4 py-2.5 text-[.78rem] font-extrabold !min-h-[2.75rem] shadow active:scale-[0.98] transition nk-brand-grad text-white" onClick={() => onGoTo("report")}>
-          التالي — التقرير والإنهاء ←
+          التالي، التقرير والإنهاء ←
         </button>
       </div>
       <div className="grid gap-2.5">
@@ -1102,7 +1102,7 @@ function ReviewStage({ isOpenSession, closed, rosterTotal, presentCount, unmarke
               <span className="min-w-0 flex-1">
                 <b className="block text-sm truncate">{r.label}</b>
                 <small className="block text-[11px] font-bold text-muted-foreground">{r.value}</small>
-                <span className="nk-bar w-full mt-1.5"><span style={{ width: `${Math.round(r.progress * 100)}%` }} /></span>
+                <span className="nk-bar w-full mt-1.5"><span style={{ transform: `scaleX(${Math.max(0, Math.min(1, r.progress))})` }} /></span>
               </span>
               <span className={r.ok ? "nk-pill-live" : "nk-pill-pending"}>{r.ok ? "✓ مكتمل" : "! ناقص"}</span>
             </span>
@@ -1122,7 +1122,7 @@ function ReviewStage({ isOpenSession, closed, rosterTotal, presentCount, unmarke
       <div className="rounded-2xl p-3.5 text-sm bg-muted/50 border border-border">
         <b className="block mb-1.5 text-sm">حالة الحصة</b>
         <span className={closed ? "nk-pill-done" : "nk-pill-live"}>
-          {closed ? "✓ منتهية ومحفوظة" : "● قيد التنفيذ — التقرير هو مكان الإنهاء"}
+          {closed ? "✓ منتهية ومحفوظة" : "● قيد التنفيذ، التقرير هو مكان الإنهاء"}
         </span>
       </div>
     </div>
@@ -1130,8 +1130,8 @@ function ReviewStage({ isOpenSession, closed, rosterTotal, presentCount, unmarke
 }
 
 /* ============================================================
-   ③ مرحلة التقرير — نهاية الخط:
-      ملخص الحصة + تقارير أولياء الأمور (واتساب — للحصص المنتهية)
+   ③ مرحلة التقرير، نهاية الخط:
+      ملخص الحصة + تقارير أولياء الأمور (واتساب، للحصص المنتهية)
       + الحسابات والمدفوعات + إنهاء الحصة + شريط الغائبين.
 ============================================================ */
 
@@ -1176,16 +1176,16 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
       return;
     }
     const titles = {
-      absent: `تقرير الغياب — ${pool.length} غائب`,
-      present: `تقرير الحضور — ${pool.length} حاضر`,
-      all: `تقرير الحصة — ${pool.length} طالب`,
-      manual: "تقرير الحصة — تحديد يدوي",
+      absent: `تقرير الغياب، ${pool.length} غائب`,
+      present: `تقرير الحضور، ${pool.length} حاضر`,
+      all: `تقرير الحصة، ${pool.length} طالب`,
+      manual: "تقرير الحصة، تحديد يدوي",
     };
     const subtitles = {
-      absent: "المقترح: الغائبون فقط. عدّل التحديد إن أردت — لن يُرسل شيء حتى تضغط متابعة.",
-      present: "المقترح: الحاضرون فقط. عدّل التحديد إن أردت — لن يُرسل شيء حتى تضغط متابعة.",
-      all: "المقترح: كل الطلاب. عدّل التحديد إن أردت — لن يُرسل شيء حتى تضغط متابعة.",
-      manual: "اختر المستلمين يدويًا — لن يُرسل شيء حتى تضغط متابعة.",
+      absent: "المقترح: الغائبون فقط. عدّل التحديد إن أردت، لن يُرسل شيء حتى تضغط متابعة.",
+      present: "المقترح: الحاضرون فقط. عدّل التحديد إن أردت، لن يُرسل شيء حتى تضغط متابعة.",
+      all: "المقترح: كل الطلاب. عدّل التحديد إن أردت، لن يُرسل شيء حتى تضغط متابعة.",
+      manual: "اختر المستلمين يدويًا، لن يُرسل شيء حتى تضغط متابعة.",
     };
     setPicker({ candidates: pool, title: titles[scope], subtitle: subtitles[scope], preselect: scope });
   };
@@ -1194,7 +1194,7 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
 
   return (
     <div className="space-y-3.5 nk-anim-view">
-      {/* زرار الإنهاء — أعلى التاب (نفس مكان المنصة الأساسية) */}
+      {/* زرار الإنهاء، أعلى التاب (نفس مكان المنصة الأساسية) */}
       <div className="flex justify-end gap-2">
         {closed ? (
           <button className="rounded-xl px-4 py-2.5 text-[.78rem] font-extrabold !min-h-[2.75rem] shadow active:scale-[0.98] transition nk-brand-grad text-white" onClick={onBack}>
@@ -1217,12 +1217,12 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
         </div>
       </div>
 
-      {/* تقارير أولياء الأمور (واتساب) — للحصص المنتهية */}
+      {/* تقارير أولياء الأمور (واتساب)، للحصص المنتهية */}
       <div className="rounded-2xl p-4 bg-muted/50 border border-border">
         <b className="block mb-1 text-sm">تقارير أولياء الأمور (WhatsApp)</b>
         <p className="text-[11px] font-bold text-muted-foreground m-0 mb-3">
           {closed
-            ? "اختر المستلمين — رسالة الحاضر تختلف عن رسالة الغائب."
+            ? "اختر المستلمين، رسالة الحاضر تختلف عن رسالة الغائب."
             : "أنهِ الحصة أولًا لتفعيل التقارير (قاعدة النظام)."}
         </p>
         <div className="nk-menu-wrap">
@@ -1241,15 +1241,15 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
                 <b className="nk-menu-sheet__title">اختر المستلمين</b>
                 <button role="menuitem" className={candidates.filter((c) => c.statusType === "absent").length === 0 ? "opacity-40" : ""} disabled={candidates.filter((c) => c.statusType === "absent").length === 0} onClick={() => openQueue("absent")}>
                   <span>✗ الغائبون فقط</span>
-                  <small>{candidates.filter((c) => c.statusType === "absent").length} · رسالة الغياب</small>
+                  <small>رسالة الغياب ({candidates.filter((c) => c.statusType === "absent").length})</small>
                 </button>
                 <button role="menuitem" className={candidates.filter((c) => c.statusType === "present").length === 0 ? "opacity-40" : ""} disabled={candidates.filter((c) => c.statusType === "present").length === 0} onClick={() => openQueue("present")}>
                   <span>✓ الحاضرون فقط</span>
-                  <small>{candidates.filter((c) => c.statusType === "present").length} · رسالة الحضور</small>
+                  <small>رسالة الحضور ({candidates.filter((c) => c.statusType === "present").length})</small>
                 </button>
                 <button role="menuitem" disabled={candidates.length === 0} onClick={() => openQueue("all")}>
                   <span>◉ كل الطلاب</span>
-                  <small>{candidates.length} · رسالة حسب حالة كل طالب</small>
+                  <small>رسالة حسب حالة كل طالب ({candidates.length})</small>
                 </button>
                 <button role="menuitem" disabled={candidates.length === 0} onClick={() => openQueue("manual")}>
                   <span>☰ تحديد يدوي</span>
@@ -1261,7 +1261,7 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
         </div>
       </div>
 
-      {/* الحسابات والمدفوعات — ميزة السنترز المحفوظة */}
+      {/* الحسابات والمدفوعات، ميزة السنترز المحفوظة */}
       {!isOpenSession && (
         <SectionCard title="الحسابات والمدفوعات" icon={<ReceiptText className="w-4 h-4" />}>
           <div className="rounded-2xl bg-muted/60 border p-4 space-y-1.5 text-sm">
@@ -1285,7 +1285,7 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
               {paymentsLoading ? (
                 <div className="h-10 rounded-xl bg-muted animate-pulse" />
               ) : !payments || payments.payments.length === 0 ? (
-                <p className="text-sm font-bold text-muted-foreground py-2">مفيش مدفوعات اتسجلت في الحصة دي — الدفع بيتم من كارت الطالب وقت المسح أو شاشة الدفع.</p>
+                <p className="text-sm font-bold text-muted-foreground py-2">مفيش مدفوعات اتسجلت في الحصة دي، الدفع بيتم من كارت الطالب وقت المسح أو شاشة الدفع.</p>
               ) : (
                 <ul className="divide-y text-sm">
                   {payments.payments.map((p) => (
@@ -1312,10 +1312,10 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
         <SectionCard title="ملخص الحصة" icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />}>
           <div className="rounded-2xl bg-muted/60 border p-4 space-y-1.5 text-sm">
             <SummaryRow label="الاسم" value={s.subject} />
-            <SummaryRow label="الميعاد" value={`${formatTime12(s.startTime)} — ${formatTime12(s.endTime)}`} mono />
+            <SummaryRow label="الميعاد" value={`${formatTime12(s.startTime)}، ${formatTime12(s.endTime)}`} mono />
             <div className="border-t my-1" />
             <SummaryRow label="إجمالي الحضور المسجل" value={`${data.attendance.length} طالب`} strong highlight />
-            <SummaryRow label="نوع الحصة" value="حضور مفتوح — بدون كشف" />
+            <SummaryRow label="نوع الحصة" value="حضور مفتوح، بدون كشف" />
           </div>
           <div className="flex flex-wrap gap-2 mt-3">
             <button onClick={downloadCsv} className="flex-1 min-w-[150px] nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 flex items-center justify-center gap-2 text-sm shadow active:scale-[0.98]">
@@ -1328,12 +1328,12 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
         </SectionCard>
       )}
 
-      {/* إنهاء الحصة — الكارت التوضيحي (قاعدة: SAVE ≠ FINISH) */}
+      {/* إنهاء الحصة، الكارت التوضيحي (قاعدة: SAVE ≠ FINISH) */}
       {!closed && !isOpenSession && (
         <div className="rounded-2xl p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900">
           <b className="block mb-1 text-sm text-emerald-800 dark:text-emerald-200">إنهاء الحصة</b>
           <p className="text-xs m-0 font-bold text-emerald-800 dark:text-emerald-200 leading-relaxed">
-            الإنهاء يحوّل غير المرصد إلى غائب، يغلق الحصة، ويسجّل الحسابات، ويفعّل تقارير الواتساب. الحفظ شيء والإنهاء شيء آخر — زر الإنهاء في أعلى الشاشة.
+            الإنهاء يحوّل غير المرصد إلى غائب، يغلق الحصة، ويسجّل الحسابات، ويفعّل تقارير الواتساب. الحفظ شيء والإنهاء شيء آخر، زر الإنهاء في أعلى الشاشة.
           </p>
           {canEnd && (
             <button onClick={onCloseOpen} className="w-full mt-3 bg-rose-600 text-white font-extrabold rounded-xl px-4 py-3.5 shadow flex items-center justify-center gap-2 active:scale-[0.99]">
@@ -1345,12 +1345,12 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
       {closed && (
         <div className="rounded-2xl p-4 text-center bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900">
           <p className="m-0 text-sm font-extrabold text-sky-800 dark:text-sky-200">
-            ✓ الحصة منتهية ومحفوظة في السجل — التقرير متاح للطباعة والتصدير والواتساب.
+            ✓ الحصة منتهية ومحفوظة في السجل، التقرير متاح للطباعة والتصدير والواتساب.
           </p>
         </div>
       )}
 
-      {/* شريط الغائبين — آخر التقارير (نفس مكان المنصة الأساسية) */}
+      {/* شريط الغائبين، آخر التقارير (نفس مكان المنصة الأساسية) */}
       {!isOpenSession && absentNow.length > 0 && (
         <div className="nk-att-absent">
           <span className="nk-att-absent__text">
@@ -1390,7 +1390,7 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
 
 /* ============================= عناصر مساعدة (محفوظة من السنترز) ============================= */
 
-/* قسم قابل للطي — العنوان والملخص والعدّاد ظاهرين دايمًا في سطر واحد */
+/* قسم قابل للطي، العنوان والملخص والعدّاد ظاهرين دايمًا في سطر واحد */
 function FoldSection({ title, icon, badge, collapsedSummary, defaultOpen = false, action, children }: {
   title: React.ReactNode; icon?: React.ReactNode; badge?: React.ReactNode;
   collapsedSummary?: React.ReactNode; defaultOpen?: boolean; action?: React.ReactNode; children: React.ReactNode;
@@ -1423,7 +1423,7 @@ function FoldSection({ title, icon, badge, collapsedSummary, defaultOpen = false
   );
 }
 
-/* صف أفاتار مضغوط — ملخص الكشف المطوي */
+/* صف أفاتار مضغوط، ملخص الكشف المطوي */
 function AvatarStack({ names }: { names: string[] }) {
   const shown = names.slice(0, 5);
   return (
@@ -1503,9 +1503,9 @@ function AttendanceTable({ data, printAttendance, showPrint }: {
                       {(a.riskScore ?? 0) > 0 && (
                         <span
                           title={`⚠️ ${a.riskFlags?.join(" + ") ?? ""}`}
-                          className="shrink-0 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 px-1.5 py-0.5 text-[10px] font-black"
+                          className="shrink-0 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 px-1.5 py-0.5 text-[10px] font-black inline-flex items-center gap-0.5"
                         >
-                          ⚠️ {a.riskScore}
+                          <AlertTriangle className="w-3 h-3" /> {a.riskScore}
                         </span>
                       )}
                     </div>
@@ -1547,7 +1547,7 @@ function AttendanceTable({ data, printAttendance, showPrint }: {
   );
 }
 
-/* النشاط المشبوه — المحاولات المرفوضة/المعلّمة من محرك المخاطر */
+/* النشاط المشبوه، المحاولات المرفوضة/المعلّمة من محرك المخاطر */
 function SuspiciousCard({ attempts }: { attempts: AttemptsRes | null }) {
   if (!attempts) return null;
   const suspicious = attempts.attempts.filter(
@@ -1563,11 +1563,11 @@ function SuspiciousCard({ attempts }: { attempts: AttemptsRes | null }) {
         <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200 px-2 py-0.5 text-[10px] font-black shrink-0">مراجعة</span>
       }
       collapsedSummary={
-        <span className="text-[11px] font-bold text-muted-foreground truncate hidden sm:block">محاولات رفضها النظام أو عليها إشارات — اضغط للتفاصيل</span>
+        <span className="text-[11px] font-bold text-muted-foreground truncate hidden sm:block">محاولات رفضها النظام أو عليها إشارات، اضغط للتفاصيل</span>
       }
     >
       <p className="text-xs font-bold text-muted-foreground bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2.5 leading-relaxed">
-        محاولات حضور رفضها النظام أو عليها إشارات غير عادية — إدارة الحضور بتراجعها بنفسها. النظام مش بيتهم حد، بيصعّد الشك بس.
+        محاولات حضور رفضها النظام أو عليها إشارات غير عادية، إدارة الحضور بتراجعها بنفسها. النظام مش بيتهم حد، بيصعّد الشك بس.
       </p>
       <div className="mt-3 space-y-1.5 max-h-72 overflow-y-auto nk-scroll">
         {suspicious.map((a) => (
@@ -1586,7 +1586,7 @@ function SuspiciousCard({ attempts }: { attempts: AttemptsRes | null }) {
               {new Date(a.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </span>
             {a.riskFlags.length > 0 && (
-              <span className="text-amber-700 dark:text-amber-300 font-bold">⚠️ {a.riskFlags.join(" + ")}</span>
+              <span className="text-amber-700 dark:text-amber-300 font-bold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />{a.riskFlags.join(" + ")}</span>
             )}
             {(a.deviceTail || a.ip) && (
               <span className="text-[10px] text-muted-foreground/80 nk-num" dir="ltr" title="إشارات تقنية للمراجعة (مش هوية)">

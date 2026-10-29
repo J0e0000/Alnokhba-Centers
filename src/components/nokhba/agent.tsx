@@ -6,6 +6,7 @@ import {
   Sparkles, X, Send, Mic, MicOff, Maximize2, Minimize2, History,
   BrainCircuit, Loader2, WifiOff, GraduationCap, ListChecks, Lightbulb,
   Volume2, VolumeX, ThumbsUp, ThumbsDown, EyeOff,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "./lib";
@@ -22,8 +23,8 @@ import { ZAKI_STATE_AR, ZAKI_STATE_DOT } from "@/components/zaki/zaki-status";
 import { prepareSpeechText } from "@/lib/speech-text";
 
 /* ============================================================
-   ZAKI AGENT — واجهة الوكيل الذكي (spec §10/§12/§18/§29/§35-§43)
-   زكي = الشخصية (moods وحركات وردود) — العقل = orchestrator سيرفري.
+   ZAKI AGENT، واجهة الوكيل الذكي (spec §10/§12/§18/§29/§35-§43)
+   زكي = الشخصية (moods وحركات وردود)، العقل = orchestrator سيرفري.
    الموبايل أولًا: bottom-sheet + وضع fullscreen + مايك صوتي.
 ============================================================ */
 
@@ -77,7 +78,7 @@ const STATE_ICON: Record<string, React.ReactNode> = {
 };
 
 function CheckCircleIcon() { return <span className="nk-num">✓</span>; }
-function ShieldIcon() { return <span className="nk-num">🔐</span>; }
+function ShieldIcon() { return <ShieldCheck className="w-4 h-4" aria-hidden="true" />; }
 
 /* ---------- أمثلة واختصارات (spec §19/§37/§41) ---------- */
 const EXAMPLES: { label: string; text: string }[] = [
@@ -126,15 +127,15 @@ const HINTS: Record<string, string> = {
 
 /* ---------- البرنامج التعليمي (spec §35) ---------- */
 const TUTORIAL: { title: string; body: string; demo?: React.ReactNode }[] = [
-  { title: "كلمني بطريقتك العادية", body: "مفيش أوامر محفوظة — قول اللي عايزه طبيعي: «مين غايب النهارده؟»" },
+  { title: "كلمني بطريقتك العادية", body: "مفيش أوامر محفوظة، قول اللي عايزه طبيعي: «مين غايب النهارده؟»" },
   { title: "بفهم وبشوف البيانات", body: "أنا بفهم طلبك وببص على داتا سنترك الحقيقية قبل ما أجاوب." },
   { title: "لو الشغل خطوات، بخطط الأول", body: "هوريك خطة قصيرة (من غير حشو) وببدأ تنفيذ خطوة خطوة." },
-  { title: "التغييرات المهمة بتاخد تأكيدك", body: "أي تعديل على البيانات هعرضلك بالظبط هعمل إيه — مفيش حاجة بتحصل من غير إذنك." },
+  { title: "التغييرات المهمة بتاخد تأكيدك", body: "أي تعديل على البيانات هعرضلك بالظبط هعمل إيه، مفيش حاجة بتحصل من غير إذنك." },
   { title: "وبتأكد إن اللي اتعمل حصل فعلًا", body: "بعد التنفيذ براجع الداتابيز نفسها وأقولك النتيجة الحقيقية." },
-  { title: "بالعربي أو English", body: "«هاتلي تقرير أحمد» أو \"Show today's attendance\" — الاتنين زي بعض." },
+  { title: "بالعربي أو English", body: "«هاتلي تقرير أحمد» أو \"Show today's attendance\"، الاتنين زي بعض." },
 ];
 
-/* ---------- الصوت (spec §11) — مدخل صوتي + رد صوتي اختياري ---------- */
+/* ---------- الصوت (spec §11)، مدخل صوتي + رد صوتي اختياري ---------- */
 type SRResultItem = { transcript: string };
 type SRResult = { isFinal: boolean; 0: SRResultItem; length: number };
 type SREvent = { resultIndex: number; results: { length: number; [i: number]: SRResult } };
@@ -148,22 +149,22 @@ type SpeechRecognitionLike = {
 };
 type SRWindow = Window & { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike };
 
-/** أخطاء التعرف على الصوت — رسائل مفهومة بدل مايك صامت */
+/** أخطاء التعرف على الصوت، رسائل مفهومة بدل مايك صامت */
 const VOICE_ERRORS: Record<string, string> = {
-  "not-allowed": "المايك مقفول — اسمح للموقع بالمايك من أيقونة القفل جوه المتصفح وجرب تاني.",
-  "service-not-allowed": "خدمة المايك مرفوضة من المتصفح — اسمح بالوصول للمايك من إعدادات الموقع.",
-  "audio-capture": "مفيش مايك متوصل أو المتصفح مش شايفه — اتأكد من التوصيل وجرب.",
-  "network": "التعرف على الصوت محتاج إنترنت شغال — اتأكد من الاتصال وجرب تاني.",
-  "language-not-supported": "المتصفح ده مش بيدعم التعرف على العربي — جرب Chrome أو Edge.",
+  "not-allowed": "المايك مقفول، اسمح للموقع بالمايك من أيقونة القفل جوه المتصفح وجرب تاني.",
+  "service-not-allowed": "خدمة المايك مرفوضة من المتصفح، اسمح بالوصول للمايك من إعدادات الموقع.",
+  "audio-capture": "مفيش مايك متوصل أو المتصفح مش شايفه، اتأكد من التوصيل وجرب.",
+  "network": "التعرف على الصوت محتاج إنترنت شغال، اتأكد من الاتصال وجرب تاني.",
+  "language-not-supported": "المتصفح ده مش بيدعم التعرف على العربي، جرب Chrome أو Edge.",
 };
 
 export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState(false); // زكي متخفي — تاب صغير في الركن بس (تجربة «ميبقاش عائق»)
+  const [hidden, setHidden] = useState(false); // زكي متخفي، تاب صغير في الركن بس (تجربة «ميبقاش عائق»)
   const [fullscreen, setFullscreen] = useState(false);
   const [mode, setMode] = useState<"chat" | "tasks" | "tutorial">("chat");
   const [insightsOpen, setInsightsOpen] = useState(false);
-  const [presetQuestions, setPresetQuestions] = useState<{ key: string; label: string }[]>([]); // الأسئلة الجاهزة — جوه الشات علطول
+  const [presetQuestions, setPresetQuestions] = useState<{ key: string; label: string }[]>([]); // الأسئلة الجاهزة، جوه الشات علطول
   const [presetBusy, setPresetBusy] = useState<string | null>(null);
   const [items, setItems] = useState<ChatItem[]>([]);
   const [state, setState] = useState<string>("IDLE");
@@ -181,8 +182,8 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
   const [micStarting, setMicStarting] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState(false); // نص صوتي مستني مراجعة المستخدم قبل الإرسال
   const [speaking, setSpeaking] = useState(false); // صوت زكي شغال دلوقتي فعلًا (TTS حقيقي)
-  const [successTick, setSuccessTick] = useState(0); // عدّاد النجاح المؤكد — للروبوت
-  const [failureTick, setFailureTick] = useState(0); // عدّاد الفشل المؤكد — للروبوت
+  const [successTick, setSuccessTick] = useState(0); // عدّاد النجاح المؤكد، للروبوت
+  const [failureTick, setFailureTick] = useState(0); // عدّاد الفشل المؤكد، للروبوت
 
   const taskIdRef = useRef<string | null>(null);
   const lastUserText = useRef<string>("");
@@ -199,19 +200,19 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
   const silenceTimerRef = useRef(0);
   const levelRef = useRef({ lastLoud: 0, started: 0 });
 
-  // قدرات الصوت — بعد التركيب فقط (تفادي اختلاف SSR)
+  // قدرات الصوت، بعد التركيب فقط (تفادي اختلاف SSR)
   useEffect(() => {
     // المايك السيرفري (تسجيل WAV + تعرف على السيرفر) شغال على كل المتصفحات الحديثة —
     // ده الأساس. التعرف جوه المتصفح بقى فول باك بس.
     const hasSR = !!((window as SRWindow).SpeechRecognition || (window as SRWindow).webkitSpeechRecognition);
     setHasVoice(!!navigator.mediaDevices?.getUserMedia || hasSR);
-    setHasTts(true); // صوت زكي سيرفري دلوقتي — الزرار دايمًا ظاهر
-    setTtsOn(localStorage.getItem("nk-agent-tts") !== "0"); // الصوت مفتوح افتراضيًا — سهل كتمه من زرار السماعة
+    setHasTts(true); // صوت زكي سيرفري دلوقتي، الزرار دايمًا ظاهر
+    setTtsOn(localStorage.getItem("nk-agent-tts") !== "0"); // الصوت مفتوح افتراضيًا، سهل كتمه من زرار السماعة
     setHidden(localStorage.getItem("nk-agent-hidden") === "1"); // آخر اختيار إخفاء للمستخدم
   }, []);
 
-  /* ---------- الرد الصوتي (TTS) — صوت عربي سيرفري على كل المتصفحات ----------
-     معظم أجهزة الكمبيوتر مفيهاش صوت عربي جاهز في المتصفح — فبنولّد الصوت
+  /* ---------- الرد الصوتي (TTS)، صوت عربي سيرفري على كل المتصفحات ----------
+     معظم أجهزة الكمبيوتر مفيهاش صوت عربي جاهز في المتصفح، فبنولّد الصوت
      سيرفري (/api/agent/speak) ولو فشل نرجع لصوت المتصفح لو متاح. */
   const shutUp = useCallback(() => {
     try { window.speechSynthesis?.cancel(); } catch { /* صامت */ }
@@ -235,11 +236,11 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
       u.onend = () => setSpeaking(false);
       u.onerror = () => setSpeaking(false);
       window.speechSynthesis.speak(u);
-    } catch { /* صامت — الصوت إضافة مش شرط */ }
+    } catch { /* صامت، الصوت إضافة مش شرط */ }
   }, []);
 
   const speak = useCallback((text: string) => {
-    // تحضير النطق (أرقام/سعات/تواريخ/فلوس بالحروف العربي) — نفس التحضير على السيرفر
+    // تحضير النطق (أرقام/سعات/تواريخ/فلوس بالحروف العربي)، نفس التحضير على السيرفر
     // (idempotent) عشان فول باك المتصفح كمان ينطق صح، والسيرفر لو طبّقه تاني مفيش فرق.
     const clean = prepareSpeechText(
       text
@@ -269,10 +270,10 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
         await audio.play();
         setSpeaking(true);
       })
-      .catch(() => browserSpeak(clean)); // فول باك — صوت المتصفح لو فيه عربي
+      .catch(() => browserSpeak(clean)); // فول باك، صوت المتصفح لو فيه عربي
   }, [browserSpeak]);
 
-  // سياق الصفحة — من shell (view) + من أحداث التطبيق (طالب/حصة مفتوحة)
+  // سياق الصفحة، من shell (view) + من أحداث التطبيق (طالب/حصة مفتوحة)
   useEffect(() => {
     const onCtx = (e: Event) => {
       const d = (e as CustomEvent).detail as { studentId?: string; sessionId?: string };
@@ -291,7 +292,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
     return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
   }, []);
 
-  // تلميح السياق — يظهر مرة لكل واجهة
+  // تلميح السياق، يظهر مرة لكل واجهة
   useEffect(() => {
     if (!open) return;
     const key = `nk-agent-hint-${view}`;
@@ -339,10 +340,10 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
       case "done":
         setRunning(false);
         setState(e.status === "COMPLETED" ? "COMPLETED" : e.status === "FAILED" ? "FAILED" : e.status === "WAITING_CONFIRMATION" ? "WAITING_CONFIRMATION" : "IDLE");
-        // إشارات مؤكدة للروبوت — النجاح/الفشل بس لما يحصل فعلًا
+        // إشارات مؤكدة للروبوت، النجاح/الفشل بس لما يحصل فعلًا
         if (e.status === "COMPLETED") setSuccessTick((v) => v + 1);
         else if (e.status === "FAILED") setFailureTick((v) => v + 1);
-        // الرد الصوتي — آخر رسالة من زكي (النتيجة النهائية أو السؤال) — مفيش ترديد للخطوات
+        // الرد الصوتي، آخر رسالة من زكي (النتيجة النهائية أو السؤال)، مفيش ترديد للخطوات
         if (ttsOn && e.status !== "FAILED" && lastAgentTextRef.current) speak(lastAgentTextRef.current);
         break;
       case "error":
@@ -365,13 +366,13 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
-        // السيرفر غالبًا بيبعت رسالة عربية واضحة (صلاحية/اشتراك/...) — نعرضها بدل
+        // السيرفر غالبًا بيبعت رسالة عربية واضحة (صلاحية/اشتراك/...)، نعرضها بدل
         // رسالة «مش قادر أوصل للسيرفر» المضللة اللي خاصة بفشل الشبكة بس.
         let serverMsg = "";
         try {
           const j = (await res.json()) as { error?: unknown };
           if (j && typeof j.error === "string" && j.error.trim()) serverMsg = j.error.trim();
-        } catch { /* مفيش JSON — فشل شبكة/بوابة */ }
+        } catch { /* مفيش JSON، فشل شبكة/بوابة */ }
         throw new Error(serverMsg || `agent-http-${res.status}`);
       }
       const reader = res.body.getReader();
@@ -392,11 +393,11 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
         setRunning(false);
-        setFailureTick((v) => v + 1); // فشل شبكة مؤكد — الروبوت بيعرضه مؤقتًا
+        setFailureTick((v) => v + 1); // فشل شبكة مؤكد، الروبوت بيعرضه مؤقتًا
         const m = (e as Error).message ?? "";
-        // رسالة السيرفر الواضحة تُعرض زي ما هي — «مش قادر أوصل» لفشل الشبكة بس
+        // رسالة السيرفر الواضحة تُعرض زي ما هي، «مش قادر أوصل» لفشل الشبكة بس
         const isServerMsg = m && !m.startsWith("agent-http-");
-        push({ id: crypto.randomUUID(), kind: "error", text: isServerMsg ? m : "مش قادر أوصل للسيرفر — شوف اتصالك وجرب تاني.", retry: true });
+        push({ id: crypto.randomUUID(), kind: "error", text: isServerMsg ? m : "مش قادر أوصل للسيرفر، شوف اتصالك وجرب تاني.", retry: true });
       }
     } finally {
       abortRef.current = null;
@@ -410,7 +411,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
     shutUp(); // صوت جديد بيلغي أي رد سابق لسه بيتقري
     lastUserText.current = t;
     setInput("");
-    setVoiceDraft(false); // النص اتبعت — المراجعة خلصت
+    setVoiceDraft(false); // النص اتبعت، المراجعة خلصت
     push({ id: crypto.randomUUID(), kind: "user", text: t });
     setMode("chat");
     void runSSE("/api/agent/message", {
@@ -425,7 +426,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
   }, [send]);
 
   /* ---------- الأسئلة الجاهزة جوه الشات (بدل لوحة الاستفهام المنفصلة) ----------
-     بتتحمّل مرة واحدة لما زكي يفتح — بضغطة تجاوب حتمي فوري من غير ما يروح للموديل. */
+     بتتحمّل مرة واحدة لما زكي يفتح، بضغطة تجاوب حتمي فوري من غير ما يروح للموديل. */
   useEffect(() => {
     if (!open || presetQuestions.length) return;
     api<{ questions: { key: string; label: string }[] }>("/api/zaki?questions=1", { silent: true })
@@ -442,12 +443,12 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
         "/api/zaki",
         { method: "POST", body: { q: key } },
       );
-      const itemsText = (a.items ?? []).slice(0, 5).map((i) => `• ${i.label}${i.sub ? ` — ${i.sub}` : ""}`).join("\n");
+      const itemsText = (a.items ?? []).slice(0, 5).map((i) => `• ${i.label}${i.sub ? `، ${i.sub}` : ""}`).join("\n");
       const text = [a.title, a.body, itemsText].filter(Boolean).join("\n");
       push({ id: crypto.randomUUID(), kind: "agent", text });
       speak(text);
     } catch {
-      push({ id: crypto.randomUUID(), kind: "error", text: "مش قادر أوصل للسيرفر دلوقتي — جرب تاني." });
+      push({ id: crypto.randomUUID(), kind: "error", text: "مش قادر أوصل للسيرفر دلوقتي، جرب تاني." });
     } finally {
       setPresetBusy(null);
     }
@@ -457,7 +458,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
     if (!taskIdRef.current || confirmBusy) return;
     setConfirmBusy(true);
     setItems((prev) => prev.filter((i) => i.kind !== "confirmation"));
-    push({ id: crypto.randomUUID(), kind: "user", text: decision === "confirm" ? "أكّد — نفّذ" : "ألغى العملية" });
+    push({ id: crypto.randomUUID(), kind: "user", text: decision === "confirm" ? "أكّد، نفّذ" : "ألغى العملية" });
     await runSSE("/api/agent/confirm", { taskId: taskIdRef.current, decision });
     setConfirmBusy(false);
   }, [confirmBusy, push, runSSE]);
@@ -468,7 +469,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
     setState("IDLE");
   }, []);
 
-  /* ---------- الصوت — تسجيل سيرفري شغال على كل المتصفحات (spec §11) ----------
+  /* ---------- الصوت، تسجيل سيرفري شغال على كل المتصفحات (spec §11) ----------
      الأساس: نسجل WAV من المايك ونحوّله نص على السيرفر (/api/agent/transcribe) —
      التعرف بيحصل سيرفري بعيد عن مشاكل متصفح معينة أو غياب دعم العربي.
      الفول باك: التعرف جوه المتصفح (Web Speech) لو السيرفر مش متاح. */
@@ -489,7 +490,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
     setState("TRANSCRIBING");
     try {
       const { base64 } = await sess.stop();
-      // تلميح لغة التعرف: آخر نص مستخدم متاح (كتابة أو رسالة) — عربي افتراضيًا (المنتج عربي-أولًا)،
+      // تلميح لغة التعرف: آخر نص مستخدم متاح (كتابة أو رسالة)، عربي افتراضيًا (المنتج عربي-أولًا)،
       // وإنجليزي لو آخر نص لاتيني خالص. بيرفع دقة whisper مع التسجيلات القصيرة.
       let lastText = input;
       for (let i = items.length - 1; i >= 0; i--) {
@@ -506,27 +507,27 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
       setTranscribing(false);
       setState("IDLE");
       if (text) {
-        // مراجعة قبل الإرسال (spec 8C): النص بيروح مربع الكتابة — المستخدم يراجع/يعدل ويبعت بنفسه.
-        // الصوت مش بيتنفذ على طول — نفس قواعد الأمان بتاعة الكتابة بتنطبق على الطلبات الصوتية.
+        // مراجعة قبل الإرسال (spec 8C): النص بيروح مربع الكتابة، المستخدم يراجع/يعدل ويبعت بنفسه.
+        // الصوت مش بيتنفذ على طول، نفس قواعد الأمان بتاعة الكتابة بتنطبق على الطلبات الصوتية.
         setInput(text);
         setVoiceDraft(true);
         window.setTimeout(() => inputRef.current?.focus(), 60);
       } else {
-        pushVoiceError("مقدرتش أسمع كلام واضح — قرّب من المايك واتكلم بعدل وجرب تاني.", true);
+        pushVoiceError("مقدرتش أسمع كلام واضح، قرّب من المايك واتكلم بعدل وجرب تاني.", true);
       }
     } catch (e) {
       setTranscribing(false);
       setState("IDLE");
-      pushVoiceError(e instanceof Error && e.message ? e.message : "حصلت مشكلة في تحويل الصوت — جرب تاني.", true);
+      pushVoiceError(e instanceof Error && e.message ? e.message : "حصلت مشكلة في تحويل الصوت، جرب تاني.", true);
     }
   }, [pushVoiceError]);
 
-  /** فول باك — التعرف جوه المتصفح (Chrome/Edge غالبًا) */
+  /** فول باك، التعرف جوه المتصفح (Chrome/Edge غالبًا) */
   const startBrowserRecognition = useCallback(() => {
     const w = window as SRWindow;
     const SRCtor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!SRCtor) {
-      pushVoiceError("المايك مش متاح دلوقتي — اسمح بالمايك من أيقونة القفل جنب العنوان وجرب تاني.");
+      pushVoiceError("المايك مش متاح دلوقتي، اسمح بالمايك من أيقونة القفل جنب العنوان وجرب تاني.");
       return;
     }
     try {
@@ -560,20 +561,20 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
         setListening(false);
         const code = ev.error ?? "";
         if (code === "aborted" || code === "no-speech") return;
-        pushVoiceError(VOICE_ERRORS[code] ?? "حصلت مشكلة في المايك — جرب تاني.");
+        pushVoiceError(VOICE_ERRORS[code] ?? "حصلت مشكلة في المايك، جرب تاني.");
       };
       recognitionRef.current = rec;
       rec.start();
       setListening(true);
     } catch {
       setListening(false);
-      pushVoiceError("مقدرتش شغّل المايك — قفل أي تاب تاني بيستخدم المايك وجرب تاني.");
+      pushVoiceError("مقدرتش شغّل المايك، قفل أي تاب تاني بيستخدم المايك وجرب تاني.");
     }
   }, [pushVoiceError]);
 
   const toggleMic = useCallback(() => {
     if (listening || transcribing || micStarting) {
-      if (micStarting) return; // لسه بنطلب الإذن — ممنوع مسجّلين متوازيين
+      if (micStarting) return; // لسه بنطلب الإذن، ممنوع مسجّلين متوازيين
       // الضغطة التانية = خلصت الكلام → تحويل لنص ومراجعة قبل الإرسال
       manualStopRef.current = true;
       clearSilenceTimer();
@@ -587,7 +588,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
       setListening(false);
       return;
     }
-    // لو زكي بيتكلم دلوقتي — اسكت قبل ما نسمع
+    // لو زكي بيتكلم دلوقتي، اسكت قبل ما نسمع
     shutUp();
     setMicStarting(true);
     levelRef.current = { lastLoud: Date.now(), started: Date.now() };
@@ -599,7 +600,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
         recordingRef.current = sess;
         manualStopRef.current = false;
         setListening(true);
-        // وقف تلقائي لما المستخدم يسكت ~1.8 ثانية — تجربة مساعد صوتي حقيقي
+        // وقف تلقائي لما المستخدم يسكت ~1.8 ثانية، تجربة مساعد صوتي حقيقي
         silenceTimerRef.current = window.setInterval(() => {
           if (!recordingRef.current) return;
           const now = Date.now();
@@ -709,7 +710,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
     showTutorialOnOpen();
   }, [showTutorialOnOpen]);
 
-  // اختصار استرجاع زكي من الكيبورد — لو التاب الصغير اتغطى بأي عنصر تاني
+  // اختصار استرجاع زكي من الكيبورد، لو التاب الصغير اتغطى بأي عنصر تاني
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && (e.key === "Z" || e.key === "z")) {
@@ -723,7 +724,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
 
   const stateLabel = STATE_LABEL[state];
 
-  // حالة الروبوت — محوّلة من إشارات الوكيل الحقيقية فقط (بدون اختراع حالات)
+  // حالة الروبوت، محوّلة من إشارات الوكيل الحقيقية فقط (بدون اختراع حالات)
   const robotState = useZakiRobotState({
     agentState: state,
     running,
@@ -736,30 +737,30 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
 
   return (
     <>
-      {/* الزرار العائم — شخصية زكي الحية بتعكس الحالة الحقيقية (64–80px) — بيختفي لو المستخدم خبّاه */}
+      {/* الزرار العائم، شخصية زكي الحية بتعكس الحالة الحقيقية (64–80px)، بيختفي لو المستخدم خبّاه */}
       {!hidden && (
         <motion.button
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.6, type: "spring", stiffness: 260, damping: 18 }}
           onClick={() => { setOpen(true); showTutorialOnOpen(); }}
-          aria-label={`افتح زكي — وكيل النخبة الذكي. ${ZAKI_STATE_AR[robotState]}`}
+          aria-label={`افتح زكي، وكيل النخبة الذكي. ${ZAKI_STATE_AR[robotState]}`}
           className={cn(
             "fixed bottom-[5.4rem] lg:bottom-6 end-4 z-[70] rounded-full flex items-center justify-center",
             "w-[4.25rem] h-[4.25rem] md:w-[4.75rem] md:h-[4.75rem] drop-shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           )}
         >
           <ZakiRobot state={robotState} size={68} ariaHidden interactive={!running} />
-          {/* نقطة الحالة — الوضع مش معتمد على الحركة وحدها */}
+          {/* نقطة الحالة، الوضع مش معتمد على الحركة وحدها */}
           <span aria-hidden="true" className={cn("absolute bottom-0 end-0 w-3.5 h-3.5 rounded-full border-2 border-background", ZAKI_STATE_DOT[robotState])} />
         </motion.button>
       )}
 
-      {/* التاب الصغير — لما زكي متخفي: زرار هادي جدًا في الركن بيرجّعه، وبيعرض نقطة حالة لو شغّال */}
+      {/* التاب الصغير، لما زكي متخفي: زرار هادي جدًا في الركن بيرجّعه، وبيعرض نقطة حالة لو شغّال */}
       {hidden && (
         <button
           onClick={showZaki}
-          aria-label={`إظهار زكي — وكيل النخبة الذكي. ${ZAKI_STATE_AR[robotState]}`}
+          aria-label={`إظهار زكي، وكيل النخبة الذكي. ${ZAKI_STATE_AR[robotState]}`}
           title="إظهار زكي (Ctrl+Shift+Z)"
           className={cn(
             "fixed bottom-[4.75rem] md:bottom-1.5 end-1.5 z-[70] h-8 w-8 rounded-full",
@@ -794,16 +795,16 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
             )}
           >
             <div className="nk-card rounded-3xl shadow-2xl border border-border overflow-hidden flex flex-col h-full min-h-0">
-              {/* الهيدر — موبايل: روبوت وأيقونات أصغر + عنوان مقطوع بسطر عشان العمود ميضغطش ويلفّ حرف حرف */}
+              {/* الهيدر، موبايل: روبوت وأيقونات أصغر + عنوان مقطوع بسطر عشان العمود ميضغطش ويلفّ حرف حرف */}
               <div className="nk-brand-grad text-white p-2.5 md:p-3.5 flex items-center gap-2 md:gap-2.5 shrink-0">
                 <ZakiRobot state={robotState} size={40} antenna={false} interactive={false} floorShadow={false} ariaHidden className="drop-shadow-md shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-black leading-tight text-sm md:text-base whitespace-nowrap overflow-hidden text-ellipsis">زكي — وكيل النخبة</p>
+                  <p className="font-black leading-tight text-sm md:text-base whitespace-nowrap overflow-hidden text-ellipsis">زكي، وكيل النخبة</p>
                   <p className="text-[10.5px] font-bold text-white/85 flex items-center gap-1 whitespace-nowrap overflow-hidden text-ellipsis">
                     {running || state === "WAITING_CONFIRMATION" ? (
                       <>{STATE_ICON[state] ?? <Loader2 className="w-3 h-3 shrink-0 animate-spin" />} <span className="truncate">{stateLabel ?? "بشتغل…"}</span></>
                     ) : (
-                      "جاهز — قولّي عايز إيه"
+                      "جاهز، قولّي عايز إيه"
                     )}
                   </p>
                 </div>
@@ -825,7 +826,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                     <Minimize2 className="w-4 h-4 md:w-4.5 md:h-4.5" />
                   </button>
                 )}
-                <button onClick={hideZaki} aria-label="إخفاء زكي من الشاشة" title="إخفاء زكي من الشاشة — بيرجع من التاب الصغير في الركن (أو Ctrl+Shift+Z)" className="p-1.5 md:p-2 rounded-xl hover:bg-white/15 shrink-0">
+                <button onClick={hideZaki} aria-label="إخفاء زكي من الشاشة" title="إخفاء زكي من الشاشة، بيرجع من التاب الصغير في الركن (أو Ctrl+Shift+Z)" className="p-1.5 md:p-2 rounded-xl hover:bg-white/15 shrink-0">
                   <EyeOff className="w-4 h-4 md:w-4.5 md:h-4.5" />
                 </button>
                 <button onClick={() => setOpen(false)} aria-label="إغلاق" className="p-1.5 md:p-2 rounded-xl hover:bg-white/15 shrink-0">
@@ -863,20 +864,20 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                       <div className="space-y-4 py-2">
                         <div className="text-center space-y-1.5">
                           <div className="mx-auto w-fit">
-                            <ZakiRobot state={robotState} size={112} ariaLabel="زكي — مساعدك الذكي" />
+                            <ZakiRobot state={robotState} size={112} ariaLabel="زكي، مساعدك الذكي" />
                           </div>
-                          <p className="font-black text-base">أنا زكي — وكيل سنترك</p>
+                          <p className="font-black text-base">أنا زكي، وكيل سنترك</p>
                           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed max-w-[32ch] mx-auto">
-                            اسألني عن أي حاجة في سنترك — غياب، مديونية، تحصيل، حصص، مصروفات، مستحقات المدرسين، مبيعات الكتب — وهجاوبك بأرقام حقيقية من الداتا.
+                            اسألني عن أي حاجة في سنترك، غياب، مديونية، تحصيل، حصص، مصروفات، مستحقات المدرسين، مبيعات الكتب، وهجاوبك بأرقام حقيقية من الداتا.
                           </p>
                           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed max-w-[32ch] mx-auto">
-                            وكمان بنفّذ شغل فعلي: تسجيل دفعة، تعديل حضور، إلغاء حصة، رسالة لمدرس — وبطلب تأكيدك قبل أي خطوة حساسة.
+                            وكمان بنفّذ شغل فعلي: تسجيل دفعة، تعديل حضور، إلغاء حصة، رسالة لمدرس، وبطلب تأكيدك قبل أي خطوة حساسة.
                           </p>
-                          <p className="text-[10px] font-extrabold nk-brand-text">اكتب بأي صيغة تريحك — هفهمك حتى لو الجملة مش مطابقة حرفيًا.</p>
+                          <p className="text-[10px] font-extrabold nk-brand-text">اكتب بأي صيغة تريحك، هفهمك حتى لو الجملة مش مطابقة حرفيًا.</p>
                         </div>
                         {presetQuestions.length > 0 && (
                           <div className="space-y-1.5">
-                            <p className="text-[10px] font-black text-muted-foreground text-center">أسئلة جاهزة — إجابة فورية</p>
+                            <p className="text-[10px] font-black text-muted-foreground text-center">أسئلة جاهزة، إجابة فورية</p>
                             <div className="flex flex-wrap gap-1.5 justify-center">
                               {presetQuestions.map((p) => (
                                 <button
@@ -934,7 +935,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                           <button
                             key={q.label}
                             onClick={() => (q.text.endsWith(" ") ? setInput(q.text) : send(q.text))}
-                            className="rounded-full border border-border bg-card px-3 py-1.5 text-[10.5px] font-extrabold text-muted-foreground active:scale-[0.97] transition"
+                            className="rounded-full border border-border bg-background px-3 py-1.5 text-[10.5px] font-extrabold text-muted-foreground active:scale-[0.97] transition"
                           >
                             {q.label}
                           </button>
@@ -947,7 +948,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
 
               {/* شريط الإدخال */}
               {mode === "chat" && (
-                <div className="shrink-0 border-t border-border bg-card p-2.5">
+                <div className="shrink-0 border-t border-border bg-background p-2.5">
                   {!online && (
                     <p className="text-[10.5px] font-extrabold text-amber-600 dark:text-amber-400 flex items-center gap-1.5 mb-1.5">
                       <WifiOff className="w-3.5 h-3.5" /> مستني الاتصال… الطلب مش هيتبعت لحد ما النت يرجع
@@ -957,7 +958,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                     <div className="flex items-center gap-1.5 mb-1.5 rounded-xl border nk-brand-border nk-brand-bg-soft px-2.5 py-1.5">
                       <Mic className="w-3.5 h-3.5 nk-brand-text shrink-0" />
                       <p className="text-[10.5px] font-extrabold nk-brand-text flex-1 leading-snug">
-                        تم تحويل كلامك لنص — راجعه وعدّله لو محتاج واضغط إرسال
+                        تم تحويل كلامك لنص، راجعه وعدّله لو محتاج واضغط إرسال
                       </p>
                       <button
                         onClick={() => { setVoiceDraft(false); setInput(""); }}
@@ -972,7 +973,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                       <button
                         onClick={toggleMic}
                         disabled={micStarting}
-                        aria-label={micStarting ? "بطلب إذن المايك…" : listening ? "خلصت الكلام — حول النص وراجعه" : "تسجيل صوتي"}
+                        aria-label={micStarting ? "بطلب إذن المايك…" : listening ? "خلصت الكلام، حول النص وراجعه" : "تسجيل صوتي"}
                         className={cn(
                           "w-10 h-10 rounded-2xl grid place-items-center shrink-0 border transition",
                           listening
@@ -1004,7 +1005,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                             : listening
                               ? "بتسمعك… اتكلم عادي وهوقف لوحدي لما تسكت"
                               : voiceDraft
-                                ? "ده كلامك المحوّل — راجعه وعدّله لو محتاج واضغط إرسال"
+                                ? "ده كلامك المحوّل، راجعه وعدّله لو محتاج واضغط إرسال"
                                 : "اكتب طلبك… مثال: مين غايب النهارده؟"
                       }
                       disabled={running || !online}
@@ -1021,7 +1022,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                     </button>
                   </div>
                   <p className="text-[9px] font-bold text-muted-foreground mt-1.5 text-center">
-                    زكي بينفذ بصلاحيات حسابك وبيطلب تأكيدك لأي تعديل — زرار «؟» فوق يوريك تقدر تطلبه إيه
+                    زكي بينفذ بصلاحيات حسابك وبيطلب تأكيدك لأي تعديل، زرار «؟» فوق يوريك تقدر تطلبه إيه
                   </p>
                 </div>
               )}
@@ -1034,8 +1035,8 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
 }
 
 /* ============================================================
-   تقييم رد زكي (§8 حلقة التحسين) — إبهامين صغيرين، هادي وفوق تشوش
-   الفشل صامت — التقييم اختياري ومش لازم يعطل أي حاجة
+   تقييم رد زكي (§8 حلقة التحسين)، إبهامين صغيرين، هادي وفوق تشوش
+   الفشل صامت، التقييم اختياري ومش لازم يعطل أي حاجة
 ============================================================ */
 function FeedbackThumbs({ messageId }: { messageId: string }) {
   const [sent, setSent] = useState<"UP" | "DOWN" | null>(null);
@@ -1092,7 +1093,7 @@ function ItemView({
     );
   }
   if (item.kind === "agent") {
-    // التقييم بس على رسايل ليها id حقيقي من السيرفر (cuid من غير شرطات) — عشان يوصل للرسالة الصحيحة
+    // التقييم بس على رسايل ليها id حقيقي من السيرفر (cuid من غير شرطات)، عشان يوصل للرسالة الصحيحة
     const isServerId = !item.id.includes("-");
     return (
       <div className="space-y-2">
@@ -1139,7 +1140,7 @@ function ItemView({
 }
 
 /* ============================================================
-   البرنامج التعليمي — قصير بتقود زكي (spec §35)
+   البرنامج التعليمي، قصير بتقود زكي (spec §35)
 ============================================================ */
 function Tutorial({ onFinish, onSkip }: { onFinish: () => void; onSkip: () => void }) {
   const [i, setI] = useState(0);
@@ -1151,7 +1152,7 @@ function Tutorial({ onFinish, onSkip }: { onFinish: () => void; onSkip: () => vo
         <div className="w-14 h-14 mx-auto rounded-3xl nk-brand-grad text-white grid place-items-center shadow-lg">
           <GraduationCap className="w-7 h-7" />
         </div>
-        <p className="font-black text-sm">تعرف على Zaki Agent — {i + 1}/{TUTORIAL.length}</p>
+        <p className="font-black text-sm">تعرف على Zaki Agent، {i + 1}/{TUTORIAL.length}</p>
       </div>
       <div className="rounded-2xl border nk-brand-border nk-brand-bg-soft p-4 space-y-2">
         <p className="font-black text-sm">{step.title}</p>
@@ -1167,7 +1168,7 @@ function Tutorial({ onFinish, onSkip }: { onFinish: () => void; onSkip: () => vo
           onClick={() => (last ? onFinish() : setI((v) => v + 1))}
           className="flex-1 rounded-xl nk-brand-bg text-white py-2.5 text-sm font-black active:scale-[0.98] transition"
         >
-          {last ? "جاهز — جرّب تطلب مني حاجة" : "التالي"}
+          {last ? "جاهز، جرّب تطلب مني حاجة" : "التالي"}
         </button>
         <button onClick={onSkip} className="rounded-xl px-3 py-2.5 text-xs font-extrabold text-muted-foreground underline underline-offset-2">
           تخطي
@@ -1201,7 +1202,7 @@ function TasksView({ tasks, onOpen, onBack }: {
       {tasks.length === 0 && (
         <div className="rounded-2xl border border-border bg-muted/40 p-4 text-center">
           <p className="font-extrabold text-sm">مفيش مهام لسه</p>
-          <p className="text-[11px] font-bold text-muted-foreground mt-1">أول طلب هيعمل أول مهمة — وهتلاقيها هنا بتاريخها وخطواتها.</p>
+          <p className="text-[11px] font-bold text-muted-foreground mt-1">أول طلب هيعمل أول مهمة، وهتلاقيها هنا بتاريخها وخطواتها.</p>
         </div>
       )}
       {tasks.map((t) => {

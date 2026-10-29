@@ -15,13 +15,13 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * سكانر كاميرا حقيقي (مش مجرد معاينة) — بيقرا كود حضور الحصة (موديل Slot QR).
+ * سكانر كاميرا حقيقي (مش مجرد معاينة)، بيقرا كود حضور الحصة (موديل Slot QR).
  *
  * إيه اللي يخليه "سكانر كاميرا" فعلًا:
- * - إطار سكان (reticle) + خط مسح متحرك + تعتيم حوالين الإطار — زي كاميرات السكانر الأصلية
- * - BarcodeDetector الأصلي (كروم/أندرويد) أولًا — أسرع وأنسب مسار على الموبايل
+ * - إطار سكان (reticle) + خط مسح متحرك + تعتيم حوالين الإطار، زي كاميرات السكانر الأصلية
+ * - BarcodeDetector الأصلي (كروم/أندرويد) أولًا، أسرع وأنسب مسار على الموبايل
  * - jsQR fallback على كادر مسحوب 900px + دمج آخر 8 كادات للظروف الصعبة
- * - زوم (لو الكاميرا بتدعم) — لتقريب الكود اللي على شاشة بعيدة
+ * - زوم (لو الكاميرا بتدعم)، لتقريب الكود اللي على شاشة بعيدة
  * - فلاش/تورش (لو مدعوم) + اهتزاز + صوت + وميض أخضر عند القراءة
  * - سمات data-*-بيانات للفحص الآلي: data-scan-status / data-decode-count / data-last-decode
  *
@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 type Frame = { data: Uint8ClampedArray; width: number; height: number };
 
 const FRAME_FPS_MS = 66;      // ~15fps grab
-const BUFFER_SIZE = 8;        // ~530ms من الكادات — دمج للظروف الصعبة
+const BUFFER_SIZE = 8;        // ~530ms من الكادات، دمج للظروف الصعبة
 const COMPOSITE_EVERY = 3;    // دمج كل 3 كادات (~5Hz)
 const MAX_DIM = 900;          // تعيينة أعلى للأكواد البعيدة/الصغيرة (كانت 640)
 
@@ -71,7 +71,7 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
 
   const inIframe = typeof window !== "undefined" && window.self !== window.top;
 
-  /** نغمة قراءة قصيرة — WebAudio (بيشتغل بعد أي لمسة فتحت السكانر) */
+  /** نغمة قراءة قصيرة، WebAudio (بيشتغل بعد أي لمسة فتحت السكانر) */
   function beep() {
     try {
       const AC = window.AudioContext
@@ -147,7 +147,7 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
             setZoom({ caps: caps.zoom, val: settings?.zoom ?? caps.zoom.min });
           }
           setTorchAvail(!!caps?.torch);
-        } catch { /* الجهاز مش بيدعم — بنكمل من غيرهم */ }
+        } catch { /* الجهاز مش بيدعم، بنكمل من غيرهم */ }
 
         // الكانفس المخفي لسحب الكادات
         const grab = document.createElement("canvas");
@@ -183,7 +183,7 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
           lastGrab = t;
           tickRef.current++;
 
-          // 1) المسار الأصلي: BarcodeDetector على الكادر الكامل (بدون تصغير — أدق وأسرع)
+          // 1) المسار الأصلي: BarcodeDetector على الكادر الكامل (بدون تصغير، أدق وأسرع)
           if (detector && !detecting) {
             detecting = true;
             detector
@@ -209,7 +209,7 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
           const direct = jsQR(img.data, w, h);
           if (direct?.data && decodeText(direct.data)) return;
 
-          // 3) الدمج: آخر N كادات — لكل بكسل بنختار الأغمق (ظروف إضاءة/مسافة صعبة)
+          // 3) الدمج: آخر N كادات، لكل بكسل بنختار الأغمق (ظروف إضاءة/مسافة صعبة)
           const buf = bufferRef.current;
           buf.push({ data: img.data, width: w, height: h });
           if (buf.length > BUFFER_SIZE) buf.shift();
@@ -236,12 +236,12 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
         const msg = e instanceof Error ? e.message : String(e);
         setErrorMsg(
           /permission|denied|NotAllowed/i.test(msg)
-            ? "الكاميرا مرفوضة — اسمح للكاميرا من إعدادات المتصفح وجرب تاني."
+            ? "الكاميرا مرفوضة، اسمح للكاميرا من إعدادات المتصفح وجرب تاني."
             : /NotFound|no camera|devices|Requested device/i.test(msg)
-              ? "مفيش كاميرا متاحة على الجهاز ده — استخدم لصق رابط الحصة تحت."
+              ? "مفيش كاميرا متاحة على الجهاز ده، استخدم لصق رابط الحصة تحت."
               : inIframe
-                ? "المتصفح مانع الكاميرا جوه الإطار المدمج — افتح التطبيق في تبويب جديد وجرب."
-                : "الكاميرا مش شغالة هنا — استخدم لصق رابط الحصة تحت."
+                ? "المتصفح مانع الكاميرا جوه الإطار المدمج، افتح التطبيق في تبويب جديد وجرب."
+                : "الكاميرا مش شغالة هنا، استخدم لصق رابط الحصة تحت."
         );
       }
     })();
@@ -306,10 +306,10 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
         {/* ============ إطار السكان + خط المسح (شكل سكانر حقيقي) ============ */}
         {status === "running" && (
           <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[72%] max-w-[300px] aspect-square">
+            <div className="nk-scan-frame absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[72%] max-w-[300px] aspect-square">
               {/* تعتيم كل حاجة بره الإطار */}
-              <div className="absolute inset-0 rounded-3xl shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
-              {/* أركان الإطار — بتخضرّ لحظة القراءة */}
+              <div className="absolute inset-0 rounded-3xl shadow-[0_0_0_9999px_var(--scan-veil)]" />
+              {/* أركان الإطار، بتخضرّ لحظة القراءة */}
               <span className={cn("absolute -top-1 -start-1 w-9 h-9 rounded-tl-2xl border-t-[3px] border-s-[3px] transition-colors", flash ? "border-emerald-400" : "border-white/95")} />
               <span className={cn("absolute -top-1 -end-1 w-9 h-9 rounded-tr-2xl border-t-[3px] border-e-[3px] transition-colors", flash ? "border-emerald-400" : "border-white/95")} />
               <span className={cn("absolute -bottom-1 -start-1 w-9 h-9 rounded-bl-2xl border-b-[3px] border-s-[3px] transition-colors", flash ? "border-emerald-400" : "border-white/95")} />
@@ -318,7 +318,7 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
               <div
                 className={cn(
                   "nk-scan-line absolute inset-x-4 h-[3px] rounded-full transition-colors",
-                  flash ? "bg-emerald-300 shadow-[0_0_14px_3px_rgba(52,211,153,0.9)]" : "bg-white/85 shadow-[0_0_10px_2px_rgba(255,255,255,0.55)]",
+                  flash ? "bg-emerald-300 shadow-[0_0_14px_3px_var(--scan-flash)]" : "bg-white/85 shadow-[0_0_10px_2px_var(--scan-line-glow)]",
                 )}
                 style={{ animation: "nk-scan-sweep 2.2s ease-in-out infinite alternate" }}
               />
@@ -368,7 +368,7 @@ export function CombiningQrScanner({ onScan, active }: { onScan: (text: string) 
           </div>
         )}
 
-        {/* زوم — لتقريب كود الشاشة اللي بعيد */}
+        {/* زوم، لتقريب كود الشاشة اللي بعيد */}
         {status === "running" && zoom && (
           <div className="absolute bottom-12 inset-x-0 flex justify-center pointer-events-none">
             <div className="pointer-events-auto rounded-full bg-black/55 text-white backdrop-blur px-2 py-1 flex items-center gap-1.5">

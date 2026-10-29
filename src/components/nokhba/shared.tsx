@@ -1,58 +1,17 @@
 "use client";
 
-import { ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { Moon, Sun } from "lucide-react";
+import { ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fmt } from "./lib";
-
-/* ============================= تبديل الوضع (فاتح/داكن) =============================
-   لتجربة السنتر التشغيلية بس — الحالة بتتحفظ في nk-theme وبتفضل بعد الريفريش.
-   البوابات التانية (طالب/مدرس/هبوط/دخول/أدمن) مقفولة على الفاتح. */
-function subscribeTheme(cb: () => void) {
-  const mo = new MutationObserver(cb);
-  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-  return () => mo.disconnect();
-}
-
-export function ThemeToggle({ className }: { className?: string }) {
-  // قراءة حالة الوضع من الـ DOM نفسه (المصدر: سكربت ما قبل الترطيب أو التوجل)
-  const dark = useSyncExternalStore(
-    subscribeTheme,
-    () => document.documentElement.classList.contains("dark"),
-    () => false,
-  );
-
-  function toggle() {
-    const next = !dark;
-    document.documentElement.classList.toggle("dark", next);
-    document.documentElement.style.colorScheme = next ? "dark" : "light";
-    try { localStorage.setItem("nk-theme", next ? "dark" : "light"); } catch { /* ignore */ }
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      title={dark ? "الوضع الداكن شغال — اضغط للفاتح" : "الوضع الفاتح شغال — اضغط للداكن"}
-      aria-label={dark ? "تبديل للوضع الفاتح" : "تبديل للوضع الداكن"}
-      className={cn(
-        "w-9 h-9 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 grid place-items-center transition active:scale-95 shrink-0",
-        className,
-      )}
-    >
-      {dark ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-    </button>
-  );
-}
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
     /* نفس هيرو الرئيسية (لغة نموذج الطوارئ): عنوان أسود ثقيل + بوابة نيفي/تيل + وصف —
-       موبايل: العنوان فوق والأزرار تحته — ديسك توب: جنب بعض. */
+       موبايل: العنوان فوق والأزرار تحته، ديسك توب: جنب بعض. */
     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3 mb-4 md:mb-5">
       <div className="min-w-0">
         <h1 data-tour="view-header" className="text-xl sm:text-2xl font-black tracking-tight leading-snug">{title}</h1>
-        {/* بوابة الطوارئ — قطعتين تيل/نيفي زي الرئيسية */}
+        {/* بوابة الطوارئ، قطعتين تيل/نيفي زي الرئيسية */}
         <div className="nk2-gate" aria-hidden />
         {subtitle && <p className="text-sm font-bold text-muted-foreground mt-1">{subtitle}</p>}
       </div>
@@ -70,7 +29,7 @@ export function Stat({
 }: {
   label: string; value: ReactNode; hint?: ReactNode; tone?: "default" | "brand" | "success" | "warning" | "danger" | "muted"; icon?: ReactNode; large?: boolean;
 }) {
-  /* بلاطة نيفي (لغة الرئيسية/الطوارئ) — نفس شكل nk2-stat بالظبط */
+  /* بلاطة نيفي (لغة الرئيسية/الطوارئ)، نفس شكل nk2-stat بالظبط */
   if (tone === "brand") {
     return (
       <div className="nk2-stat">
@@ -126,7 +85,7 @@ export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; ti
       {icon && (
         <div className="relative w-16 h-16 rounded-2xl nk-brand-bg-soft nk-brand-text grid place-items-center">
           {icon}
-          {/* عتبة البوابة الذهبية — صدى مدخل اللوجو */}
+          {/* عتبة البوابة الذهبية، صدى مدخل اللوجو */}
           <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 w-5 h-1.5 nk-portal-mark" aria-hidden />
         </div>
       )}
@@ -146,7 +105,7 @@ export function Loading({ label = "جاري التحميل..." }: { label?: stri
   );
 }
 
-/* ===== Skeletons — إحساس فوري بالسرعة بدل الفراغ الفاضي ===== */
+/* ===== Skeletons، إحساس فوري بالسرعة بدل الفراغ الفاضي ===== */
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("rounded-xl bg-muted animate-pulse", className)} aria-hidden />;
@@ -198,7 +157,7 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 export function SectionCard({ title, icon, action, children, className }: { title?: string; icon?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
-  /* كارت الطوارئ: شريط علوي متدرج (تيل→نيفي) + عنوان جوه الكارت — نفس لغة الرئيسية.
+  /* كارت الطوارئ: شريط علوي متدرج (تيل→نيفي) + عنوان جوه الكارت، نفس لغة الرئيسية.
      nk2-card بيجي padding مدمج فبنلغيه ونتحكم في الفراغ يدويًا. */
   return (
     <section className={cn("nk2-card !p-0 overflow-hidden", className)}>
@@ -231,7 +190,7 @@ export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 /** Brand-mark: AlNokhba logo (official emblem) + wordmark
- *  اللوجو الرسمي — بيظهر في الدخول والبورتال والهيدر والأدمن */
+ *  اللوجو الرسمي، بيظهر في الدخول والبورتال والهيدر والأدمن */
 export function AlNokhbaMark({ size = 36, showText = true, light = false, full = false }: { size?: number; showText?: boolean; light?: boolean; full?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
@@ -250,8 +209,8 @@ export function AlNokhbaMark({ size = 36, showText = true, light = false, full =
       </span>
       {showText && (
         <span className="leading-tight">
-          <span className={cn("block font-extrabold text-[15px]", light ? "text-white" : "text-[var(--navy)]")}>AlNokhba Management</span>
-          <span className={cn("block text-[10px] font-bold tracking-normal", light ? "text-white/70" : "text-[var(--gold-deep)]")}>إدارة السنترات التعليمية</span>
+          <span className={cn("block font-extrabold text-[15px]", light ? "text-white" : "text-[var(--c-primary-strong)]")}>AlNokhba Management</span>
+          <span className={cn("block text-[11px] font-bold tracking-normal", light ? "text-white/70" : "text-[var(--gold-deep)]")}>إدارة السنترات التعليمية</span>
         </span>
       )}
     </span>

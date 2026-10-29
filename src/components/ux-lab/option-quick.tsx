@@ -1,5 +1,5 @@
 "use client";
-/* البديل A — الجلسة السريعة
+/* البديل A، الجلسة السريعة
    فلسفة: افتراضات ذكية (الكل حاضر افتراضيًا) → تبقى الاستثناءات بس اللي محتاجة نقرات.
    كل حاجة في شاشة واحدة: حضور + ملاحظات سريعة + قفل من نفس الشاشة. */
 
@@ -27,14 +27,14 @@ export default function OptionQuick() {
         <div className="flex items-start gap-3 mb-4">
           <span className="w-11 h-11 rounded-2xl nk-brand-grad grid place-items-center text-white shrink-0"><Zap className="w-5 h-5" /></span>
           <div>
-            <h3 className="font-extrabold text-lg">حصص النهاردة — {lab.offline ? "وضع الشبكة المقطوعة (محاكاة)" : "كل حاجة جاهزة"}</h3>
-            <p className="text-sm text-muted-foreground">فتحة واحدة والافتراض «الكل حاضر» شغال — بتصلّح الاستثناءات بس وتقفل.</p>
+            <h3 className="font-extrabold text-lg">حصص النهاردة: {lab.offline ? "وضع الشبكة المقطوعة (محاكاة)" : "كل حاجة جاهزة"}</h3>
+            <p className="text-sm text-muted-foreground">فتحة واحدة والافتراض «الكل حاضر» شغال، بتصلّح الاستثناءات بس وتقفل.</p>
           </div>
         </div>
         <div className="rounded-2xl border border-border bg-muted/40 p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-extrabold">فيزياء — ثانوية عامة</div>
-            <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور · قاعة A · <span dir="ltr" className="nk-num">5:00–6:30</span> م · <span className="nk-num" dir="ltr">12</span> طالب</div>
+            <div className="font-extrabold">فيزياء، ثانوية عامة</div>
+            <div className="text-xs text-muted-foreground mt-0.5">أ. كريم منصور، قاعة A، <span dir="ltr" className="nk-num">5:00-6:30</span> م، <span className="nk-num" dir="ltr">12</span> طالب</div>
           </div>
           <Button size="lg" className="h-12 px-6 rounded-2xl nk-btn-brand text-base" onClick={() => lab.openSession("quick")}>
             افتح الحصة <ChevronDown className="-rotate-90 w-5 h-5" />
@@ -50,7 +50,7 @@ export default function OptionQuick() {
       <div className="nk-card rounded-3xl p-5 nk-anim-in" data-lab-scope>
         <div className="text-center mb-4">
           <span className="inline-grid place-items-center w-14 h-14 rounded-full bg-emerald-600 text-white mb-2"><Users className="w-7 h-7" /></span>
-          <h3 className="text-xl font-extrabold">الحصة اتقفلت — كله اتثبت ✓</h3>
+          <h3 className="text-xl font-extrabold">الحصة اتقفلت، كله اتثبت ✓</h3>
           <p className="text-sm text-muted-foreground mt-1">الأرقام بقت في التقارير والحساب اتعمل تلقائيًا.</p>
         </div>
         <div className="grid grid-cols-4 gap-2 mb-3">
@@ -60,7 +60,7 @@ export default function OptionQuick() {
           <MiniStat label="تحصيل" value={sum.collectedText} tone="info" />
         </div>
         {sum.weaknesses > 0 && (
-          <p className="text-sm text-muted-foreground text-center mb-2">اتسجلت <b className="nk-num" dir="ltr">{sum.weaknesses}</b> ملاحظة ضعف — هتلاقيها في تقرير الطالب.</p>
+          <p className="text-sm text-muted-foreground text-center mb-2">اتسجلت <b className="nk-num" dir="ltr">{sum.weaknesses}</b> ملاحظة ضعف، هتلاقيها في تقرير الطالب.</p>
         )}
         <div className="flex flex-col sm:flex-row gap-2 mt-4">
           <Button variant="outline" className="flex-1 h-11 rounded-2xl" onClick={() => lab.reopenSession("quick")}>
@@ -88,7 +88,7 @@ export default function OptionQuick() {
 
           {/* شريط الافتراضات الذكية */}
           <div className="mt-3 rounded-3xl border border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20 p-3 flex flex-wrap items-center gap-2">
-            <Button className="h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { lab.markAllPresent("quick"); toast.success("الكل اتعلّم حاضر — صلّح الاستثناءات بس"); }}>
+            <Button className="h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { lab.markAllPresent("quick"); toast.success("الكل اتعلّم حاضر، صلّح الاستثناءات بس"); }}>
               <Users className="w-4 h-4" /> علّم الكل حاضر
             </Button>
             <Button variant="outline" className="h-11 rounded-2xl" onClick={() => lab.simulateSelfCheckin("quick")}>

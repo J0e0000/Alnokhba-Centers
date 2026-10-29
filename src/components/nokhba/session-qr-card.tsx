@@ -8,14 +8,14 @@ import { api } from "./lib";
 import { cn } from "@/lib/utils";
 
 /* ============================================================
-   QR الحصة — موديل Slot QR (الحل النهائي)
-   - كود واحد ثابت وسليم 100% على الشاشة لمدة 10 ثواني — أي سكانر
+   QR الحصة، موديل Slot QR (الحل النهائي)
+   - كود واحد ثابت وسليم 100% على الشاشة لمدة 10 ثواني، أي سكانر
      عادي أو كاميرا موبايل بتقراه في ثانية من غير أي لمعة أو تشويه.
    - الحماية من التصوير = العمر القصير: كل كود بيتولد جديد، واللي
      قبله بيموت (بيكمل 4ث بس للـ claims اللي في الطريق وبعدها ميّت
-     نهائيًا) — فالصورة/السكرين شوت بيمسك كود ميت خلال ثواني.
+     نهائيًا)، فالصورة/السكرين شوت بيمسك كود ميت خلال ثواني.
    - قبل نهاية الثانية العاشرة الشاشة بتجيب الكود الجاي في الخلفية
-     وتبدّله فورًا — مفيش فراغ أبدًا.
+     وتبدّله فورًا، مفيش فراغ أبدًا.
 ============================================================ */
 
 const DEFAULT_SLOT_MS = 10_000; // كل كود 10 ثواني على الشاشة
@@ -25,9 +25,9 @@ const FETCH_BACKOFF_MS = 8000; // تراجع بعد فشل (مفيش Hammering �
 
 type SlotRes = { token: string; expiresAt: string; slotSeconds: number; sessionLabel?: string; requireRoomPin?: boolean; roomPin?: string | null };
 
-/* ---------------- كانفس الكود الثابت (يُرسم على مقاس العرض الفعلي — صفر تشويش) ----------------
+/* ---------------- كانفس الكود الثابت (يُرسم على مقاس العرض الفعلي، صفر تشويش) ----------------
    السرّ للقراءة السريعة بالكاميرا: البت ماب بيتولد بنفس مقاس العرض × كثافة الشاشة،
-   ومحاذي لشبكة صحيحة (كل مودول = عدد صحيح من البكسلات) — فمفيش تصغير/تمويه خالص.
+   ومحاذي لشبكة صحيحة (كل مودول = عدد صحيح من البكسلات)، فمفيش تصغير/تمويه خالص.
    الكود القديم كان بيرسم 660px ويتصغّر بالـ CSS لـ 92px → المودولز بتتبهت والكاميرا متعرفش تفرقهم. */
 
 function QrCanvas({ payload, className }: { payload: string; className?: string }) {
@@ -61,7 +61,7 @@ function QrCanvas({ payload, className }: { payload: string; className?: string 
       color: { dark: "#111827", light: "#ffffff" },
     })
       .then(() => {
-        // node-qrcode بيكتب width/height inline بالبكسل — بنظبطهم على مقاس العرض بالظبط
+        // node-qrcode بيكتب width/height inline بالبكسل، بنظبطهم على مقاس العرض بالظبط
         canvas.style.width = `${px}px`;
         canvas.style.height = `${px}px`;
       })
@@ -91,8 +91,8 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [full, setFull] = useState(false);
-  const [now, setNow] = useState(0); // بعد الماونت بس — مفيش hydration mismatch
-  // كود القاعة المتغيّر (مضاد مشاركة الـ QR) — بيجي مع كل سلوت فبيفضل محدّث
+  const [now, setNow] = useState(0); // بعد الماونت بس، مفيش hydration mismatch
+  // كود القاعة المتغيّر (مضاد مشاركة الـ QR)، بيجي مع كل سلوت فبيفضل محدّث
   const [roomPin, setRoomPin] = useState<string | null>(null);
   const [pinRequired, setPinRequired] = useState(false);
 
@@ -119,7 +119,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
       return res;
     } catch (e) {
       if (!mountedRef.current) return null;
-      // تراجع بعد فشل — المحاولة التالية التلقائية تستنى 8ث (مفيش Hammering على 429)
+      // تراجع بعد فشل، المحاولة التالية التلقائية تستنى 8ث (مفيش Hammering على 429)
       lastFetchAtRef.current = Date.now() + FETCH_BACKOFF_MS;
       setError(e instanceof Error ? e.message : "تعذر توليد الكود");
       return null;
@@ -146,14 +146,14 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
     setRoomPin(next.requireRoomPin ? (next.roomPin ?? null) : null);
   }, [fetchSlot]);
 
-  // الجلب الأولي — مرة واحدة
+  // الجلب الأولي، مرة واحدة
   useEffect(() => {
     mountedRef.current = true;
     void swapToNext();
     return () => { mountedRef.current = false; };
   }, [swapToNext]);
 
-  // فتح بحجم الشاشة فورًا عند اللانش (حصة مفتوحة — workflow بضغطة)
+  // فتح بحجم الشاشة فورًا عند اللانش (حصة مفتوحة، workflow بضغطة)
   useEffect(() => {
     if (autoFullscreen) {
       setFull(true);
@@ -174,7 +174,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
       if (left <= PREFETCH_BEFORE_MS && left > 0 && !nextSlotRef.current && !fetchingRef.current) {
         void fetchSlot().then((res) => { if (res) nextSlotRef.current = res; });
       }
-      // الكود خلص على الشاشة — بدّل للمتجهّز (أو اجيب واحد حالًا)
+      // الكود خلص على الشاشة، بدّل للمتجهّز (أو اجيب واحد حالًا)
       if (left <= 0) void swapToNext();
     }, 250);
     return () => clearInterval(iv);
@@ -183,7 +183,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
   const secondsLeft = slotEnd ? Math.max(0, Math.ceil((slotEnd - now) / 1000)) : 0;
   const low = secondsLeft > 0 && secondsLeft <= 3;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  // الرابط العام للحضور بقفل الجهاز (/a/<token>) — توكن opaque بس، مفيش IDs حساسة (spec §21)
+  // الرابط العام للحضور بقفل الجهاز (/a/<token>)، توكن opaque بس، مفيش IDs حساسة (spec §21)
   const payload = token ? `${origin}/a/${token}` : "";
   const progress = slotEnd && slotMs ? Math.max(0, Math.min(1, (slotEnd - now) / slotMs)) : 0;
 
@@ -208,9 +208,9 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
               <QrCode className="w-4.5 h-4.5 text-white" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-extrabold text-sm leading-tight">QR الحصة — حضور ذاتي</h3>
+              <h3 className="font-extrabold text-sm leading-tight">QR الحصة: حضور ذاتي</h3>
               <p className="text-[11px] font-bold text-muted-foreground">
-                كود جديد كل 10 ثواني والقديم بيتلغي — الصورة بتبقى عديمة الفايدة
+                كود جديد كل 10 ثواني والقديم بيتلغي، فالصورة بتبقى عديمة الفايدة
               </p>
             </div>
           </div>
@@ -223,7 +223,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
               onClick={() => { nextSlotRef.current = null; void swapToNext(); }}
               title="كود جديد الآن"
               aria-label="تجديد الكود"
-              className="rounded-lg border border-border bg-card p-2 hover:bg-muted/60"
+              className="rounded-lg border border-border bg-background p-2 hover:bg-muted/60"
             >
               <RotateCw className={cn("w-4 h-4", busy && "animate-spin")} />
             </button>
@@ -231,7 +231,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
               onClick={() => setFull(true)}
               title="عرض بحجم الشاشة"
               aria-label="عرض بحجم الشاشة"
-              className="rounded-lg border border-border bg-card p-2 hover:bg-muted/60"
+              className="rounded-lg border border-border bg-background p-2 hover:bg-muted/60"
             >
               <Maximize2 className="w-4 h-4" />
             </button>
@@ -250,25 +250,25 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
               {pinRequired && roomPin && (
                 <div className="rounded-xl border-2 border-amber-300 dark:border-amber-500/50 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 mb-1.5">
                   <p className="text-[10.5px] font-black text-amber-700 dark:text-amber-300 flex items-center gap-1">
-                    <KeyRound className="w-3 h-3" /> كود القاعة — الطالب يكتبه مع اسمه وكوده
+                    <KeyRound className="w-3 h-3" /> كود القاعة، الطالب يكتبه مع اسمه وكوده
                   </p>
                   <p className="text-3xl font-black text-amber-800 dark:text-amber-200 nk-num tracking-[0.3em] leading-tight" dir="ltr">{roomPin}</p>
-                  <p className="text-[9.5px] font-bold text-amber-600/80 dark:text-amber-300/70">بيتبدّل أوتوماتيك — مينفعش يتتصوّر ويتبعت لحد بره القاعة</p>
+                  <p className="text-[9.5px] font-bold text-amber-600/80 dark:text-amber-300/70">بيتبدّل أوتوماتيك، مينفعش يتتصوّر ويتبعت لحد بره القاعة</p>
                 </div>
               )}
               <p className="flex items-center gap-1.5 text-foreground/80">
                 <Camera className="w-3.5 h-3.5 nk-brand-text shrink-0" />
-                <span>الكود ثابت 10 ثواني وسليم — يتقري بأي كاميرا موبايل، وبيتغير أوتوماتيك والقديم بيموت فورًا.</span>
+                <span>الكود ثابت 10 ثواني وسليم، يتقري بأي كاميرا موبايل، وبيتغير أوتوماتيك والقديم بيموت فورًا.</span>
               </p>
-              <p>الطالب بيمسح الكود بكاميرا موبايله ويكتب كود الطالب — حضور في ثواني من غير تسجيل دخول، والجهاز بيتقفل للحصة (جهاز واحد = حضور واحد).</p>
+              <p>الطالب بيمسح الكود بكاميرا موبايله ويكتب كود الطالب، حضور في ثواني من غير تسجيل دخول، والجهاز بيتقفل للحصة (جهاز واحد = حضور واحد).</p>
               <p className="flex items-center gap-1.5">
                 <ScanLine className="w-3.5 h-3.5 nk-brand-text shrink-0" />
                 <span>مش بيتقري؟ دوس ⛶ (عرض بحجم الشاشة) وقرّب الكاميرا 20–30 سم من الكود.</span>
               </p>
               <div className="flex items-center gap-2">
                 <div className="h-1.5 flex-1 rounded-full bg-border overflow-hidden min-w-16">
-                  <div className={cn("h-full rounded-full transition-[width] duration-300 ease-linear", low ? "bg-amber-500" : "nk-brand-bg")}
-                    style={{ width: `${progress * 100}%` }} />
+                  <div className={cn("h-full w-full rounded-full origin-right transition-transform duration-300 ease-linear", low ? "bg-amber-500" : "nk-brand-bg")}
+                    style={{ transform: `scaleX(${Math.max(0, Math.min(1, progress))})` }} />
                 </div>
                 <span className="nk-num text-[10px] shrink-0">كود جديد بعد {slotLeft}ث</span>
               </div>
@@ -280,13 +280,13 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
         )}
       </div>
 
-      {/* عرض ملء الشاشة — للتابلت/البروجيكتور عند باب القاعة
+      {/* عرض ملء الشاشة، للتابلت/البروجيكتور عند باب القاعة
           بيتعمله Portal لـ body عشان يهرب من أنسستور فيه transform
           (nk-anim-view) بيخلي fixed يتحسب جوه الكونتينر بدل الشاشة كلها
-          — وضع مينيمال: مفيش عدّاد ولا تفاصيل تقنية (spec §7) — الكود
+         ، وضع مينيمال: مفيش عدّاد ولا تفاصيل تقنية (spec §7)، الكود
           بيتدوّر في الخلفية بهدوء والعدّاد موجود في الوضع العادي بس */}
       {full && createPortal(
-        <div className="fixed inset-0 z-[90] bg-white dark:bg-[#0b1220] grid place-items-center p-6" onClick={() => setFull(false)}>
+        <div className="fixed inset-0 z-[90] bg-white dark:bg-[var(--night-veil)] grid place-items-center p-6" onClick={() => setFull(false)}>
           <button
             onClick={() => setFull(false)}
             aria-label="إغلاق"
@@ -295,15 +295,15 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
             <X className="w-5 h-5" />
           </button>
           <div className="flex flex-col items-center gap-6 max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
-            {/* الكود أكبر قدر ممكن ومتوسّط — بيتدوّر أوتوماتيك في الخلفية من غير أي مؤشر */}
+            {/* الكود أكبر قدر ممكن ومتوسّط، بيتدوّر أوتوماتيك في الخلفية من غير أي مؤشر */}
             <div className="w-full max-w-[min(80vh,36rem)] aspect-square bg-white rounded-3xl p-4 shadow-xl border border-border overflow-hidden">
               {payload ? <QrCanvas payload={payload} /> : <Loader2 className="w-10 h-10 animate-spin text-slate-400" />}
             </div>
-            {/* كود القاعة في العرض بحجم الشاشة — واضح من آخر صف في القاعة */}
+            {/* كود القاعة في العرض بحجم الشاشة، واضح من آخر صف في القاعة */}
             {pinRequired && roomPin && (
               <div className="rounded-2xl border-2 border-amber-300 dark:border-amber-500/50 bg-amber-50 dark:bg-amber-500/10 px-8 py-3 text-center">
                 <p className="text-xs font-black text-amber-700 dark:text-amber-300 flex items-center justify-center gap-1.5">
-                  <KeyRound className="w-4 h-4" /> كود القاعة — اكتبه في صفحة الحضور
+                  <KeyRound className="w-4 h-4" /> كود القاعة، اكتبه في صفحة الحضور
                 </p>
                 <p className="text-6xl font-black text-amber-800 dark:text-amber-200 nk-num tracking-[0.35em] leading-tight" dir="ltr">{roomPin}</p>
               </div>
@@ -312,7 +312,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
               <p className="text-2xl font-black">امسح الكود وسجّل حضورك</p>
               <p className="text-sm font-bold text-muted-foreground flex items-center justify-center gap-1.5">
                 <Camera className="w-4 h-4" />
-                وجّه كاميرا الموبايل على الكود — الصفحة بتفتح على طول
+                وجّه كاميرا الموبايل على الكود، الصفحة بتفتح على طول
               </p>
             </div>
           </div>

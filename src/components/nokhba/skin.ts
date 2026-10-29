@@ -8,15 +8,15 @@
    مبدّل تصميم خالص). الثيم داكن بطبيعته فبنفعّل الوضع الداكن دايمًا
    قبل أول رسم (سكربت layout.tsx) وهنا بعد الترطيب احتياطًا.
 
-   البوابات المقفولة فاتح أصلًا (.light-locked — لاندنج/دخول/بورتال
+   البوابات المقفولة فاتح أصلًا ([data-scheme="light"] — لاندنج/دخول/بورتال
    طالب ومدرس) بتستقبل هوية Orbit جوه CSS نطاق
-   body[data-skin="orbit"] — شوف globals.css. */
+   html[data-theme="orbit"] — شوف globals.css. */
 /* ===================================================================== */
 
 /** تفعيل الوضع الداكن — Orbit تصميم داكن بطبيعته فده ثابت مش تفضيل */
 export function applySkinTheme(): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.classList.add("dark");
+  root.setAttribute("data-mode", "dark");
   root.style.colorScheme = "dark";
 }

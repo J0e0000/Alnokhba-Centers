@@ -7,9 +7,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 
 /* ============================================================
-   مشاركة أي حاجة (لينك الطالب/إعلان/رسالة) — QR + كوبي لينك + واتساب.
-   - الـ QR بيتولّد على جهاز الموظف (مكتبة qrcode) — مفيش طلب شبكة.
-   - اللينك ديب-لينك جوّه بورتال الطالب — يفتح التاب الصح.
+   مشاركة أي حاجة (لينك الطالب/إعلان/رسالة)، QR + كوبي لينك + واتساب.
+   - الـ QR بيتولّد على جهاز الموظف (مكتبة qrcode)، مفيش طلب شبكة.
+   - اللينك ديب-لينك جوّه بورتال الطالب، يفتح التاب الصح.
    - نسخ اللينك فيه fallback للمتصفحات القديمة (execCommand).
 ============================================================ */
 
@@ -54,7 +54,7 @@ export function ShareSheet({
     try {
       await navigator.clipboard.writeText(fullUrl);
       setCopied(true);
-      toast.success("اللينك اتنسخ — ابعتله للطلاب في أي مكان");
+      toast.success("اللينك اتنسخ، ابعتله للطلاب في أي مكان");
       setTimeout(() => setCopied(false), 2500);
     } catch {
       // fallback للمتصفحات اللي بتمنع الكليبورد جوه الإطار
@@ -79,19 +79,19 @@ export function ShareSheet({
   function shareWhatsApp() {
     const msg = `${title}\n${description ? `${description}\n` : ""}افتح من هنا: ${fullUrl}`;
     const ok = openWhatsAppHandoff(buildWaUrl("", msg).replace("https://wa.me/?text=", "https://wa.me/?text="));
-    // buildWaUrl("", …) بيطلع wa.me بدون رقم — مشاركة لجهة اتصال تختارها الطالب/الموظف
+    // buildWaUrl("", …) بيطلع wa.me بدون رقم، مشاركة لجهة اتصال تختارها الطالب/الموظف
     if (!ok) {
       void copyLink();
-      toast.info("واتساب اتقفل من المتصفح — نسخنا اللينك، الصقه في الشات");
+      toast.info("واتساب اتقفل من المتصفح، نسخنا اللينك، الصقه في الشات");
     }
   }
 
   async function nativeShare() {
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        await navigator.share({ title, text: description ? `${title} — ${description}` : title, url: fullUrl });
+        await navigator.share({ title, text: description ? `${title}، ${description}` : title, url: fullUrl });
         return;
-      } catch { /* المستخدم قفل الشيت — مفيش حاجة */ }
+      } catch { /* المستخدم قفل الشيت، مفيش حاجة */ }
     }
     void copyLink();
   }
@@ -130,14 +130,14 @@ export function ShareSheet({
               </div>
             ) : qrDataUrl ? (
                
-              <img src={qrDataUrl} alt={`QR — ${title}`} className="w-56 h-56 rounded-xl" />
+              <img src={qrDataUrl} alt={`QR، ${title}`} className="w-56 h-56 rounded-xl" />
             ) : (
               <div className="h-56 grid place-items-center text-muted-foreground">
                 <QrCode className="w-10 h-10" />
               </div>
             )}
             <p className="text-[10px] font-bold text-muted-foreground mt-2">
-              الطالب يمسح الكود بكاميرا موبايله — هيفتح الحاجة دي في بورتاله على طول
+              الطالب يمسح الكود بكاميرا موبايله، هيفتح الحاجة دي في بورتاله على طول
             </p>
           </div>
 
@@ -163,7 +163,7 @@ export function ShareSheet({
           <div className="grid grid-cols-3 gap-2">
             <button
               onClick={shareWhatsApp}
-              className="h-11 rounded-xl bg-[#25D366] text-white font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition"
+              className="h-11 rounded-xl bg-[var(--whatsapp)] text-white font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition"
             >
               <MessageCircle className="w-4 h-4" /> واتساب
             </button>

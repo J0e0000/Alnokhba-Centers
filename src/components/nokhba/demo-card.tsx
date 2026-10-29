@@ -10,7 +10,7 @@ import { api, fmt, formatTime12, sessionPhase, type SessionUser } from "./lib";
 import { SectionCard, EmptyState } from "./shared";
 
 /* ============================================================
-   كارت وضع التجربة — للمدير بس:
+   كارت وضع التجربة، للمدير بس:
    يجرب النظام كل يوم على بيانات وهمية (أكواد 99xxx)
    من غير ما يلمس الطلاب الحقيقيين، ويمسح كل أثر
    التجربة بزرار واحد.
@@ -61,13 +61,13 @@ export function DemoCard({ user, onGoScan }: { user: SessionUser; onGoScan: () =
 
   return (
     <SectionCard
-      title="وضع التجربة — جرب النظام كل يوم"
+      title="وضع التجربة، جرب النظام كل يوم"
       icon={<FlaskConical className="w-4 h-4" />}
     >
       <div className="space-y-3.5">
         <p className="text-xs font-semibold text-muted-foreground leading-relaxed">
           بيانات وهمية معزولة عن الطلاب الحقيقيين: طلاب بأكواد تبدأ بـ 99، وحصص النهاردة جاهزة.
-          جرب المسح والحضور والدفع وطباعة الإيصال براحتك — ولما تخلص دوس «امسح» وكل أثر التجربة يختفي.
+          جرب المسح والحضور والدفع وطباعة الإيصال براحتك، ولما تخلص دوس «امسح» وكل أثر التجربة يختفي.
         </p>
 
         {/* مش جاهز */}
@@ -88,7 +88,7 @@ export function DemoCard({ user, onGoScan }: { user: SessionUser; onGoScan: () =
             {/* الطلاب التجريبيين */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h4 className="text-xs font-extrabold text-muted-foreground">الطلاب التجريبيين — اكتب الكود في صفحة المسح وجرّب</h4>
+                <h4 className="text-xs font-extrabold text-muted-foreground">الطلاب التجريبيين: اكتب الكود في صفحة المسح وجرّب</h4>
                 <span className="text-[10px] font-bold text-muted-foreground">أكواد 99xxx = تجريبي</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -104,7 +104,7 @@ export function DemoCard({ user, onGoScan }: { user: SessionUser; onGoScan: () =
                       "block text-[11px] font-extrabold nk-num",
                       s.balance > 0 ? "text-emerald-700" : s.balance < 0 ? "text-rose-600" : "text-muted-foreground"
                     )} dir="ltr">
-                      {s.balance > 0 ? `له ${fmt(s.balance)} ج` : s.balance < 0 ? `عليه ${fmt(-s.balance)} ج` : "رصيده صفر — جرّب الدفع"}
+                      {s.balance > 0 ? `له ${fmt(s.balance)} ج` : s.balance < 0 ? `عليه ${fmt(-s.balance)} ج` : "رصيده صفر، جرّب الدفع"}
                     </span>
                   </button>
                 ))}
@@ -116,7 +116,7 @@ export function DemoCard({ user, onGoScan }: { user: SessionUser; onGoScan: () =
               <h4 className="text-xs font-extrabold text-muted-foreground mb-2">حصص النهاردة التجريبية</h4>
               {status.sessions.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border bg-muted/20 px-3 py-2.5 text-xs font-bold text-muted-foreground">
-                  مفيش حصص تجريبية النهاردة — دوس «جهّز» فوق وهتتعمل على طول.
+                  مفيش حصص تجريبية النهاردة، دوس «جهّز» فوق وهتتعمل على طول.
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -128,12 +128,12 @@ export function DemoCard({ user, onGoScan }: { user: SessionUser; onGoScan: () =
                         className="w-full rounded-xl border bg-card px-3 py-2.5 flex items-center gap-2.5 text-start hover:shadow-md transition">
                         <span className={cn(
                           "nk-num shrink-0 rounded-lg px-2 py-1 text-xs font-extrabold border",
-                          live ? "nk-brand-bg text-white border-transparent" : "bg-card border-border"
+                          live ? "nk-brand-bg text-white border-transparent" : "bg-background border-border"
                         )}>
                           {formatTime12(s.startTime)}
                         </span>
                         <span className="flex-1 min-w-0">
-                          <span className="block text-xs font-extrabold">{s.subject} — {s.groupName}{s.room ? ` · ${s.room}` : ""}</span>
+                          <span className="block text-xs font-extrabold">{s.subject}، {s.groupName}{s.room ? ` · ${s.room}` : ""}</span>
                           <span className="block text-[10px] font-bold text-muted-foreground">{s.attendanceCount} حضر</span>
                         </span>
                         {live && (
@@ -167,8 +167,8 @@ export function DemoCard({ user, onGoScan }: { user: SessionUser; onGoScan: () =
             </div>
 
             <p className="text-[11px] font-semibold text-muted-foreground leading-relaxed border-t border-border/60 pt-2.5">
-              جرّب: امسح كود طالب معاه رصيد (هيتخصم ويتسجل حضور) · امسح كود رصيده صفر (هيطلب دفع — ادفع واطبع الإيصال) ·
-              قفل الحصة وشوف اليومية · ولما تخلص امسح كل حاجة.
+              جرّب: امسح كود طالب معاه رصيد (هيتخصم ويتسجل حضور)، أو امسح كود رصيده صفر (هيطلب دفع: ادفع واطبع الإيصال)،
+              قفل الحصة وشوف اليومية، ولما تخلص امسح كل حاجة.
             </p>
           </>
         )}

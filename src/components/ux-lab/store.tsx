@@ -1,7 +1,7 @@
 "use client";
-/* مخزن المختبر — حالة مستقلة تمامًا لكل بديل + قياس نقرات فعلي + محاكاة حفظ/شبكة.
+/* مخزن المختبر، حالة مستقلة تمامًا لكل بديل + قياس نقرات فعلي + محاكاة حفظ/شبكة.
    ❌ صفر استدعاءات شبكة. ❌ صفر كتابة على أي بيانات حقيقية.
-   الاختيار النهائي بس هو اللي بيتخزن (localStorage nk-uxlab-choice) — وقابل للمسح في أي وقت. */
+   الاختيار النهائي بس هو اللي بيتخزن (localStorage nk-uxlab-choice)، وقابل للمسح في أي وقت. */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -97,7 +97,7 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
     setM(id, (m) => (m.startedAt ? m : { ...m, startedAt: Date.now() }));
   }, [setM]);
 
-  /* قياس النقرات الفعلي من الـ DOM — الجذر بيستدعيها من capture listener */
+  /* قياس النقرات الفعلي من الـ DOM، الجذر بيستدعيها من capture listener */
   const bumpClicks = useCallback((id: OptionId) => {
     touchStart(id);
     setM(id, (m) => ({ ...m, clicks: m.clicks + 1 }));
@@ -249,7 +249,7 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
     if (offline) {
-      toast.error("الشبكة مقطوعة (محاكاة) — القفل محتاج اتصال. جرب تاني بعد رجوع الشبكة.");
+      toast.error("الشبكة مقطوعة (محاكاة)، القفل محتاج اتصال. جرب تاني بعد رجوع الشبكة.");
       return false;
     }
     patch(id, (s) => ({ ...s, save: "saving" }));
@@ -263,7 +263,7 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
     touchStart(id);
     setM(id, (m) => ({ ...m, transitions: m.transitions + 1 }));
     patch(id, (s) => ({ ...s, closed: false, closedAt: null, phase: "live" }));
-    toast.info("اتفتحت الحصة تاني — ممكن تعدّل وتقفل من جديد (محاكاة)");
+    toast.info("اتفتحت الحصة تاني، ممكن تعدّل وتقفل من جديد (محاكاة)");
   }, [patch, setM, toast, touchStart]);
 
   const backToEntry = useCallback((id: OptionId) => {
@@ -295,7 +295,7 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
     const next: LabChoice = { option: null, comment: "", savedAt: null };
     setChoice(next);
     try { localStorage.removeItem(CHOICE_KEY); } catch { /* تجاهل */ }
-    toast.info("اتمسح الاختيار — القرار قابل للتراجع في أي وقت");
+    toast.info("اتمسح الاختيار، القرار قابل للتراجع في أي وقت");
   }, []);
 
   const value = useMemo<LabCtx>(() => ({

@@ -19,11 +19,11 @@ import {
 } from "@/components/ui/dialog";
 
 /* ============================================================
-   الجدول التفاعلي v2 — شبكة القاعات × 7 بلوكات ثابتة (08:00→22:00)
+   الجدول التفاعلي v2، شبكة القاعات × 7 بلوكات ثابتة (08:00→22:00)
    - الصفوف = القاعات · الأعمدة = 7 بلوكات ساعتين (آخرها 20:00–22:00)
    - الحصة المتعددة بلوكات بتترسم شريط واحد متصل (بالنِسب الزمنية)
    - الأخضر = مفيش تعارض موارد · الأصفر = تعارض مدرس/قاعة (بيتحفظ بتأكيد)
-   - مطابقة الصف/المادة/القسم لوحدها عمرها ما تعارض — الحصص المتوازية حرة
+   - مطابقة الصف/المادة/القسم لوحدها عمرها ما تعارض، الحصص المتوازية حرة
    - السحب والإفلات بمعاينة + إعادة حساب التعارض قبل الحفظ + بديل كيبورد (نقل)
    - موبايل: قايمة مريحة بدل الشبكة المصغرة
 ============================================================ */
@@ -40,7 +40,7 @@ const BLOCKS = [
 ];
 const DAY_START_MIN = 8 * 60;
 const DAY_SPAN_MIN = 14 * 60; // 08:00 → 22:00
-const ROW_H = 84; // ارتفاع صف القاعة لكل لين — زادت شوية عشان سطرين نص مقروءين
+const ROW_H = 84; // ارتفاع صف القاعة لكل لين، زادت شوية عشان سطرين نص مقروءين
 
 type Slot = {
   id: string; dayOfWeek: number; startTime: string; endTime: string; room: string | null;
@@ -81,7 +81,7 @@ function fromMin(min: number): string {
 function overlapsMin(aS: number, aE: number, bS: number, bE: number): boolean {
   return aS < bE && bS < aE;
 }
-/** تاريخ وتوقيت القاهرة — السنترات بتشتغل بتوقيت مصر مش ساعة الجهاز */
+/** تاريخ وتوقيت القاهرة، السنترات بتشتغل بتوقيت مصر مش ساعة الجهاز */
 function cairoToday(): { date: string; dow: number } {
   const ds = todayStr();
   return { date: ds, dow: new Date(`${ds}T12:00:00Z`).getUTCDay() };
@@ -102,7 +102,7 @@ function nowMinCairo(): number {
 
 // ============================= محرك التعارض (زي السيرفر حرفيًا) =============================
 
-/** تداخل فتري حقيقي — كل البلوكات المشغولة، مش مطابقة وقت البداية */
+/** تداخل فتري حقيقي، كل البلوكات المشغولة، مش مطابقة وقت البداية */
 function computeDayFlags(daySlots: Slot[]): Map<string, SlotFlag[]> {
   const map = new Map<string, SlotFlag[]>();
   const mins = daySlots.map((s) => ({ s, s0: toMin(s.startTime), e0: toMin(s.endTime) }));
@@ -114,22 +114,22 @@ function computeDayFlags(daySlots: Slot[]): Map<string, SlotFlag[]> {
       if (a.s.teacherId && a.s.teacherId === b.s.teacherId) {
         flags.push({
           type: "TEACHER",
-          label: `تعارض مدرس — ${a.s.teacher}`,
+          label: `تعارض مدرس، ${a.s.teacher}`,
           detail: `متقاطع مع ${b.s.subject} (${b.s.groupName}) ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}`,
         });
       }
       if (a.s.room && b.s.room && a.s.room === b.s.room) {
         flags.push({
           type: "ROOM",
-          label: `تعارض قاعة — ${a.s.room}`,
+          label: `تعارض قاعة، ${a.s.room}`,
           detail: `القاعة محجوزة لـ ${b.s.subject} (${b.s.groupName}) ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}`,
         });
       }
       if (a.s.groupId === b.s.groupId) {
         flags.push({
           type: "DUPLICATE",
-          label: `تكرار محتمل — ${a.s.subject} (${a.s.groupName})`,
-          detail: `نفس المجموعة ليها حصة متقاطعة ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)} — لو مقصودة كمّل عادي`,
+          label: `تكرار محتمل، ${a.s.subject} (${a.s.groupName})`,
+          detail: `نفس المجموعة ليها حصة متقاطعة ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}، لو مقصودة كمّل عادي`,
         });
       }
     }
@@ -229,7 +229,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
     return [...seen.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
   }, [data]);
 
-  // تعارضات اليوم على كامل حصص اليوم — مش الفلتر: النقل جوه شبكة مفلترة لازم يشوف كل التعارضات
+  // تعارضات اليوم على كامل حصص اليوم، مش الفلتر: النقل جوه شبكة مفلترة لازم يشوف كل التعارضات
   const dayFlags = useMemo(() => computeDayFlags(daySlots), [daySlots]);
   // تعارضات الأسبوع كله (لوضع أسبوع المورد)
   const weekFlags = useMemo(() => {
@@ -259,7 +259,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
       }));
   }, [data, filteredSlots, fRoom]);
 
-  // حصص خارج الشبكة (قبل 8 أو بعد 10 مساءً) — نادرة بس مش بنخفيها
+  // حصص خارج الشبكة (قبل 8 أو بعد 10 مساءً)، نادرة بس مش بنخفيها
   const offGrid = useMemo(
     () => filteredSlots.filter((s) => toMin(s.endTime) <= DAY_START_MIN || toMin(s.startTime) >= DAY_SPAN_MIN + DAY_START_MIN),
     [filteredSlots],
@@ -280,7 +280,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
     const dayLabel = DAY_TABS.find((t) => t.dow === day)?.label ?? "";
     printDay(
       <PrintableDaySchedule dayLabel={dayLabel} dateStr={dateForDow(day)} halls={halls} center={user.center} />,
-      `جدول ${dayLabel} — ${user.center?.name ?? "السنتر"}`,
+      `جدول ${dayLabel}، ${user.center?.name ?? "السنتر"}`,
     );
   }
 
@@ -293,7 +293,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
     if (!slot) return;
     const sameRoom = (slot.room ?? "") === roomName;
     const curBlock = BLOCKS.findIndex((b) => b.start === slot.startTime);
-    if (sameRoom && curBlock === blockIdx) return; // نفس المكان — مفيش حاجة
+    if (sameRoom && curBlock === blockIdx) return; // نفس المكان، مفيش حاجة
     setMoveSlot(slot);
     setMoveSeed({ day: slot.dayOfWeek, room: roomName, blockIdx, fromDrag: true });
   }
@@ -308,7 +308,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
     <div className="space-y-4">
       <PageHeader
         title="الجداول"
-        subtitle="جدول تفاعلي — كل قاعة صف، وكل بلوك ساعتين عمود"
+        subtitle="جدول تفاعلي، كل قاعة صف، وكل بلوك ساعتين عمود"
         action={
           <div className="flex gap-2 flex-wrap">
             <button onClick={printSchedule}
@@ -334,7 +334,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
       {data.conflicts && data.conflicts.length > 0 && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2 dark:bg-amber-500/10 dark:border-amber-500/40">
           <button onClick={() => setAlertsOpen(!alertsOpen)} className="w-full font-extrabold text-sm flex items-center gap-2 text-amber-800 dark:text-amber-300" aria-expanded={alertsOpen}>
-            <AlertTriangle className="w-4 h-4" /> تنبيهات الجدول — {data.conflicts.length} ملاحظة
+            <AlertTriangle className="w-4 h-4" /> تنبيهات الجدول: {data.conflicts.length} ملاحظة
             <span className="ms-auto text-[11px] font-bold">{alertsOpen ? "إخفاء" : "عرض"}</span>
           </button>
           {alertsOpen && (
@@ -346,7 +346,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                 </div>
               ))}
               <p className="text-[10px] font-bold text-amber-800/70 dark:text-amber-300/70">
-                التنبيهات استشارية بس — مفيش أي تغيير تلقائي على جدولك.
+                التنبيهات استشارية بس، مفيش أي تغيير تلقائي على جدولك.
               </p>
             </div>
           )}
@@ -357,19 +357,19 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
       <div className="nk-card rounded-2xl p-3 flex flex-wrap items-center gap-2">
         <span className="text-xs font-extrabold text-muted-foreground flex items-center gap-1"><Users className="w-3.5 h-3.5" /> فلترة:</span>
         <select value={fTeacher} onChange={(e) => setFTeacher(e.target.value)} aria-label="فلتر المدرس"
-          className="h-10 rounded-xl border-2 border-input bg-card px-2.5 text-xs font-bold max-w-[150px]">
+          className="h-10 rounded-xl border-2 border-input bg-background px-2.5 text-xs font-bold max-w-[150px]">
           <option value="">كل المدرسين</option>
           {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
         <select value={fGroup} onChange={(e) => setFGroup(e.target.value)} aria-label="فلتر المجموعة"
-          className="h-10 rounded-xl border-2 border-input bg-card px-2.5 text-xs font-bold max-w-[170px]">
+          className="h-10 rounded-xl border-2 border-input bg-background px-2.5 text-xs font-bold max-w-[170px]">
           <option value="">كل المجموعات</option>
           {(data?.groups ?? []).map((g) => (
-            <option key={g.id} value={g.id}>{g.subject} — {g.grade} {g.name}</option>
+            <option key={g.id} value={g.id}>{g.subject}، {g.grade} {g.name}</option>
           ))}
         </select>
         <select value={fRoom} onChange={(e) => { setFRoom(e.target.value); }} aria-label="فلتر القاعة"
-          className="h-10 rounded-xl border-2 border-input bg-card px-2.5 text-xs font-bold max-w-[140px]">
+          className="h-10 rounded-xl border-2 border-input bg-background px-2.5 text-xs font-bold max-w-[140px]">
           <option value="">كل القاعات</option>
           {(data?.rooms ?? []).map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
         </select>
@@ -377,11 +377,11 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
           <>
             <button onClick={() => setWeekMode(!weekMode)}
               className={cn("h-10 rounded-xl px-3.5 text-xs font-extrabold border-2 flex items-center gap-1.5",
-                weekMode ? "nk-brand-bg text-white border-transparent" : "bg-card border-border nk-brand-text")}>
+                weekMode ? "nk-brand-bg text-white border-transparent" : "bg-background border-border nk-brand-text")}>
               <CalendarClock className="w-3.5 h-3.5" /> أسبوع المورد
             </button>
             <button onClick={() => { setFTeacher(""); setFGroup(""); setFRoom(""); setWeekMode(false); }}
-              className="h-10 rounded-xl px-3 text-xs font-extrabold border-2 border-border bg-card text-muted-foreground flex items-center gap-1">
+              className="h-10 rounded-xl px-3 text-xs font-extrabold border-2 border-border bg-background text-muted-foreground flex items-center gap-1">
               <X className="w-3.5 h-3.5" /> مسح الفلاتر
             </button>
           </>
@@ -411,9 +411,9 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                   <div className="space-y-1.5">
                     {slots.map((s) => (
                       <button key={s.id} onClick={() => setDetailsSlot(s)}
-                        className="w-full flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-start hover:bg-muted/40 transition">
-                        <span className="nk-num text-xs font-extrabold shrink-0 w-[110px]">{formatTime12(s.startTime)}–{formatTime12(s.endTime)}</span>
-                        <span className="flex-1 min-w-0 font-bold text-[13px] truncate">{s.subject} — {s.grade} {s.groupName}</span>
+                        className="w-full flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-start hover:bg-muted/40 transition">
+                        <span className="nk-num text-xs font-extrabold shrink-0 w-[110px]">{formatTime12(s.startTime)}-{formatTime12(s.endTime)}</span>
+                        <span className="flex-1 min-w-0 font-bold text-[13px] truncate">{s.subject}، {s.grade} {s.groupName}</span>
                         <span className="text-[11px] font-semibold text-muted-foreground shrink-0">{s.teacher}</span>
                         {blockingFlags(weekFlags.get(s.id)).length > 0 && (
                           <span className="shrink-0 text-[10px] font-extrabold rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 flex items-center gap-1 dark:text-amber-200">
@@ -460,15 +460,15 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
               <div className="overflow-x-auto nk-scroll">
                 <div className="min-w-[880px] xl:min-w-[1120px]">
                   {/* رأس الأوقات */}
-                  <div className="flex sticky top-0 z-20 bg-card border-b-2 border-border">
-                    <div className="w-32 shrink-0 sticky start-0 z-10 bg-card px-3 py-2.5 text-[11px] font-extrabold text-muted-foreground flex items-center gap-1.5">
+                  <div className="flex sticky top-0 z-20 bg-background border-b-2 border-border">
+                    <div className="w-32 shrink-0 sticky start-0 z-10 bg-background px-3 py-2.5 text-[11px] font-extrabold text-muted-foreground flex items-center gap-1.5">
                       <DoorClosed className="w-3.5 h-3.5" /> القاعة
                     </div>
                     <div className="flex-1 grid grid-cols-7">
                       {BLOCKS.map((b, i) => (
                         <div key={i} className="px-2 py-2.5 text-center text-[11px] font-extrabold text-muted-foreground border-s border-border/60 nk-num"
                           title={`بلوك ${i + 1} من 7`}>
-                          {formatTime12(b.start)}<span className="mx-0.5">–</span>{formatTime12(b.end)}
+                          {formatTime12(b.start)}<span className="mx-0.5">-</span>{formatTime12(b.end)}
                         </div>
                       ))}
                     </div>
@@ -482,8 +482,8 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                     const nowFrac = ((nowMinCairo() - DAY_START_MIN) / DAY_SPAN_MIN) * 100;
                     return (
                       <div key={name || "__none"} className="flex border-b border-border/50 last:border-0">
-                        {/* اسم القاعة — لازق جنب البداية أثناء السكرول الأفقي */}
-                        <div className="w-32 shrink-0 sticky start-0 z-10 px-3 py-3 bg-card border-e border-border/60 flex flex-col justify-center gap-1">
+                        {/* اسم القاعة، لازق جنب البداية أثناء السكرول الأفقي */}
+                        <div className="w-32 shrink-0 sticky start-0 z-10 px-3 py-3 bg-background border-e border-border/60 flex flex-col justify-center gap-1">
                           <span className="font-extrabold text-[13px] nk-brand-text flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 shrink-0" /> {display}</span>
                           {room?.capacity ? <span className="text-[10px] font-bold text-muted-foreground nk-num">سعة {room.capacity}</span> : null}
                           <span className="text-[10px] font-bold text-muted-foreground nk-num">{roomSlots.length} حصة</span>
@@ -570,15 +570,17 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                               className={cn("w-full rounded-xl border p-3 text-start transition active:scale-[0.99]",
                                 blocked ? "border-amber-300 bg-amber-50/70 dark:bg-amber-500/10" : "border-emerald-200 bg-emerald-50/50 dark:bg-emerald-500/5 dark:border-emerald-500/30")}>
                               <div className="flex items-center gap-2">
-                                <span className="nk-num text-[11px] font-extrabold shrink-0 rounded-lg bg-card border border-border px-2 py-1">
-                                  {formatTime12(s.startTime)}–{formatTime12(s.endTime)}
+                                <span className="nk-num text-[11px] font-extrabold shrink-0 rounded-lg bg-background border border-border px-2 py-1">
+                                  {formatTime12(s.startTime)}-{formatTime12(s.endTime)}
                                 </span>
-                                <span className="flex-1 min-w-0 font-extrabold text-[13px] truncate">{s.subject} — {s.grade} {s.groupName}</span>
+                                <span className="flex-1 min-w-0 font-extrabold text-[13px] truncate">{s.subject}، {s.grade} {s.groupName}</span>
                                 {blocked ? <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" aria-label="تعارض" />
                                   : <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-label="مفيش تعارض" />}
                               </div>
-                              <p className="text-[11px] font-semibold text-muted-foreground mt-1">
-                                {s.teacher} · {s.students} طالب · {fmt(s.price)} ج
+                              <p className="text-[11px] font-semibold text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span>{s.teacher}</span>
+                                <span>{s.students} طالب</span>
+                                <span>{fmt(s.price)} ج</span>
                               </p>
                               {blocked && (
                                 <p className="text-[10.5px] font-bold text-amber-800 mt-1 dark:text-amber-200">
@@ -596,8 +598,8 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                   <div className="nk-card rounded-2xl p-4 space-y-2">
                     <p className="font-extrabold text-sm flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-500" /> حصص خارج الشبكة (قبل 8 ص أو بعد 10 م)</p>
                     {offGrid.map((s) => (
-                      <button key={s.id} onClick={() => setDetailsSlot(s)} className="w-full rounded-xl border border-border bg-card px-3 py-2 text-start font-bold text-[13px]">
-                        {s.subject} — {s.groupName} ({formatTime12(s.startTime)}–{formatTime12(s.endTime)})
+                      <button key={s.id} onClick={() => setDetailsSlot(s)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-start font-bold text-[13px]">
+                        {s.subject}، {s.groupName} ({formatTime12(s.startTime)}-{formatTime12(s.endTime)})
                       </button>
                     ))}
                   </div>
@@ -606,14 +608,14 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
             )}
           </div>
 
-          {/* حصص خارج الشبكة — ديسكتوب */}
+          {/* حصص خارج الشبكة، ديسكتوب */}
           {!empty && offGrid.length > 0 && (
             <div className="hidden md:block nk-card rounded-2xl p-4 space-y-2">
               <p className="font-extrabold text-sm flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-500" /> حصص خارج الشبكة (قبل 8 ص أو بعد 10 م)</p>
               <div className="flex flex-wrap gap-2">
                 {offGrid.map((s) => (
-                  <button key={s.id} onClick={() => setDetailsSlot(s)} className="rounded-xl border border-border bg-card px-3 py-2 font-bold text-xs hover:bg-muted/40">
-                    {s.subject} — {s.groupName} ({formatTime12(s.startTime)}–{formatTime12(s.endTime)})
+                  <button key={s.id} onClick={() => setDetailsSlot(s)} className="rounded-xl border border-border bg-background px-3 py-2 font-bold text-xs hover:bg-muted/40">
+                    {s.subject}، {s.groupName} ({formatTime12(s.startTime)}-{formatTime12(s.endTime)})
                   </button>
                 ))}
               </div>
@@ -625,7 +627,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
       {/* ===== حصص النهاردة الحية ===== */}
       <SectionCard title="حصص النهاردة" icon={<CalendarDays className="w-4 h-4" />}>
         {today.length === 0 && suggestions.length === 0 ? (
-          <EmptyState title="مفيش حصص النهاردة" hint="الجدول الأسبوعي فوق — شوف ميعاد الجاي." />
+          <EmptyState title="مفيش حصص النهاردة" hint="الجدول الأسبوعي فوق، شوف ميعاد الجاي." />
         ) : (
           <div className="space-y-2">
             {today.map((s) => {
@@ -636,13 +638,18 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                   <span className={cn(
                     "nk-num shrink-0 rounded-xl px-2.5 py-2 text-center font-extrabold text-sm border",
                     s.status === "CLOSED" ? "bg-muted text-muted-foreground border-transparent" :
-                    phase === "now" ? "nk-brand-bg text-white border-transparent" : "bg-card border-border",
+                    phase === "now" ? "nk-brand-bg text-white border-transparent" : "bg-background border-border",
                   )}>
                     {formatTime12(s.startTime)}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block font-extrabold text-sm">{s.subject} — {s.grade} {s.groupName}</span>
-                    <span className="block text-xs text-muted-foreground font-semibold">{s.teacher}{s.room ? ` · ${s.room}` : ""} · {s.presentCount} طالب · {fmt(s.price)} ج</span>
+                    <span className="block font-extrabold text-sm">{s.subject}، {s.grade} {s.groupName}</span>
+                    <span className="block text-xs text-muted-foreground font-semibold flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>{s.teacher}</span>
+                      {s.room ? <span>{s.room}</span> : null}
+                      <span>{s.presentCount} طالب</span>
+                      <span>{fmt(s.price)} ج</span>
+                    </span>
                   </span>
                   {s.status === "OPEN" && phase !== "past" && (
                     <span className="nk-brand-text text-xs font-extrabold flex items-center gap-1 shrink-0"><Play className="w-3.5 h-3.5" /> افتح</span>
@@ -663,7 +670,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                 className="w-full rounded-2xl border border-dashed border-border bg-white/60 p-3.5 flex items-center gap-3 text-start hover:bg-muted/40 transition">
                 <span className="nk-num shrink-0 rounded-xl px-2.5 py-2 text-center font-extrabold text-sm border border-border bg-card">{formatTime12(s.startTime)}</span>
                 <span className="flex-1">
-                  <span className="block font-extrabold text-sm">افتح: {s.subject} — {s.grade} {s.groupName}</span>
+                  <span className="block font-extrabold text-sm">افتح: {s.subject}، {s.grade} {s.groupName}</span>
                 </span>
                 <Plus className="w-4 h-4 nk-brand-text shrink-0" />
               </button>
@@ -746,7 +753,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
 }
 
 // ============================================================
-// كارت الحصة على الشبكة — موضعه بالنِسب الزمنية الحقيقية
+// كارت الحصة على الشبكة، موضعه بالنِسب الزمنية الحقيقية
 // ============================================================
 
 function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, onDragEnd, onClick }: {
@@ -762,15 +769,15 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
   const widthPct = Math.max(((e0 - s0) / DAY_SPAN_MIN) * 100, 4.2);
   const laneH = 100 / lanes;
   const statusText = blocked.length > 0
-    ? `فيه تعارض — ${blocked.map((f) => f.label).join(" و ")}`
-    : hints.length > 0 ? `تكرار محتمل — ${hints[0].label}` : "مفيش تعارض موارد";
+    ? `فيه تعارض، ${blocked.map((f) => f.label).join(" و ")}`
+    : hints.length > 0 ? `تكرار محتمل، ${hints[0].label}` : "مفيش تعارض موارد";
   return (
     <button
       draggable={draggable}
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", slot.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }}
       onDragEnd={onDragEnd}
       onClick={onClick}
-      title={blocked.length > 0 ? blocked.map((f) => `${f.label}: ${f.detail}`).join("\n") : `${slot.subject} — ${slot.groupName}`}
+      title={blocked.length > 0 ? blocked.map((f) => `${f.label}: ${f.detail}`).join("\n") : `${slot.subject}، ${slot.groupName}`}
       aria-label={`${slot.subject} ${slot.groupName}، ${formatTime12(slot.startTime)} لـ ${formatTime12(slot.endTime)}، ${statusText}`}
       style={{
         insetInlineStart: `calc(${startPct}% + 3px)`,
@@ -779,14 +786,14 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
         height: `calc(${laneH}% - 8px)`,
       }}
       className={cn(
-        "absolute z-10 rounded-xl border-2 px-2 py-1 text-start overflow-hidden transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-grab active:cursor-grabbing",
+        "absolute z-10 rounded-xl border-2 px-2 py-1 text-start overflow-hidden transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-grab active:cursor-grabbing",
         blocked.length > 0
           ? "border-amber-400 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:border-amber-500/60"
           : "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/40",
         dragging && "opacity-40 scale-[0.98]",
       )}
     >
-      {/* سطر 1: المادة لوحدها — عشان تتقرى حتى في البلوك الضيق */}
+      {/* سطر 1: المادة لوحدها، عشان تتقرى حتى في البلوك الضيق */}
       <span className="flex items-center gap-1 min-w-0">
         {blocked.length > 0
           ? <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" aria-hidden="true" />
@@ -800,9 +807,9 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
         {[slot.grade, slot.groupName].filter((x) => x && x.trim() && x.trim() !== "—").join(" · ")}
         {slot.teacher ? ` · ${slot.teacher}` : ""}
       </span>
-      {/* سطر 3: الوقت — والتعارض بيتقرأ من الـ tooltip والشارة، مش سطر كامل بيقطع */}
+      {/* سطر 3: الوقت، والتعارض بيتقرأ من الـ tooltip والشارة، مش سطر كامل بيقطع */}
       <span className="block text-[9.5px] font-extrabold text-muted-foreground/80 truncate nk-num">
-        {formatTime12(slot.startTime)}–{formatTime12(slot.endTime)}
+        {formatTime12(slot.startTime)}-{formatTime12(slot.endTime)}
         {blocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · ⚠ تعارض</span>}
       </span>
     </button>
@@ -810,7 +817,7 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
 }
 
 // ============================================================
-// حوار الإضافة / التعديل — مدمج، بيتعبّى من الخلية، بمعاينة تعارض حية
+// حوار الإضافة / التعديل، مدمج، بيتعبّى من الخلية، بمعاينة تعارض حية
 // ============================================================
 
 type ConflictDTO = { type: string; label: string; detail: string; withSlotId?: string };
@@ -863,7 +870,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
   const effEnd = form.custom ? form.end : fromMin(toMin(BLOCKS[form.blockIdx].start) + form.durBlocks * 120);
   const validTimes = /^\d{2}:\d{2}$/.test(effStart) && /^\d{2}:\d{2}$/.test(effEnd) && effEnd > effStart;
 
-  // معاينة التعارض الحية — نفس منطق السيرفر (تداخل فتري، استبعاد الذات)
+  // معاينة التعارض الحية، نفس منطق السيرفر (تداخل فتري، استبعاد الذات)
   const preview = useMemo(() => {
     if (!validTimes || !form.groupId) return { blocking: [] as SlotFlag[], hints: [] as SlotFlag[] };
     const others = allSlots.filter((s) => s.dayOfWeek === form.day && s.id !== (slot?.id ?? ""));
@@ -873,13 +880,13 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
     for (const o of others) {
       if (!overlapsMin(toMin(effStart), toMin(effEnd), toMin(o.startTime), toMin(o.endTime))) continue;
       if (teacherId && o.teacherId === teacherId) {
-        blocking.push({ type: "TEACHER", label: `تعارض مدرس — ${o.teacher}`, detail: `متقاطع مع ${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
+        blocking.push({ type: "TEACHER", label: `تعارض مدرس، ${o.teacher}`, detail: `متقاطع مع ${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
       }
       if (form.room && o.room && form.room === o.room) {
-        blocking.push({ type: "ROOM", label: `تعارض قاعة — ${form.room}`, detail: `القاعة محجوزة لـ ${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
+        blocking.push({ type: "ROOM", label: `تعارض قاعة، ${form.room}`, detail: `القاعة محجوزة لـ ${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
       }
       if (form.groupId === o.groupId) {
-        hints.push({ type: "DUPLICATE", label: `تكرار محتمل — ${o.subject} (${o.groupName})`, detail: `نفس المجموعة متقاطعة ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
+        hints.push({ type: "DUPLICATE", label: `تكرار محتمل، ${o.subject} (${o.groupName})`, detail: `نفس المجموعة متقاطعة ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
       }
     }
     return { blocking, hints };
@@ -895,7 +902,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
   const maxDur = BLOCKS.length - form.blockIdx;
 
   function requestClose() {
-    if (dirty && !confirm("في تغييرات مش محفوظة — تقفل برضه؟")) return;
+    if (dirty && !confirm("في تغييرات مش محفوظة، تقفل برضه؟")) return;
     onClose();
   }
 
@@ -924,11 +931,11 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
     } catch (e) {
       const d = (e as Error & { data?: { needsConfirm?: boolean; conflicts?: ConflictDTO[]; stale?: boolean; error?: string } }).data;
       if (d?.stale) {
-        toast.error(d.error ?? "حد تاني عدّل الحصة قبلك — هات نسخة fresh.");
+        toast.error(d.error ?? "حد تاني عدّل الحصة قبلك، هات نسخة fresh.");
         onStale();
       } else if (d?.needsConfirm) {
         setServerConflicts(d.conflicts ?? []);
-        toast("في تعارضات موارد — راجعها واكتب سبب التجاوز لو هتحفظ.", { icon: "⚠️" });
+        toast("في تعارضات موارد، راجعها واكتب سبب التجاوز لو هتحفظ.", { icon: <AlertTriangle className="w-4 h-4 text-amber-500" /> });
       } else if (e instanceof Error) {
         toast.error(e.message);
       }
@@ -942,7 +949,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto nk-scroll">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? "تعديل حصة" : copySlot ? "تكرار الحصة" : `حصة جديدة — ${DAY_TABS.find((t) => t.dow === form.day)?.label ?? ""} ${formatTime12(effStart)}`}
+            {isEdit ? "تعديل حصة" : copySlot ? "تكرار الحصة" : `حصة جديدة، ${DAY_TABS.find((t) => t.dow === form.day)?.label ?? ""} ${formatTime12(effStart)}`}
           </DialogTitle>
         </DialogHeader>
         {groups.length === 0 ? (
@@ -969,7 +976,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
                 <label className="text-sm font-bold">الوقت</label>
                 <label className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground cursor-pointer">
                   <input type="checkbox" checked={form.custom} onChange={(e) => setForm({ ...form, custom: e.target.checked })} className="accent-current" />
-                  وقت مخصص (مثلاً 17:00–18:30)
+                  وقت مخصص (مثلاً 17:00-18:30)
                 </label>
               </div>
               {form.custom ? (
@@ -990,7 +997,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
                         setForm({ ...form, blockIdx: bi, durBlocks: dur });
                       }}
                       className="w-full h-11 rounded-xl border-2 border-input bg-card px-2 font-bold text-sm nk-num">
-                      {BLOCKS.map((b, i) => <option key={i} value={i}>{formatTime12(b.start)} – {formatTime12(b.end)}</option>)}
+                      {BLOCKS.map((b, i) => <option key={i} value={i}>{formatTime12(b.start)}-{formatTime12(b.end)}</option>)}
                     </select>
                   </div>
                   <div>
@@ -1018,7 +1025,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
                   setForm({ ...form, groupId: e.target.value, price: g ? String(g.price / 100) : form.price, teacherPercent: g ? String(g.teacherPercent) : form.teacherPercent, room: !isEdit && !copySlot ? (g?.room ?? form.room) : form.room });
                 }}>
                 {groups.map((g) => (
-                  <option key={g.id} value={g.id}>{g.subject} — {g.grade} {g.name} ({g.teacher ?? "بدون مدرس"})</option>
+                  <option key={g.id} value={g.id}>{g.subject}، {g.grade} {g.name} ({g.teacher ?? "بدون مدرس"})</option>
                 ))}
               </select>
             </div>
@@ -1052,7 +1059,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
             {/* تلميحات التكرار (غير حاجزة) */}
             {preview.hints.length > 0 && (
               <div className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 space-y-1 dark:bg-sky-500/10 dark:border-sky-500/40" role="note">
-                <p className="text-[11px] font-extrabold text-sky-800 dark:text-sky-300 flex items-center gap-1"><Info className="w-3.5 h-3.5" /> تكرار محتمل — مش بيمنع الحفظ</p>
+                <p className="text-[11px] font-extrabold text-sky-800 dark:text-sky-300 flex items-center gap-1"><Info className="w-3.5 h-3.5" /> تكرار محتمل، مش بيمنع الحفظ</p>
                 {preview.hints.slice(0, 3).map((h, i) => <p key={i} className="text-[10.5px] font-bold text-sky-700/80 dark:text-sky-300/80">{h.label}: {h.detail}</p>)}
               </div>
             )}
@@ -1062,7 +1069,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
               <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3.5 py-3 space-y-2 dark:bg-amber-500/10 dark:border-amber-500/50" role="alert">
                 <p className="text-xs font-extrabold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4" /> تعارض موارد ({(serverConflicts.length > 0 ? serverConflicts : preview.blocking).length})
-                  <span className="font-bold text-[10px] text-amber-700/80 dark:text-amber-300">— تقدر تحفظ رغم التعارض بتأكيد</span>
+                  <span className="font-bold text-[10px] text-amber-700/80 dark:text-amber-300">(تقدر تحفظ رغم التعارض بتأكيد)</span>
                 </p>
                 {(serverConflicts.length > 0 ? serverConflicts : preview.blocking).slice(0, 4).map((c, i) => (
                   <div key={i} className="rounded-lg bg-white/70 px-2.5 py-1.5 dark:bg-white/5">
@@ -1087,7 +1094,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
             {isEdit && (
               <p className="text-[11px] font-bold text-muted-foreground flex items-start gap-1.5 rounded-xl bg-muted/50 px-3 py-2">
                 <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                التعديل بيتطبّق على القالب الأسبوعي المتكرر (كل الأسابيع الجاية) — الحصص اللي اتفتحت أو اتقفلت قبل كده مش بتتأثر.
+                التعديل بيتطبّق على القالب الأسبوعي المتكرر (كل الأسابيع الجاية)، الحصص اللي اتفتحت أو اتقفلت قبل كده مش بتتأثر.
               </p>
             )}
 
@@ -1112,7 +1119,7 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
 }
 
 // ============================================================
-// حوار النقل — المعاينة قبل الحفظ + بديل الـ drag-and-drop المتاح بالكيبورد
+// حوار النقل، المعاينة قبل الحفظ + بديل الـ drag-and-drop المتاح بالكيبورد
 // ============================================================
 
 function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
@@ -1147,10 +1154,10 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
       if (o.id === slot.id) continue; // استبعاد الذات
       if (!overlapsMin(toMin(effStart), toMin(effEnd), toMin(o.startTime), toMin(o.endTime))) continue;
       if (teacherId && o.teacherId === teacherId) {
-        blocking.push({ type: "TEACHER", label: `تعارض مدرس — ${o.teacher}`, detail: `${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
+        blocking.push({ type: "TEACHER", label: `تعارض مدرس، ${o.teacher}`, detail: `${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
       }
       if (form.room && o.room && form.room === o.room) {
-        blocking.push({ type: "ROOM", label: `تعارض قاعة — ${form.room}`, detail: `${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
+        blocking.push({ type: "ROOM", label: `تعارض قاعة، ${form.room}`, detail: `${o.subject} (${o.groupName}) ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
       }
       if (slot.groupId === o.groupId) {
         hints.push({ type: "DUPLICATE", label: `تكرار محتمل`, detail: `نفس المجموعة ${formatTime12(o.startTime)}–${formatTime12(o.endTime)}` });
@@ -1178,7 +1185,7 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
     } catch (e) {
       const d = (e as Error & { data?: { needsConfirm?: boolean; conflicts?: ConflictDTO[]; stale?: boolean; error?: string } }).data;
       if (d?.stale) { toast.error(d.error ?? "حد تاني عدّل الحصة قبلك."); onStale(); }
-      else if (d?.needsConfirm) { setServerConflicts(d.conflicts ?? []); toast("في تعارضات — اكتب سبب التجاوز لو هتحفظ.", { icon: "⚠️" }); }
+      else if (d?.needsConfirm) { setServerConflicts(d.conflicts ?? []); toast("في تعارضات، اكتب سبب التجاوز لو هتحفظ.", { icon: <AlertTriangle className="w-4 h-4 text-amber-500" /> }); }
       else if (e instanceof Error) toast.error(e.message);
     } finally { setBusy(false); }
   }
@@ -1194,7 +1201,7 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
         </DialogHeader>
         <div className="space-y-3.5">
           <p className="text-xs font-bold text-muted-foreground rounded-xl bg-muted/50 px-3 py-2">
-            {slot.subject} — {slot.grade} {slot.groupName} · المدة {durMin / 60} ساعات (بتتحافظ)
+            {slot.subject}، {slot.grade} {slot.groupName}، المدة {durMin / 60} ساعات (بتتحافظ)
           </p>
 
           {/* اليوم */}
@@ -1225,7 +1232,7 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
               <label className="text-sm font-bold">يبدأ بلوك</label>
               <select value={form.blockIdx} onChange={(e) => setForm({ ...form, blockIdx: Number(e.target.value) })}
                 className="w-full h-11 rounded-xl border-2 border-input bg-card px-2 font-bold text-sm nk-num">
-                {BLOCKS.map((b, i) => <option key={i} value={i}>{formatTime12(b.start)} – {formatTime12(b.end)}</option>)}
+                {BLOCKS.map((b, i) => <option key={i} value={i}>{formatTime12(b.start)}-{formatTime12(b.end)}</option>)}
               </select>
             </div>
           </div>
@@ -1236,7 +1243,7 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
           </p>
 
           {preview.hints.length > 0 && (
-            <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5"><Info className="w-3.5 h-3.5" /> {preview.hints[0].label} — مش بيمنع الحفظ</p>
+            <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5"><Info className="w-3.5 h-3.5" /> {preview.hints[0].label}، مش بيمنع الحفظ</p>
           )}
 
           {showingConflicts && (
@@ -1276,7 +1283,7 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
 }
 
 // ============================================================
-// حوار تفاصيل الحصة — إجراءات سريعة حسب الصلاحيات
+// حوار تفاصيل الحصة، إجراءات سريعة حسب الصلاحيات
 // ============================================================
 
 function DetailsDialog({ slot, flags, isManager, canOpenSessions, isToday, alreadyOpen, dayLabel, onClose, onEdit, onMove, onDuplicate, onDelete, onOpenToday }: {
@@ -1295,12 +1302,12 @@ function DetailsDialog({ slot, flags, isManager, canOpenSessions, isToday, alrea
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {blocked.length > 0 ? <AlertTriangle className="w-5 h-5 text-amber-500" /> : <CheckCircle2 className="w-5 h-5 text-emerald-500" />}
-            {slot.subject} — {slot.grade} {slot.groupName}
+            {slot.subject}، {slot.grade} {slot.groupName}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-            <span className="rounded-xl bg-muted/50 px-3 py-2 flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5 text-muted-foreground" /> {dayLabel} · <span className="nk-num">{formatTime12(slot.startTime)}–{formatTime12(slot.endTime)}</span></span>
+            <span className="rounded-xl bg-muted/50 px-3 py-2 flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5 text-muted-foreground" /> {dayLabel} <span className="nk-num">{formatTime12(slot.startTime)}-{formatTime12(slot.endTime)}</span></span>
             <span className="rounded-xl bg-muted/50 px-3 py-2 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-muted-foreground" /> {slot.room || "بدون قاعة"}</span>
             <span className="rounded-xl bg-muted/50 px-3 py-2 flex items-center gap-1.5"><GraduationCap className="w-3.5 h-3.5 text-muted-foreground" /> {slot.teacher}</span>
             <span className="rounded-xl bg-muted/50 px-3 py-2 flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-muted-foreground" /> <span className="nk-num">{slot.students}</span> طالب</span>
@@ -1308,19 +1315,19 @@ function DetailsDialog({ slot, flags, isManager, canOpenSessions, isToday, alrea
             <span className="rounded-xl bg-muted/50 px-3 py-2 flex items-center gap-1.5"><Percent className="w-3.5 h-3.5 text-muted-foreground" /> <span className="nk-num">{slot.teacherPercent}%</span> للمدرس</span>
           </div>
 
-          {/* حالة التعارض بنص وأيقونات — مش باللون بس */}
+          {/* حالة التعارض بنص وأيقونات، مش باللون بس */}
           {blocked.length > 0 ? (
             <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 space-y-1 dark:bg-amber-500/10 dark:border-amber-500/50" role="alert">
-              <p className="text-[11px] font-extrabold text-amber-900 dark:text-amber-300">فيه تعارض موارد — راجعه أو احفظ رغم التعارض من التعديل:</p>
+              <p className="text-[11px] font-extrabold text-amber-900 dark:text-amber-300">فيه تعارض موارد، راجعه أو احفظ رغم التعارض من التعديل:</p>
               {blocked.map((f, i) => <p key={i} className="text-[10.5px] font-bold text-amber-800/90 dark:text-amber-300/90">{f.label}: {f.detail}</p>)}
             </div>
           ) : (
             <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-extrabold text-emerald-800 flex items-center gap-1.5 dark:bg-emerald-500/10 dark:border-emerald-500/40 dark:text-emerald-300">
-              <CheckCircle2 className="w-3.5 h-3.5" /> مفيش تعارض موارد — الحصة دي سليمة
+              <CheckCircle2 className="w-3.5 h-3.5" /> مفيش تعارض موارد، الحصة دي سليمة
             </p>
           )}
           {hints.length > 0 && (
-            <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5"><Info className="w-3.5 h-3.5" /> {hints[0].label} — تلميح بس، مش بيمنع حاجة</p>
+            <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300 flex items-center gap-1.5"><Info className="w-3.5 h-3.5" /> {hints[0].label}، تلميح بس، مش بيمنع حاجة</p>
           )}
           {slot.lastOverrideAt && (
             <p className="text-[10px] font-bold text-muted-foreground">
@@ -1346,7 +1353,7 @@ function DetailsDialog({ slot, flags, isManager, canOpenSessions, isToday, alrea
             )}
           </div>
           {!isManager && (
-            <p className="text-[11px] font-bold text-muted-foreground text-center">التعديل والنقل للمدير — أي استفسار كلّم المدير.</p>
+            <p className="text-[11px] font-bold text-muted-foreground text-center">التعديل والنقل للمدير، أي استفسار كلّم المدير.</p>
           )}
         </div>
       </DialogContent>
@@ -1355,7 +1362,7 @@ function DetailsDialog({ slot, flags, isManager, canOpenSessions, isToday, alrea
 }
 
 // ============================================================
-// القاعات — إدارة (مدير)
+// القاعات، إدارة (مدير)
 // ============================================================
 
 function RoomsDialog({ open, rooms, allSlots, onClose, onChanged }: {
@@ -1420,7 +1427,7 @@ function RoomsDialog({ open, rooms, allSlots, onClose, onChanged }: {
           <div className="flex gap-2">
             <input
               className="flex-1 h-12 rounded-xl border-2 border-input bg-card px-4 font-bold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              placeholder="اسم قاعة جديدة — مثلاً: قاعة 4"
+              placeholder="اسم قاعة جديدة، مثلاً: قاعة 4"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRoom(); } }}
@@ -1435,7 +1442,7 @@ function RoomsDialog({ open, rooms, allSlots, onClose, onChanged }: {
           {/* list */}
           <div className="space-y-2 max-h-[45vh] overflow-y-auto nk-scroll">
             {rooms.length === 0 && (
-              <p className="text-sm font-bold text-muted-foreground text-center py-6">مفيش قاعات — ضيف واحدة من فوق.</p>
+              <p className="text-sm font-bold text-muted-foreground text-center py-6">مفيش قاعات، ضيف واحدة من فوق.</p>
             )}
             {rooms.map((r) => {
               const count = slotCount(r.name);

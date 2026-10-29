@@ -1,7 +1,7 @@
 "use client";
 
 /* =====================================================================
-   ALNOKHBA VOYAGE — «رحلة اليوم التعليمية»
+   ALNOKHBA VOYAGE، «رحلة اليوم التعليمية»
    أنيميشن Moorly (Voyage) بمقاس تعليمي: كبسولة طالب بتشرع على مسار
    مداري مغلق بين ٤ محطات (حضور → حصص → تحصيل → تقدّم) وبتلفّ دورة كاملة.
 
@@ -13,7 +13,7 @@
      (نفس «how long the route stage sits: 1.3s» من المرجع بمزاج أهدأ)
 
    ضمانات المواصفة:
-   ─ صفر تبعيات جديدة (rAF خالص) — مش هيأثر على سرعة المسح أو الحضور
+   ─ صفر تبعيات جديدة (rAF خالص)، مش هيأثر على سرعة المسح أو الحضور
    ─ prefers-reduced-motion: الحركة بتفضل واقفة (حالة ساكنة أنيقة)
    ─ التبويب المخفي بيوقف الحركة أوتوماتيك (توفير بطارية)
    ─ الألوان كلها من توكنز Nova → بتتحول لوحدها لهوية Orbit
@@ -25,7 +25,7 @@ import {
   ScanLine, CalendarClock, Wallet, TrendingUp, GraduationCap, Pause, Play,
 } from "lucide-react";
 
-/* ─── هندسة المسار (viewBox 640×190) — محطات من اليمين لليسار (RTL) ─── */
+/* ─── هندسة المسار (viewBox 640×190)، محطات من اليمين لليسار (RTL) ─── */
 const VIEW_W = 640;
 const VIEW_H = 190;
 
@@ -44,7 +44,7 @@ const STATIONS: Station[] = [
   { key: "progress", label: "تقدّم", x: 86, y: 62, Icon: TrendingUp },
 ];
 
-/* المسار المغلق — حلقة مدارية بتمر على المحطات الأربعة وترجع للبداية */
+/* المسار المغلق، حلقة مدارية بتمر على المحطات الأربعة وترجع للبداية */
 const ROUTE_D = [
   "M 556 96",
   "C 506 60, 452 42, 400 54",
@@ -56,12 +56,12 @@ const ROUTE_D = [
   "Z",
 ].join(" ");
 
-/* التوقيتات — نفس مزاج المرجع (dwell 1.3s → travel) بمدّ تعليمي مريح */
+/* التوقيتات، نفس مزاج المرجع (dwell 1.3s → travel) بمدّ تعليمي مريح */
 const DWELL_MS = 1800;
 const TRAVEL_MS = 1300;
-const TILT_MAX = 16; //deg — سقف ميلان الكبسولة (الأيقونة بتفضل مقروءة)
+const TILT_MAX = 16; //deg، سقف ميلان الكبسولة (الأيقونة بتفضل مقروءة)
 
-/* power2.inOut (GSAP) = easeInOutQuad — نفس المنحنى بدون مكتبة */
+/* power2.inOut (GSAP) = easeInOutQuad، نفس المنحنى بدون مكتبة */
 const easeInOutQuad = (t: number): number =>
   t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
@@ -71,7 +71,7 @@ export function Voyage() {
   const glowRef = useRef<HTMLDivElement | null>(null);
   const trailRef = useRef<SVGPathElement | null>(null);
 
-  /* حالة الحلقة — كلها refs عشان الصفر re-render في كل فريم */
+  /* حالة الحلقة، كلها refs عشان الصفر re-render في كل فريم */
   const run = useRef({
     dists: [0, 0.25, 0.5, 0.75] as number[], // أطوال المحطات ككسور من المسار
     total: 1,
@@ -115,7 +115,7 @@ export function Voyage() {
     glow.style.left = `${(pt.x / VIEW_W) * 100}%`;
     glow.style.top = `${(pt.y / VIEW_H) * 100}%`;
 
-    /* الذيل المضيء — المسار المقطوع يترسم لحد الكبسولة */
+    /* الذيل المضيء، المسار المقطوع يترسم لحد الكبسولة */
     trail.style.strokeDasharray = `${L.toFixed(1)} ${total.toFixed(1)}`;
   }, []);
 
@@ -133,7 +133,7 @@ export function Voyage() {
 
     if (st.mode === "dwell") {
       if (st.elapsed >= DWELL_MS) {
-        /* انطلاقة عادية للمحطة التالية — دايمًا لقدام على الحلقة */
+        /* انطلاقة عادية للمحطة التالية، دايمًا لقدام على الحلقة */
         st.mode = "travel";
         st.travelTarget = (st.station + 1) % STATIONS.length;
         st.travelFrom = st.p;
@@ -163,7 +163,7 @@ export function Voyage() {
     const path = routeRef.current;
     if (!path) return;
 
-    /* reduced-motion: حالة ساكنة عند أول محطة — بلا rAF خالص */
+    /* reduced-motion: حالة ساكنة عند أول محطة، بلا rAF خالص */
     try {
       st.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch { /* ignore */ }
@@ -189,7 +189,7 @@ export function Voyage() {
     st.p = best[0];
     paint(st.p);
 
-    if (st.reduced) return; // بلا حلقة — ثابت أنيق (الـ ping متقفول من الـ CSS كمان)
+    if (st.reduced) return; // بلا حلقة، ثابت أنيق (الـ ping متقفول من الـ CSS كمان)
 
     st.last = performance.now();
     st.raf = requestAnimationFrame((t) => tickRef.current(t));
@@ -202,7 +202,7 @@ export function Voyage() {
     };
   }, [tick, paint]);
 
-  /* ── قفز لمحطة (زي تابات Moorly) — بيشرق دايمًا لقدام على الحلقة ── */
+  /* ── قفز لمحطة (زي تابات Moorly)، بيشرق دايمًا لقدام على الحلقة ── */
   const jumpTo = useCallback((idx: number) => {
     const st = run.current;
     if (!st.ready || st.reduced) return;
@@ -226,12 +226,12 @@ export function Voyage() {
   }, []);
 
   return (
-    <div className="nv-voyage" role="group" aria-label="رحلة اليوم التعليمية — خريطة مدارية لمراحل العمل">
+    <div className="nv-voyage" role="group" aria-label="رحلة اليوم التعليمية، خريطة مدارية لمراحل العمل">
       {/* شريط العنوان: شِيب المرحلة + زرار الإيقاف (زي Pause بتاع المرجع) */}
       <div className="nv-voyage-top">
         <span className="nv-voyage-chip">
           <GraduationCap className="w-3.5 h-3.5" aria-hidden />
-          رحلة اليوم — {STATIONS[active].label}
+          رحلة اليوم: {STATIONS[active].label}
         </span>
         <button
           type="button"
@@ -244,7 +244,7 @@ export function Voyage() {
         </button>
       </div>
 
-      {/* المسرح — المسار تحت والكبسولة والمحطات فوق (HTML overlay دقيق) */}
+      {/* المسرح، المسار تحت والكبسولة والمحطات فوق (HTML overlay دقيق) */}
       <div className="nv-voyage-stage">
         <svg
           className="nv-voyage-svg"
@@ -261,22 +261,22 @@ export function Voyage() {
             </linearGradient>
           </defs>
 
-          {/* المسار الكامل — منقّط خافت (زي route بتاع Moorly) */}
+          {/* المسار الكامل، منقّط خافت (زي route بتاع Moorly) */}
           <path ref={routeRef} d={ROUTE_D} className="nv-voyage-route" />
 
-          {/* الذيل المضيء — بيتحكم فيه بالطول كل فريم (stroke-dasharray) */}
+          {/* الذيل المضيء، بيتحكم فيه بالطول كل فريم (stroke-dasharray) */}
           <path d={ROUTE_D} className="nv-voyage-trail" ref={trailRef} />
         </svg>
 
-        {/* وهج رأس الكبسولة — ping زيه زي المرجع (الـ CSS بيقفه في reduced-motion) */}
+        {/* وهج رأس الكبسولة، ping زيه زي المرجع (الـ CSS بيقفه في reduced-motion) */}
         <div ref={glowRef} className={`nv-voyage-glow ${paused ? "" : "nv-voyage-glow-live"}`} aria-hidden />
 
-        {/* الكبسولة — كبسولة طالب بميلان محدود مع الانحناء */}
+        {/* الكبسولة، كبسولة طالب بميلان محدود مع الانحناء */}
         <div ref={podRef} className="nv-voyage-pod" aria-hidden>
           <GraduationCap className="w-4 h-4" />
         </div>
 
-        {/* المحطات — أزرار حقيقية (لوحة مفاتيح + قارئ شاشة) */}
+        {/* المحطات، أزرار حقيقية (لوحة مفاتيح + قارئ شاشة) */}
         {STATIONS.map((s, i) => (
           <button
             key={s.key}
@@ -294,9 +294,9 @@ export function Voyage() {
           </button>
         ))}
 
-        {/* الطور الحالي — للقارئات فقط (المشاهدين شايفين الشِيب فوق) */}
+        {/* الطور الحالي، للقارئات فقط (المشاهدين شايفين الشِيب فوق) */}
         <span className="sr-only" aria-live="polite">
-          {`الرحلة عند محطة ${STATIONS[active].label}${paused ? " — الحركة موقوفة" : ""}`}
+          {`الرحلة عند محطة ${STATIONS[active].label}${paused ? "، الحركة موقوفة" : ""}`}
         </span>
       </div>
     </div>

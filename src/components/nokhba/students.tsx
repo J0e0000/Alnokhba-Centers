@@ -35,7 +35,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
 }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
-  // فلاتر المرحلة والمجموعة (فكرة الريبو المرجعي — مدموجة مع مجموعات النخبة)
+  // فلاتر المرحلة والمجموعة (فكرة الريبو المرجعي، مدموجة مع مجموعات النخبة)
   const [gradeId, setGradeId] = useState("");
   const [groupId, setGroupId] = useState("");
   const academics = useAcademics();
@@ -72,7 +72,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
   }, [q, status, gradeId, groupId, reloadKey]);
 
   const canAdd = user.role === "MANAGER" || user.canAddStudents;
-  // تدقيق المرحلة 2 #6: القراءة نفسها صلاحية — من غيرها بنعرض حالة قفل وديعة (السيرفر بيفضل الحارس الحقيقي)
+  // تدقيق المرحلة 2 #6: القراءة نفسها صلاحية، من غيرها بنعرض حالة قفل وديعة (السيرفر بيفضل الحارس الحقيقي)
   const canView = userCan(user, "VIEW_STUDENTS");
   const rows = data?.students ?? [];
 
@@ -88,15 +88,15 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
     if (selected.size === 0) { toast.error("اختار طالب على الأقل."); return; }
     setCardIds([...selected]);
   };
-  // نسخ أرقام المحددين — للواتساب/البرودكاست بإجراء صريح من المستخدم
+  // نسخ أرقام المحددين، للواتساب/البرودكاست بإجراء صريح من المستخدم
   const copySelectedPhones = async () => {
     const phones = rows.filter((s) => selected.has(s.id)).map((s) => s.phone).filter(Boolean) as string[];
     if (phones.length === 0) { toast.error("مفيش أرقام موبايل للمحددين دول."); return; }
     try {
       await navigator.clipboard.writeText(phones.join(", "));
-      toast.success(`${phones.length} رقم اتنسخوا — الصقهم في واتساب أو أي مكان.`);
+      toast.success(`${phones.length} رقم اتنسخوا، الصقهم في واتساب أو أي مكان.`);
     } catch {
-      toast.error("المتصفح منع النسخ — انسخ الأرقام يدوي من كارت الطالب.");
+      toast.error("المتصفح منع النسخ، انسخ الأرقام يدوي من كارت الطالب.");
     }
   };
   // رسالة واتساب للمحددين (نقل من المنصة الأساسية: اكتب مرة → تخصص لكل طالب → إرسال يدوي)
@@ -124,7 +124,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           <div className="flex gap-2">
             {canAdd ? (
               <>
-                {/* الإجراء الأهم الأول (يمين RTL): إضافة طالب — بعدها الدفعة — التحديد للآخر */}
+                {/* الإجراء الأهم الأول (يمين RTL): إضافة طالب، بعدها الدفعة، التحديد للآخر */}
                 <button
                   onClick={() => setShowAdd(true)}
                   className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
@@ -133,7 +133,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 </button>
                 <button
                   onClick={() => setShowBulk(true)}
-                  title="تاب واحدة سريعة: صف لكل طالب — الاسم ورقمين والدفعة كلها تُسجل مرة واحدة"
+                  title="تاب واحدة سريعة: صف لكل طالب، الاسم ورقمين والدفعة كلها تُسجل مرة واحدة"
                   className="bg-card border-border border font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98]"
                 >
                   <Layers className="w-4.5 h-4.5 nk-brand-text" /> إضافة دفعية
@@ -158,7 +158,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           value={q}
           onChange={setQ}
           onPick={(s) => onOpenProfile(s.id)}
-          placeholder="ابحث بالاسم أو الكود أو الموبايل — اختار من النتايج على طول..."
+          placeholder="ابحث بالاسم أو الكود أو الموبايل، اختار من النتايج على طول..."
           className="flex-1"
         />
         <div className="flex gap-1.5 overflow-x-auto nk-scroll">
@@ -182,8 +182,8 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
         </div>
       </div>
 
-      {/* فلاتر المرحلة والمجموعة — فكرة الريبو المرجعي (فلتر مرحلة مقسّم يفصل المراحل بصريًا)
-          مدموجة مع فلتر مجموعات النخبة — بتشتغل مع البحث والحالة مع بعض */}
+      {/* فلاتر المرحلة والمجموعة، فكرة الريبو المرجعي (فلتر مرحلة مقسّم يفصل المراحل بصريًا)
+          مدموجة مع فلتر مجموعات النخبة، بتشتغل مع البحث والحالة مع بعض */}
       {(academics?.grades.length ?? 0) > 0 && (
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="flex gap-1.5 overflow-x-auto nk-scroll">
@@ -217,7 +217,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
             >
               <option value="">كل المجموعات</option>
               {academics!.groups.filter((g) => !gradeId || g.gradeId === gradeId).map((g) => (
-                <option key={g.id} value={g.id}>{g.subject} — {g.name}</option>
+                <option key={g.id} value={g.id}>{g.subject}، {g.name}</option>
               ))}
             </select>
           )}
@@ -231,7 +231,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           <EmptyState
             icon={<ShieldCheck className="w-8 h-8" />}
             title="عرض الطلاب مقفول لحسابك"
-            hint="الحساب ده مش معاه صلاحية «عرض الطلاب» — كلّم المدير يوزّها من إدارة الموظفين."
+            hint="الحساب ده مش معاه صلاحية «عرض الطلاب»، كلّم المدير يوزّها من إدارة الموظفين."
           />
         </div>
       ) : !data || data.students.length === 0 ? (
@@ -239,7 +239,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           <EmptyState
             icon={<Users className="w-8 h-8" />}
             title="مفيش طلاب بالمواصفات دي"
-            hint={q ? `مفيش نتيجة للبحث: "${q}" — جرب الاسم الأول بس أو الكود.` : "ابدأ بإضافة أول طالب في السنتر."}
+            hint={q ? `مفيش نتيجة للبحث: "${q}"، جرب الاسم الأول بس أو الكود.` : "ابدأ بإضافة أول طالب في السنتر."}
           />
         </div>
       ) : (
@@ -259,7 +259,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 {selectMode && (
                   <span className={cn(
                     "absolute top-3 end-3 z-10 w-6 h-6 rounded-md border-2 grid place-items-center transition",
-                    isSel ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-transparent"
+                    isSel ? "nk-brand-bg text-white border-transparent" : "bg-background border-border text-transparent"
                   )}>
                     {isSel ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-muted-foreground" />}
                   </span>
@@ -331,16 +331,16 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
             <button
               onClick={copySelectedPhones}
               disabled={selected.size === 0}
-              title="انسخ أرقام المحددين للواتساب/البرودكاست — الإرسال بإيدك انت"
-              className="rounded-xl px-4 py-2.5 font-extrabold text-sm border border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,#0d1420)] bg-card nk-brand-text flex items-center gap-2 active:scale-[0.98] disabled:opacity-50"
+              title="انسخ أرقام المحددين للواتساب/البرودكاست، الإرسال بإيدك انت"
+              className="rounded-xl px-4 py-2.5 font-extrabold text-sm border border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,var(--dark-mix-base))] bg-card nk-brand-text flex items-center gap-2 active:scale-[0.98] disabled:opacity-50"
             >
               <MessageSquareText className="w-4.5 h-4.5" /> نسخ الأرقام
             </button>
             <button
               onClick={() => { if (selected.size === 0) { toast.error("اختار طالب على الأقل."); return; } setBulkMsgOpen(true); }}
               disabled={selected.size === 0}
-              title="اكتب الرسالة مرة واحدة — بتتخصص باسم كل طالب"
-              className="rounded-xl px-4 py-2.5 font-extrabold text-sm border border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,#0d1420)] bg-card nk-brand-text flex items-center gap-2 active:scale-[0.98] disabled:opacity-50"
+              title="اكتب الرسالة مرة واحدة، بتتخصص باسم كل طالب"
+              className="rounded-xl px-4 py-2.5 font-extrabold text-sm border border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,var(--dark-mix-base))] bg-card nk-brand-text flex items-center gap-2 active:scale-[0.98] disabled:opacity-50"
             >
               <MessageCircle className="w-4.5 h-4.5" /> رسالة
             </button>
@@ -367,7 +367,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
         onClose={() => { setShowAdd(false); onOpenNewConsumed(); }}
         onCreated={(s) => {
           setReloadKey((k) => k + 1);
-          toast.success(`تم تسجيل ${s.name} — كود ${s.code} · لينك البورتال جاهز تحت 👇`);
+          toast.success(`تم تسجيل ${s.name}، كود ${s.code} · لينك البورتال جاهز تحت 👇`);
         }}
         onOpenProfile={(id) => { setShowAdd(false); onOpenNewConsumed(); onOpenProfile(id); }}
         user={user}
@@ -380,7 +380,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
         onSaved={(count) => {
           setShowBulk(false);
           setReloadKey((k) => k + 1);
-          toast.success(`تم تسجيل ${count} طالب في دفعة واحدة — اطبع كروتهم من وضع التحديد.`);
+          toast.success(`تم تسجيل ${count} طالب في دفعة واحدة، اطبع كروتهم من وضع التحديد.`);
         }}
       />
     </div>
@@ -405,7 +405,7 @@ export function useAcademics() {
 
 export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, user }: {
   open: boolean; onClose: () => void;
-  /** بينادي أول ما الطالب يتسجل — القائمة بتتحدث في الخلفية والدايلوج يفضل مفتوح على شاشة النجاح */
+  /** بينادي أول ما الطالب يتسجل، القائمة بتتحدث في الخلفية والدايلوج يفضل مفتوح على شاشة النجاح */
   onCreated: (s: { id: string; code: string; name: string }) => void;
   onOpenProfile: (id: string) => void;
   user: SessionUser;
@@ -442,7 +442,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     }
   }, [open]);
 
-  // المرحلة الافتراضية أول ما المراحل توصل — توفير خطوة (فلسفة «السريعة») من غير ما نمسح اختيار المستخدم
+  // المرحلة الافتراضية أول ما المراحل توصل، توفير خطوة (فلسفة «السريعة») من غير ما نمسح اختيار المستخدم
   useEffect(() => {
     if (open) setForm((f) => ({ ...f, gradeId: f.gradeId || (academics?.grades[1]?.id ?? academics?.grades[0]?.id ?? "") }));
   }, [open, academics]);
@@ -458,7 +458,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   }
 
   // فكرة الريبو المرجعي: اختيار مجموعة والمرحلة فاضية → المرحلة بتتورّث من المجموعة
-  // (المجموعة هي المرجع) — والإضافة تتم من غير مرحلة غلط خالص.
+  // (المجموعة هي المرجع)، والإضافة تتم من غير مرحلة غلط خالص.
   function toggleGroup(id: string) {
     const g = academics?.groups.find((x) => x.id === id);
     if (!g) return;
@@ -473,7 +473,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     set("groupIds", checked ? form.groupIds.filter((x) => x !== id) : [...form.groupIds, id]);
   }
 
-  // فكرة الريبو المرجعي: تغيير المرحلة بيفصل المجموعات غير المتوافقة قبل الحفظ — مع تحذير واضح
+  // فكرة الريبو المرجعي: تغيير المرحلة بيفصل المجموعات غير المتوافقة قبل الحفظ، مع تحذير واضح
   function changeGrade(v: string) {
     setGradeInherited(false);
     const compatible = new Set((academics?.groups ?? []).filter((g) => !v || g.gradeId === v).map((g) => g.id));
@@ -487,7 +487,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     const errs: Record<string, string> = {};
     const name = form.name.trim();
     if (!name) errs.name = "اكتب اسم الطالب.";
-    else if (name.replace(/\s/g, "").length < 6) errs.name = "الاسم قصير — اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).";
+    else if (name.replace(/\s/g, "").length < 6) errs.name = "الاسم قصير، اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).";
     const phone = normalizeDigits(form.phone);
     if (!phone) errs.phone = "اكتب موبايل الطالب.";
     else if (!/^01[0125]\d{8}$/.test(phone)) errs.phone = "الموبايل لازم 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.";
@@ -499,7 +499,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
 
     setErrors(errs);
     if (Object.keys(errs).length) {
-      toast.error("في بيانات ناقصة أو غلط — بص على اللي بالأحمر.");
+      toast.error("في بيانات ناقصة أو غلط، بص على اللي بالأحمر.");
       firstErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -522,7 +522,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     } catch { /* toast shown */ } finally { setBusy(false); }
   }
 
-  // «إضافة طالب تاني» — فورم نضيف من غير ما نقفل الدايلوج
+  // «إضافة طالب تاني»، فورم نضيف من غير ما نقفل الدايلوج
   function addAnother() {
     setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: academics?.grades[1]?.id ?? academics?.grades[0]?.id ?? "", school: "", groupIds: [], status: "ACTIVE", notes: "" });
     parentTouched.current = false;
@@ -532,7 +532,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     setTimeout(() => nameRef.current?.focus(), 100);
   }
 
-  // ===== شاشة النجاح — لينك البورتال + الرسالة (نفس صياغة StudentQrLinkModal) =====
+  // ===== شاشة النجاح، لينك البورتال + الرسالة (نفس صياغة StudentQrLinkModal) =====
   const portalLink = typeof window !== "undefined" && saved?.qrToken
     ? `${window.location.origin}/portal?qr=${saved.qrToken}`
     : "";
@@ -544,7 +544,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     import("qrcode")
       .then((QR) => QR.toDataURL(portalLink, {
         width: 560,
-        margin: 4, // هامش واسع — السكرين شوت يتقري من أي كاميرا (نفس إصلاح الريبو المرجعي)
+        margin: 4, // هامش واسع، السكرين شوت يتقري من أي كاميرا (نفس إصلاح الريبو المرجعي)
         errorCorrectionLevel: "M",
         color: { dark: "#0f172a", light: "#ffffff" },
       }))
@@ -574,7 +574,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
       }
     }
     setCopied(true);
-    if (!silent) toast.success("لينك الطالب اتنسخ — ابعتله في أي مكان");
+    if (!silent) toast.success("لينك الطالب اتنسخ، ابعتله في أي مكان");
     setTimeout(() => setCopied(false), 2500);
   }
 
@@ -583,9 +583,9 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     const firstName = saved.name.trim().split(/\s+/)[0] ?? saved.name;
     const msg = [
       `أهلًا ${firstName}،`,
-      `ده لينك بورتالك في ${user.center?.name || "السنتر"} — بيفتح من غير تسجيل دخول:`,
+      `ده لينك بورتالك في ${user.center?.name || "السنتر"}، بيفتح من غير تسجيل دخول:`,
       portalLink,
-      "احتفظ باللينك ده — رصيدك وجدولك كلهم فيه في أي وقت.",
+      "احتفظ باللينك ده، رصيدك وجدولك كلهم فيه في أي وقت.",
     ].join("\n");
     const target = saved.phone || saved.parentPhone || "";
     setSending(true);
@@ -595,7 +595,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
         : openWhatsAppHandoff(`https://wa.me/?text=${encodeURIComponent(msg)}`);
       if (!ok) {
         void copyLink(true);
-        toast.info("واتساب اتقفل من المتصفح — نسخنا اللينك، الصقه في الشات");
+        toast.info("واتساب اتقفل من المتصفح، نسخنا اللينك، الصقه في الشات");
       }
     } finally { setSending(false); }
   }
@@ -652,14 +652,14 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                     required
                     error={errors.parentName}
                     ref={errors.parentName ? firstErrorRef : undefined}
-                    hint={!parentTouched.current && form.parentName ? "استنتجناه من اسم الطالب — عدّله لو مختلف" : undefined}
+                    hint={!parentTouched.current && form.parentName ? "استنتجناه من اسم الطالب، عدّله لو مختلف" : undefined}
                   >
                     <input
                       className={inputCls(!!errors.parentName)}
                       value={form.parentName}
                       onChange={(e) => {
                         const v = e.target.value;
-                        // مسح الاسم بيفضّل الاستنتاج التاني تلقائيًا — لو كتب الاسم بإيده بنسيب تعديله
+                        // مسح الاسم بيفضّل الاستنتاج التاني تلقائيًا، لو كتب الاسم بإيده بنسيب تعديله
                         parentTouched.current = v.trim().length > 0;
                         set("parentName", v);
                       }}
@@ -686,13 +686,13 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 {gradeInherited && (
                   <p className="text-[11px] font-bold rounded-xl px-3 py-2 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300 flex items-start gap-1.5">
                     <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    المرحلة اتحددت أوتوماتيك من المجموعة — المجموعة هي المرجع (فكرة الريبو المرجعي). عدّلها لو محتاج.
+                    المرحلة اتحددت أوتوماتيك من المجموعة، المجموعة هي المرجع (فكرة الريبو المرجعي). عدّلها لو محتاج.
                   </p>
                 )}
                 {droppedGroups > 0 && (
                   <p className="text-[11px] font-bold rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 flex items-start gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    {droppedGroups} مجموعة من اللي اخترتهم لا ينتموا للمرحلة الجديدة — اترفضوا تلقائيًا عشان مرحلة الطالب تفضل سليمة.
+                    {droppedGroups} مجموعة من اللي اخترتهم لا ينتموا للمرحلة الجديدة، فاترفضوا تلقائيًا عشان مرحلة الطالب تفضل سليمة.
                   </p>
                 )}
 
@@ -702,10 +702,10 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
 
                 <Field
                   label="المجموعات والمواد"
-                  hint={form.gradeId ? "اختار المجموعات اللي الطالب هيحضرها — ممكن أكتر من واحدة" : "اختار المرحلة الأول عشان تشوف المجموعات المتوافقة — أو اختار أي مجموعة وهنحدد مرحلتها تلقائي"}
+                  hint={form.gradeId ? "اختار المجموعات اللي الطالب هيحضرها، ممكن أكتر من واحدة" : "اختار المرحلة الأول عشان تشوف المجموعات المتوافقة، أو اختار أي مجموعة وهنحدد مرحلتها تلقائي"}
                 >
                   {gradeGroups.length === 0 ? (
-                    <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">مفيش مجموعات للمرحلة دي — تسجل الطالب وتضيفه لمجموعة بعدين.</p>
+                    <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">مفيش مجموعات للمرحلة دي، تسجل الطالب وتضيفه لمجموعة بعدين.</p>
                   ) : (
                     <div className="grid sm:grid-cols-2 gap-2">
                       {gradeGroups.map((g) => {
@@ -721,11 +721,11 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                             )}
                           >
                             <span className="flex items-center justify-between gap-2">
-                              <span className="font-extrabold text-sm flex items-center gap-1.5"><BookOpen className="w-4 h-4 nk-brand-text" /> {g.subject} — {g.name}</span>
+                              <span className="font-extrabold text-sm flex items-center gap-1.5"><BookOpen className="w-4 h-4 nk-brand-text" /> {g.subject}، {g.name}</span>
                               {checked && <span className="nk-brand-bg text-white w-5 h-5 rounded-full grid place-items-center text-xs shrink-0">✓</span>}
                             </span>
                             <span className="block text-[11px] text-muted-foreground font-bold mt-1">
-                              {g.teacher ?? "بدون مدرس"} · الحصة {fmt(g.price)} ج · للمدرس {g.teacherPercent}%
+                              {g.teacher ?? "بدون مدرس"}، الحصة {fmt(g.price)} ج، للمدرس {g.teacherPercent}%
                             </span>
                           </button>
                         );
@@ -747,7 +747,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                   <button onClick={onClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
                 </div>
                 <p className="text-[11px] text-muted-foreground font-semibold text-center">
-                  الكود (5 أرقام) بيتولد أوتوماتيك — وبعد الحفظ لينك البورتال و QR بيبقوا جاهزين بضغطة
+                  الكود (5 أرقام) بيتولد أوتوماتيك، وبعد الحفظ لينك البورتال و QR بيبقوا جاهزين بضغطة
                 </p>
               </div>
             )}
@@ -755,7 +755,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
         ) : saved ? (
           /* ============================================================
              شاشة النجاح (فكرة الريبو المرجعي: نتيجة بعد الحفظ) مدموجة مع
-             ميزة «الـ QR يبقى بضغطة» (طلب المالك) — كل حاجة في شاشة واحدة
+             ميزة «الـ QR يبقى بضغطة» (طلب المالك)، كل حاجة في شاشة واحدة
              ============================================================ */
           <div className="space-y-4">
             <div className="text-center space-y-1 pt-1">
@@ -764,25 +764,25 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
               </span>
               <h3 className="font-black text-base m-0">اتسجّل {saved.name.split(/\s+/)[0]} بنجاح!</h3>
               <p className="text-xs text-muted-foreground font-bold m-0">
-                كود <span className="nk-num">{saved.code}</span> · لينك البورتال والـ QR جاهزين دلوقتي — ابعتهم في أي وقت
+                كود <span className="nk-num">{saved.code}</span> · لينك البورتال والـ QR جاهزين دلوقتي، ابعتهم في أي وقت
               </p>
             </div>
 
-            {/* QR — بيشفّر لينك البورتال الكامل (نفس StudentQrLinkModal) */}
+            {/* QR، بيشفّر لينك البورتال الكامل (نفس StudentQrLinkModal) */}
             <div className="rounded-2xl border border-border bg-card p-3 grid place-items-center">
               {qrBusy ? (
                 <div className="h-52 grid place-items-center text-muted-foreground">
                   <Loader2 className="w-6 h-6 animate-spin" />
                 </div>
               ) : qrDataUrl ? (
-                <img src={qrDataUrl} alt={`QR بورتال — ${saved.name}`} className="w-52 h-52 rounded-xl" />
+                <img src={qrDataUrl} alt={`QR بورتال، ${saved.name}`} className="w-52 h-52 rounded-xl" />
               ) : (
                 <div className="h-52 grid place-items-center text-muted-foreground">
                   <QrCode className="w-10 h-10" />
                 </div>
               )}
               <p className="text-[10px] font-bold text-muted-foreground mt-2">
-                الطالب أو ولي الأمر يمسح الكود بكاميرا الموبايل — البورتال بيفتح مسجّل على طول
+                الطالب أو ولي الأمر يمسح الكود بكاميرا الموبايل، البورتال بيفتح مسجّل على طول
               </p>
             </div>
 
@@ -808,7 +808,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
               <button
                 onClick={sendWhatsApp}
                 disabled={sending}
-                className="h-11 rounded-xl bg-[#25D366] text-white font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition disabled:opacity-50"
+                className="h-11 rounded-xl bg-[var(--whatsapp)] text-white font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition disabled:opacity-50"
               >
                 <MessageCircle className="w-4 h-4" /> ابعت واتساب
               </button>
@@ -826,7 +826,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 onClick={() => onOpenProfile(saved.id)}
                 className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3 shadow active:scale-[0.99] flex items-center justify-center gap-2"
               >
-                <ChevronLeft className="w-4.5 h-4.5" /> افتح صفحة الطالب — اطبع كارته
+                <ChevronLeft className="w-4.5 h-4.5" /> افتح صفحة الطالب، اطبع كارته
               </button>
               <button
                 onClick={addAnother}
@@ -838,7 +838,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
 
             <p className="text-[10px] font-bold text-muted-foreground flex items-start gap-1.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
               <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              اللينك ده هو دخول الطالب للبورتال — سيبه معاه هو أو ولي أمره بس، زي كارته بالظبط.
+              اللينك ده هو دخول الطالب للبورتال، سيبه معاه هو أو ولي أمره بس، زي كارته بالظبط.
             </p>
           </div>
         ) : null}
@@ -847,7 +847,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   );
 }
 
-/** معاينة واتساب لايف تحت خانة الموبايل (فكرة الريبو المرجعي) — بالصيغة الدولية الصح */
+/** معاينة واتساب لايف تحت خانة الموبايل (فكرة الريبو المرجعي)، بالصيغة الدولية الصح */
 function WaHint({ phone, error }: { phone: string; error?: boolean }) {
   const digits = normalizeDigits(phone);
   if (!digits || error || !/^01[0125]\d{8}$/.test(digits)) return null;
@@ -884,12 +884,12 @@ export function inputCls(hasError: boolean): string {
 }
 
 /* ============================================================
-   إضافة دفعة سريعة — workflow موحّد (دمج الريبو المرجعي + مميزات النخبة):
-   ١) اكتب الصفوف (أو الصق قايمة جاهزة) — نفس سرعة «السريعة»
+   إضافة دفعة سريعة، workflow موحّد (دمج الريبو المرجعي + مميزات النخبة):
+   ١) اكتب الصفوف (أو الصق قايمة جاهزة)، نفس سرعة «السريعة»
    ٢) تحقق من الكل → مراجعة سريعة للدفعة قبل الحفظ (فكرة الريبو المرجعي)
    ٣) احفظ الجميع مرة واحدة (all-or-nothing على السيرفر)
    ٤) 🎉 شاشة النتيجة: لينك بورتال جاهز لكل طالب + واتساب/نسخ بالمحدد
-      — مفيش حاجة بتتبعت تلقائي أبدًا (فكرة الريبو المرجعي spec 5-7)
+     ، مفيش حاجة بتتبعت تلقائي أبدًا (فكرة الريبو المرجعي spec 5-7)
    ============================================================ */
 type QuickRow = { key: number; name: string; phone: string; parentName: string; parentPhone: string; parentTouched: boolean };
 type BulkResultStudent = { id: string; name: string; code: string; qrToken: string; phone: string };
@@ -898,21 +898,21 @@ const emptyQuickRow = (): QuickRow => ({ key: ++quickRowKey, name: "", phone: ""
 const digitsOnly = (s: string) => smartPhoneDigits(s);
 const isEgyptianMobile = (s: string) => /^01[0125]\d{8}$/.test(s);
 
-// لينك بورتال الطالب (بيشفّر اللينك الكامل مش التوكن الخام — زي StudentQrLinkModal)
+// لينك بورتال الطالب (بيشفّر اللينك الكامل مش التوكن الخام، زي StudentQrLinkModal)
 function buildPortalLink(qrToken: string): string {
   return typeof window === "undefined" ? "" : `${window.location.origin}/portal?qr=${qrToken}`;
 }
-// رسالة الدخول — نفس صياغة StudentQrLinkModal عشان الرسايل تبقى موحّدة في التطبيق كله
+// رسالة الدخول، نفس صياغة StudentQrLinkModal عشان الرسايل تبقى موحّدة في التطبيق كله
 function buildPortalMessage(name: string, link: string, centerName: string | null): string {
   const first = name.trim().split(/\s+/)[0] ?? name;
   return [
     `أهلًا ${first}،`,
-    `ده لينك بورتالك في ${centerName || "السنتر"} — بيفتح من غير تسجيل دخول:`,
+    `ده لينك بورتالك في ${centerName || "السنتر"}، بيفتح من غير تسجيل دخول:`,
     link,
-    "احتفظ باللينك ده — رصيدك وجدولك كلهم فيه في أي وقت.",
+    "احتفظ باللينك ده، رصيدك وجدولك كلهم فيه في أي وقت.",
   ].join("\n");
 }
-// نسخ احتياطي (المتصفحات القديمة) — نفس fallback StudentQrLinkModal
+// نسخ احتياطي (المتصفحات القديمة)، نفس fallback StudentQrLinkModal
 async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; }
   catch {
@@ -956,7 +956,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     setStep("edit"); setCreated([]); setPicked(new Set()); setLinkFilter("all");
   }, [open]);
 
-  // المرحلة الافتراضية أول ما المراحل توصل — من غير ما نمسح اختيار المستخدم
+  // المرحلة الافتراضية أول ما المراحل توصل، من غير ما نمسح اختيار المستخدم
   useEffect(() => {
     if (!open || !academics) return;
     setGradeId((g) => g || (academics.grades[1]?.id ?? academics.grades[0]?.id ?? ""));
@@ -1001,7 +1001,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     filled.forEach((r, i) => {
       const no = i + 1;
       const name = r.name.trim();
-      if (name.replace(/\s/g, "").length < 6) { e[r.key] = `صف ${no}: الاسم قصير — اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).`; return; }
+      if (name.replace(/\s/g, "").length < 6) { e[r.key] = `صف ${no}: الاسم قصير، اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).`; return; }
       const ph = digitsOnly(r.phone);
       const pp = digitsOnly(r.parentPhone);
       if (!ph && !pp) { e[r.key] = `صف ${no}: اكتب رقم موبايل واحد على الأقل (طالب أو ولي أمر).`; return; }
@@ -1012,14 +1012,14 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     return Object.keys(e).length === 0;
   }
 
-  // خطوة ٢: تحقق من الكل → مراجعة (التحقق قبل الحفظ — فكرة الريبو المرجعي)
+  // خطوة ٢: تحقق من الكل → مراجعة (التحقق قبل الحفظ، فكرة الريبو المرجعي)
   function goReview() {
-    if (filled.length === 0) { toast.error("اكتب طالب واحد على الأقل — صف لكل طالب."); return; }
-    if (!validate()) { toast.error("في صفوف فيها بيانات ناقصة أو غلط — اتصححها الأول."); return; }
+    if (filled.length === 0) { toast.error("اكتب طالب واحد على الأقل، صف لكل طالب."); return; }
+    if (!validate()) { toast.error("في صفوف فيها بيانات ناقصة أو غلط، اتصححها الأول."); return; }
     setStep("review");
   }
 
-  // خطوة ٣: حفظ الجميع — all-or-nothing على السيرفر
+  // خطوة ٣: حفظ الجميع، all-or-nothing على السيرفر
   async function save() {
     // بنحتفظ بمفتاح كل صف بالترتيب عشان أخطاء السيرفر (أرقام الصفوف) ترجع للصف الصح
     const payload = filled.map((r) => ({
@@ -1059,7 +1059,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     } finally { setBusy(false); }
   }
 
-  // ===== شاشة النتيجة — إجراءات لينك البورتال لكل طالب =====
+  // ===== شاشة النتيجة، إجراءات لينك البورتال لكل طالب =====
   const visibleCreated = created.filter((s) => {
     if (linkFilter === "phone") return !!s.phone;
     if (linkFilter === "nophone") return !s.phone;
@@ -1072,26 +1072,26 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     setPicked((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
 
-  // واتساب لطالب واحد — handoff بيفهم iOS والديسكتوب، ولو الـ popup اتقفل بنسخ الرسالة
+  // واتساب لطالب واحد، handoff بيفهم iOS والديسكتوب، ولو الـ popup اتقفل بنسخ الرسالة
   function sendOne(s: BulkResultStudent) {
     const link = buildPortalLink(s.qrToken);
     const msg = buildPortalMessage(s.name, link, centerName);
     const ok = openWhatsAppHandoff(buildWaUrl(s.phone, msg));
     if (!ok) {
       void copyText(`${s.name}\n${msg}`);
-      toast.info("واتساب اتقفل من المتصفح — نسخنا رسالة الطالب، الصقها في الشات");
+      toast.info("واتساب اتقفل من المتصفح، نسخنا رسالة الطالب، الصقها في الشات");
     }
   }
 
-  // نسخ رسائل المحددين — الإرسال بإيدك انت، مفيش حاجة بتتبعت تلقائي أبدًا
+  // نسخ رسائل المحددين، الإرسال بإيدك انت، مفيش حاجة بتتبعت تلقائي أبدًا
   async function copyPickedMessages() {
     if (!pickedReady.length) { toast.error("اختار طلاب عندهم رقم موبايل الأول."); return; }
     const allText = pickedReady
       .map((s) => `${s.name}\n${buildPortalMessage(s.name, buildPortalLink(s.qrToken), centerName)}`)
       .join("\n\n———\n\n");
     const ok = await copyText(allText);
-    if (ok) toast.success(`رسايل ${pickedReady.length} طالب اتنسخت — الصقها في واتساب.`);
-    else toast.error("المتصفح منع النسخ — انسخ كل رسالة لوحدها.");
+    if (ok) toast.success(`رسايل ${pickedReady.length} طالب اتنسخت، الصقها في واتساب.`);
+    else toast.error("المتصفح منع النسخ، انسخ كل رسالة لوحدها.");
   }
 
   // خلاص → onSaved بيقفل وبيحدّث القائمة (شغّال من زرار خلاص وX برضه)
@@ -1105,7 +1105,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     onClose();
   }
 
-  // لصق قايمة جاهزة — بيفهم الصيغتين:
+  // لصق قايمة جاهزة، بيفهم الصيغتين:
   // الجديدة:  اسم ، موبايل الطالب ، موبايل ولي الأمر
   // القديمة:  اسم ، موبايل الطالب ، اسم ولي الأمر ، موبايل ولي الأمر
   function applyPaste() {
@@ -1125,7 +1125,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
       }
       return r;
     }).filter((r) => r.name.length > 0);
-    if (parsed.length === 0) { toast.error("مفيش سطور مفهومة — اتأكد إن كل سطر فيه اسم على الأقل."); return; }
+    if (parsed.length === 0) { toast.error("مفيش سطور مفهومة، اتأكد إن كل سطر فيه اسم على الأقل."); return; }
     setRows(parsed.slice(0, 100));
     setErrs({});
     setPasteMode(false);
@@ -1146,7 +1146,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
               </span>
               <h3 className="text-base font-black m-0">تم تسجيل {created.length} طالب بنجاح!</h3>
               <p className="text-xs text-muted-foreground font-bold m-0 mt-1">
-                لينك بورتال جاهز لكل طالب تحت — اختار مين يستلمه. مفيش حاجة اتبعتت تلقائي أبدًا.
+                لينك بورتال جاهز لكل طالب تحت، اختار مين يستلمه. مفيش حاجة اتبعتت تلقائي أبدًا.
               </p>
             </div>
 
@@ -1188,7 +1188,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                     {s.phone ? (
                       <span className="flex items-center gap-1 shrink-0">
                         <button onClick={() => sendOne(s)} title="ابعت لينك البورتال واتساب"
-                          className="w-9 h-9 rounded-lg bg-[#25D366] text-white grid place-items-center active:scale-95 transition">
+                          className="w-9 h-9 rounded-lg bg-[var(--whatsapp)] text-white grid place-items-center active:scale-95 transition">
                           <MessageCircle className="w-4 h-4" />
                         </button>
                         <button
@@ -1198,7 +1198,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                             else toast.error("المتصفح منع النسخ");
                           }}
                           title="نسخ رسالة الطالب"
-                          className="w-9 h-9 rounded-lg border border-border bg-card grid place-items-center text-muted-foreground active:scale-95 transition">
+                          className="w-9 h-9 rounded-lg border border-border bg-background grid place-items-center text-muted-foreground active:scale-95 transition">
                           <Copy className="w-4 h-4" />
                         </button>
                       </span>
@@ -1210,7 +1210,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
               })}
             </div>
 
-            {/* معاينة رسالة أول طالب محدد (سياق قبل النسخ — فكرة الريبو المرجعي) */}
+            {/* معاينة رسالة أول طالب محدد (سياق قبل النسخ، فكرة الريبو المرجعي) */}
             {pickedReady[0] && (
               <div className="rounded-xl p-3 text-[11px] leading-6 whitespace-pre-line bg-muted/50 border border-border">
                 <b className="block mb-1 text-[10px] text-muted-foreground">معاينة رسالة {pickedReady[0].name.split(/\s+/)[0]}:</b>
@@ -1220,22 +1220,22 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
 
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
               <button onClick={() => void copyPickedMessages()} disabled={pickedReady.length === 0}
-                className="flex-1 min-w-36 rounded-xl border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,#0d1420)] bg-card nk-brand-text font-extrabold py-3 flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50">
+                className="flex-1 min-w-36 rounded-xl border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,var(--dark-mix-base))] bg-card nk-brand-text font-extrabold py-3 flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50">
                 <Copy className="w-4.5 h-4.5" /> نسخ رسائل المحدد ({pickedReady.length})
               </button>
               <button onClick={() => finish()}
                 className="flex-1 min-w-36 nk-brand-bg text-white rounded-xl py-3 font-extrabold flex items-center justify-center gap-2 shadow active:scale-[0.98]">
-                <Check className="w-4.5 h-4.5" /> خلاص — تمام
+                <Check className="w-4.5 h-4.5" /> خلاص، تمام
               </button>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground m-0 flex items-start gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              الإرسال بإيدك انت: زرار الواتساب بيفتح شات الطالب والرسالة جاهزة — ولينك كل طالب بيتفتح من غير تسجيل دخول.
+              الإرسال بإيدك انت: زرار الواتساب بيفتح شات الطالب والرسالة جاهزة، ولينك كل طالب بيتفتح من غير تسجيل دخول.
             </p>
           </div>
         ) : (
           /* ============================================================
-             edit / review / saving — نفس فورم «السريعة» بس بخطوة مراجعة
+             edit / review / saving، نفس فورم «السريعة» بس بخطوة مراجعة
              ============================================================ */
           <>
             <DialogHeader>
@@ -1243,23 +1243,23 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
             </DialogHeader>
 
             <p className="text-[12px] font-bold text-muted-foreground leading-relaxed">
-              {step === "edit" && "صف لكل طالب: الاسم + موبايل الطالب + موبايل ولي الأمر — رقم واحد كفاية لو التاني فاضي. وبعد التعبئة اضغط «تحقق من الكل» تراجع قبل الحفظ."}
-              {step === "review" && "كل الصفوف سليمة ✓ — بص على الملخص واضغط «احفظ الجميع». أي خطأ على السيرفر هيرجعك للتعديل من غير ما حاجة تتسجل."}
+              {step === "edit" && "صف لكل طالب: الاسم + موبايل الطالب + موبايل ولي الأمر، رقم واحد كفاية لو التاني فاضي. وبعد التعبئة اضغط «تحقق من الكل» تراجع قبل الحفظ."}
+              {step === "review" && "كل الصفوف سليمة ✓، بص على الملخص واضغط «احفظ الجميع». أي خطأ على السيرفر هيرجعك للتعديل من غير ما حاجة تتسجل."}
             </p>
 
             {step === "edit" && (
               <>
-                {/* المرحلة والمجموعات — مرة واحدة للدفعة كلها بدل سؤال كل صف */}
+                {/* المرحلة والمجموعات، مرة واحدة للدفعة كلها بدل سؤال كل صف */}
                 <div className="grid sm:grid-cols-2 gap-3">
                   <Field label="المرحلة الدراسية (للدفعة كلها)">
                     <select className={inputCls(false)} value={gradeId} onChange={(e) => { setGradeId(e.target.value); setGroupIds([]); }}>
-                      <option value="">بدون مرحلة — تقدر تضيفها بعدين</option>
+                      <option value="">بدون مرحلة، تقدر تضيفها بعدين</option>
                       {(academics?.grades ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </select>
                   </Field>
                 </div>
                 {gradeId && gradeGroups.length > 0 && (
-                  <Field label="المجموعات (اختياري — كل الطلبة هيتسجلوا فيها)">
+                  <Field label="المجموعات (اختياري، كل الطلبة هيتسجلوا فيها)">
                     <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto nk-scroll">
                       {gradeGroups.map((g) => {
                         const on = groupIds.includes(g.id);
@@ -1270,7 +1270,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                               "rounded-full border px-3 py-1.5 text-xs font-bold transition",
                               on ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground"
                             )}>
-                            {g.subject} — {g.name}
+                            {g.subject}، {g.name}
                           </button>
                         );
                       })}
@@ -1302,7 +1302,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
             {step === "saving" && (
               <div className="py-10 grid place-items-center gap-2 text-muted-foreground">
                 <Loader2 className="w-7 h-7 animate-spin nk-brand-text" />
-                <p className="text-sm font-extrabold">جاري حفظ الجميع — ثواني...</p>
+                <p className="text-sm font-extrabold">جاري حفظ الجميع، ثواني...</p>
               </div>
             )}
 
@@ -1318,7 +1318,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-muted-foreground">
-                    سطر لكل طالب — الفواصل: فاصلة / تاب / | — والصيغة القديمة (باسم ولي الأمر) بتتفهم لوحدها.
+                    سطر لكل طالب، الفواصل: فاصلة / تاب / |، والصيغة القديمة (باسم ولي الأمر) بتتفهم لوحدها.
                   </span>
                   <button onClick={applyPaste} className="nk-brand-bg text-white rounded-xl px-4 py-2.5 font-extrabold text-sm shrink-0 active:scale-[0.98]">
                     املأ الصفوف
@@ -1339,7 +1339,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                     )}>
                       <input dir="rtl" className={cn(inputCls(false), "h-10 text-sm")} value={r.name}
                         onChange={(e) => setName(r, e.target.value)}
-                        placeholder={`صف ${i + 1} — اسم الطالب بالكامل`} />
+                        placeholder={`صف ${i + 1}، اسم الطالب بالكامل`} />
                       <SmartPhoneInput className="h-10 [&>input]:h-10 [&>input]:text-sm" value={r.phone}
                         onChange={(v) => patch(r.key, { phone: v })} placeholder="01xxxxxxxxx" />
                       <SmartPhoneInput className="h-10 [&>input]:h-10 [&>input]:text-sm" value={r.parentPhone}
@@ -1368,7 +1368,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
               </div>
             ))}
 
-            {/* أخطاء الصفوف — من العميل أو من السيرفر */}
+            {/* أخطاء الصفوف، من العميل أو من السيرفر */}
             {step === "edit" && Object.values(errs).some(Boolean) && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/30 p-3 space-y-1 max-h-28 overflow-y-auto nk-scroll">
                 {Object.values(errs).filter(Boolean).map((m, i) => (
@@ -1421,9 +1421,9 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
 }
 
 /* ============================================================
-   رسالة واتساب للمحددين (نقل من المنصة الأساسية — CustomMessageModal):
+   رسالة واتساب للمحددين (نقل من المنصة الأساسية، CustomMessageModal):
    اكتب الرسالة مرة واحدة → بتتخصص لكل طالب ({studentName} {code} {center})
-   → طابور إرسال يدوي (wa.me واحد واحد — مفيش حاجة بتتبعت تلقائيًا).
+   → طابور إرسال يدوي (wa.me واحد واحد، مفيش حاجة بتتبعت تلقائيًا).
 ============================================================ */
 function BulkMessageDialog({ open, onClose, rows, centerName }: {
   open: boolean;
@@ -1468,19 +1468,19 @@ function BulkMessageDialog({ open, onClose, rows, centerName }: {
     <Dialog open={open} onOpenChange={(v) => (!v ? onClose() : undefined)}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><MessageCircle className="w-5 h-5 nk-brand-text" /> رسالة واتساب — {rows.length} طالب</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><MessageCircle className="w-5 h-5 nk-brand-text" /> رسالة واتساب، {rows.length} طالب</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label htmlFor="bulk-msg" className="text-sm font-bold">
-              الرسالة — بتتخصص لكل طالب تلقائيًا
+              الرسالة، بتتخصص لكل طالب تلقائيًا
             </label>
             <textarea
               id="bulk-msg"
               value={text}
               onChange={(e) => setText(e.target.value)}
               className="w-full min-h-[110px] rounded-xl border-2 border-input bg-card px-3.5 py-2.5 font-semibold text-sm resize-none"
-              placeholder={"مثلاً:\nتنبيه لـ {studentName} — الحصة بكرة الساعة 5. 🌟\n{center}"}
+              placeholder={"مثلاً:\nتنبيه لـ {studentName}، الحصة بكرة الساعة 5. 🌟\n{center}"}
             />
             <div className="flex flex-wrap gap-1.5">
               {["{studentName}", "{code}", "{center}"].map((v) => (
@@ -1497,11 +1497,11 @@ function BulkMessageDialog({ open, onClose, rows, centerName }: {
             </div>
           )}
           <p className="text-[11px] font-bold text-muted-foreground">
-            {withPhone.length} من {rows.length} عندهم رقم — الإرسال يدوي واحد واحد عبر واتساب، ومفيش حاجة بتتبعت تلقائيًا.
+            {withPhone.length} من {rows.length} عندهم رقم، الإرسال يدوي واحد واحد عبر واتساب، ومفيش حاجة بتتبعت تلقائيًا.
           </p>
           <div className="flex gap-2">
             <button onClick={start} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3 shadow active:scale-[0.99]">
-              متابعة — تجهيز {withPhone.length} رسالة
+              متابعة، تجهيز {withPhone.length} رسالة
             </button>
             <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
           </div>

@@ -85,7 +85,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
   const [permFor, setPermFor] = useState<EditorStaff | null>(null);
   const [modsFor, setModsFor] = useState<EditorStaff | null>(null);
 
-  // تحرير حساب من لوحة المنصة — نفس قواعد المدير بالظبط (مُدفوع في سجل العمليات)
+  // تحرير حساب من لوحة المنصة، نفس قواعد المدير بالظبط (مُدفوع في سجل العمليات)
   async function adminUserEdit(action: "set-user-permissions" | "set-user-modules", payload: Record<string, boolean>) {
     const target = action === "set-user-permissions" ? permFor : modsFor;
     if (!target) return;
@@ -94,7 +94,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
         method: "POST",
         body: { action, targetUserId: target.id, ...(action === "set-user-permissions" ? { permissions: payload } : { modules: payload }) },
       });
-      toast.success("تم حفظ التعديل — ومسجل في سجل العمليات.");
+      toast.success("تم حفظ التعديل، ومسجل في سجل العمليات.");
       setPermFor(null); setModsFor(null);
       reload();
     } catch { /* toast */ }
@@ -108,7 +108,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
         method: "POST",
         body: { action: "support-start", targetUserId: supportFor.id, reason: supportReason },
       });
-      toast.success(`دخلت باسم ${supportFor.name} — جلسة دعم 30 دقيقة. اضغط «خروج من الدعم» فوق للرجوع.`);
+      toast.success(`دخلت باسم ${supportFor.name}، جلسة دعم 30 دقيقة. اضغط «خروج من الدعم» فوق للرجوع.`);
       // الجلسة اتبدلت باسم المستخدم → إعادة تحميل التطبيق بتجيب بيانات الجلسة الجديدة
       window.location.reload();
     } catch { /* toast */ } finally { setSupportBusy(false); }
@@ -179,7 +179,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
               )}
 
               <div className="flex gap-2">
-                <button onClick={() => setDetail(c)} className="flex-1 rounded-xl border border-border bg-card py-2 text-xs font-extrabold hover:bg-muted/50">
+                <button onClick={() => setDetail(c)} className="flex-1 rounded-xl border border-border bg-background py-2 text-xs font-extrabold hover:bg-muted/50">
                   التفاصيل
                 </button>
                 <button
@@ -204,7 +204,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
       {detail && (
         <Dialog open onOpenChange={() => setDetail(null)}>
           <DialogContent className="max-w-md">
-            <DialogHeader><DialogTitle>{detail.name} — التفاصيل</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>{detail.name}، التفاصيل</DialogTitle></DialogHeader>
             <div className="grid grid-cols-2 gap-3">
               <Stat label="طلاب فعالين" value={detail.activeStudents} />
               <Stat label="إجمالي الطلاب (غير مؤرشف)" value={detail.totalStudents} />
@@ -283,7 +283,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-sky-600" /> دخول دعم فني — {supportFor.name}
+                <ShieldCheck className="w-5 h-5 text-sky-600" /> دخول دعم فني: {supportFor.name}
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-3.5">
@@ -299,7 +299,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
                   onChange={(e) => setSupportReason(e.target.value)}
                   rows={2}
                   className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  placeholder="مثال: العميل بلغ إن الحصص مش بتظهر في الرئيسية — بتحقق من حسابه"
+                  placeholder="مثال: العميل بلغ إن الحصص مش بتظهر في الرئيسية، بتحقق من حسابه"
                 />
               </div>
               <div className="flex gap-2">
@@ -344,11 +344,11 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
   if (!data) return <Loading />;
 
   async function lifecycle(centerId: string, op: string) {
-    if (op === "cancel" && !confirm("متأكد من إلغاء الاشتراك؟ البيانات مش هتتحذف — والقرار بيتسجل.")) return;
+    if (op === "cancel" && !confirm("متأكد من إلغاء الاشتراك؟ البيانات مش هتتحذف، والقرار بيتسجل.")) return;
     setBusy(true);
     try {
       await api("/api/admin", { method: "POST", body: { action: "sub-lifecycle", centerId, op } });
-      toast.success(op === "start-trial" ? "بدأت تجربة 14 يوم" : op === "apply-grace" ? "فترة سماح 7 أيام" : op === "cancel" ? "اتلغى الاشتراك — البيانات محفوظة" : "تم");
+      toast.success(op === "start-trial" ? "بدأت تجربة 14 يوم" : op === "apply-grace" ? "فترة سماح 7 أيام" : op === "cancel" ? "اتلغى الاشتراك، البيانات محفوظة" : "تم");
       reload();
     } catch { /* toast */ } finally { setBusy(false); }
   }
@@ -360,7 +360,7 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
       const res = await api<{ renewalDate: string; amount: number; students: number }>("/api/admin", {
         method: "POST", body: { action: "renew", centerId: renewFor.id, months },
       });
-      toast.success(`تم التجديد لحد ${formatDateAR(res.renewalDate)} — فاتورة ${fmt(res.amount)} ج عن ${res.students} طالب.`);
+      toast.success(`تم التجديد لحد ${formatDateAR(res.renewalDate)}، فاتورة ${fmt(res.amount)} ج عن ${res.students} طالب.`);
       setRenewFor(null);
       reload();
     } catch { /* toast */ } finally { setBusy(false); }
@@ -368,14 +368,14 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
 
   return (
     <div className="space-y-4">
-      <PageHeader title="الاشتراكات" subtitle="تسعير شرائح AlNokhba Management — 600 ج أساسي (أول 100 طالب) + شرائح تنازلية، والفوترة على كل الطلاب المسجلين غير الأرشيف" />
+      <PageHeader title="الاشتراكات" subtitle="تسعير شرائح AlNokhba Management، 600 ج أساسي (أول 100 طالب) + شرائح تنازلية، والفوترة على كل الطلاب المسجلين غير الأرشيف" />
 
       {/* قواعد التسعير الثابتة */}
       <div className="nk-card rounded-2xl p-4">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-center">
           <div className="rounded-xl bg-[var(--c-primary)]/10 p-3">
             <div className="nk-num text-lg font-extrabold nk-brand-text">{fmtE(60000)}</div>
-            <div className="text-[10px] font-bold text-muted-foreground mt-0.5">أساسي/شهر — أول 100 طالب</div>
+            <div className="text-[10px] font-bold text-muted-foreground mt-0.5">أساسي/شهر، أول 100 طالب</div>
           </div>
           {[
             ["101 – 1,000", 4],
@@ -419,7 +419,7 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
                   sub.daysLeft <= 3 ? "bg-rose-100 text-rose-700 dark:text-rose-300" : "bg-amber-100 text-amber-800 dark:text-amber-200")}>
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   {sub.daysLeft < 0
-                    ? "الاشتراك تجاوز تاريخ التجديد — بيانات السنتر محفوظة، القرار ليك"
+                    ? "الاشتراك تجاوز تاريخ التجديد، بيانات السنتر محفوظة، القرار ليك"
                     : `بينتهي بعد ${sub.daysLeft} يوم (${formatDateAR(sub.renewalDate)})`}
                 </div>
               )}
@@ -433,9 +433,9 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
                 }`}>
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   {p.warnLevel === "LIMIT"
-                    ? `وصل الحد الأقصى — ${p.students.toLocaleString("en-EG")} من ${PRICING.hardLimitStudents.toLocaleString("en-EG")} طالب`
+                    ? `وصل الحد الأقصى، ${p.students.toLocaleString("en-EG")} من ${PRICING.hardLimitStudents.toLocaleString("en-EG")} طالب`
                     : p.warnLevel === "WARN_95"
-                      ? `قربت توصل الحد الأقصى — ${pct}% من ${PRICING.hardLimitStudents.toLocaleString("en-EG")}`
+                      ? `قربت توصل الحد الأقصى، ${pct}% من ${PRICING.hardLimitStudents.toLocaleString("en-EG")}`
                       : `استهلاك ${pct}% من حد الـ ${PRICING.hardLimitStudents.toLocaleString("en-EG")} طالب`}
                 </div>
               )}
@@ -444,7 +444,7 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
                 <SubRow label="الطلاب المفوترين" value={`${p.students.toLocaleString("en-EG")} طالب (غير الأرشيف)`} />
                 {/* تفصيل الفاتورة صف-بصف */}
                 <div className="border-t border-border/60 my-1.5" />
-                <SubRow label={`أساسي — أول ${p.baseIncludedStudents} طالب`} value={fmtE(p.baseMonthly)} />
+                <SubRow label={`أساسي، أول ${p.baseIncludedStudents} طالب`} value={fmtE(p.baseMonthly)} />
                 {p.tiers.filter((t) => t.count > 0).map((t) => (
                   <SubRow key={t.label} label={`${t.label} (${t.count.toLocaleString("en-EG")} × ${fmt(t.unit)} ج)`} value={fmtE(t.subtotal)} />
                 ))}
@@ -463,37 +463,37 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
                   <span>السعة</span><span className="nk-num">{p.students.toLocaleString("en-EG")} / {PRICING.hardLimitStudents.toLocaleString("en-EG")}</span>
                 </div>
                 <div className="h-2 rounded-full bg-muted overflow-hidden">
-                  <div className={`h-full transition-all ${pct >= 95 ? "bg-red-500" : pct >= 80 ? "bg-orange-400" : "nk-brand-bg"}`} style={{ width: `${pct}%` }} />
+                  <div className={`h-full transition ${pct >= 95 ? "bg-red-500" : pct >= 80 ? "bg-orange-400" : "nk-brand-bg"}`} style={{ width: `${pct}%` }} />
                 </div>
               </div>
 
               {c.subscription && <SubRow label="التجديد" value={formatDateAR(c.subscription.renewalDate)} />}
 
-              {/* أدوات دورة الحياة (spec §7) — مفيش أي حذف بيانات */}
+              {/* أدوات دورة الحياة (spec §7)، مفيش أي حذف بيانات */}
               <div className="flex flex-wrap gap-1.5">
                 <button onClick={() => { setRenewFor(c); setMonths(1); }}
                   className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-2.5 shadow flex items-center justify-center gap-1.5 text-xs">
                   <RefreshCcw className="w-3.5 h-3.5" /> تجديد
                 </button>
                 <button onClick={() => lifecycle(c.id, "start-trial")} disabled={busy}
-                  className="rounded-xl border border-border bg-card px-3 py-2.5 text-[11px] font-extrabold hover:bg-muted/60 disabled:opacity-50">
+                  className="rounded-xl border border-border bg-background px-3 py-2.5 text-[11px] font-extrabold hover:bg-muted/60 disabled:opacity-50">
                   تجربة
                 </button>
                 <button onClick={() => lifecycle(c.id, "apply-grace")} disabled={busy}
-                  className="rounded-xl border border-border bg-card px-3 py-2.5 text-[11px] font-extrabold hover:bg-muted/60 disabled:opacity-50">
+                  className="rounded-xl border border-border bg-background px-3 py-2.5 text-[11px] font-extrabold hover:bg-muted/60 disabled:opacity-50">
                   سماح
                 </button>
                 <button onClick={() => lifecycle(c.id, "cancel")} disabled={busy}
-                  className="rounded-xl border border-rose-200 bg-card px-3 py-2.5 text-[11px] font-extrabold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">
+                  className="rounded-xl border border-rose-200 bg-background px-3 py-2.5 text-[11px] font-extrabold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">
                   إلغاء
                 </button>
                 <button onClick={() => setHistoryFor(c)}
-                  className="rounded-xl border border-border bg-card px-3 py-2.5 text-[11px] font-extrabold hover:bg-muted/60">
+                  className="rounded-xl border border-border bg-background px-3 py-2.5 text-[11px] font-extrabold hover:bg-muted/60">
                   السجل
                 </button>
               </div>
               <p className="text-[10px] font-bold text-muted-foreground">
-                انتهاء/إلغاء الاشتراك عمره ما بيحذف بيانات السنتر — القرار النهائي بتاعك بمسؤولية وتسجيل.
+                انتهاء/إلغاء الاشتراك عمره ما بيحذف بيانات السنتر، القرار النهائي بتاعك بمسؤولية وتسجيل.
               </p>
             </div>
           );
@@ -503,7 +503,7 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
       {renewFor && (
         <Dialog open onOpenChange={() => setRenewFor(null)}>
           <DialogContent className="max-w-md">
-            <DialogHeader><DialogTitle className="flex items-center gap-2"><BadgeCheck className="w-5 h-5 nk-brand-text" /> تجديد اشتراك — {renewFor.name}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle className="flex items-center gap-2"><BadgeCheck className="w-5 h-5 nk-brand-text" /> تجديد اشتراك، {renewFor.name}</DialogTitle></DialogHeader>
             <div className="space-y-3.5">
               {/* حساب شفاف من نفس محرك التسعير */}
               {(() => {
@@ -511,9 +511,9 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
                 return (
                   <div className="rounded-xl bg-muted/50 border border-border p-3.5 space-y-1.5 text-sm">
                     <p className="text-xs font-bold text-muted-foreground mb-1">
-                      فاتورة الشهر الواحد — {p.students.toLocaleString("en-EG")} طالب (غير الأرشيف):
+                      فاتورة الشهر الواحد، {p.students.toLocaleString("en-EG")} طالب (غير الأرشيف):
                     </p>
-                    <SubRow label={`أساسي — أول ${p.baseIncludedStudents} طالب`} value={fmtE(p.baseMonthly)} />
+                    <SubRow label={`أساسي، أول ${p.baseIncludedStudents} طالب`} value={fmtE(p.baseMonthly)} />
                     {p.tiers.filter((t) => t.count > 0).map((t) => (
                       <SubRow key={t.label} label={t.label} value={`${t.count.toLocaleString("en-EG")} × ${fmt(t.unit)} ج = ${fmtE(t.subtotal)}`} />
                     ))}
@@ -560,7 +560,7 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
         return (
           <Dialog open onOpenChange={() => { setHistoryFor(null); setEvents(null); }}>
             <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto nk-scroll">
-              <DialogHeader><DialogTitle>سجل الاشتراك — {historyFor.name}</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>سجل الاشتراك، {historyFor.name}</DialogTitle></DialogHeader>
               {!events ? (
                 <div className="py-6 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></div>
               ) : events.length === 0 ? (
@@ -624,7 +624,7 @@ export function AdminStudentsView({ data }: { data: AdminData | null }) {
           </table>
         </div>
         <p className="text-[11px] text-muted-foreground font-semibold mt-3">
-          الطالب النشط = حالته "شغال" في السنتر — المؤرشف والمتوقف مبيتحسبوش في الفوترة.
+          الطالب النشط = حالته "شغال" في السنتر، المؤرشف والمتوقف مبيتحسبوش في الفوترة.
         </p>
       </SectionCard>
     </div>
@@ -669,10 +669,10 @@ export function AdminBillingView({ data }: { data: AdminData | null }) {
 }
 
 /* ============================================================
-   لوحة الأقسام والميزات (Platform Control Center — Master Prompt §3/§8)
-   - الخطة = قالب ميزات (features) — بنعدّلها من هنا (مدقّق + مُسجّل في التدقيق)
+   لوحة الأقسام والميزات (Platform Control Center، Master Prompt §3/§8)
+   - الخطة = قالب ميزات (features)، بنعدّلها من هنا (مدقّق + مُسجّل في التدقيق)
    - ماتريكس السنترات: الحالة الفعلية لكل قسم + override السنتر
-   - السيرفر هو الحكم — الشاشة دي عرض/إدارة، التقييم في entitlements.ts
+   - السيرفر هو الحكم، الشاشة دي عرض/إدارة، التقييم في entitlements.ts
 ============================================================ */
 const LOCK_WHY: Record<string, string> = {
   platform: "المركز مش مفعّل",
@@ -695,7 +695,7 @@ function PlanFeaturesEditor({ plan, catalog, reload }: { plan: AdminData["plans"
           ? { action: "set-plan-features", planId: plan.id, clearFeatures: true, reason: "إرجاع الخطة الكاملة" }
           : { action: "set-plan-features", planId: plan.id, features: [...sel], reason: "تعديل ميزات الخطة" },
       });
-      toast.success(clear ? `«${plan.name}» بقت خطة كاملة — كل الأقسام مفتوحة.` : `اتحفظت ميزات «${plan.name}».`);
+      toast.success(clear ? `«${plan.name}» بقت خطة كاملة، كل الأقسام مفتوحة.` : `اتحفظت ميزات «${plan.name}».`);
       reload();
     } catch { /* toast */ } finally { setBusy(false); }
   }
@@ -739,7 +739,7 @@ function PlanFeaturesEditor({ plan, catalog, reload }: { plan: AdminData["plans"
       <div className="flex gap-2 mt-3">
         <Button size="sm" disabled={busy || isFull || sel.size === 0} onClick={() => save(false)}>حفظ الميزات</Button>
         <Button size="sm" variant="outline" disabled={busy || isFull} onClick={() => save(true)}>الخطة الكاملة</Button>
-        {isFull && <span className="text-[11px] text-muted-foreground font-bold self-center">كل الأقسام مفتوحة — قالب غير محدود</span>}
+        {isFull && <span className="text-[11px] text-muted-foreground font-bold self-center">كل الأقسام مفتوحة، قالب غير محدود</span>}
       </div>
     </div>
   );
@@ -748,7 +748,7 @@ function PlanFeaturesEditor({ plan, catalog, reload }: { plan: AdminData["plans"
 export function AdminEntitlementsView({ data, reload }: { data: AdminData | null; reload: () => void }) {
   if (!data) return <Loading />;
 
-  // الحالة الفعلية للعرض (التقييم الرسمي سيرفري) — نفس ترتيب الأسبقية
+  // الحالة الفعلية للعرض (التقييم الرسمي سيرفري)، نفس ترتيب الأسبقية
   function effectiveModule(center: AdminData["centers"][number], mkey: string): { on: boolean; why: string } {
     if (center.status !== "ACTIVE") return { on: false, why: LOCK_WHY.platform };
     const sub = center.subscription;
@@ -780,7 +780,7 @@ export function AdminEntitlementsView({ data, reload }: { data: AdminData | null
           {data.plans.map((p) => <PlanFeaturesEditor key={p.id} plan={p} catalog={data.moduleCatalog} reload={reload} />)}
         </div>
         <p className="text-[11px] text-muted-foreground font-semibold mt-3">
-          الخطة سقف — مدير السنتر يقدر يقفل قسم مشمول بس، وميقدرش يفتح قسم مستثنى. التغيير بيتسجل في سجل التدقيق باسمك.
+          الخطة سقف، مدير السنتر يقدر يقفل قسم مشمول بس، وميقدرش يفتح قسم مستثنى. التغيير بيتسجل في سجل التدقيق باسمك.
         </p>
       </SectionCard>
 
@@ -828,7 +828,7 @@ export function AdminEntitlementsView({ data, reload }: { data: AdminData | null
           </table>
         </div>
         <p className="text-[11px] text-muted-foreground font-semibold mt-2">
-          مفتوح = القسم شغال للسنتر · قفل سنتر (أصفر) = اضغط لفكّه · الأقفال الحمراء من الخطة/الاشتراك/المنصة ومش بتتعدي من هنا.
+          مفتوح = القسم شغال للسنتر، وقفل سنتر (أصفر) = اضغط لفكّه، والأقفال الحمراء من الخطة/الاشتراك/المنصة ومش بتتعدي من هنا.
         </p>
       </SectionCard>
     </div>
@@ -853,7 +853,7 @@ export function AdminSystemView({ data }: { data: AdminData | null }) {
           ))}
         </div>
         <p className="text-[11px] text-muted-foreground font-semibold mt-3">
-          الفوترة على عدد الطلاب النشطين — الطالب المؤرشف مش بيتحسب.
+          الفوترة على عدد الطلاب النشطين، الطالب المؤرشف مش بيتحسب.
         </p>
       </SectionCard>
       <SectionCard title="معلومات المنصة" icon={<Activity className="w-4 h-4" />}>
@@ -878,7 +878,7 @@ export function AdminMonitorView({ data, reload }: { data: AdminData | null; rel
   if (!data) return <Loading />;
   return (
     <div className="space-y-4">
-      <PageHeader title="المراقبة" subtitle="آخر العمليات على المنصة — بتتحدث تلقائياً" />
+      <PageHeader title="المراقبة" subtitle="آخر العمليات على المنصة، بتتحدث تلقائياً" />
       <SectionCard title="نشاط مباشر" icon={<Activity className="w-4 h-4" />} action={
         <button onClick={reload} className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1">
           <RefreshCcw className="w-3.5 h-3.5" /> تحديث
@@ -895,7 +895,7 @@ export function AdminMonitorView({ data, reload }: { data: AdminData | null; rel
                   <span className="w-8 h-8 rounded-full nk-brand-bg-soft nk-brand-text grid place-items-center text-[11px] font-extrabold shrink-0">{l.userName.slice(0, 2)}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold truncate">
-                      <span className="text-muted-foreground font-semibold">{l.userName}</span> — {l.action}
+                      <span className="text-muted-foreground font-semibold">{l.userName}</span>، {l.action}
                       {center && <span className="text-muted-foreground"> · {center.name}</span>}
                     </p>
                     <p className="text-[11px] text-muted-foreground font-semibold">
@@ -959,7 +959,7 @@ export function AdminTeamsView({ data, reload }: { data: AdminData | null; reloa
 
   return (
     <div className="space-y-4">
-      <PageHeader title="الفرق" subtitle="فرق العمل — للتنظيم والمتابعة. عضوية الفريق مش بتدي أي صلاحيات إضافية." />
+      <PageHeader title="الفرق" subtitle="فرق العمل، للتنظيم والمتابعة. عضوية الفريق مش بتدي أي صلاحيات إضافية." />
 
       <div className="flex items-center justify-between gap-2">
         <Stat label="عدد الفرق" value={data.teams.length} tone="brand" icon={<UserCog className="w-4 h-4" />} />
@@ -970,7 +970,7 @@ export function AdminTeamsView({ data, reload }: { data: AdminData | null; reloa
       </div>
 
       {data.teams.length === 0 ? (
-        <EmptyState icon={<UserCog className="w-8 h-8" />} title="مفيش فرق لسه" hint="اعمل فريق — مثال: فريق الدعم الفني أو فريق المبيعات." />
+        <EmptyState icon={<UserCog className="w-8 h-8" />} title="مفيش فرق لسه" hint="اعمل فريق، مثال: فريق الدعم الفني أو فريق المبيعات." />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {data.teams.map((t) => (
@@ -1000,11 +1000,11 @@ export function AdminTeamsView({ data, reload }: { data: AdminData | null; reloa
 
               <div className="flex gap-2">
                 <button onClick={() => { setDetail(t); setAddUserId(""); }}
-                  className="flex-1 rounded-xl border border-border bg-card py-2 text-xs font-extrabold hover:bg-muted/50">
+                  className="flex-1 rounded-xl border border-border bg-background py-2 text-xs font-extrabold hover:bg-muted/50">
                   الأعضاء ({t.members.length})
                 </button>
                 <button onClick={() => { setRenameFor(t); setRenameValue(t.name); }}
-                  className="rounded-xl border border-border bg-card py-2 px-3 text-xs font-extrabold hover:bg-muted/50">
+                  className="rounded-xl border border-border bg-background py-2 px-3 text-xs font-extrabold hover:bg-muted/50">
                   تعديل الاسم
                 </button>
                 <button
@@ -1041,7 +1041,7 @@ export function AdminTeamsView({ data, reload }: { data: AdminData | null; reloa
                   placeholder="مثال: مساعدة عملاء السنترات" />
               </div>
               <p className="text-[11px] text-muted-foreground font-bold bg-muted/50 rounded-xl px-3 py-2 leading-relaxed">
-                الفرق للتنظيم بس — عضوية الفريق مش بتأثر على صلاحيات أي مستخدم.
+                الفرق للتنظيم بس، عضوية الفريق مش بتأثر على صلاحيات أي مستخدم.
               </p>
               <div className="flex gap-2">
                 <button onClick={create} disabled={busy || name.trim().length < 2}
@@ -1059,7 +1059,7 @@ export function AdminTeamsView({ data, reload }: { data: AdminData | null; reloa
       {detail && (
         <Dialog open onOpenChange={() => setDetail(null)}>
           <DialogContent className="max-w-md">
-            <DialogHeader><DialogTitle>أعضاء — {detail.name}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>أعضاء، {detail.name}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               {detail.members.length === 0 ? (
                 <p className="text-sm font-bold text-muted-foreground text-center py-2">مفيش أعضاء لسه.</p>
@@ -1095,7 +1095,7 @@ export function AdminTeamsView({ data, reload }: { data: AdminData | null; reloa
                     className="flex-1 h-11 rounded-xl border border-input bg-card px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <option value="">اختار مستخدم…</option>
                     {data.users.filter((u) => u.isActive && !detail.members.some((m) => m.userId === u.id)).map((u) => (
-                      <option key={u.id} value={u.id}>{u.name} — {u.centerName} ({u.role === "MANAGER" ? "مدير" : "استقبال"})</option>
+                      <option key={u.id} value={u.id}>{u.name}، {u.centerName} ({u.role === "MANAGER" ? "مدير" : "استقبال"})</option>
                     ))}
                   </select>
                   <button
@@ -1181,7 +1181,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
   if (loadError) {
     return (
       <div className="space-y-4">
-        <PageHeader title="النسخ الاحتياطية والاستعادة" subtitle="نسخ تلقائية كل جمعة 10 مساءً بتوقيت القاهرة + نسخة يومية خفيفة — والتنزيل اليدوي هو الضمان الحقيقي" />
+        <PageHeader title="النسخ الاحتياطية والاستعادة" subtitle="نسخ تلقائية كل جمعة 10 مساءً بتوقيت القاهرة + نسخة يومية خفيفة، والتنزيل اليدوي هو الضمان الحقيقي" />
         <div className="nk-card rounded-2xl p-6 text-center space-y-3">
           <span className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 grid place-items-center mx-auto dark:bg-rose-950/40 dark:text-rose-400">
             <DatabaseBackup className="w-6 h-6" />
@@ -1226,7 +1226,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
 
   async function doRestore() {
     if (!previewFor) return;
-    if (!confirm(`استعادة الصفوف الناقصة من ${previewFor.file}؟\nمفيش أي حاجة هتتمسح أو تتعدل — بس إضافات للصفوف الناقصة.`)) return;
+    if (!confirm(`استعادة الصفوف الناقصة من ${previewFor.file}؟\nمفيش أي حاجة هتتمسح أو تتعدل، بس إضافات للصفوف الناقصة.`)) return;
     setBusy(true);
     try {
       const res = await api<{ results: { table: string; label: string; inserted: number; existing: number; failed?: number }[] }>("/api/admin/backup", {
@@ -1236,14 +1236,14 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
       setRestoreResult(res.results);
       const total = res.results.reduce((a, r) => a + r.inserted, 0);
       const failed = res.results.reduce((a, r) => a + (r.failed ?? 0), 0);
-      if (failed > 0) toast.error(`تمت استعادة ${total} صف — لكن ${failed} صف فشلوا (مرجع ناقص). شوف التفاصيل تحت.`);
-      else toast.success(total > 0 ? `تمت استعادة ${total} صف ناقص.` : "مفيش صفوف ناقصة — الداتا كاملة خلاص.");
+      if (failed > 0) toast.error(`تمت استعادة ${total} صف، لكن ${failed} صف فشلوا (مرجع ناقص). شوف التفاصيل تحت.`);
+      else toast.success(total > 0 ? `تمت استعادة ${total} صف ناقص.` : "مفيش صفوف ناقصة، الداتا كاملة خلاص.");
     } catch { /* toast */ } finally { setBusy(false); }
   }
 
   return (
     <div className="space-y-4">
-      <PageHeader title="النسخ الاحتياطية والاستعادة" subtitle="نسخ تلقائية كل جمعة 10 مساءً بتوقيت القاهرة + نسخة يومية خفيفة — والتنزيل اليدوي هو الضمان الحقيقي" />
+      <PageHeader title="النسخ الاحتياطية والاستعادة" subtitle="نسخ تلقائية كل جمعة 10 مساءً بتوقيت القاهرة + نسخة يومية خفيفة، والتنزيل اليدوي هو الضمان الحقيقي" />
 
       {/* حالة الجدولة */}
       <div className="nk-card rounded-2xl p-4 space-y-3">
@@ -1299,10 +1299,10 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
                   <p className="font-bold text-sm truncate">{e.centerName}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold truncate" dir="ltr">{e.file}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold">
-                    {new Date(e.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {fmtSize(e.size)} · {e.sheets} شيت
+                    {new Date(e.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}، {fmtSize(e.size)}، {e.sheets} شيت
                     {e.validated
-                      ? <span className="text-emerald-700 font-extrabold dark:text-emerald-300"> · متتحقق منها ✓</span>
-                      : <span className="text-rose-600 font-extrabold dark:text-rose-400"> · فشل التحقق: {e.validationError}</span>}
+                      ? <span className="text-emerald-700 font-extrabold dark:text-emerald-300">، متتحقق منها ✓</span>
+                      : <span className="text-rose-600 font-extrabold dark:text-rose-400">، فشل التحقق: {e.validationError}</span>}
                   </p>
                 </div>
                 <a
@@ -1317,7 +1317,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
           </ul>
         )}
         <p className="text-[11px] text-muted-foreground font-semibold mt-3 leading-relaxed">
-          المصنف فيه كل حاجة (الطلاب، الدفعات، الحضور، الحصص، المصروفات…) بالجنيه — ومفيش أي كلمات سر أو بيانات سرية. بعد التنزيل افتحه بأي برنامج Excel.
+          المصنف فيه كل حاجة (الطلاب، الدفعات، الحضور، الحصص، المصروفات…) بالجنيه، ومفيش أي كلمات سر أو بيانات سرية. بعد التنزيل افتحه بأي برنامج Excel.
         </p>
       </SectionCard>
 
@@ -1335,7 +1335,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-sm nk-num" dir="ltr">{b.file}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold">
-                    {new Date(b.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {fmtSize(b.size)}
+                    {new Date(b.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}، {fmtSize(b.size)}
                   </p>
                 </div>
                 <button onClick={() => openPreview(b.file)}
@@ -1394,7 +1394,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
               </div>
 
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] font-bold text-amber-800 leading-relaxed dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-200">
-                الاستعادة بتضيف الصفوف الناقصة في الإنتاج بس — أي صف موجود خلاص بيفضل زي ما هو.
+                الاستعادة بتضيف الصفوف الناقصة في الإنتاج بس، أي صف موجود خلاص بيفضل زي ما هو.
                 <b> مفيش أي حاجة بتتمسح أو تتعدل.</b> كل عملية استعادة بتتسجل في سجل التدقيق.
               </div>
 
@@ -1407,9 +1407,9 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
                         <span className="font-bold">{r.label}</span>
                         <span className="nk-num font-extrabold text-xs">
                           <span className={r.inserted > 0 ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}>+{r.inserted} مستعاد</span>
-                          <span className="text-muted-foreground"> · {r.existing} موجود خلاص</span>
+                          <span className="text-muted-foreground">، {r.existing} موجود خلاص</span>
                           {!!r.failed && r.failed > 0 && (
-                            <span className="text-rose-600 font-bold dark:text-rose-400"> · {r.failed} فشلوا (مرجع ناقص)</span>
+                            <span className="text-rose-600 font-bold dark:text-rose-400">، {r.failed} فشلوا (مرجع ناقص)</span>
                           )}
                         </span>
                       </li>
@@ -1444,7 +1444,7 @@ function MiniStat({ label, value }: { label: string; value: number }) {
 }
 
 // ============================= طلبات الانضمام =============================
-// الحسابات الجديدة اللي بتسجل من صفحة الدخول — الأدمن بيعيّنها لسنتر أو يرفضها.
+// الحسابات الجديدة اللي بتسجل من صفحة الدخول، الأدمن بيعيّنها لسنتر أو يرفضها.
 
 export function AdminRequestsView({ data, reload }: { data: AdminData | null; reload: () => void }) {
   // إعادة تحميل فورية لما يوصل إشعار طلب انضمام جديد
@@ -1471,7 +1471,7 @@ export function AdminRequestsView({ data, reload }: { data: AdminData | null; re
         method: "POST",
         body: { action: "request-assign", targetUserId: assignFor.id, centerId: assignCenter, requestRole: assignRole },
       });
-      toast.success(`تم تعيين ${assignFor.name} لـ ${res.centerName} — دلوقتي يقدر يسجل دخول عادي.`, { duration: 5000 });
+      toast.success(`تم تعيين ${assignFor.name} لـ ${res.centerName}، دلوقتي يقدر يسجل دخول عادي.`, { duration: 5000 });
       setAssignFor(null);
       setAssignCenter("");
       reload();
@@ -1486,7 +1486,7 @@ export function AdminRequestsView({ data, reload }: { data: AdminData | null; re
         method: "POST",
         body: { action: "request-reject", targetUserId: rejectFor.id, reason: rejectReason },
       });
-      toast.info(`تم رفض طلب ${rejectFor.name} — القرار اتسجل في سجل العمليات.`);
+      toast.info(`تم رفض طلب ${rejectFor.name}، القرار اتسجل في سجل العمليات.`);
       setRejectFor(null);
       setRejectReason("");
       reload();
@@ -1497,7 +1497,7 @@ export function AdminRequestsView({ data, reload }: { data: AdminData | null; re
     <div className="space-y-4">
       <PageHeader
         title="طلبات الانضمام"
-        subtitle="حسابات جديدة سجلت من صفحة الدخول — عيّنها لسنتر أو ارفضها"
+        subtitle="حسابات جديدة سجلت من صفحة الدخول، عيّنها لسنتر أو ارفضها"
         action={
           <Chip className={requests.length > 0 ? "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300" : "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300"}>
             <UserPlus className="w-3.5 h-3.5" /> {requests.length} مستني
@@ -1570,7 +1570,7 @@ export function AdminRequestsView({ data, reload }: { data: AdminData | null; re
                   تعيين {assignFor.name} لسنتر
                 </DialogTitle>
                 <DialogDescription>
-                  اختار السنتر والدور — الحساب هيتفعّل فورًا وه يقدر يسجل دخول بنفس البيانات.
+                  اختار السنتر والدور، الحساب هيتفعّل فورًا وه يقدر يسجل دخول بنفس البيانات.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3.5">
@@ -1581,7 +1581,7 @@ export function AdminRequestsView({ data, reload }: { data: AdminData | null; re
                     onChange={(e) => setAssignCenter(e.target.value)}
                     className="w-full h-11 rounded-xl border border-input bg-card px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <option value="">— اختار السنتر —</option>
+                    <option value="">اختار السنتر</option>
                     {(data?.centers ?? []).filter((c) => c.status === "ACTIVE").map((c) => (
                       <option key={c.id} value={c.id}>{c.name} ({c.activeStudents} طالب نشط)</option>
                     ))}
@@ -1636,7 +1636,7 @@ export function AdminRequestsView({ data, reload }: { data: AdminData | null; re
                   رفض طلب {rejectFor.name}
                 </DialogTitle>
                 <DialogDescription>
-                  الحساب مش هيقدر يسجل دخول — والقرار بيتسجل في سجل العمليات.
+                  الحساب مش هيقدر يسجل دخول، والقرار بيتسجل في سجل العمليات.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3.5">
@@ -1707,7 +1707,7 @@ export function AdminAnalyticsView() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="تحليلات المنصة" subtitle="فهم البيزنس: نمو السناتر، الإيراد، التجديدات، والاشتراكات المستحقة — مش مجرد عدّادات" />
+      <PageHeader title="تحليلات المنصة" subtitle="فهم البيزنس: نمو السناتر، الإيراد، التجديدات، والاشتراكات المستحقة، مش مجرد عدّادات" />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -1740,7 +1740,7 @@ export function AdminAnalyticsView() {
             <div key={r.month} className="flex-1 flex flex-col items-center gap-1 group">
               <span className="text-[9px] font-bold text-muted-foreground nk-num opacity-0 group-hover:opacity-100 transition">{fmt(r.amount)}</span>
               <div
-                className="w-full rounded-t-lg nk-brand-grad min-h-[3px] transition-all"
+                className="w-full rounded-t-lg nk-brand-grad min-h-[3px] transition"
                 style={{ height: `${Math.max(2, (r.amount / maxRev) * 100)}%` }}
                 title={`${fmtM(r.month)}: ${fmt(r.amount)} ج`}
               />
@@ -1785,11 +1785,11 @@ export function AdminAnalyticsView() {
       <div className="nk-card rounded-2xl p-4">
         <h3 className="font-extrabold text-sm mb-3">اشتراكات قريبة من الانتهاء (30 يوم)</h3>
         {d.expiringSoon.length === 0 ? (
-          <p className="text-xs font-bold text-muted-foreground">مفيش اشتراكات على وشك الانتهاء — كله تحت السيطرة.</p>
+          <p className="text-xs font-bold text-muted-foreground">مفيش اشتراكات على وشك الانتهاء، كله تحت السيطرة.</p>
         ) : (
           <div className="space-y-1.5">
             {d.expiringSoon.map((s) => (
-              <div key={s.centerId} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold">
+              <div key={s.centerId} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs font-bold">
                 <span className="font-extrabold">{s.centerName}</span>
                 <span className={cn("nk-num", s.daysLeft <= 7 ? "text-rose-600 dark:text-rose-400" : "text-amber-600")}>
                   {s.daysLeft <= 0 ? "تجاوز الموعد" : `باقي ${s.daysLeft} يوم`} · {formatDateAR(s.renewalDate)}
@@ -1844,7 +1844,7 @@ export function BackupRunsPanel() {
   if (runs.length === 0) {
     return (
       <div className="nk-card rounded-2xl p-4 text-xs font-bold text-muted-foreground">
-        سجل النسخ فاضي — أول نسخة هيتسجل هنا بحالتها وفحص السلامة.
+        سجل النسخ فاضي، أول نسخة هيتسجل هنا بحالتها وفحص السلامة.
       </div>
     );
   }

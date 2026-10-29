@@ -40,13 +40,13 @@ import type { AdminData } from "./admin";
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
-  /* ALNOKHBA ORBIT — الثيم الوحيد: داكن دايمًا (تفعيل احتياطي بعد الترطيب،
+  /* ALNOKHBA ORBIT، الثيم الوحيد: داكن دايمًا (تفعيل احتياطي بعد الترطيب،
      الأساس سكربت layout.tsx قبل أول رسم) */
   useEffect(() => {
     applySkinTheme();
   }, []);
   const [view, _setView] = useState<ViewId>("home");
-  // مزامنة الشاشة مع الـ hash — الريفرش أو الـ undo (اللي بيعمل reload) ما يرميكش على الرئيسية
+  // مزامنة الشاشة مع الـ hash، الريفرش أو الـ undo (اللي بيعمل reload) ما يرميكش على الرئيسية
   // وتضيع مكانك في وسط شغل (مدفوعات/ملف طالب/مراجعة حصة)
   const setView = useCallback((v: ViewId) => {
     _setView(v);
@@ -57,7 +57,7 @@ export function App() {
   }, []);
   const [studentId, setStudentId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  // سياق الوكيل الذكي (زكي) — الطالب/الحصة المفتوحين حاليًا عشان يفهم الضمائر («تقريره»)
+  // سياق الوكيل الذكي (زكي)، الطالب/الحصة المفتوحين حاليًا عشان يفهم الضمائر («تقريره»)
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("nk-agent-context", { detail: { studentId: studentId ?? undefined, sessionId: sessionId ?? undefined } }));
   }, [studentId, sessionId]);
@@ -67,7 +67,7 @@ export function App() {
   const [addNewStudent, setAddNewStudent] = useState(false);
   const [adminView, setAdminView] = useState<AdminViewId>("centers");
   const [caps, setCaps] = useState<CapabilityMap | null>(null);
-  // أقسام المنتج الفعلية *للحساب ده* — الشيل بيخفي الشاشات المقفولة (والسيرفر بيفرضها على الـ API)
+  // أقسام المنتج الفعلية *للحساب ده*، الشيل بيخفي الشاشات المقفولة (والسيرفر بيفرضها على الـ API)
   const [userModules, setUserModules] = useState<Record<string, { enabled: boolean }> | null>(null);
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export function App() {
       .catch(() => setUser(null));
   }, []);
 
-  // استرجاع الشاشة من الـ hash عند الإقلاع (المفاتيح من NAV_LABELS — نفس union بالظبط)
+  // استرجاع الشاشة من الـ hash عند الإقلاع (المفاتيح من NAV_LABELS، نفس union بالظبط)
   useEffect(() => {
     const t = setTimeout(() => {
       const h = window.location.hash.replace("#", "");
@@ -86,7 +86,7 @@ export function App() {
     return () => clearTimeout(t);
   }, []);
 
-  // قدرات المركز — الواجهات بتتكيف بيها (والسيرفر بيفرضها على الـ API)
+  // قدرات المركز، الواجهات بتتكيف بيها (والسيرفر بيفرضها على الـ API)
   useEffect(() => {
     if (!user?.centerId) return;
     const load = () => {
@@ -109,7 +109,7 @@ export function App() {
     return () => window.removeEventListener("nk-user-updated", onUser);
   }, []);
 
-  // تفضيلات المستخدم: اللغة والإعدادات بتتسحب من السيرفر — الثيم ثابت Orbit داكن
+  // تفضيلات المستخدم: اللغة والإعدادات بتتسحب من السيرفر، الثيم ثابت Orbit داكن
 
   // custom navigation events (e.g., RED scan → add student / tour → switch view)
   useEffect(() => {
@@ -141,7 +141,7 @@ export function App() {
     return () => window.removeEventListener("nk-open-session", onOpenSession);
   }, []);
 
-  // (الدخول بيحصل من /login — ده بس fallback لو اتحط session من مكان تاني)
+  // (الدخول بيحصل من /login، ده بس fallback لو اتحط session من مكان تاني)
   const onLogin = (u: SessionUser) => {
     setUser(u);
     setView("home");
@@ -151,7 +151,7 @@ export function App() {
   };
 
   const onLogout = () => {
-    // طابور الحضور الأوفلاين بيتفضى عند الخروج — داتا الجهاز مش بتتنقل بين الحسابات
+    // طابور الحضور الأوفلاين بيتفضى عند الخروج، داتا الجهاز مش بتتنقل بين الحسابات
     clearPending();
     // رجوع لشاشة دخول السنتر بتحميل نظيف (بيمسح حالة SPA بالكامل)
     window.location.href = "/login";
@@ -189,12 +189,12 @@ export function App() {
   };
   const goScanForSession = (id: string) => { setSessionId(null); setSessionOverride(id); setView("scan"); };
 
-  // Focus Mode: الحصة بتتشال من الشل العام خالص — مساحة تركيز مستقلة
-  // (مفيش سايدبار ولا تنقل سفلي — بس شريط الحالة والخروج الآمن)
+  // Focus Mode: الحصة بتتشال من الشل العام خالص، مساحة تركيز مستقلة
+  // (مفيش سايدبار ولا تنقل سفلي، بس شريط الحالة والخروج الآمن)
   if (sessionId) {
     return (
       <CapsProvider value={caps}>
-        {/* PrintProvider هنا كمان — شاشة الحصة (Focus Mode) كانت بره البروفايدر
+        {/* PrintProvider هنا كمان، شاشة الحصة (Focus Mode) كانت بره البروفايدر
             فكل زرار طباعة جواها كان بيتنادي كدالة فاضية (مش شغالة) */}
         <PrintProvider>
           <FocusShell user={user} onExit={() => { setSessionId(null); }}>
@@ -299,11 +299,11 @@ export function App() {
     <CapsProvider value={caps}>
       <PrintProvider>
         <Shell user={user} onLogout={onLogout} view={view} userModules={userModules} setView={(v) => { setView(v); setStudentId(null); setSessionId(null); }}>
-          {/* شريط النجاح الدائم — تحت الهيدر على طول، مبيختفيش لوحده */}
+          {/* شريط النجاح الدائم، تحت الهيدر على طول، مبيختفيش لوحده */}
           <div className="mb-3">
             <SuccessBarHost />
           </div>
-          {/* حركة دخول لكل فيو — المفتاح بيعيد التشغيل مع كل تنقل */}
+          {/* حركة دخول لكل فيو، المفتاح بيعيد التشغيل مع كل تنقل */}
           <div key={`${view}-${studentId ?? ""}`} className="nk-anim-view">
             {content}
           </div>

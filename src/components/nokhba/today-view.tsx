@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CalendarClock, LockOpen, Loader2, Zap, PlayCircle, Ban, DoorClosed,
+  CalendarClock, LockOpen, Lock, Loader2, Zap, PlayCircle, Ban, DoorClosed,
   Printer, ClipboardCheck, ScanLine, LogIn, CheckCircle2, Plus, Users, Globe2, QrCode,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,10 +17,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import type { ViewId } from "./shell";
 
 /* ============================================================
-   تاب «اليوم» — العمليات بتاعة النهاردة بس:
+   تاب «اليوم»، العمليات بتاعة النهاردة بس:
    حصص النهاردة بحالاتها وإجراءاتها الواضحة + مسح الحضور
    + طباعة جدول القاعات + الموافقات المحتاجة
-   الحالات: جاية · شغالة · خلصت · ملغاة — ولكل حالة إجراء واحد واضح
+   الحالات: جاية · شغالة · خلصت · ملغاة، ولكل حالة إجراء واحد واضح
 ============================================================ */
 
 type SessionCard = {
@@ -66,11 +66,11 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
 
   const load = useCallback(() => {
     api<SessionsData>("/api/sessions").then(setData).catch(() => {});
-    // طلبات محتاجة موافقة — الكارت مبيظهرش خالص لو مفيش حاجة مستنية (كان بيظهر فاضي دايمًا)
+    // طلبات محتاجة موافقة، الكارت مبيظهرش خالص لو مفيش حاجة مستنية (كان بيظهر فاضي دايمًا)
     api<{ pendingCount: number }>("/api/approvals", { silent: true })
       .then((d) => setPendingApprovals(d.pendingCount ?? 0))
       .catch(() => {});
-    // مواعيد الجدول الأسبوعي للنهاردة — لطباعة جدول القاعات
+    // مواعيد الجدول الأسبوعي للنهاردة، لطباعة جدول القاعات
     api<{ days: { dayOfWeek: number; slots: Slot[] }[] }>("/api/schedule")
       .then((d) => {
         const dow = new Date().getDay();
@@ -93,34 +93,34 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
     setOpening(scheduleId);
     try {
       const res = await api<{ session: { id: string }; teacherAutoAttendance: { teacherName: string } | null }>("/api/sessions", { method: "POST", body: { scheduleId } });
-      toast.success("الحصة فتحت خلاص 🟢 — جاهز للمسح");
-      // حضور المدرس التلقائي — بدء الحصة = تسجيل المدرس حاضر
+      toast.success("الحصة فتحت خلاص 🟢، جاهز للمسح");
+      // حضور المدرس التلقائي، بدء الحصة = تسجيل المدرس حاضر
       if (res.teacherAutoAttendance) {
-        toast.success(`حضور المدرس اتسجل تلقائيًا — ${res.teacherAutoAttendance.teacherName} ✅`, { duration: 5000 });
+        toast.success(`حضور المدرس اتسجل تلقائيًا، ${res.teacherAutoAttendance.teacherName} ✅`, { duration: 5000 });
       }
       window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
       openSession(res.session.id);
     } catch { /* toast */ } finally { setOpening(null); }
   }
 
-  // حضور مفتوح فوري من حصة مجدولة — ضغطة واحدة: نفس الاسم/الوقت/القاعة من غير كشف ولا داتابيز
+  // حضور مفتوح فوري من حصة مجدولة، ضغطة واحدة: نفس الاسم/الوقت/القاعة من غير كشف ولا داتابيز
   async function openPlannedOpenMode(p: PlannedSession) {
     setOpening(p.scheduleId);
     try {
       const res = await api<{ session: { id: string } }>("/api/sessions", { method: "POST", body: {
         studentSource: "OPEN",
-        name: `${p.subject} — ${p.grade} ${p.groupName}`.trim(),
+        name: `${p.subject}، ${p.grade} ${p.groupName}`.trim(),
         startTime: p.startTime, endTime: p.endTime,
         requireRoomPin: true,
       } });
-      toast.success(caps.dynamic_qr.enabled ? "حضور مفتوح فتح 🟢 — الكود ظهر للطلاب (من غير كشف)" : "حضور مفتوح فتح 🟢 — سجّل بالكود أو الاسم من لوحة الحضور");
+      toast.success(caps.dynamic_qr.enabled ? "حضور مفتوح فتح 🟢، الكود ظهر للطلاب (من غير كشف)" : "حضور مفتوح فتح 🟢، سجّل بالكود أو الاسم من لوحة الحضور");
       window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
-      // لو QR الحصة مطفي (الافتراضي) مفيش شاشة كود تتفتح — اللوحة الموحدة هي اللي فوق في التاب
+      // لو QR الحصة مطفي (الافتراضي) مفيش شاشة كود تتفتح، اللوحة الموحدة هي اللي فوق في التاب
       openSession(res.session.id, caps.dynamic_qr.enabled ? { tab: "attendance", qrFullscreen: true } : { tab: "attendance" });
     } catch { /* toast */ } finally { setOpening(null); }
   }
 
-  // طباعة جدول قاعات النهاردة (A4 RTL — نفس نظام الطباعة الموجود)
+  // طباعة جدول قاعات النهاردة (A4 RTL، نفس نظام الطباعة الموجود)
   function printDaySchedule() {
     const dow = new Date().getDay();
     const dayLabel = DAY_TABS.find((d) => d.dow === dow)?.label ?? "";
@@ -145,7 +145,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
         halls={halls}
         center={user.center}
       />,
-      `جدول ${dayLabel} — القاعات`,
+      `جدول ${dayLabel}، القاعات`,
     );
   }
 
@@ -154,17 +154,17 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
   const isStaff = user.role === "MANAGER" || user.role === "RECEPTIONIST";
   // التكيف مع قدرات المركز: شاشة المسح بتظهر لو فيها طريقة شغالة على الأقل
   const scanScreenAvailable = caps.static_qr.enabled || caps.name_attendance.enabled;
-  // حضور الموظفين الذاتي — لو الميزة مفعّلة والموظف معندوش حضور النهاردة (بيتحدد بالسيرفر)
+  // حضور الموظفين الذاتي، لو الميزة مفعّلة والموظف معندوش حضور النهاردة (بيتحدد بالسيرفر)
   const canSelfCheckin = isStaff && caps.staff_qr_checkin.enabled;
 
   return (
     <div className="space-y-5 nk-anim-stagger">
       <PageHeader
         title="يوم كامل في مكان واحد"
-        subtitle={`${data.date} — ${data.sessions.length + data.suggestions.length} حصة`}
+        subtitle={`${data.date}، ${data.sessions.length + data.suggestions.length} حصة`}
         action={
           <div className="flex items-center gap-2">
-            {/* الحضور المفتوح — أسرع طريق لبدء تسجيل من غير داتابيز (اختيار المستخدم الحرفي) */}
+            {/* الحضور المفتوح، أسرع طريق لبدء تسجيل من غير داتابيز (اختيار المستخدم الحرفي) */}
             <button
               onClick={() => { setNewSource("OPEN"); setNewOpen(true); }}
               className="rounded-xl border-2 border-[color-mix(in_srgb,var(--c-primary)_45%,var(--card))] bg-[color-mix(in_srgb,var(--c-primary)_10%,var(--card))] nk-brand-text px-3.5 py-2.5 font-extrabold text-xs flex items-center gap-1.5 active:scale-[0.98] transition"
@@ -190,7 +190,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
         }
       />
 
-      {/* CTA المسح — أهم إجراء تشغيلي في اليوم (مخفي لو مفيش طرق مسح مفعّلة) */}
+      {/* CTA المسح، أهم إجراء تشغيلي في اليوم (مخفي لو مفيش طرق مسح مفعّلة) */}
       {scanScreenAvailable && (
       <button
         onClick={() => setView("scan")}
@@ -199,7 +199,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
         <span className="rounded-xl bg-white/20 p-2.5"><ScanLine className="w-6 h-6" /></span>
         <span className="flex-1 text-start">
           <span className="block font-extrabold text-[15px]">امسح حضور</span>
-          <span className="block text-[11px] opacity-90 font-semibold">QR أو كود الطالب — تسجيل فوري ومحسوب</span>
+          <span className="block text-[11px] opacity-90 font-semibold">QR أو كود الطالب: تسجيل فوري ومحسوب</span>
         </span>
         {live.length > 0 && (
           <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-extrabold">{live.length} حصة شغالة</span>
@@ -207,14 +207,14 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
       </button>
       )}
 
-      {/* حضور الموظف الذاتي — امسح كود شاشة المركز (لو الميزة مفعّلة)
+      {/* حضور الموظف الذاتي، امسح كود شاشة المركز (لو الميزة مفعّلة)
           تصميم مميز عن كارت حضور الطلاب عشان ميتلخبطوش (كانوا شبه بعض: نفس الأيقونة والصياغة) */}
       {canSelfCheckin && (
         <div className="nk-card rounded-2xl p-4 flex items-center gap-3.5 border-dashed">
           <span className="rounded-xl p-2.5 bg-muted text-muted-foreground"><LogIn className="w-5 h-5" /></span>
           <div className="flex-1 min-w-0">
-            <p className="font-extrabold text-sm">حضور الموظفين — تسجيل دخولك</p>
-            <p className="text-[11px] font-bold text-muted-foreground">كود شاشة المركز · مرة واحدة في اليوم · مش حضور الطلاب</p>
+            <p className="font-extrabold text-sm">حضور الموظفين، تسجيل دخولك</p>
+            <p className="text-[11px] font-bold text-muted-foreground">كود شاشة المركز، مرة واحدة في اليوم، ومش حضور الطلاب</p>
           </div>
           <ActionSquare icon={<LogIn className="w-5 h-5" />} label="دخول" variant="secondary" size="sm" onClick={() => setCheckinOpen(true)} tooltip="فتح ماسح كود حضور الموظفين" />
         </div>
@@ -239,11 +239,11 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                 )}>
                   <button onClick={() => !cancelled && openSession(s.id)} disabled={cancelled} className={cn("flex-1 min-w-0 text-start", cancelled && "cursor-default")}>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={cn("nk-num text-center rounded-xl py-1.5 px-2.5 text-sm font-extrabold border", isOpen ? "bg-emerald-600 text-white border-transparent" : "bg-card border-border")} dir="ltr">
+                      <span className={cn("nk-num text-center rounded-xl py-1.5 px-2.5 text-sm font-extrabold border", isOpen ? "bg-emerald-600 text-white border-transparent" : "bg-background border-border")} dir="ltr">
                         {formatTime12(s.startTime)}
                       </span>
-                      <span className="font-extrabold text-[15px]">{s.subject}{s.grade !== "—" ? ` — ${s.grade} ${s.groupName}` : ""}</span>
-                      {/* مصدر الطلاب — شارة واضحة (spec §8): مفتوحة = من غير كشف */}
+                      <span className="font-extrabold text-[15px]">{s.subject}{s.grade !== "—" ? `، ${s.grade} ${s.groupName}` : ""}</span>
+                      {/* مصدر الطلاب، شارة واضحة (spec §8): مفتوحة = من غير كشف */}
                       {s.studentSource === "OPEN" ? <StatusChip tone="blue"><Globe2 className="w-3 h-3 inline" /> مفتوحة</StatusChip> : null}
                       {isOpen && <StatusChip tone="green">شغالة 🟢</StatusChip>}
                       {closed && <StatusChip tone="muted"><DoorClosed className="w-3 h-3 inline" /> خلصت</StatusChip>}
@@ -251,7 +251,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                     </div>
                     <p className="text-xs font-bold text-muted-foreground mt-1.5 flex items-center gap-2 flex-wrap">
                       {s.studentSource === "OPEN" ? (
-                        // الحضور المفتوح: العدد المسجل هو كل المعلومة — مفيش غياب ولا حسابات (spec §15)
+                        // الحضور المفتوح: العدد المسجل هو كل المعلومة، مفيش غياب ولا حسابات (spec §15)
                         <span className="nk-num">اتسجل {s.presentCount}{s.studentCodeLength ? ` · كود ${s.studentCodeLength} أرقام` : ""}</span>
                       ) : (
                         <>
@@ -265,11 +265,11 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                       )}
                     </p>
                   </button>
-                  {/* الإجراء الواضح لكل حالة — هرمية: أساسي واضح + ثانوي هادي */}
+                  {/* الإجراء الواضح لكل حالة، هرمية: أساسي واضح + ثانوي هادي */}
                   {isOpen && (
                     <div className="shrink-0 flex items-center gap-2">
                       <ActionPill icon={<PlayCircle className="w-4 h-4" />} label="متابعة" onClick={() => openSession(s.id)} tooltip="فتح شاشة الحصة الحية" />
-                      {/* الحصة المفتوحة: زرار الكود — بس لما QR الحصة المتغير مفعّل من الإعدادات (افتراضيًا مطفي) */}
+                      {/* الحصة المفتوحة: زرار الكود، بس لما QR الحصة المتغير مفعّل من الإعدادات (افتراضيًا مطفي) */}
                       {s.studentSource === "OPEN" && caps.dynamic_qr.enabled && (
                         <ActionSquare icon={<QrCode className="w-5 h-5" />} label="الكود" variant="primary" size="sm" onClick={() => openSession(s.id, { tab: "attendance", qrFullscreen: true })} tooltip="عرض كود الحضور بحجم الشاشة" />
                       )}
@@ -285,7 +285,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
               );
             })}
 
-            {/* الحصص المخططة — لسه متفتحتش */}
+            {/* الحصص المخططة، لسه متفتحتش */}
             {data.suggestions.map((p) => (
               <div key={`plan-${p.scheduleId}`} className="rounded-2xl border-2 border-dashed border-border bg-card p-4 flex items-center gap-3.5">
                 <div className="flex-1 min-w-0">
@@ -293,7 +293,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                     <span className="nk-num text-center rounded-xl py-1.5 px-2.5 text-sm font-extrabold border border-dashed bg-muted/60 text-muted-foreground" dir="ltr">
                       {formatTime12(p.startTime)}
                     </span>
-                    <span className="font-extrabold text-[15px]">{p.subject} — {p.grade} {p.groupName}</span>
+                    <span className="font-extrabold text-[15px]">{p.subject}، {p.grade} {p.groupName}</span>
                     <StatusChip tone="amber">جاية</StatusChip>
                   </div>
                   <p className="text-xs font-bold text-muted-foreground mt-1.5 flex items-center gap-2 flex-wrap">
@@ -302,7 +302,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                     <span className="nk-num">{fmt(p.price)} ج · {p.students} طالب</span>
                   </p>
                 </div>
-                {/* إجراءان واضحان: ابدأ بالكشف (من قاعدة البيانات) أو مفتوح (من غير داتابيز) — الاختيار الحرفي للمستخدم */}
+                {/* إجراءان واضحان: ابدأ بالكشف (من قاعدة البيانات) أو مفتوح (من غير داتابيز)، الاختيار الحرفي للمستخدم */}
                 <div className="shrink-0 flex items-center gap-2">
                   <ActionSquare
                     icon={opening === p.scheduleId ? <Loader2 className="w-5 h-5 animate-spin" /> : <LockOpen className="w-5 h-5" />}
@@ -311,7 +311,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                     size="sm"
                     disabled={opening === p.scheduleId}
                     onClick={() => openPlanned(p.scheduleId)}
-                    tooltip="فتح الحصة بالكشف — حضور المدرس بيتسجل تلقائيًا"
+                    tooltip="فتح الحصة بالكشف، حضور المدرس بيتسجل تلقائيًا"
                   />
                   <ActionSquare
                     icon={opening === p.scheduleId ? <Loader2 className="w-5 h-5 animate-spin" /> : <Globe2 className="w-5 h-5" />}
@@ -319,7 +319,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                     size="sm"
                     disabled={opening === p.scheduleId}
                     onClick={() => openPlannedOpenMode(p)}
-                    tooltip="فتح حضور مفتوح من غير قاعدة بيانات — الطلاب يمسحوا ويسجلوا اسمهم وكودهم"
+                    tooltip="فتح حضور مفتوح من غير قاعدة بيانات، الطلاب يمسحوا ويسجلوا اسمهم وكودهم"
                   />
                 </div>
               </div>
@@ -328,7 +328,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
         )}
       </SectionCard>
 
-      {/* موافقات محتاجة — للمدير — بس لما يبقى فيه حاجة مستنية فعلًا */}
+      {/* موافقات محتاجة، للمدير، بس لما يبقى فيه حاجة مستنية فعلًا */}
       {isManager && pendingApprovals > 0 && (
         <button
           onClick={() => setView("approvals")}
@@ -342,7 +342,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
         </button>
       )}
 
-      {/* ===== شيت حصة جديدة — اسم + مصدر طلاب + خلاص (spec §3) ===== */}
+      {/* ===== شيت حصة جديدة، اسم + مصدر طلاب + خلاص (spec §3) ===== */}
       <NewSessionDialog
         open={newOpen}
         onOpenChange={setNewOpen}
@@ -350,23 +350,23 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
         onCreated={(id) => {
           setNewOpen(false);
           window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
-          // الحصة المفتوحة: الكود هو الشغل — افتح تاب الحضور بحجم الشاشة على طول
+          // الحصة المفتوحة: الكود هو الشغل، افتح تاب الحضور بحجم الشاشة على طول
           openSession(id, newSource === "OPEN" ? { tab: "attendance", qrFullscreen: true } : undefined);
         }}
       />
 
-      {/* ===== شيت حضور الموظف — امسح كود شاشة المركز ===== */}
+      {/* ===== شيت حضور الموظف، امسح كود شاشة المركز ===== */}
       <Dialog open={checkinOpen} onOpenChange={setCheckinOpen}>
         <DialogContent dir="rtl" className="max-w-md rounded-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <span className="w-9 h-9 rounded-xl nk-brand-bg grid place-items-center shrink-0"><LogIn className="w-5 h-5 text-white" /></span>
-              تسجيل حضورك — امسح كود المركز
+              تسجيل حضورك، امسح كود المركز
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <p className="text-xs font-bold text-muted-foreground leading-relaxed">
-              وجّه الكاميرا على الكود المعروض على شاشة المركز — الكود بيتغير كل ثواني قليلة، امسح أحدث كود.
+              وجّه الكاميرا على الكود المعروض على شاشة المركز، الكود بيتغير كل ثواني قليلة، امسح أحدث كود.
             </p>
             <StaffCheckinScanner onDone={(msg) => { setCheckinOpen(false); toast.success(msg, { duration: 5000, icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" /> }); }} />
           </div>
@@ -376,7 +376,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
   );
 }
 
-/** سكانر كود حضور الموظفين — بياخد /c/<token> ويسجّل على طول */
+/** سكانر كود حضور الموظفين، بياخد /c/<token> ويسجّل على طول */
 function StaffCheckinScanner({ onDone }: { onDone: (msg: string) => void }) {
   const [busy, setBusy] = useState(false);
   const lastRef = useRef({ token: "", at: 0 });
@@ -392,7 +392,7 @@ function StaffCheckinScanner({ onDone }: { onDone: (msg: string) => void }) {
       });
       onDone(r.alreadyCheckedIn ? "حضورك متسجل بالفعل النهاردة 👍" : (r.message ?? "تم تسجيل حضورك ✅"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "مش قادرين نسجل حضورك — جرب تاني.");
+      toast.error(e instanceof Error ? e.message : "مش قادرين نسجل حضورك، جرب تاني.");
     } finally { setBusy(false); }
   }
 
@@ -400,7 +400,7 @@ function StaffCheckinScanner({ onDone }: { onDone: (msg: string) => void }) {
     if (busy) return;
     const m = text.trim().match(/\/c\/([0-9a-fA-F]{16,64})/) ?? ( /^[0-9a-fA-F]{16,64}$/.test(text.trim()) ? [null, text.trim()] : null );
     if (!m) {
-      toast.error("الكود ده مش كود حضور موظفين — امسح كود شاشة المركز.");
+      toast.error("الكود ده مش كود حضور موظفين، امسح كود شاشة المركز.");
       return;
     }
     void claim(m[1].toLowerCase());
@@ -437,9 +437,9 @@ function StatusChip({ children, tone }: { children: React.ReactNode; tone: "gree
    شيت حصة جديدة (spec §3): اسم + مصدر طلاب + إعداد واحد لكل مصدر + ابدأ.
    الاختيار الوحيد المطلوب من المدرس (طلب المستخدم حرفيًا):
    - من قاعدة البيانات: بيتحقق من وجود الطالب في النظام قبل التسجيل (كشف/مجموعة)
-   - بدون قاعدة بيانات: الاسم والكود بيتسجلوا زي ما الطالب يكتبهم — من غير أي تحقق
-   - حضور مفتوح: طول كود الطالب (افتراضي 5 — قابل للضبط، مش hardcode)
-   — الإعداد الأدنى الممكن؛ اسم الحصة المفتوحة بيتعبّي لوحده (فتح بضغطة)
+   - بدون قاعدة بيانات: الاسم والكود بيتسجلوا زي ما الطالب يكتبهم، من غير أي تحقق
+   - حضور مفتوح: طول كود الطالب (افتراضي 5، قابل للضبط، مش hardcode)
+  ، الإعداد الأدنى الممكن؛ اسم الحصة المفتوحة بيتعبّي لوحده (فتح بضغطة)
 ============================================================ */
 
 type GroupOption = { id: string; name: string; subject: string; grade: string; students: number };
@@ -468,7 +468,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
   const [groupId, setGroupId] = useState("");
   const [allowUnreg, setAllowUnreg] = useState(false);
   const [codeLen, setCodeLen] = useState("5");
-  // مضاد الغش: كود قاعة متغيّر جنب الـ QR (مفعّل افتراضيًا — طلب المستخدم ضد مشاركة الكود)
+  // مضاد الغش: كود قاعة متغيّر جنب الـ QR (مفعّل افتراضيًا، طلب المستخدم ضد مشاركة الكود)
   const [roomPin, setRoomPin] = useState(true);
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
@@ -482,15 +482,15 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
       setStartTime(s);
       setEndTime(timePlus90(s));
       setSource(src);
-      // الحضور المفتوح: اسم جاهز من البداية — فتح بضغطة بلا كتابة
-      setName(src === "OPEN" ? `حضور مفتوح — ${s}` : "");
+      // الحضور المفتوح: اسم جاهز من البداية، فتح بضغطة بلا كتابة
+      setName(src === "OPEN" ? `حضور مفتوح، ${s}` : "");
       setAllowUnreg(false);
       setCodeLen("5");
-      setRoomPin(true); // مضاد الغش مفعّل افتراضيًا — المدرس يقدر يقفله
+      setRoomPin(true); // مضاد الغش مفعّل افتراضيًا، المدرس يقدر يقفله
     }
   }, [open, initialSource]);
 
-  // المجموعات النشطة (الكشف المتاح) — بتتجيب أول ما الشيت يتفتح
+  // المجموعات النشطة (الكشف المتاح)، بتتجيب أول ما الشيت يتفتح
   useEffect(() => {
     if (!open || groups) return;
     api<{ groups: GroupOption[] }>("/api/academics")
@@ -511,7 +511,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
         ? { studentSource: "OPEN", name: name.trim(), studentCodeLength: codeLenNum, startTime, endTime, requireRoomPin: roomPin }
         : { studentSource: "ROSTER", groupId, startTime, endTime, allowUnregistered: allowUnreg, requireRoomPin: roomPin };
       const res = await api<{ session: { id: string } }>("/api/sessions", { method: "POST", body });
-      toast.success(source === "OPEN" ? "الحصة المفتوحة فتحت 🟢 — اعرض الكود وخلي الطلاب يسجلوا" : "الحصة فتحت 🟢 — جاهزة للمسح");
+      toast.success(source === "OPEN" ? "الحصة المفتوحة فتحت 🟢، اعرض الكود وخلي الطلاب يسجلوا" : "الحصة فتحت 🟢، جاهزة للمسح");
       onCreated(res.session.id);
     } catch { /* toast */ } finally { setBusy(false); }
   }
@@ -526,7 +526,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          {/* المصدر أولاً — القرار الوحيد المهم (spec §16) */}
+          {/* المصدر أولاً، القرار الوحيد المهم (spec §16) */}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -539,15 +539,15 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
               <Users className="w-5 h-5 mb-1.5" />
               <span className="block font-extrabold text-sm">من قاعدة البيانات</span>
               <span className={cn("block text-[10.5px] font-bold leading-snug", source === "ROSTER" ? "opacity-90" : "text-muted-foreground")}>
-                بيتحقق من وجود الطالب في النظام — والغايب بيتحسب تلقائيًا
+                بيتحقق من وجود الطالب في النظام، والغايب بيتحسب تلقائيًا
               </span>
             </button>
             <button
               type="button"
               onClick={() => {
                 setSource("OPEN");
-                // اسم افتراضي جاهز — المدرس يقدر يفتح الحصة بضغطة واحدة من غير كتابة (طلب المستخدم)
-                setName((n) => n || `حضور مفتوح — ${timeNowRounded()}`);
+                // اسم افتراضي جاهز، المدرس يقدر يفتح الحصة بضغطة واحدة من غير كتابة (طلب المستخدم)
+                setName((n) => n || `حضور مفتوح، ${timeNowRounded()}`);
               }}
               className={cn(
                 "rounded-2xl border-2 p-3 text-start transition active:scale-[0.98]",
@@ -557,7 +557,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
               <Globe2 className="w-5 h-5 mb-1.5" />
               <span className="block font-extrabold text-sm">بدون قاعدة بيانات</span>
               <span className={cn("block text-[10.5px] font-bold leading-snug", source === "OPEN" ? "opacity-90" : "text-muted-foreground")}>
-                يسجّل الاسم والكود زي ما الطالب يكتبهم — من غير تحقق
+                يسجّل الاسم والكود زي ما الطالب يكتبهم، من غير تحقق
               </span>
             </button>
           </div>
@@ -569,7 +569,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
                 id="ns-name"
                 value={name}
                 onChange={(e) => setName(e.target.value.slice(0, 80))}
-                placeholder="مثلاً: رياضيات — الأسبوع 4"
+                placeholder="مثلاً: رياضيات، الأسبوع 4"
                 className="w-full h-11 rounded-xl border-2 border-input bg-card px-3.5 font-bold text-sm"
               />
             </div>
@@ -582,7 +582,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
                 <div className="h-11 rounded-xl bg-muted animate-pulse" />
               ) : groups.length === 0 ? (
                 <p className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-xl px-3 py-2.5">
-                  مفيش مجموعات نشطة — ضيف مجموعة الأول من تاب الحصص.
+                  مفيش مجموعات نشطة، ضيف مجموعة الأول من تاب الحصص.
                 </p>
               ) : (
                 <select
@@ -594,12 +594,12 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
                   <option value="">اختار المجموعة…</option>
                   {groups.map((g) => (
                     <option key={g.id} value={g.id}>
-                      {g.subject} — {g.grade} {g.name} ({g.students} طالب)
+                      {g.subject}، {g.grade} {g.name} ({g.students} طالب)
                     </option>
                   ))}
                 </select>
               )}
-              {/* إعداد إداري ثانوي — قبول غير المسجلين بدل رفضهم (spec §22) */}
+              {/* إعداد إداري ثانوي، قبول غير المسجلين بدل رفضهم (spec §22) */}
               <label className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3.5 py-2.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -609,7 +609,7 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
                 />
                 <span className="text-xs font-bold leading-snug">
                   قبول الطلاب غير المسجلين في الكشف (بدل رفضهم)
-                  <span className="block text-[10.5px] font-semibold text-muted-foreground">هيتسجلوا باسمهم ويبانوا في القائمة كـ«غير مسجل» — من غير خصم</span>
+                  <span className="block text-[10.5px] font-semibold text-muted-foreground">هيتسجلوا باسمهم ويبانوا في القائمة كـ«غير مسجل»، من غير خصم</span>
                 </span>
               </label>
             </div>
@@ -627,12 +627,12 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
                 dir="ltr"
               />
               <p className="text-[10.5px] font-bold text-muted-foreground mt-1">
-                الطالب لازم يكتب {codeLenNum} أرقام بالظبط — غيّرها براحتك (3 إلى 12).
+                الطالب لازم يكتب {codeLenNum} أرقام بالظبط، غيّرها براحتك (3 إلى 12).
               </p>
             </div>
           )}
 
-          {/* مضاد الغش — مفعّل افتراضيًا (مضاد مشاركة الـ QR عن بُعد): كود قاعة متغيّر جنب الـ QR */}
+          {/* مضاد الغش، مفعّل افتراضيًا (مضاد مشاركة الـ QR عن بُعد): كود قاعة متغيّر جنب الـ QR */}
           <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 px-3.5 py-2.5 cursor-pointer">
             <input
               type="checkbox"
@@ -640,16 +640,16 @@ export function NewSessionDialog({ open, onOpenChange, onCreated, initialSource 
               onChange={(e) => setRoomPin(e.target.checked)}
               className="w-4 h-4 mt-0.5 accent-amber-600"
             />
-            <span className="text-xs font-bold leading-snug">
-              🔒 كود مكافحة الغش (موصى به)
+            <span className="text-xs font-bold leading-snug inline-flex items-center gap-1">
+              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> كود مكافحة الغش (موصى به)
               <span className="block text-[10.5px] font-semibold text-muted-foreground">
-                4 أرقام بتظهر جنب الـ QR وبتتبدّل كل دقيقتين — الطالب يكتبها مع اسمه وكوده،
+                4 أرقام بتظهر جنب الـ QR وبتتبدّل كل دقيقتين، الطالب يكتبها مع اسمه وكوده،
                 فصورة الكود المتبعتة لحد بره القاعة مبتنفّعش
               </span>
             </span>
           </label>
 
-          {/* وقت الحصة — افتراضي منطقي وقابل للتعديل */}
+          {/* وقت الحصة، افتراضي منطقي وقابل للتعديل */}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label htmlFor="ns-start" className="text-xs font-bold block mb-1">من</label>

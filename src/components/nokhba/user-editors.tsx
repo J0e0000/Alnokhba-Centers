@@ -13,10 +13,10 @@ import {
 import { MODULE_CATALOG, MODULE_KEYS, type ModuleKey } from "@/lib/modules";
 
 /* ============================================================
-   محررات الحساب المشتركة — الصلاحيات (الكتالوج الكامل) + أقسام المنتج
+   محررات الحساب المشتركة، الصلاحيات (الكتالوج الكامل) + أقسام المنتج
    - بيتستخدموا من إعدادات المدير (الموظفين) ولوحة الأدمن (كل الحسابات).
-   - الحفظ بيتم عبر onSaved — الراوت (staff/admin) هو اللي بيفحص ويسجل.
-   - الفحص الحقيقي سيرفري دايمًا — ده مجرد تكييف للتحكم.
+   - الحفظ بيتم عبر onSaved، الراوت (staff/admin) هو اللي بيفحص ويسجل.
+   - الفحص الحقيقي سيرفري دايمًا، ده مجرد تكييف للتحكم.
 ============================================================ */
 
 export type EditorStaff = {
@@ -28,7 +28,7 @@ export type EditorStaff = {
   centerModules?: Record<string, { enabled: boolean }>;
 };
 
-/** محرر الصلاحيات الكامل — 24 صلاحية مجموعة مجموعة + فلتر + أزواج الطلب */
+/** محرر الصلاحيات الكامل، 24 صلاحية مجموعة مجموعة + فلتر + أزواج الطلب */
 export function PermissionsEditorDialog({ staff, onClose, onSaved }: {
   staff: EditorStaff;
   onClose: () => void;
@@ -64,7 +64,7 @@ export function PermissionsEditorDialog({ staff, onClose, onSaved }: {
             <ShieldCheck className="w-5 h-5 nk-brand-text" /> صلاحيات {staff.name}
           </DialogTitle>
           <DialogDescription>
-            الكتالوج كامل — كل صلاحية بتتفحص على السيرفر مع كل طلب. {staff.role === "TEACHER" ? "المدرس افتراضيًا معاه جدول الحصص بس — من هنا تقدر تزوّده أكتر." : "افتراضي الاستقبال: العمليات اليومية + الطلبات، والحساس بتنفّذه الإدارة."}
+            الكتالوج كامل، وكل صلاحية بتتفحص على السيرفر مع كل طلب. {staff.role === "TEACHER" ? "المدرس افتراضيًا معاه جدول الحصص بس، من هنا تقدر تزوّده أكتر." : "افتراضي الاستقبال: العمليات اليومية + الطلبات، والحساس بتنفّذه الإدارة."}
           </DialogDescription>
         </DialogHeader>
 
@@ -120,7 +120,7 @@ export function PermissionsEditorDialog({ staff, onClose, onSaved }: {
         </div>
 
         <p className="text-[11px] text-muted-foreground font-semibold leading-relaxed bg-muted/50 rounded-xl p-3">
-          «صلاحية مباشرة» = الموظف ينفّذ من غير انتظار — «طلب موافقة» = بيبعتل الإدارة الطلب وهي تقرر.
+          «صلاحية مباشرة» = الموظف ينفّذ من غير انتظار، «طلب موافقة» = بيبعتل الإدارة الطلب وهي تقرر.
           كل تغيير بيتسجل في سجل العمليات. القفل على مستوى الحساب هنا، وقفل الأقسام كاملة من محرر «الأقسام والميزات».
         </p>
         <div className="flex gap-2">
@@ -138,7 +138,7 @@ export function PermissionsEditorDialog({ staff, onClose, onSaved }: {
   );
 }
 
-/** محرر أقسام المنتج للحساب — قفل قسم على الموظف ده بس (مفيش فتح فوق قفل السنتر/الخطة) */
+/** محرر أقسام المنتج للحساب، قفل قسم على الموظف ده بس (مفيش فتح فوق قفل السنتر/الخطة) */
 export function StaffModulesEditorDialog({ staff, onClose, onSaved }: {
   staff: EditorStaff;
   onClose: () => void;
@@ -169,7 +169,7 @@ export function StaffModulesEditorDialog({ staff, onClose, onSaved }: {
             <Grid3x3 className="w-5 h-5 nk-brand-text" /> أقسام {staff.name}
           </DialogTitle>
           <DialogDescription>
-            اقفل قسم معين على الموظف ده بس — من غير ما تقفله للسنتر كله. الأقسام المقفولة من الاشتراك/الخطة بتتحكم من «أقسام المنتج».
+            اقفل قسم معين على الموظف ده بس، من غير ما تقفله للسنتر كله. الأقسام المقفولة من الاشتراك/الخطة بتتحكم من «أقسام المنتج».
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
@@ -185,7 +185,7 @@ export function StaffModulesEditorDialog({ staff, onClose, onSaved }: {
                 <span className="min-w-0">
                   <span className="block text-[13px] font-extrabold">{meta.label}</span>
                   <span className="block text-[11px] font-bold text-muted-foreground leading-relaxed">
-                    {centerOffFlag ? "مقفول للسنتر كله — من تبويب «أقسام المنتج»" : meta.desc}
+                    {centerOffFlag ? "مقفول للسنتر كله، من تبويب «أقسام المنتج»" : meta.desc}
                   </span>
                 </span>
                 {centerOffFlag ? (

@@ -5,8 +5,8 @@ import { AlertTriangle, BellRing, ChevronDown, ChevronUp, RefreshCw } from "luci
 import { api } from "./lib";
 
 // ============================================================
-// كارت التنبيهات الذكية (المرحلة 6) — للمدير بس.
-// أرقام محسوبة لحظة الفتح من البيانات — مفيش polling تقيل (زرار تحديث يدوي).
+// كارت التنبيهات الذكية (المرحلة 6)، للمدير بس.
+// أرقام محسوبة لحظة الفتح من البيانات، مفيش polling تقيل (زرار تحديث يدوي).
 // ============================================================
 
 type SmartAlert = {
@@ -26,7 +26,7 @@ export function AlertsCard() {
   const [loading, setLoading] = useState(true);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  // الجلب الفعلي — كل الـ setState جوّه callbacks غير متزامنة (قاعدة react-hooks)
+  // الجلب الفعلي، كل الـ setState جوّه callbacks غير متزامنة (قاعدة react-hooks)
   const fetchAlerts = useCallback(() => {
     return api<{ alerts: SmartAlert[] }>("/api/alerts", { silent: true })
       .then((d) => setAlerts(d.alerts))
@@ -104,7 +104,7 @@ export function AlertsCard() {
                   {a.items.map((it, i) => (
                     <li key={i} className="text-xs font-semibold">
                       <span className="font-extrabold">{it.label}</span>
-                      {it.sub && <span className="text-muted-foreground"> — {it.sub}</span>}
+                      {it.sub && <span className="text-muted-foreground">، {it.sub}</span>}
                     </li>
                   ))}
                   {a.count > a.items.length && (

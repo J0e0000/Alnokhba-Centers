@@ -30,15 +30,15 @@ async function tapi<T = Record<string, unknown>>(
       cache: "no-store",
     });
   } catch {
-    // الشبكة وقعت (نت مقطوع/سيرفر بيحمّل) — دي غلطة مؤقتة، مش خروج — بنوسمها status=0
-    const err = new Error("مفيش اتصال بالسيرفر دلوقتي — جرب تاني.") as Error & { status?: number };
+    // الشبكة وقعت (نت مقطوع/سيرفر بيحمّل)، دي غلطة مؤقتة، مش خروج، بنوسمها status=0
+    const err = new Error("مفيش اتصال بالسيرفر دلوقتي، جرب تاني.") as Error & { status?: number };
     err.status = 0;
     if (!opts.silent) toast.error(err.message);
     throw err;
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = (data as { error?: string }).error ?? "حصلت مشكلة مؤقتة — جرب مرة تانية.";
+    const msg = (data as { error?: string }).error ?? "حصلت مشكلة مؤقتة، جرب مرة تانية.";
     if (!opts.silent) toast.error(msg);
     throw new Error(msg);
   }
@@ -119,7 +119,7 @@ export function TeacherPortalApp() {
       const d = await tapi<HomeData>("/api/teacher-portal", { silent: true });
       setHome(d);
       setBoot(d.teacher ? "app" : "login");
-      if (d.teacher) applyCenterBranding(d.teacher.center ?? null); // هوية السنتر — كانت ناقصة خالص في بورتال المدرس
+      if (d.teacher) applyCenterBranding(d.teacher.center ?? null); // هوية السنتر، كانت ناقصة خالص في بورتال المدرس
       // أول دخول للمدرس ده → افتح الجولة بعد ما الشاشة تهدى
       if (d.teacher) {
         try {
@@ -127,7 +127,7 @@ export function TeacherPortalApp() {
         } catch { /* ignore */ }
       }
     } catch (e) {
-      // انقطاع نت لحظي ≠ تسجيل خروج — نعرض شاشة أوفلاين بدل شاشة الدخول
+      // انقطاع نت لحظي ≠ تسجيل خروج، نعرض شاشة أوفلاين بدل شاشة الدخول
       setBoot((e as Error & { status?: number })?.status === 0 ? "offline" : "login");
     }
   }, []);
@@ -136,7 +136,7 @@ export function TeacherPortalApp() {
 
   if (boot === "loading") {
     return (
-      <main className="light-locked min-h-screen grid place-items-center bg-background">
+      <main data-scheme="light" className="min-h-screen grid place-items-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <AlNokhbaMark size={52} />
           <span className="w-7 h-7 rounded-full border-[3px] border-[var(--c-primary)] border-t-transparent animate-spin" />
@@ -147,12 +147,12 @@ export function TeacherPortalApp() {
 
   if (boot === "offline") {
     return (
-      <main className="light-locked min-h-screen grid place-items-center bg-background p-6">
+      <main data-scheme="light" className="min-h-screen grid place-items-center bg-background p-6">
         <div className="nk-card rounded-3xl p-8 max-w-sm w-full text-center space-y-4">
           <AlNokhbaMark size={44} />
           <h1 className="text-lg font-extrabold nk-brand-text">النت واقع مؤقتًا</h1>
           <p className="text-sm text-muted-foreground font-semibold leading-relaxed">
-            مش قدرنا نوصل للسيرفر دلوقتي — بياناتك محفوظة ولسه مسجّل داخل.
+            مش قدرنا نوصل للسيرفر دلوقتي، بياناتك محفوظة ولسه مسجّل داخل.
             اتصلك رجع؟ دوس «جرب تاني».
           </p>
           <button
@@ -184,7 +184,7 @@ export function TeacherPortalApp() {
   }
 
   return (
-    <div className="light-locked min-h-screen flex flex-col bg-background nk-safe-top">
+    <div data-scheme="light" className="min-h-screen flex flex-col bg-background nk-safe-top">
       {/* ===== header ===== */}
       <header className="nk-glass-bar sticky top-0 z-40">
         <div className="mx-auto max-w-lg px-4 h-14 flex items-center justify-between gap-2">
@@ -222,7 +222,7 @@ export function TeacherPortalApp() {
         </div>
       </main>
 
-      {/* ===== bottom nav — 3 تابات: الرئيسية / جدولي / رسالة ===== */}
+      {/* ===== bottom nav، 3 تابات: الرئيسية / جدولي / رسالة ===== */}
       <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل المدرس">
         <div className="mx-auto max-w-lg grid grid-cols-3 h-16">
           {([
@@ -263,7 +263,7 @@ function TeacherLogin({ onSuccess }: { onSuccess: () => void }) {
     const c = normalizeDigits(code).replace(/\D/g, "");
     const p = normalizeDigits(phone).replace(/\D/g, "");
     if (c.length !== 4) {
-      toast.error("اكتب كود المدرس — 4 أرقام (من إدارة السنتر).");
+      toast.error("اكتب كود المدرس، 4 أرقام (من إدارة السنتر).");
       return;
     }
     if (p.length < 10) {
@@ -282,7 +282,7 @@ function TeacherLogin({ onSuccess }: { onSuccess: () => void }) {
   }
 
   return (
-    <main className="light-locked min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
+    <main data-scheme="light" className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
       <div aria-hidden className="pointer-events-none absolute -top-24 -start-24 w-96 h-96 rounded-full opacity-[0.16] nk-brand-bg blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-32 -end-24 w-[28rem] h-[28rem] rounded-full opacity-[0.12] nk-brand-bg blur-3xl" />
 
@@ -291,7 +291,7 @@ function TeacherLogin({ onSuccess }: { onSuccess: () => void }) {
           <AlNokhbaMark size={56} />
           <div>
             <h1 className="text-2xl font-extrabold mt-1">بورتال المدرس</h1>
-            <p className="text-sm text-muted-foreground mt-1">موبايلك + كودك — وبيتفتح على طول</p>
+            <p className="text-sm text-muted-foreground mt-1">موبايلك + كودك، وبيتفتح على طول</p>
           </div>
         </div>
 
@@ -331,7 +331,7 @@ function TeacherLogin({ onSuccess }: { onSuccess: () => void }) {
               onChange={(e) => setCode(normalizeDigits(e.target.value).replace(/\D/g, "").slice(0, 4))}
               disabled={busy}
             />
-            <p className="text-[10px] font-bold text-muted-foreground">4 أرقام — الإدارة بتديهولك.</p>
+            <p className="text-[10px] font-bold text-muted-foreground">4 أرقام، الإدارة بتديهولك.</p>
           </div>
 
           <button
@@ -365,8 +365,8 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
       {/* greeting */}
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-2xl font-extrabold">أهلاً يا <span className="nk-brand-text">{first}</span> 👋</h2>
-          <p className="text-sm text-muted-foreground font-bold mt-0.5">بورتال المدرس — {t.center.name}</p>
+          <h2 className="text-2xl font-extrabold">أهلاً يا <span className="nk-brand-text">{first}</span></h2>
+          <p className="text-sm text-muted-foreground font-bold mt-0.5">بورتال المدرس، {t.center.name}</p>
         </div>
         <button
           onClick={onRefresh}
@@ -378,7 +378,7 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
         </button>
       </div>
 
-      {/* stats — عدد المجموعات والطلاب */}
+      {/* stats، عدد المجموعات والطلاب */}
       <section className="grid grid-cols-2 gap-3">
         <div className="nk-card rounded-2xl p-4">
           <div className="flex items-center gap-2 text-muted-foreground mb-1">
@@ -401,14 +401,14 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
         <section className="nk-card nk-anim-lift rounded-2xl p-4">
           <h3 className="text-xs font-extrabold text-muted-foreground mb-2">أقرب حصة</h3>
           <div className="flex items-center justify-between gap-2">
-            <span className="font-extrabold text-lg">{nl.subject} — {nl.groupName}</span>
+            <span className="font-extrabold text-lg">{nl.subject}، {nl.groupName}</span>
             <span className="text-[11px] font-extrabold rounded-full px-2.5 py-1 bg-muted text-muted-foreground">
               {nl.dayName}
             </span>
           </div>
           <p className="text-sm text-muted-foreground font-bold mt-1 flex items-center gap-1.5 flex-wrap">
             <Clock className="w-3.5 h-3.5" />
-            {formatDateAR(nl.date)} · {formatTime12(nl.startTime)} — {formatTime12(nl.endTime)}
+            {formatDateAR(nl.date)} · {formatTime12(nl.startTime)}، {formatTime12(nl.endTime)}
             {nl.room && (
               <>
                 <MapPin className="w-3.5 h-3.5 ms-1" />
@@ -424,14 +424,14 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
         <h3 className="text-xs font-extrabold text-muted-foreground px-1">حصص النهاردة</h3>
         {data.todaySessions.length === 0 && data.todayScheduled.length === 0 ? (
           <div className="nk-card rounded-2xl p-6 text-center">
-            <p className="text-sm font-bold text-muted-foreground">مفيش حصص النهاردة — استمتع بيومك 🌤️</p>
+            <p className="text-sm font-bold text-muted-foreground">مفيش حصص النهاردة، استمتع بيومك 🌤️</p>
           </div>
         ) : (
           <>
             {data.todaySessions.map((s) => (
               <div key={s.id} className="nk-card rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold">{s.subject} — {s.groupName}</span>
+                  <span className="font-extrabold">{s.subject}، {s.groupName}</span>
                   {s.status === "OPEN" ? (
                     <span className="text-[11px] font-extrabold rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200">
                       شغالة دلوقتي
@@ -448,7 +448,7 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
                 </div>
                 <p className="text-sm text-muted-foreground font-bold mt-1 flex items-center gap-1.5 flex-wrap">
                   <Clock className="w-3.5 h-3.5" />
-                  {formatTime12(s.startTime)} — {formatTime12(s.endTime)}
+                  {formatTime12(s.startTime)}، {formatTime12(s.endTime)}
                   {s.room && (
                     <>
                       <MapPin className="w-3.5 h-3.5 ms-1" />
@@ -467,14 +467,14 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
             {data.todayScheduled.map((s, i) => (
               <div key={`sch-${i}`} className="nk-card rounded-2xl p-4 border-dashed">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold">{s.subject} — {s.groupName}</span>
+                  <span className="font-extrabold">{s.subject}، {s.groupName}</span>
                   <span className="text-[11px] font-extrabold rounded-full px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200">
                     مجدولة
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground font-bold mt-1 flex items-center gap-1.5 flex-wrap">
                   <Clock className="w-3.5 h-3.5" />
-                  {formatTime12(s.startTime)} — {formatTime12(s.endTime)}
+                  {formatTime12(s.startTime)}، {formatTime12(s.endTime)}
                   {s.room && (
                     <>
                       <MapPin className="w-3.5 h-3.5 ms-1" />
@@ -540,10 +540,10 @@ function TeacherSchedule() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block text-sm font-extrabold truncate", l.isNow && "nk-brand-text")}>
-                      {l.subject} — {l.groupName}
+                      {l.subject}، {l.groupName}
                     </span>
                     <span className="block text-[10px] font-bold text-muted-foreground">
-                      {l.gradeName}{l.room ? ` · ${l.room}` : ""} · {formatTime12(l.startTime)} — {formatTime12(l.endTime)}
+                      {l.gradeName}{l.room ? ` · ${l.room}` : ""} · {formatTime12(l.startTime)}، {formatTime12(l.endTime)}
                     </span>
                   </span>
                   <span className="text-[10px] font-extrabold rounded-full px-2 py-0.5 bg-muted text-muted-foreground shrink-0 nk-num">
@@ -589,7 +589,7 @@ function TeacherMessage({ teacherName }: { teacherName: string }) {
       <div>
         <h2 className="text-lg font-extrabold px-1">رسالة للإدارة</h2>
         <p className="text-[11px] font-bold text-muted-foreground px-1 mt-0.5">
-          من {teacherName} — الرسالة بتوصل للمدير والاستقبال فورًا مع إشعار.
+          من {teacherName}، الرسالة بتوصل للمدير والاستقبال فورًا مع إشعار.
         </p>
       </div>
 
@@ -618,11 +618,11 @@ function TeacherMessage({ teacherName }: { teacherName: string }) {
 
       {sentCount > 0 && (
         <p className="text-[11px] font-bold text-emerald-700 text-center">
-          بعت {sentCount} رسالة النهاردة — الإدارة هترد عليك لو في رد.
+          بعت {sentCount} رسالة النهاردة، الإدارة هترد عليك لو في رد.
         </p>
       )}
       <p className="text-[10px] font-bold text-muted-foreground text-center px-4 leading-relaxed">
-        الرسائل دي للإدارة — لو عايز تبلغ أولياء الأمور بحاجة، كلّم الإدارة وهي هتبلغهم من الرسائل الرسمية.
+        الرسائل دي للإدارة، لو عايز تبلغ أولياء الأمور بحاجة، كلّم الإدارة وهي هتبلغهم من الرسائل الرسمية.
       </p>
     </div>
   );

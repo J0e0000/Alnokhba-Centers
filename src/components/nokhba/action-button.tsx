@@ -8,10 +8,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 /* ============================================================
    مكونات الـ UX المشتركة:
-   - ActionSquare: زرار مربّع مضغوط (أيقونة + تسمية) — بدل مستطيلات
-     الأزرار المتناثرة — مع تلميح hover/tap.
+   - ActionSquare: زرار مربّع مضغوط (أيقونة + تسمية)، بدل مستطيلات
+     الأزرار المتناثرة، مع تلميح hover/tap.
    - ActionPill: زرار صغير مضغوط للصفوف (أيقونة + كلمة).
-   - InfoIcon: علامة "!" — الشرح الإضافي وراها، مش في وسط الشاشة.
+   - InfoIcon: علامة "!"، الشرح الإضافي وراها، مش في وسط الشاشة.
    - Tooltips RTL-aware وبتشتغل فاتح/داكن.
 ============================================================ */
 
@@ -25,7 +25,7 @@ const VARIANTS: Record<ActionVariant, string> = {
   ghost: "bg-transparent text-muted-foreground border-transparent hover:bg-muted/60 hover:text-foreground",
 };
 
-/** زرار مربّع مضغوط — الأكشن الأساسي الواضح (أيقونة كبيرة + تسمية صغيرة) */
+/** زرار مربّع مضغوط، الأكشن الأساسي الواضح (أيقونة كبيرة + تسمية صغيرة) */
 export function ActionSquare({
   icon,
   label,
@@ -128,7 +128,7 @@ export function ActionPill({
   );
 }
 
-/** علامة "!" — الشرح الإضافي بيبان عند اللمس/الهوفر من غير ما يزحم الشاشة */
+/** علامة "!"، الشرح الإضافي بيبان عند اللمس/الهوفر من غير ما يزحم الشاشة */
 export function InfoIcon({ text, label = "معلومات إضافية", className }: { text: string; label?: string; className?: string }) {
   return (
     <Popover>

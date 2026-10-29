@@ -6,6 +6,7 @@ import {
   Upload, ShieldAlert, FileSpreadsheet, Loader2, CheckCircle2,
   AlertTriangle, History, Zap, WifiOff, KeyRound, FileJson,
   PackageCheck, ShieldCheck, CalendarClock, ChevronDown,
+  Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, timeAgoAR, type SessionUser } from "./lib";
@@ -68,7 +69,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  // تنزيل جوّه الصفحة (fetch → blob) — الصفحة مش بتتنقل، ولو حصل خطأ بنشوف السبب الحقيقي
+  // تنزيل جوّه الصفحة (fetch → blob)، الصفحة مش بتتنقل، ولو حصل خطأ بنشوف السبب الحقيقي
   async function downloadFile(path: string, fallback: string, okMsg: string, startMsg: string) {
     if (dlBusy) return;
     setDlBusy(true);
@@ -78,7 +79,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
       if (!res.ok) {
         let msg = `فشل التحميل (${res.status})`;
         try { const d = await res.json(); if (d?.error) msg = String(d.error); } catch { /* مش JSON */ }
-        if (res.status === 401) msg = "الجلسة خلصت — سجّل دخول تاني وبعدين حمّل الحزمة.";
+        if (res.status === 401) msg = "الجلسة خلصت، سجّل دخول تاني وبعدين حمّل الحزمة.";
         toast.error(msg);
         return;
       }
@@ -95,7 +96,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
       toast.success(okMsg);
     } catch {
-      toast.error("مشكلة شبكة — اتأكد من النت وجرب تاني.");
+      toast.error("مشكلة شبكة، اتأكد من النت وجرب تاني.");
     } finally {
       setDlBusy(false);
     }
@@ -106,8 +107,8 @@ export function EmergencyView({ user }: { user: SessionUser }) {
     void downloadFile(
       "/api/emergency?package=1",
       `NOKHBA-OFFLINE-${today}.html`,
-      "الحزمة نزلت — افتحها من غير نت عادي ✅",
-      "جاري تجهيز حزمة الطوارئ — بتتوقّع وتتنزّل دلوقتي…",
+      "الحزمة نزلت، افتحها من غير نت عادي ✅",
+      "جاري تجهيز حزمة الطوارئ، بتتوقّع وتتنزّل دلوقتي…",
     );
   }
 
@@ -130,9 +131,9 @@ export function EmergencyView({ user }: { user: SessionUser }) {
           return;
         }
         setRecFile({ name: f.name, data });
-        toast.success("الملف جاهز — اعمل فحص (معاينة).");
+        toast.success("الملف جاهز، اعمل فحص (معاينة).");
       } catch {
-        toast.error("مش قادر أقرأ الملف — تأكد إنه نازل من نظام الطوارئ من غير تعديل.");
+        toast.error("مش قادر أقرأ الملف، تأكد إنه نازل من نظام الطوارئ من غير تعديل.");
       }
     };
     reader.onerror = () => toast.error("مش قادر أقرأ الملف.");
@@ -148,15 +149,15 @@ export function EmergencyView({ user }: { user: SessionUser }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, recovery: recFile.data, decisions }),
       });
-      // بنقرأ نصًا الأول — لو السيرفر رجّع حاجة مش JSON مش هنبوّظ الرسالة
+      // بنقرأ نصًا الأول، لو السيرفر رجّع حاجة مش JSON مش هنبوّظ الرسالة
       const raw = await res.text();
       let data: (RecoveryPreview & { error?: string }) | (RecoveryResult & { error?: string }) | null = null;
       try { data = JSON.parse(raw); } catch { /* رد غير JSON */ }
       if (!res.ok) {
-        toast.error(data?.error ?? `السيرفر رفض العملية (${res.status}) — جرب تاني.`);
+        toast.error(data?.error ?? `السيرفر رفض العملية (${res.status})، جرب تاني.`);
         return;
       }
-      if (!data) { toast.error("رد غير مفهوم من السيرفر — جرب تاني."); return; }
+      if (!data) { toast.error("رد غير مفهوم من السيرفر، جرب تاني."); return; }
       if (action === "recovery-preview") {
         setRecPreview(data as RecoveryPreview);
         setRecResult(null);
@@ -171,7 +172,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
         load();
       }
     } catch {
-      toast.error("الطلب وصلش للسيرفر — اتأكد من النت وجرب تاني.");
+      toast.error("الطلب وصلش للسيرفر، اتأكد من النت وجرب تاني.");
     } finally {
       setRecBusy(null);
     }
@@ -179,17 +180,17 @@ export function EmergencyView({ user }: { user: SessionUser }) {
 
   // ===== إكسل الأسبوع (كلاسيكي) =====
   async function analyze(action: "preview" | "commit") {
-    // استيراد الإكسل الكلاسيكي موقوف مؤقتًا — المزامنة الرسمية بملف الاسترداد (JSON) اللي فوق
+    // استيراد الإكسل الكلاسيكي موقوف مؤقتًا، المزامنة الرسمية بملف الاسترداد (JSON) اللي فوق
     void action;
     void file;
-    toast.info("استيراد الإكسل الكلاسيكي متوقف مؤقتًا — المزامنة الرسمية بملف الاسترداد (JSON) من تطبيق الطوارئ اللي فوق.");
+    toast.info("استيراد الإكسل الكلاسيكي متوقف مؤقتًا، المزامنة الرسمية بملف الاسترداد (JSON) من تطبيق الطوارئ اللي فوق.");
   }
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="الطوارئ"
-        subtitle="نظام طوارئ أوفلاين لمدة 7 أيام — حزمة HTML موقّعة تشتغل من غير نت + استرداد محكوم"
+        subtitle="نظام طوارئ أوفلاين لمدة 7 أيام، حزمة HTML موقّعة تشتغل من غير نت + استرداد محكوم"
       />
 
       {/* ===== المبدأ ===== */}
@@ -198,16 +199,16 @@ export function EmergencyView({ user }: { user: SessionUser }) {
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3 dark:bg-amber-950/40 dark:border-amber-800/60">
         <ShieldAlert className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
         <div className="text-sm font-bold text-amber-800 leading-relaxed dark:text-amber-200">
-          نزّل <b>حزمة الطوارئ</b> خلاص دلوقتي وخليها على جهاز الاستقبال — الرخصة بتبقى شغّالة
+          نزّل <b>حزمة الطوارئ</b> خلاص دلوقتي وخليها على جهاز الاستقبال، والرخصة بتبقى شغّالة
           <span className="nk-num"> ٧ أيام </span> من التوليد وموقّعة من السيرفر.
           <span className="block text-amber-700 font-semibold mt-1 dark:text-amber-300">
-            لو النت قطع: افتح الملف من الجهاز — بحث QR/كود · حضور · دفع بالباقي · اشتراكات · حصص — وكل معاملة بياخد كود فريد ETX.
+            لو النت قطع: افتح الملف من الجهاز، بحث QR/كود، حضور، دفع بالباقي، اشتراكات، وحصص، وكل معاملة بياخد كود فريد ETX.
           </span>
         </div>
       </div>
 
-      {/* ===== 1) تنزيل حزمة الطوارئ — أدمن المنصة بس (تصدير بالجملة) ===== */}
-      <SectionCard title="① حزمة الطوارئ (أوفلاين — HTML)" icon={<PackageCheck className="w-4 h-4" />}>
+      {/* ===== 1) تنزيل حزمة الطوارئ، أدمن المنصة بس (تصدير بالجملة) ===== */}
+      <SectionCard title="① حزمة الطوارئ (أوفلاين، HTML)" icon={<PackageCheck className="w-4 h-4" />}>
         <button
           onClick={downloadPackage}
           disabled={dlBusy}
@@ -217,7 +218,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
           <span className="text-start">
             <span className="block text-base">نزّل نظام الطوارئ (7 أيام أوفلاين)</span>
             <span className="block text-[11px] font-semibold text-white/95">
-              ملف واحد شغّال من غير نت · بحث بالـ QR والكود · حضور ودفع واشتراكات · تصدير إكسل + ملف استرداد
+              ملف واحد شغّال من غير نت، بحث بالـ QR والكود، حضور ودفع واشتراكات، وتصدير إكسل + ملف استرداد
             </span>
           </span>
         </button>
@@ -228,21 +229,21 @@ export function EmergencyView({ user }: { user: SessionUser }) {
           <span className="bg-muted/60 border border-border rounded-xl px-3 py-2 flex items-center gap-1.5"><FileJson className="w-3.5 h-3.5" /> استرداد محكوم بمعاملات</span>
         </div>
         <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3 text-[11.5px] font-bold text-muted-foreground leading-relaxed">
-          بعد انتهاء الـ 7 أيام التطبيق بيتحوّل <b>قراءة + تصدير بس</b> — والحزمة الجديدة بتتطلب من هنا (للسنترات المشتركة النشطة). تعديل أي حرف جوّه الملف يكسر التوقيع → التطبيق بيرفض يشتغل.
+          بعد انتهاء الـ 7 أيام التطبيق بيتحوّل <b>قراءة + تصدير بس</b>، والحزمة الجديدة بتتطلب من هنا (للسنترات المشتركة النشطة). تعديل أي حرف جوّه الملف يكسر التوقيع → التطبيق بيرفض يشتغل.
         </div>
         <button
-          onClick={() => downloadExcel("/api/emergency?export=1&format=xlsx", `NOKHBA-DASHBOARD-${new Date().toISOString().slice(0, 10)}.xlsx`, "لوحة الإكسل نزلت — افتحها في Excel ✅", "جاري تجهيز لوحة الإكسل…")}
+          onClick={() => downloadExcel("/api/emergency?export=1&format=xlsx", `NOKHBA-DASHBOARD-${new Date().toISOString().slice(0, 10)}.xlsx`, "لوحة الإكسل نزلت، افتحها في Excel ✅", "جاري تجهيز لوحة الإكسل…")}
           disabled={dlBusy}
           className="mt-2 w-full border-2 border-border bg-card font-extrabold rounded-2xl px-4 py-3 flex items-center justify-center gap-2 text-[13px] hover:bg-muted/40 transition disabled:opacity-60"
         >
           <FileSpreadsheet className="w-4.5 h-4.5 text-emerald-600" />
-          أو نزّل لوحة إكسل للطوارئ (بديل الجداول — للفتح في Excel)
+          أو نزّل لوحة إكسل للطوارئ (بديل الجداول، للفتح في Excel)
         </button>
       </SectionCard>
       </>
       ) : (
         <div className="rounded-2xl border border-border bg-muted/40 p-4 text-[12.5px] font-bold text-muted-foreground leading-relaxed">
-          🔒 تصدير حزم الطوارئ بقى من حساب <b>الإدارة العامة</b> بس (سياسة حماية البيانات بالجملة) — اطلب الحزمة من إدارة المنصة.
+          <Lock className="w-3.5 h-3.5 inline shrink-0" aria-hidden="true" /> تصدير حزم الطوارئ بقى من حساب <b>الإدارة العامة</b> بس (سياسة حماية البيانات بالجملة)، اطلب الحزمة من إدارة المنصة.
           <span className="block mt-1">استرداد ملف المزامنة (الاستيراد) شغّال عادي من تحت زي ما هو.</span>
         </div>
       )}
@@ -261,12 +262,12 @@ export function EmergencyView({ user }: { user: SessionUser }) {
             {recFile ? (
               <>
                 <p className="font-extrabold text-sm nk-brand-text">{recFile.name}</p>
-                <p className="text-[11px] font-bold text-muted-foreground mt-1">جاهز للفحص — ALNOKHBA_EMERGENCY_RECOVERY</p>
+                <p className="text-[11px] font-bold text-muted-foreground mt-1">جاهز للفحص، ALNOKHBA_EMERGENCY_RECOVERY</p>
               </>
             ) : (
               <>
                 <p className="font-extrabold text-sm">دوس لاختيار ملف الاسترداد (JSON)</p>
-                <p className="text-[11px] font-bold text-muted-foreground mt-1">النازل من نظام الطوارئ بعد ما خلصت/راجعت — زرار «تصدير ملف الاسترداد»</p>
+                <p className="text-[11px] font-bold text-muted-foreground mt-1">النازل من نظام الطوارئ بعد ما خلصت/راجعت، زرار «تصدير ملف الاسترداد»</p>
               </>
             )}
           </button>
@@ -337,13 +338,13 @@ export function EmergencyView({ user }: { user: SessionUser }) {
                 <div>
                   <p className="text-xs font-extrabold text-amber-700 mb-1.5 flex items-center gap-1.5 dark:text-amber-300">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                    تعارضات محتاجة قرارك ({recPreview.preview.conflicts.length}) — افتراضي: تتخطى
+                    تعارضات محتاجة قرارك ({recPreview.preview.conflicts.length})، افتراضي: تتخطى
                   </p>
                   <ul className="space-y-1.5">
                     {recPreview.preview.conflicts.map((c) => (
                       <li key={c.txnId} className="bg-card border border-amber-200 rounded-xl px-3 py-2.5 text-xs font-bold space-y-1.5 dark:border-amber-800/60">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="font-extrabold">#{c.seq} · {c.opAr}{c.entityName ? ` — ${c.entityName}` : ""}</span>
+                          <span className="font-extrabold">#{c.seq} · {c.opAr}{c.entityName ? `، ${c.entityName}` : ""}</span>
                           <span className="nk-badge bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300" style={{ borderRadius: 999, padding: "2px 8px" }}>{c.code}</span>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-[11px]">
@@ -354,13 +355,13 @@ export function EmergencyView({ user }: { user: SessionUser }) {
                         <div className="flex gap-2">
                           <button
                             onClick={() => setDecisions((d) => ({ ...d, [c.txnId]: "apply" }))}
-                            className={cn("nk-btn sm", decisions[c.txnId] === "apply" ? "nk-brand-bg text-white" : "bg-card")}
+                            className={cn("nk-btn sm", decisions[c.txnId] === "apply" ? "nk-brand-bg text-white" : "bg-background")}
                           >
                             طبّق اللي جاي من الطوارئ
                           </button>
                           <button
                             onClick={() => setDecisions((d) => ({ ...d, [c.txnId]: "skip" }))}
-                            className={cn("nk-btn sm", decisions[c.txnId] === "skip" ? "bg-muted" : "bg-card")}
+                            className={cn("nk-btn sm", decisions[c.txnId] === "skip" ? "bg-muted" : "bg-background")}
                           >
                             اسكبها
                           </button>
@@ -375,7 +376,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
                 <div>
                   <p className="text-xs font-extrabold text-rose-700 mb-1.5 flex items-center gap-1.5 dark:text-rose-300">
                     <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                    مرفوضة (سلامة/صيغة) — مش هتتزامن
+                    مرفوضة (سلامة/صيغة)، مش هتتزامن
                   </p>
                   <ul className="text-[11px] font-bold space-y-1">
                     {recPreview.preview.invalid.map((v, i) => (
@@ -414,7 +415,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
           )}
 
           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
-            الاسترداد محكوم: توقيع الرخصة بيتتحقق على السيرفر + الحزمة لازم تكون مسجّلة كمصدرة لسنترك + كل معاملة ETX بتتطابق بمجموع SHA-256 — والمتكرر بيتخطى نهائيًا، والتعارض بيتقرر منك. مفيش مسح ولا استبدال للداتا الحية أبدًا.
+            الاسترداد محكوم: توقيع الرخصة بيتتحقق على السيرفر + الحزمة لازم تكون مسجّلة كمصدرة لسنترك + كل معاملة ETX بتتطابق بمجموع SHA-256، والمتكرر بيتخطى نهائيًا، والتعارض بيتقرر منك. مفيش مسح ولا استبدال للداتا الحية أبدًا.
           </p>
         </div>
       </SectionCard>
@@ -432,7 +433,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
           <button
             onClick={() => downloadExcel("/api/emergency?export=1", `NOKHBA-WEEK-${new Date().toISOString().slice(0, 10)}.xlsx`, "ملف الأسبوع نزل ✅", "جاري تجهيز ملف الأسبوع…")}
             disabled={dlBusy}
-            className="w-full border-2 border-[color:var(--c-primary)]/40 bg-card nk-brand-text font-extrabold rounded-2xl px-4 py-4 flex items-center justify-center gap-3 active:scale-[0.99] transition disabled:opacity-60"
+            className="w-full border-2 border-[color:var(--c-primary)]/40 bg-background nk-brand-text font-extrabold rounded-2xl px-4 py-4 flex items-center justify-center gap-3 active:scale-[0.99] transition disabled:opacity-60"
           >
             <FileSpreadsheet className="w-5 h-5" />
             نزّل ملف الأسبوع (إكسل)
@@ -441,7 +442,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
             onClick={() => inputRef.current?.click()}
             className={cn(
               "w-full rounded-2xl border-2 border-dashed p-4 text-center transition",
-              file ? "border-[color:var(--c-primary)] bg-[color-mix(in_srgb,var(--c-primary)_6%,white)]" : "border-border bg-card hover:border-[color-mix(in_srgb,var(--c-primary)_40%,white)]",
+              file ? "border-[color:var(--c-primary)] bg-[color-mix(in_srgb,var(--c-primary)_6%,white)]" : "border-border bg-background hover:border-[color-mix(in_srgb,var(--c-primary)_40%,white)]",
             )}
           >
             <Upload className={cn("w-6 h-6 mx-auto mb-1.5", file ? "nk-brand-text" : "text-muted-foreground")} />
@@ -471,7 +472,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
                 className="flex-1 border-2 border-border bg-muted/40 text-muted-foreground font-extrabold rounded-xl px-4 py-3 flex items-center justify-center gap-2 cursor-not-allowed"
               >
                 <CheckCircle2 className="w-5 h-5" />
-                فحص الأول (معاينة) — متوقف مؤقتًا
+                فحص الأول (معاينة)، متوقف مؤقتًا
               </button>
               <button
                 onClick={() => analyze("commit")}
@@ -479,12 +480,12 @@ export function EmergencyView({ user }: { user: SessionUser }) {
                 className="flex-1 border-2 border-border bg-muted/40 text-muted-foreground font-extrabold rounded-xl px-4 py-3 flex items-center justify-center gap-2 cursor-not-allowed"
               >
                 <Zap className="w-5 h-5" />
-                مزامنة العمليات الصحيحة — متوقفة مؤقتًا
+                مزامنة العمليات الصحيحة، متوقفة مؤقتًا
               </button>
             </div>
           )}
           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
-            ملاحظة: استيراد الإكسل الكلاسيكي متوقف مؤقتًا — المزامنة الرسمية بملف الاسترداد (JSON) من تطبيق الطوارئ (القسم اللي فوق)، بتحقق كامل وتوقيع وسجل معاملات.
+            ملاحظة: استيراد الإكسل الكلاسيكي متوقف مؤقتًا، المزامنة الرسمية بملف الاسترداد (JSON) من تطبيق الطوارئ (القسم اللي فوق)، بتحقق كامل وتوقيع وسجل معاملات.
           </p>
           {preview && (
             <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-3">

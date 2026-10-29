@@ -6,8 +6,8 @@ import { CheckCircle2, AlertTriangle, Loader2, QrCode, ScanLine, XCircle } from 
 import { AlNokhbaMark } from "@/components/nokhba/shared";
 
 /* ============================================================
-   /c/<token> — حضور الموظف بمسح كود شاشة المركز بكاميرا الموبايل
-   - الرابط من الكود نفسه (توكن opaque — مفيش IDs حساسة)
+   /c/<token>، حضور الموظف بمسح كود شاشة المركز بكاميرا الموبايل
+   - الرابط من الكود نفسه (توكن opaque، مفيش IDs حساسة)
    - peek عام: اسم المركز + صلاحية الكود فقط
    - التسجيل محتاج جلسة موظف → من غيرها بنحوّلك /login?next=…
    - كل التحقق (انتهاء/تكرار/مركز تاني) على السيرفر
@@ -50,14 +50,14 @@ export default function StaffCheckinPage() {
         cache: "no-store",
       });
       if (r.status === 401) {
-        // موظف مش مسجل دخول — الدخول بيرجعه لنفس الصفحة
+        // موظف مش مسجل دخول، الدخول بيرجعه لنفس الصفحة
         setNeedsLogin(true);
         setPhase("ready");
         return;
       }
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setResult({ ok: false, title: d.error ?? "مش قادرين نسجل حضورك — جرب تاني." });
+        setResult({ ok: false, title: d.error ?? "مش قادرين نسجل حضورك، جرب تاني." });
         setPhase("done");
         return;
       }
@@ -68,7 +68,7 @@ export default function StaffCheckinPage() {
       });
       setPhase("done");
     } catch {
-      setResult({ ok: false, title: "الشبكة مش متاحة — جرب تاني." });
+      setResult({ ok: false, title: "الشبكة مش متاحة، جرب تاني." });
       setPhase("done");
     }
   }
@@ -91,8 +91,8 @@ export default function StaffCheckinPage() {
             <h1 className="text-lg font-extrabold">الكود ده مش شغال</h1>
             <p className="text-sm font-bold text-muted-foreground leading-relaxed">
               {peek?.reason === "EXPIRED" || peek?.reason === "INACTIVE"
-                ? "الكود بيتغير على شاشة المركز كل ثواني — امسح أحدث كود من الشاشة."
-                : "الكود مش شكل كود حضور — اتأكد إنك بتمسح كود شاشة المركز."}
+                ? "الكود بيتغير على شاشة المركز كل ثواني، امسح أحدث كود من الشاشة."
+                : "الكود مش شكل كود حضور، اتأكد إنك بتمسح كود شاشة المركز."}
             </p>
           </>
         )}
@@ -111,9 +111,9 @@ export default function StaffCheckinPage() {
           <>
             <span className="mx-auto w-16 h-16 rounded-3xl nk-brand-bg-soft nk-brand-text grid place-items-center"><ScanLine className="w-8 h-8" /></span>
             <div>
-              <h1 className="text-lg font-extrabold">تسجيل حضور — {peek.centerName}</h1>
+              <h1 className="text-lg font-extrabold">تسجيل حضور: {peek.centerName}</h1>
               <p className="text-xs font-bold text-muted-foreground mt-1.5 leading-relaxed">
-                دوس التسجيل — لازم تكون مسجل دخول بحساب الموظف بتاعك. لو الجهاز مش مسجل، هيتحولك لصفحة الدخول وترجع هنا.
+                دوس التسجيل، ولازم تكون مسجل دخول بحساب الموظف بتاعك. لو الجهاز مش مسجل، هيتحولك لصفحة الدخول وترجع هنا.
               </p>
             </div>
             <button
@@ -153,7 +153,7 @@ export default function StaffCheckinPage() {
               {result.detail && <p className="text-xs font-bold text-muted-foreground mt-1.5">{result.detail}</p>}
             </div>
             <p className="text-[11px] font-bold text-muted-foreground">
-              حضور الموظفين بيتسجل مرة واحدة في اليوم — السجل موحد مع باقي طرق الحضور.
+              حضور الموظفين بيتسجل مرة واحدة في اليوم، السجل موحد مع باقي طرق الحضور.
             </p>
           </>
         )}

@@ -19,7 +19,7 @@ import { RefreshCcw, SwitchCamera, ExternalLink } from "lucide-react";
 type ScannerHandle = { stop: () => Promise<void>; clear: () => void };
 
 // serialize stop/start across mounts (dev strict mode / quick toggles).
-// NOTE: the chain itself must never reject — an unhandled rejection on the
+// NOTE: the chain itself must never reject، an unhandled rejection on the
 // chain would surface in the Next.js dev overlay even though the caller
 // already handled its own promise.
 let chain: Promise<unknown> = Promise.resolve();
@@ -38,7 +38,7 @@ export function QrCameraScanner({ onScan, active }: { onScan: (text: string) => 
   const boxId = `nk-qr-${reactId.replace(/[^a-zA-Z0-9-]/g, "")}`;
 
   const onScanRef = useRef(onScan);
-  onScanRef.current = onScan; // stable across parent re-renders — no camera restart
+  onScanRef.current = onScan; // stable across parent re-renders، no camera restart
 
   const scannerRef = useRef<ScannerHandle | null>(null);
   const lastRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
@@ -85,12 +85,12 @@ export function QrCameraScanner({ onScan, active }: { onScan: (text: string) => 
         const msg = e instanceof Error ? e.message : String(e);
         setErrorMsg(
           /permission|denied|NotAllowed/i.test(msg)
-            ? "الكاميرا مرفوضة — اسمح للكاميرا من إعدادات المتصفح، أو اكتب كود الطالب باليد تحت."
+            ? "الكاميرا مرفوضة، اسمح للكاميرا من إعدادات المتصفح، أو اكتب كود الطالب باليد تحت."
             : /NotFound|no camera|devices|Requested device/i.test(msg)
-              ? "مفيش كاميرا متاحة على الجهاز ده — اكتب كود الطالب باليد تحت."
+              ? "مفيش كاميرا متاحة على الجهاز ده، اكتب كود الطالب باليد تحت."
               : inIframe
-                ? "المتصفح مانع الكاميرا جوه الإطار المدمج — افتح التطبيق في تبويب جديد وجرب."
-                : "الكاميرا مش شغالة هنا — اكتب كود الطالب باليد تحت."
+                ? "المتصفح مانع الكاميرا جوه الإطار المدمج، افتح التطبيق في تبويب جديد وجرب."
+                : "الكاميرا مش شغالة هنا، اكتب كود الطالب باليد تحت."
         );
       }
     })();
@@ -101,7 +101,7 @@ export function QrCameraScanner({ onScan, active }: { onScan: (text: string) => 
       scannerRef.current = null;
       if (s) {
         // stop() throws SYNCHRONOUSLY if the scanner never started (e.g. camera
-        // permission denied) — must guard, otherwise React crashes on unmount.
+        // permission denied)، must guard, otherwise React crashes on unmount.
         enqueue(
           Promise.resolve()
             .then(() => s.stop())
@@ -136,7 +136,7 @@ export function QrCameraScanner({ onScan, active }: { onScan: (text: string) => 
       </div>
 
       {status === "starting" && <p className="text-xs font-bold text-muted-foreground text-center">جاري تشغيل الكاميرا...</p>}
-      {status === "running" && <p className="text-xs font-bold text-center nk-brand-text">الكاميرا شغالة — وجّهها على كود الـ QR بتاع الطالب</p>}
+      {status === "running" && <p className="text-xs font-bold text-center nk-brand-text">الكاميرا شغالة، وجّهها على كود الـ QR بتاع الطالب</p>}
       {status === "error" && (
         <div className="text-xs font-bold text-center text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 space-y-2">
           <p>{errorMsg}</p>

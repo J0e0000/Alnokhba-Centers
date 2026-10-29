@@ -6,12 +6,12 @@ import { cn } from "@/lib/utils";
 import { useFeedbackSettings } from "./feedback";
 
 /* ============================================================
-   FeedbackControls — التحكم في الصوت والاهتزاز ومستوى الصوت
+   FeedbackControls، التحكم في الصوت والاهتزاز ومستوى الصوت
    ------------------------------------------------------------
    كومبوننت واحد مشترك (لوحة الحضور الموحدة + الوضع المتقدم)
    بدل الزراير المكررة: زرار صوت + زرار اهتزاز + منسدل صغير
    فيه سلايدر مستوى الصوت (محفوظ على الجهاز) مع نغمة معاينة.
-   حجم اللمس 36px للثانوية — والأولوية للسكان السريع مش للإعدادات.
+   حجم اللمس 36px للثانوية، والأولوية للسكان السريع مش للإعدادات.
 ============================================================ */
 
 export function FeedbackControls({ className }: { className?: string }) {
@@ -19,7 +19,7 @@ export function FeedbackControls({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  // قفل المنسدل بالضغط بره — والهروب بالكيبورد (وصولية)
+  // قفل المنسدل بالضغط بره، والهروب بالكيبورد (وصولية)
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
@@ -36,7 +36,7 @@ export function FeedbackControls({ className }: { className?: string }) {
       <button
         type="button"
         onClick={toggleSound}
-        title={sound ? "الأصوات شغالة — دوس للإسكات" : "الأصوات مقفولة — دوس للتشغيل"}
+        title={sound ? "الأصوات شغالة، دوس للإسكات" : "الأصوات مقفولة، دوس للتشغيل"}
         aria-label="تبديل الأصوات"
         aria-pressed={sound}
         className={cn(
@@ -49,7 +49,7 @@ export function FeedbackControls({ className }: { className?: string }) {
       <button
         type="button"
         onClick={toggleVibrate}
-        title={vibrateOn ? "الاهتزاز شغال — دوس لإيقافه" : "الاهتزاز مقفول — دوس لتشغيله"}
+        title={vibrateOn ? "الاهتزاز شغال، دوس لإيقافه" : "الاهتزاز مقفول، دوس لتشغيله"}
         aria-label="تبديل الاهتزاز"
         aria-pressed={vibrateOn}
         className={cn(
@@ -93,7 +93,7 @@ export function FeedbackControls({ className }: { className?: string }) {
               onChange={(e) => setVolume(parseFloat(e.target.value))}
               onPointerUp={previewVolume}
               onKeyUp={previewVolume}
-              aria-label="مستوى الصوت — من ١٠٪ لـ ١٠٠٪"
+              aria-label="مستوى الصوت، من ١٠٪ لـ ١٠٠٪"
               className="flex-1 accent-[color:var(--c-primary)] h-6 cursor-pointer"
             />
             <Volume2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -102,7 +102,7 @@ export function FeedbackControls({ className }: { className?: string }) {
             </b>
           </div>
           <p className="text-[10.5px] font-bold text-muted-foreground mt-2 mb-0 leading-relaxed">
-            الإعدادات محفوظة على الجهاز ده — والأصوات بتفضل هادية ومش بتتكرر لو المسح بسرعة.
+            الإعدادات محفوظة على الجهاز ده، والأصوات بتفضل هادية ومش بتتكرر لو المسح بسرعة.
           </p>
         </div>
       )}

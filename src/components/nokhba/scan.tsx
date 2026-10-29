@@ -60,7 +60,7 @@ function ymdCairo(offsetDays = 0): string {
   }).format(d);
 }
 
-/** اسم اليوم اللي بيتعرض دلوقتي — النهاردة/بكرة/امبارح أو اسم اليوم والتاريخ */
+/** اسم اليوم اللي بيتعرض دلوقتي، النهاردة/بكرة/امبارح أو اسم اليوم والتاريخ */
 function dayLabel(d: string): string {
   if (d === ymdCairo(0)) return "النهاردة";
   if (d === ymdCairo(1)) return "بكرة";
@@ -71,7 +71,7 @@ function dayLabel(d: string): string {
   } catch { return d; }
 }
 
-/** حالة الحصة في الشريحة — بتاخد اليوم المعروض في الاعتبار */
+/** حالة الحصة في الشريحة، بتاخد اليوم المعروض في الاعتبار */
 function phaseChipLabel(s: ScanSession, viewDate: string): string {
   if (s.status === "CLOSED") return "مقفولة";
   const today = ymdCairo(0);
@@ -103,13 +103,13 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
   const [showAdhoc, setShowAdhoc] = useState(false);
   const [kiosk, setKiosk] = useState(false);
   const [viewDate, setViewDate] = useState<string>(ymdCairo(0));
-  // الوضع الكلاسيكي (اختيار حصة + أدوات متقدمة) — مطوي افتراضيًا، اللوحة الموحدة هي الافتراضية
+  // الوضع الكلاسيكي (اختيار حصة + أدوات متقدمة)، مطوي افتراضيًا، اللوحة الموحدة هي الافتراضية
   const [classicOpen, setClassicOpen] = useState(false);
   const wantedRef = useRef<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sessionsRef = useRef<HTMLDivElement>(null);
   const online = useOnlineStatus();
-  // وميض نجاح المسح في الوضع المتقدم — نفس لغة اللوحة الموحدة
+  // وميض نجاح المسح في الوضع المتقدم، نفس لغة اللوحة الموحدة
   const [scanPulse, setScanPulse] = useState(0);
   useEffect(() => {
     if (!scanPulse) return;
@@ -130,7 +130,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
   // Wake lock: الشاشة مبتقفلش طول ما الكاميرا شغالة أو وضع الكشك مفتوح
   useWakeLock(cameraOn || kiosk);
 
-  // فتح الـ audio context عند أول لمسة — المتصفحات بتمنع الصوت من غير تفاعل
+  // فتح الـ audio context عند أول لمسة، المتصفحات بتمنع الصوت من غير تفاعل
   useEffect(() => {
     const on = () => unlockAudio();
     window.addEventListener("pointerdown", on, { once: true });
@@ -146,7 +146,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
     const isToday = d0 === ymdCairo(0);
     try {
       const d = await api<{ sessions: (ScanSession & { attendanceCount: number })[]; suggestions: typeof suggestions }>(`/api/sessions?date=${d0}`);
-      // الملغاة مالهاش لازمة في شاشة المسح — بتلخبط الاختيار بس
+      // الملغاة مالهاش لازمة في شاشة المسح، بتلخبط الاختيار بس
       let live = d.sessions.filter((s) => s.status !== "CANCELLED");
       setSessions(live);
       setSuggestions(d.suggestions);
@@ -159,8 +159,8 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
         return now?.id ?? nextOpen?.id ?? live[0]?.id ?? null;
       });
       // مفيش حصة OPEN شغالة دلوقتي + الجدول فيه حصة مجدولة جارية → افتحها تلقائياً
-      // (الموظف واقف على الكاشير — الحصة لازم تكون جاهزة من غير ضغطات زيادة)
-      // الفتح التلقائي بيحصل بس ونحنا بنعرض النهاردة — الأيام التانية بنستنى اختيار الموظف
+      // (الموظف واقف على الكاشير، الحصة لازم تكون جاهزة من غير ضغطات زيادة)
+      // الفتح التلقائي بيحصل بس ونحنا بنعرض النهاردة، الأيام التانية بنستنى اختيار الموظف
       const hasNowOpen = live.some((s) => s.status === "OPEN" && sessionPhase(s.startTime, s.endTime) === "now");
       if (!embedded && isToday && !hasNowOpen && d.suggestions.length > 0) {
         const ref = nowHM();
@@ -190,7 +190,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
 
   useEffect(() => { loadSessions(); }, [loadSessions]);
 
-  // تبديل اليوم المعروض — بيمسح النتيجة ويحمّل حصص اليوم الجديد
+  // تبديل اليوم المعروض، بيمسح النتيجة ويحمّل حصص اليوم الجديد
   function changeDate(d: string) {
     if (d === viewDate) return;
     setViewDate(d);
@@ -212,7 +212,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
       setActiveSessionId(sessionOverride);
       // جاي من مساحة عمل حصة → افتح الوضع الكلاسيكي مثبت على الحصة دي
       if (!embedded) setClassicOpen(true);
-      // في الوضع المدمج الحصة بتفضل مثبتة — الوضع العادي بيتصرف زي ما هو
+      // في الوضع المدمج الحصة بتفضل مثبتة، الوضع العادي بيتصرف زي ما هو
       if (!embedded) clearSessionOverride();
     }
   }, [sessionOverride, clearSessionOverride, embedded]);
@@ -245,9 +245,9 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
           });
           setQuery("");
           feedback("orange");
-          toast.success("اتسجل محليًا على الجهاز — هيتزامن أول ما النت يرجع.", { duration: 4000 });
+          toast.success("اتسجل محليًا على الجهاز، هيتزامن أول ما النت يرجع.", { duration: 4000 });
         } else if (!activeSessionId) {
-          toast.error("اختار الحصة الأول — الحضور أوفلاين محتاج حصة محددة.");
+          toast.error("اختار الحصة الأول، الحضور أوفلاين محتاج حصة محددة.");
         } else {
           toast.error("الكود ده مش شكله كود طالب (5 أرقام أو QR).");
         }
@@ -257,9 +257,9 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
         method: "POST",
         body: { query: raw, sessionId: activeSessionId },
       });
-      setResult(res); // scanning a new student replaces the open card — ready for the queue
+      setResult(res); // scanning a new student replaces the open card، ready for the queue
       setQuery("");
-      // صوت + اهتزاز حسب النتيجة — الموظف مش محتاج يبص للشاشة
+      // صوت + اهتزاز حسب النتيجة، الموظف مش محتاج يبص للشاشة
       feedback(res.status === "GREEN" ? "green" : res.status === "ORANGE" ? "orange" : "red");
       if (res.status === "GREEN" && cameraOn) setScanPulse(Date.now());
     } catch {
@@ -274,7 +274,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
   useEffect(() => { busyRef.current = busy; }, [busy]);
 
   // ===== auto-submit: كود 5 أرقام بيتقدم لوحده من غير Enter =====
-  // (قارئ QR الخارجي بيكتب زي الكيبورد — مسحة واحدة = كارت كامل)
+  // (قارئ QR الخارجي بيكتب زي الكيبورد، مسحة واحدة = كارت كامل)
   useEffect(() => {
     const raw = query.trim();
     if (/^\d{5}$/.test(raw)) {
@@ -308,13 +308,13 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
     const iv = setInterval(() => {
       if (Date.now() - lastActivityRef.current > CAMERA_IDLE_MS) {
         setCameraOn(false);
-        toast.info("الكاميرا اتقفلت تلقائيًا لتوفير البطارية — دوس زرار الكاميرا تاني.", { duration: 5000 });
+        toast.info("الكاميرا اتقفلت تلقائيًا لتوفير البطارية، دوس زرار الكاميرا تاني.", { duration: 5000 });
       }
     }, 5000);
     return () => clearInterval(iv);
   }, [cameraOn]);
   useEffect(() => {
-    // أي نشاط في الشاشة بيرجّع المؤقت — حتى لو الكاميرا شغالة
+    // أي نشاط في الشاشة بيرجّع المؤقت، حتى لو الكاميرا شغالة
     const on = () => { lastActivityRef.current = Date.now(); };
     window.addEventListener("pointerdown", on);
     window.addEventListener("keydown", on);
@@ -394,8 +394,8 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
       if (!msg) {
         if (opts.fromBalance) {
           msg = balance >= 0
-            ? `حضور + اتخصم سعر الحصة من رصيده — باقٍ له ${fmt(balance)} ج`
-            : `حضور + استخدمنا رصيده — الباقي عليه ${fmt(-balance)} ج`;
+            ? `حضور + اتخصم سعر الحصة من رصيده، باقٍ له ${fmt(balance)} ج`
+            : `حضور + استخدمنا رصيده، الباقي عليه ${fmt(-balance)} ج`;
         } else if (attended && !r.alreadyAttended) {
           msg = `تم تسجيل حضور ${r.student.name}`;
         }
@@ -420,7 +420,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
   if (loading) {
     return (
       <div className="space-y-4">
-        {!embedded && <PageHeader title="الحضور" subtitle="لوحة واحدة لكل طرق التسجيل — كود · سكان · اسم" />}
+        {!embedded && <PageHeader title="الحضور" subtitle="لوحة واحدة لكل طرق التسجيل، كود · سكان · اسم" />}
         {!embedded && (
           <SectionCard title="حصة النهاردة" icon={<ScanLine className="w-4 h-4" />}>
             <ChipsSkeleton count={3} />
@@ -434,16 +434,16 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
   }
 
   return (
-    <div className="nkx space-y-4 pb-20 lg:pb-0">
-      {!embedded && <PageHeader title="الحضور" subtitle="لوحة واحدة لكل طرق التسجيل — كود · سكان · اسم" />}
+    <div className="nkx space-y-4 pb-20 lg:pb-0" data-scheme="nkx">
+      {!embedded && <PageHeader title="الحضور" subtitle="لوحة واحدة لكل طرق التسجيل، كود · سكان · اسم" />}
 
       {/* حالة الاتصال + طابور الحضور الأوفلاين */}
       <OfflineStatusBar />
 
-      {/* ===== لوحة الحضور الموحدة — النموذج الرابع المعتمد: 3 طرق في تاب واحدة + توجيه تلقائي ===== */}
+      {/* ===== لوحة الحضور الموحدة، النموذج الرابع المعتمد: 3 طرق في تاب واحدة + توجيه تلقائي ===== */}
       {!embedded && <UnifiedAttendancePanel user={user} />}
 
-      {/* ===== الوضع المتقدم — طي/فتح بانتقال ناعم بدون قفزة ===== */}
+      {/* ===== الوضع المتقدم، طي/فتح بانتقال ناعم بدون قفزة ===== */}
       {!embedded && (
         <button
           type="button"
@@ -453,8 +453,8 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
           className="w-full flex items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-start hover:bg-muted/40 transition active:scale-[0.99]"
         >
           <span className="min-w-0">
-            <b className="block text-[13.5px] font-extrabold">الوضع المتقدم — حصة محددة، دفع، وتسجيل في مجموعة</b>
-            <span className="block text-[11px] font-bold text-muted-foreground">اختار الحصة بنفسك وامسح داخلها — للدفع، تسجيل الطالب في مجموعة، والكشك الذاتي</span>
+            <b className="block text-[13.5px] font-extrabold">الوضع المتقدم: حصة محددة، دفع، وتسجيل في مجموعة</b>
+            <span className="block text-[11px] font-bold text-muted-foreground">اختار الحصة بنفسك وامسح داخلها: للدفع، تسجيل الطالب في مجموعة، والكشك الذاتي</span>
           </span>
           <ChevronDown className={cn("w-5 h-5 text-muted-foreground transition-transform shrink-0", classicOpen && "rotate-180")} />
         </button>
@@ -464,11 +464,11 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
         <div className="nk-collapse-inner">
       {(embedded || classicOpen) && (
         <>
-      {/* ===== Session picker (مخفي في الوضع المدمج — الحصة مثبتة من مساحة العمل) ===== */}
+      {/* ===== Session picker (مخفي في الوضع المدمج، الحصة مثبتة من مساحة العمل) ===== */}
       {!embedded && (
       <div ref={sessionsRef}>
         <SectionCard title={`حصص ${dayLabel(viewDate)}`} icon={<ScanLine className="w-4 h-4" />}>
-        {/* ===== شريط الأيام — عشان تفتح أي حصة في أي يوم ===== */}
+        {/* ===== شريط الأيام، عشان تفتح أي حصة في أي يوم ===== */}
         <div className="flex items-center gap-1.5 flex-wrap mb-3">
           {[
             { d: ymdCairo(0), label: "النهاردة" },
@@ -515,7 +515,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
           <div className="text-center py-4">
             <p className="text-sm font-bold text-muted-foreground">مفيش حصص {dayLabel(viewDate)} في الجدول.</p>
             <button onClick={() => setShowAdhoc(true)} className="mt-2 text-xs font-extrabold nk-brand-text hover:underline">
-              افتح حصة يدوي لأي مجموعة →
+              افتح حصة يدوي لأي مجموعة
             </button>
           </div>
         ) : (
@@ -562,7 +562,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
             <p className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 nk-brand-text" />
               {embedded
-                ? "امسح QR أو اكتب كود 5 أرقام — بيتقدم لوحده."
+                ? "امسح QR أو اكتب كود 5 أرقام، بيتقدم لوحده."
                 : "اكتب كود 5 أرقام → بيتقدم لوحده. الصوت والاهتزاز بيفرقوا وقت الزحمة."}
             </p>
             {/* أزرار الصوت والاهتزاز ومستوى الصوت + الطباعة التلقائية */}
@@ -591,7 +591,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
                 ref={inputRef}
                 dir="ltr"
                 inputMode="text"
-                placeholder="ابحث بالاسم أو اكتب الكود — ٥ أرقام"
+                placeholder="ابحث بالاسم أو اكتب الكود، ٥ أرقام"
                 className="w-full h-14 rounded-2xl border-2 border-input bg-card ps-11 pe-4 text-start text-lg font-extrabold tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring nk-num focus:border-[color:var(--c-primary)]"
                 value={query}
                 onChange={(e) => setQuery(normalizeDigits(e.target.value))}
@@ -644,8 +644,8 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
             <p className="text-sm font-bold text-[var(--nk-warn-strong)] bg-[var(--nk-warn-bg)] border border-[var(--nk-warn-border)] rounded-xl px-3.5 py-2.5 flex items-center gap-2">
               <Zap className="w-4 h-4 shrink-0" />
               {suggestions.length > 0
-                ? "افتح الحصة من الجدول فوق الأول — بعد كده اكتب الكود عادي."
-                : "مفيش حصص النهاردة في الجدول — ضيف حصة من صفحة الجداول."}
+                ? "افتح الحصة من الجدول فوق الأول، بعد كده اكتب الكود عادي."
+                : "مفيش حصص النهاردة في الجدول، ضيف حصة من صفحة الجداول."}
             </p>
           )}
 
@@ -677,7 +677,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
 
           {activeSession?.status === "CLOSED" && (
             <p className="text-xs font-bold text-muted-foreground bg-muted border border-border rounded-xl px-3 py-2 flex items-center gap-1.5">
-              <DoorClosed className="w-4 h-4" /> الحصة دي مقفولة — تقدر تشوف تفاصيلها بس.
+              <DoorClosed className="w-4 h-4" /> الحصة دي مقفولة، تقدر تشوف تفاصيلها بس.
             </p>
           )}
         </div>
@@ -719,13 +719,13 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
           onClose={() => setShowQuickAdd(false)}
           onCreated={async (st) => {
             setShowQuickAdd(false);
-            toast.success(`تم تسجيل ${st.name} — كوده ${st.code}. جاري فتح كارته...`);
+            toast.success(`تم تسجيل ${st.name}، كوده ${st.code}. جاري فتح كارته...`);
             await doScan(st.code);
           }}
         />
       )}
 
-      {/* ===== فتح حصة يدوي — أي مجموعة في أي يوم (مش في الوضع المدمج) ===== */}
+      {/* ===== فتح حصة يدوي، أي مجموعة في أي يوم (مش في الوضع المدمج) ===== */}
       {!embedded && (
         <AdhocSessionDialog
           open={showAdhoc}
@@ -754,7 +754,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
 
 // =====================================================================
 
-/** فتح حصة يدوي — أي مجموعة في أي يوم بأي وقت
+/** فتح حصة يدوي، أي مجموعة في أي يوم بأي وقت
  *  (الحصص الإضافية والمعوّضة مش دايمًا في الجدول الأسبوعي) */
 function AdhocSessionDialog({ open, onClose, defaultDate, onOpened }: {
   open: boolean; onClose: () => void; defaultDate: string; onOpened: (date: string) => void;
@@ -784,7 +784,7 @@ function AdhocSessionDialog({ open, onClose, defaultDate, onOpened }: {
         method: "POST",
         body: { groupId: form.groupId, date: form.date, startTime: form.startTime, endTime: form.endTime, room: form.room.trim() || null },
       });
-      toast.success(`تم فتح حصة ${group?.subject ?? ""} يوم ${dayLabel(form.date)} — اختارها من الشريط فوق.`);
+      toast.success(`تم فتح حصة ${group?.subject ?? ""} يوم ${dayLabel(form.date)}، اختارها من الشريط فوق.`);
       window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
       onOpened(form.date);
     } catch { /* toast */ } finally { setBusy(false); }
@@ -810,7 +810,7 @@ function AdhocSessionDialog({ open, onClose, defaultDate, onOpened }: {
                 <option value="">اختار المجموعة...</option>
                 {academics.groups.map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.subject} — {g.grade} {g.name}{g.teacher ? ` · ${g.teacher}` : ""}
+                    {g.subject}، {g.grade} {g.name}{g.teacher ? ` · ${g.teacher}` : ""}
                   </option>
                 ))}
               </select>
@@ -896,7 +896,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
   const amountEGP = parseFloat(normalizeDigits(amount).replace(/,/g, ""));
   const amountPi = isFinite(amountEGP) && amountEGP > 0 ? Math.round(amountEGP * 100) : 0;
 
-  // الجملة الواحدة — اللي واقف على الكاشير يفهم وضع الطالب في ثانية
+  // الجملة الواحدة، اللي واقف على الكاشير يفهم وضع الطالب في ثانية
   const oneLiner = (() => {
     const parts: string[] = [];
     if (balPi < 0) parts.push(`الطالب عليه ${fmt(-balPi)} ج`);
@@ -909,7 +909,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
   // remaining = due − paid (after this session's charge is included in `due`)
   const remaining = due - amountPi;
 
-  // فئات جاهزة: سعر الحصة + الفئات الثابتة — دوسة واحدة وخلاص
+  // فئات جاهزة: سعر الحصة + الفئات الثابتة، دوسة واحدة وخلاص
   const quickAmounts: { label: string; pi: number; primary?: boolean }[] = [];
   if (price > 0) quickAmounts.push({ label: `سعر الحصة ${fmt(price)}`, pi: price, primary: true });
   for (const v of [50, 100, 150, 200]) {
@@ -917,7 +917,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
     if (pi !== price) quickAmounts.push({ label: String(v), pi });
   }
 
-  // ===== الدوال (معرّفة قبل مستمع الكيبورد — من غير refs) =====
+  // ===== الدوال (معرّفة قبل مستمع الكيبورد، من غير refs) =====
   // طباعة تلقائية للإيصال بعد الدفع (لو مفعّلة في إعدادات المستخدم)
   async function autoPrintReceipt(txnId: string) {
     try {
@@ -927,10 +927,10 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
         fmtMode === "a4"
           ? <PrintableReceiptA4 data={data} center={user.center} />
           : <PrintableReceiptThermal data={data} center={user.center} />,
-        `إيصال ${data.receipt.number} — ${data.center.name}`,
+        `إيصال ${data.receipt.number}، ${data.center.name}`,
       );
       toast.success("الإيصال جهز للطباعة تلقائيًا", { duration: 2500 });
-    } catch { /* silent — الزراير اليدوية موجودة تحت */ }
+    } catch { /* silent، الزراير اليدوية موجودة تحت */ }
   }
 
   async function confirm() {
@@ -956,7 +956,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
     setStep("done");
   }
 
-  // رجّع الباقي: الطالب دفع أكتر من المطلوب — نرجع له الفرق كاش ونسجل بس المطلوب
+  // رجّع الباقي: الطالب دفع أكتر من المطلوب، نرجع له الفرق كاش ونسجل بس المطلوب
   async function returnChange() {
     if (due <= 0) return;
     const res = await onComplete({ amountEGP: due / 100, method, register: false });
@@ -976,7 +976,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
 
   async function registerAndAttend() {
     const res = await onComplete({ amountEGP: 0, method: "CASH", register: true });
-    if (res === null) return; // failed — stay on the card
+    if (res === null) return; // failed، stay on the card
     // registered + attended → continue straight to the payment question
     toast.success(res.msg ?? "تم");
     setAmount("");
@@ -1052,7 +1052,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
           </div>
           {result.session && (
             <p className="text-xs text-muted-foreground font-semibold mt-1">
-              {result.session.subject} — {result.session.grade} {result.session.groupName}
+              {result.session.subject}، {result.session.grade} {result.session.groupName}
               {result.session.room ? ` · ${result.session.room}` : ""} · {formatTime12(result.session.startTime)}
             </p>
           )}
@@ -1087,7 +1087,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
             </p>
           </div>
 
-          {/* receipt + whatsapp — after a successful payment */}
+          {/* receipt + whatsapp، after a successful payment */}
           {paidTxnId && (
             <div className="flex gap-2 items-stretch">
               <div className="flex-1 min-w-0" onPointerDown={() => setHoldOpen(true)} onClick={() => setHoldOpen(true)}>
@@ -1113,7 +1113,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
         </div>
       ) : green && wizardOpen ? (
         <div className="rounded-2xl bg-card/85 border border-border p-4 space-y-3">
-          {/* ===== الجملة الواحدة — وضع الطالب في سطر واحد ===== */}
+          {/* ===== الجملة الواحدة، وضع الطالب في سطر واحد ===== */}
           <div className={cn(
             "rounded-xl px-3.5 py-3 text-sm font-extrabold border flex items-center gap-2 leading-relaxed",
             balPi < 0
@@ -1162,7 +1162,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
               ))}
             </div>
             <p className="hidden md:block text-[10px] font-bold text-muted-foreground">
-              كيبورد سريع: أرقام ١-٥ = الفئات · Enter = تأكيد · Esc = إغلاق
+              كيبورد سريع: أرقام ١-٥ للفئات، Enter تأكيد، Esc إغلاق
             </p>
           </div>
 
@@ -1187,9 +1187,9 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
             ))}
           </div>
 
-          {/* ===== شريط الباقي + الأزرار — ثابت أسفل الشاشة ===== */}
+          {/* ===== شريط الباقي + الأزرار، ثابت أسفل الشاشة ===== */}
           {/* الأزرار بقت sticky: الكارت طويل → من غير سكرول، مصير الباقي دايمًا قدام الموظف */}
-          <div className="sticky bottom-3 z-20 -mx-1 rounded-2xl bg-white/97 backdrop-blur border border-border shadow-[0_-6px_20px_rgba(0,0,0,0.10)] p-2.5 space-y-2 nk-sticky-actions">
+          <div className="sticky bottom-3 z-20 -mx-1 rounded-2xl bg-white/97 backdrop-blur border border-border shadow-[0_-6px_20px_var(--shadow-veil)] p-2.5 space-y-2 nk-sticky-actions">
             {/* سطر الباقي */}
             {amountPi > 0 && (
               <div className={cn(
@@ -1201,18 +1201,18 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
                     : "bg-[var(--nk-info-bg)] border-[var(--nk-info-border)] text-[var(--nk-info-strong)]"
               )}>
                 {remaining > 0 ? (
-                  <>هيخصم اللي دفعه — <b>الباقي عليه {fmt(remaining)} ج</b></>
+                  <>هيخصم اللي دفعه، <b>الباقي عليه {fmt(remaining)} ج</b></>
                 ) : remaining === 0 ? (
                   "هيسدّد كل حاجة بالظبط"
                 ) : due > 0 ? (
-                  <>الطالب دفع {fmt(amountPi)} ج · المطلوب {fmt(due)} ج — <b>الباقي {fmt(-remaining)} ج</b></>
+                  <>الطالب دفع {fmt(amountPi)} ج، والمطلوب {fmt(due)} ج، <b>الباقي {fmt(-remaining)} ج</b></>
                 ) : (
-                  <>هيدفع زيادة — <b>هيضاف له رصيد {fmt(-remaining)} ج</b></>
+                  <>هيدفع زيادة، <b>هيضاف له رصيد {fmt(-remaining)} ج</b></>
                 )}
               </div>
             )}
 
-            {/* actions — لو دفع أكتر: اختار مصير الباقي */}
+            {/* actions، لو دفع أكتر: اختار مصير الباقي */}
             <div className="flex flex-col sm:flex-row gap-2">
               {amountPi > due && due > 0 ? (
                 <>
@@ -1266,7 +1266,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
         </div>
       ) : green && result.session && result.sessionClosed ? (
         <p className="text-xs font-bold text-muted-foreground bg-muted border border-border rounded-xl px-3 py-2 flex items-center gap-1.5">
-          <DoorClosed className="w-4 h-4" /> الحصة مقفولة — مفيش تسجيل.
+          <DoorClosed className="w-4 h-4" /> الحصة مقفولة، مفيش تسجيل.
         </p>
       ) : !green ? (
         <div className="space-y-2">
@@ -1277,7 +1277,7 @@ function ResultCard({ result, onClose, onComplete, busy, user }: {
             </p>
             <p className="font-bold">الطالب مسجل في: {s.subjects.length ? s.subjects.join("، ") : "مفيش مواد"}</p>
             <p className="text-muted-foreground text-xs font-semibold">
-              الحصة المطلوبة: {result.session ? `${result.session.subject} — ${result.session.grade} ${result.session.groupName}` : "—"}
+              الحصة المطلوبة: {result.session ? `${result.session.subject}، ${result.session.grade} ${result.session.groupName}` : "—"}
             </p>
           </div>
           {result.canRegister && !result.sessionClosed && !result.alreadyAttended && (
@@ -1322,7 +1322,7 @@ function QuickChip({ label, onClick, active, primary, hotkey }: { label: string;
 }
 
 // =====================================================================
-// وضع الكشك الذاتي — تابلت على باب السنتر، الطالب يمسح كارته بنفسه
+// وضع الكشك الذاتي، تابلت على باب السنتر، الطالب يمسح كارته بنفسه
 // حضور تلقائي بدون أسئلة دفع (الدفع بيتظبط في الاستقبال)
 // =====================================================================
 
@@ -1376,7 +1376,7 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
         setCard({
           tone: "orange",
           title: `أهلاً ${res.student?.name ?? ""}`,
-          sub: "مش مسجل في المجموعة دي — روح للاستقبال يسجلو",
+          sub: "مش مسجل في المجموعة دي، روح للاستقبال يسجلو",
           big: res.student?.code,
         });
         return;
@@ -1395,12 +1395,12 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
       setCard({
         tone: "green",
         title: `أهلاً ${res.student?.name}`,
-        sub: m.balance < 0 ? `الباقي عليك ${fmt(-m.balance)} ج — ظبّطها في الاستقبال` : "حضورك اتسجل — يوم سعيد!",
+        sub: m.balance < 0 ? `الباقي عليك ${fmt(-m.balance)} ج، ظبّطها في الاستقبال` : "حضورك اتسجل، يوم سعيد!",
         big: res.student?.code,
       });
     } catch {
       feedback("red");
-      setCard({ tone: "red", title: "حصل خطأ — جرّب تاني", sub: "لو المشكلة مستمرة روح للاستقبال" });
+      setCard({ tone: "red", title: "حصل خطأ، جرّب تاني", sub: "لو المشكلة مستمرة روح للاستقبال" });
     } finally {
       setBusy(false);
     }
@@ -1417,13 +1417,13 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
           <h2 className="font-extrabold text-lg truncate">مسح كارتك بنفسك</h2>
           <p className="text-xs font-bold text-muted-foreground truncate">
             {session
-              ? `${session.subject} — ${session.grade} ${session.groupName} · ${formatTime12(session.startTime)}`
+              ? `${session.subject}، ${session.grade} ${session.groupName} · ${formatTime12(session.startTime)}`
               : "مفيش حصة مختارة"}
           </p>
         </div>
         <button
           onClick={onExit}
-          className="shrink-0 rounded-xl border-2 border-border bg-card font-extrabold text-xs px-4 py-2.5 text-muted-foreground hover:text-foreground transition"
+          className="shrink-0 rounded-xl border-2 border-border bg-background font-extrabold text-xs px-4 py-2.5 text-muted-foreground hover:text-foreground transition"
         >
           خروج (للموظفين)
         </button>
@@ -1431,7 +1431,7 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
 
       {!online && (
         <p className="mx-5 mt-4 text-sm font-bold text-[var(--nk-warn-strong)] bg-[var(--nk-warn-bg)] border border-[var(--nk-warn-border)] rounded-xl px-3 py-2.5 text-center">
-          الكشك محتاج نت — استخدم شاشة الاستقبال العادية.
+          الكشك محتاج نت، استخدم شاشة الاستقبال العادية.
         </p>
       )}
 
@@ -1495,7 +1495,7 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
                     ? "nk-brand-bg text-white shadow"
                     : k === "back"
                       ? "bg-muted text-muted-foreground"
-                      : "bg-card border-2 border-border text-foreground hover:bg-muted/50",
+                      : "bg-background border-2 border-border text-foreground hover:bg-muted/50",
                 )}
                 aria-label={k === "ok" ? "تأكيد" : k === "back" ? "مسح" : k}
               >
@@ -1504,7 +1504,7 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
             ))}
           </div>
           <p className="text-xs font-bold text-muted-foreground text-center">
-            امسح الـ QR بكاميرا التابلت — أو اكتب كودك (5 أرقام)
+            امسح الـ QR بكاميرا التابلت، أو اكتب كودك (5 أرقام)
           </p>
         </div>
       )}
@@ -1513,7 +1513,7 @@ function KioskMode({ sessions, activeSessionId, online, onExit }: {
 }
 
 // =====================================================================
-// تسجيل سريع لطالب جديد من داخل شاشة الحضور — من غير ما تخرج من اللوب
+// تسجيل سريع لطالب جديد من داخل شاشة الحضور، من غير ما تخرج من اللوب
 // =====================================================================
 
 export function PaymentPanel({ studentId, studentName, sessionId, suggestedDue, onPaid, compact, user }: {
@@ -1541,7 +1541,7 @@ export function PaymentPanel({ studentId, studentName, sessionId, suggestedDue, 
   }, [suggestedDue]);
 
   async function payExact() {
-    // تسديد المطلوب بالظبط — الباقي بيرجع للطالب كاش بره السistema
+    // تسديد المطلوب بالظبط، الباقي بيرجع للطالب كاش بره السistema
     const val = parseFloat(normalizeDigits(amount).replace(/,/g, ""));
     if (!isFinite(val) || val <= 0) {
       toast.error("اكتب المبلغ اللي الطالب دفعه.");
@@ -1591,7 +1591,7 @@ export function PaymentPanel({ studentId, studentName, sessionId, suggestedDue, 
             user.receiptFormat === "A4"
               ? <PrintableReceiptA4 data={data} center={user.center} />
               : <PrintableReceiptThermal data={data} center={user.center} />,
-            `إيصال ${data.receipt.number} — ${data.center.name}`,
+            `إيصال ${data.receipt.number}، ${data.center.name}`,
           );
           toast.success("الإيصال جهز للطباعة تلقائيًا", { duration: 2500 });
         } catch { /* silent */ }
@@ -1603,7 +1603,7 @@ export function PaymentPanel({ studentId, studentName, sessionId, suggestedDue, 
     <div className={cn("rounded-2xl bg-card/85 border border-border p-4 space-y-3", compact ? "" : "shadow-sm")}>
       <div className="flex items-center gap-2 flex-wrap">
         <Banknote className="w-4.5 h-4.5 nk-brand-text" />
-        <h4 className="font-extrabold text-sm">دفع — {studentName}</h4>
+        <h4 className="font-extrabold text-sm">دفع: {studentName}</h4>
         {suggestedDue > 0 && <Chip className="bg-[var(--nk-danger-bg)] border-[var(--nk-danger-border)] text-[var(--nk-danger-strong)]">عليه: {fmt(suggestedDue)} ج</Chip>}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -1634,7 +1634,7 @@ export function PaymentPanel({ studentId, studentName, sessionId, suggestedDue, 
           ))}
         </div>
       </div>
-      {/* فئات جاهزة — دوسة واحدة: المطلوب + الفئات الثابتة */}
+      {/* فئات جاهزة، دوسة واحدة: المطلوب + الفئات الثابتة */}
       <div className="flex flex-wrap gap-2">
         {suggestedDue > 0 && (
           <button type="button" onClick={() => setAmount(String(suggestedDue / 100))}
@@ -1711,4 +1711,3 @@ export function PaymentPanel({ studentId, studentName, sessionId, suggestedDue, 
     </div>
   );
 }
-

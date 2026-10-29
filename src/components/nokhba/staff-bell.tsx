@@ -57,7 +57,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
 
   // بولينج سريع: 15 ثانية + فورًا مع أي حدث جديد
   useEffect(() => {
-    const first = setTimeout(() => void load(), 0); // أول تحميل — مؤجلة عشان مفيش setState متزامن جوه الإيفكت
+    const first = setTimeout(() => void load(), 0); // أول تحميل، مؤجلة عشان مفيش setState متزامن جوه الإيفكت
     const t = setInterval(load, 15_000);
     const onFocus = () => void load();
     const onEvt = () => void load();
@@ -91,7 +91,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
     if (!n.read) void markOne(n.id);
     setOpen(false);
     if (!n.link) return;
-    // center: "approvals" | "payments" — admin: "requests" | "centers" ...
+    // center: "approvals" | "payments"، admin: "requests" | "centers" ...
     if (variant === "admin") {
       window.dispatchEvent(new CustomEvent("nk-navigate-admin", { detail: { view: n.link } }));
     } else {
@@ -99,7 +99,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
     }
   }
 
-  /** التفاصيل — فتح/قفل نص الإشعار كامل في مكانه من غير ما تغادر البوب أوفر */
+  /** التفاصيل، فتح/قفل نص الإشعار كامل في مكانه من غير ما تغادر البوب أوفر */
   function toggleDetails(id: string) {
     setExpandedId((cur) => (cur === id ? null : id));
     const n = items.find((x) => x.id === id);
@@ -112,7 +112,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
         <Button
           variant="outline"
           size="icon"
-          aria-label={unread > 0 ? `الإشعارات — ${unread} غير مقروء` : "الإشعارات"}
+          aria-label={unread > 0 ? `الإشعارات، ${unread} غير مقروء` : "الإشعارات"}
           className="relative rounded-xl h-10 w-10 border-border bg-card"
           data-tour="staff-bell"
         >
@@ -143,7 +143,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
             </div>
           ) : items.length === 0 ? (
             <p className="py-10 text-center text-xs font-bold text-muted-foreground">
-              مفيش إشعارات لسه — طلبات الموافقة وطلبات الانضمام هتظهر هنا فورًا.
+              مفيش إشعارات لسه، طلبات الموافقة وطلبات الانضمام هتظهر هنا فورًا.
             </p>
           ) : (
             <ul className="divide-y divide-border">

@@ -11,11 +11,11 @@ import { readPending, syncPending } from "./pwa";
 import { SuccessBarHost } from "./success-bar";
 
 /* ============================================================
-   وضع التركيز (Focus Mode) — مساحة الحصة الواحدة
+   وضع التركيز (Focus Mode)، مساحة الحصة الواحدة
    - مفيش تنقل عام خالص: لا سايدبار ولا شريط سفلي
    - شريط علوي مصغّر: خروج آمن + حالة الحفظ + تراجع/إعادة
    - العنوان وسياق الحصة (مدرس/مجموعة/قاعة/وقت) بيظهرهم
-     مساحة العمل نفسها جوّه — دايمًا قدام عين المستخدم
+     مساحة العمل نفسها جوّه، دايمًا قدام عين المستخدم
    - الخروج: بيزامن أي حضور أوفلاين الأول (مبيضيعش شغل)،
      والحصة نفسها بتفضل مفتوحة على السيرفر زي ما كانت
 ============================================================ */
@@ -33,7 +33,7 @@ export function FocusShell({ user, children, onExit }: {
     applyCenterBranding(user.center);
   }, [user.center]);
 
-  // متابعة طابور الأوفلاين — لو فيه حضور مش متزامن ننبّه قبل الخروج
+  // متابعة طابور الأوفلاين، لو فيه حضور مش متزامن ننبّه قبل الخروج
   useEffect(() => {
     const check = () => setUnsynced(readPending().filter((p) => p.status !== "SYNCED").length);
     check();
@@ -56,18 +56,18 @@ export function FocusShell({ user, children, onExit }: {
   async function doExit() {
     setBusy(true);
     try {
-      // حفظ كل حاجة معلّقة قبل الخروج — مفيش شغل بيترمى
+      // حفظ كل حاجة معلّقة قبل الخروج، مفيش شغل بيترمى
       if (readPending().some((p) => p.status !== "SYNCED")) {
         await syncPending();
       }
-    } catch { /* الخروج مستمر — الطابور بيتزامن بعدين تلقائيًا */ }
+    } catch { /* الخروج مستمر، الطابور بيتزامن بعدين تلقائيًا */ }
     setBusy(false);
     onExit();
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-background nk-focus-mode">
-      {/* ===== الشريط العلوي المصغّر — كل حاجة في سطر واحد ===== */}
+      {/* ===== الشريط العلوي المصغّر، كل حاجة في سطر واحد ===== */}
       <header className="nk-glass-bar sticky top-0 z-40 print:hidden nk-safe-top">
         <div className="mx-auto max-w-5xl px-3 md:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -83,7 +83,7 @@ export function FocusShell({ user, children, onExit }: {
             {unsynced > 0 && (
               <span className="hidden sm:flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 px-2.5 py-1 text-[11px] font-extrabold text-amber-700 dark:text-amber-300">
                 <CloudUpload className="w-3.5 h-3.5" />
-                {unsynced} حضور محفوظ على الجهاز — هيتبعت تلقائيًا
+                {unsynced} حضور محفوظ على الجهاز، هيتبعت تلقائيًا
               </span>
             )}
           </div>
@@ -107,17 +107,17 @@ export function FocusShell({ user, children, onExit }: {
         <div className="nk-brand-hairline" aria-hidden />
       </header>
 
-      {/* شريط النجاح الدائم — جاهز في وضع التركيز كمان */}
+      {/* شريط النجاح الدائم، جاهز في وضع التركيز كمان */}
       <div className="mx-auto max-w-5xl w-full px-3 md:px-6 pt-2">
         <SuccessBarHost />
       </div>
 
-      {/* ===== مساحة الحصة — مفيش أي حاجة تانية ===== */}
+      {/* ===== مساحة الحصة، مفيش أي حاجة تانية ===== */}
       <main className="flex-1 min-w-0 pb-16">{children}</main>
 
       <ExitConfirmDialog open={confirmOpen} onOpenChange={setConfirmOpen} onConfirm={doExit} />
 
-      {/* المساعدة المدركة للدور والسياق — شاشة الحصة الحية */}
+      {/* المساعدة المدركة للدور والسياق، شاشة الحصة الحية */}
       <HelpButton view="session-live" viewLabel="الحصة الحية" role={user.role} />
     </div>
   );
@@ -135,12 +135,12 @@ export function ExitConfirmDialog({ open, onOpenChange, onConfirm }: {
         <h3 className="font-extrabold text-lg">فيه حضور لسه على الجهاز</h3>
         <p className="text-sm font-bold text-muted-foreground leading-relaxed">
           عندك تسجيلات حضور محفوظة على الجهاز مش متزامنة مع السيرفر.
-          لو خرجت دلوقتي هتتحاول المزامنة تلقائيًا — مفيش حاجة هتضيع.
+          لو خرجت دلوقتي هتتحاول المزامنة تلقائيًا، ومفيش حاجة هتضيع.
         </p>
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button
             onClick={() => onOpenChange(false)}
-            className="rounded-xl border-2 border-border bg-card font-extrabold text-sm py-3 hover:bg-muted transition"
+            className="rounded-xl border-2 border-border bg-background font-extrabold text-sm py-3 hover:bg-muted transition"
           >
             فضل في الحصة
           </button>

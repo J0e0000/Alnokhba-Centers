@@ -11,10 +11,10 @@ export type StudentSuggestion = {
 };
 
 /**
- * Live student search bar — suggestions dropdown while typing (name / code / phone),
+ * Live student search bar، suggestions dropdown while typing (name / code / phone),
  * keyboard navigation (↑ ↓ Enter Esc), click-outside close. Works like any modern search bar.
  *
- * التصميم: بار بارز وواضح — ارتفاع كبير، حدود 2px بتتوسع بلون السنتر عند الكتابة،
+ * التصميم: بار بارز وواضح، ارتفاع كبير، حدود 2px بتتوسع بلون السنتر عند الكتابة،
  * زرار مسح (X)، spinner أثناء البحث، ونتائج بمساحات لمس مريحة على الموبايل.
  */
 export function StudentSearchBar({
@@ -51,7 +51,7 @@ export function StudentSearchBar({
         setMatches(d.students.slice(0, 12));
         setOpen(true);
         setHi(d.students.length === 1 ? 0 : -1);
-      } catch { /* silent — grid below still shows server results */ }
+      } catch { /* silent، grid below still shows server results */ }
       finally { setLoading(false); }
     }, 200);
     return () => { clearTimeout(t); setLoading(false); };
@@ -91,7 +91,7 @@ export function StudentSearchBar({
     <div ref={wrapRef} className={cn("relative", className)} data-testid="student-search">
       <div
         className={cn(
-          "relative rounded-2xl bg-card transition-all duration-150",
+          "relative rounded-2xl bg-card transition duration-150",
           active
             ? "border-2 shadow-lg"
             : "border-2 border-input shadow-sm"
@@ -108,7 +108,7 @@ export function StudentSearchBar({
           ref={inputRef}
           autoFocus={autoFocus}
           disabled={disabled}
-          placeholder={placeholder ?? "ابحث عن طالب — الاسم أو الكود أو الموبايل"}
+          placeholder={placeholder ?? "ابحث عن طالب، الاسم أو الكود أو الموبايل"}
           aria-label="البحث عن طالب"
           className={cn(
             "w-full h-13 md:h-14 rounded-2xl bg-transparent ps-12 pe-11 text-base md:text-lg font-extrabold text-start placeholder:font-semibold placeholder:text-muted-foreground/70 focus-visible:outline-none",
@@ -155,7 +155,7 @@ export function StudentSearchBar({
                   onClick={() => pick(m)}
                   className={cn(
                     "w-full px-3.5 py-3 text-start border-b last:border-0 flex items-center gap-3 transition",
-                    i === hi ? "bg-[color-mix(in_srgb,var(--c-primary)_8%,white)]" : "bg-card hover:bg-muted/60"
+                    i === hi ? "bg-[color-mix(in_srgb,var(--c-primary)_8%,white)]" : "bg-background hover:bg-muted/60"
                   )}
                 >
                   <span className="w-9 h-9 rounded-xl nk-brand-bg-soft nk-brand-text grid place-items-center font-extrabold text-sm shrink-0">

@@ -5,7 +5,7 @@ import { ChevronRight, ChevronLeft, X } from "lucide-react";
 import type { TourStep } from "./help-content";
 
 /* ============================================================
-   محرك الجولة التعليمية — Spotlight Tour
+   محرك الجولة التعليمية، Spotlight Tour
    - بيتنقل بين الشاشات (عبر onNavigate) وبيبرز عنصر حقيقي
    - الإبراز: صندوق شفاف + ظل غامق حواليه (تقنية box-shadow)
    - tooltip بيتظبط فوق/تحت العنصر حسب المساحة المتاحة
@@ -37,11 +37,11 @@ export function Tour({
 
   const measure = useCallback(() => {
     if (!open || !step || step.noSpot) { setRect(null); return; }
-    // لو الخطوة بتشير لشاشة — navigation حصل قبلها من goTo
+    // لو الخطوة بتشير لشاشة، navigation حصل قبلها من goTo
     const el = document.querySelector<HTMLElement>(step.selector ?? '[data-tour="view-header"]');
     if (!el) { setRect(null); return; }
     el.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
-    // القياس بعد scrollIntoView — frame واحد تأكيد
+    // القياس بعد scrollIntoView، frame واحد تأكيد
     rafRef.current = requestAnimationFrame(() => {
       const r = el.getBoundingClientRect();
       setRect({ top: r.top - SPOT_PAD, left: r.left - SPOT_PAD, width: r.width + SPOT_PAD * 2, height: r.height + SPOT_PAD * 2 });
@@ -56,7 +56,7 @@ export function Tour({
     if (step.view && onNavigate) onNavigate(step.view);
     const t = setTimeout(measure, 420);
     return () => clearTimeout(t);
-    // measure/onNavigate بيتغيروا مع الخطوة نفسها — الاعتماد على [idx, open] كفاية ومستقر
+    // measure/onNavigate بيتغيروا مع الخطوة نفسها، الاعتماد على [idx, open] كفاية ومستقر
   }, [idx, open]);
 
   // إعادة قياس مع resize/scroll
@@ -80,7 +80,7 @@ export function Tour({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  // reset الفهرس لما الجولة تتفتح من جديد — تعديل أثناء الرندر (نمط React الرسمي)
+  // reset الفهرس لما الجولة تتفتح من جديد، تعديل أثناء الرندر (نمط React الرسمي)
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
     setPrevOpen(open);
@@ -92,7 +92,7 @@ export function Tour({
   const next = () => (idx === steps.length - 1 ? onFinish() : setIdx(idx + 1));
   const prev = () => setIdx(Math.max(0, idx - 1));
 
-  /* مكان الـ tooltip: تحت/فوق العنصر — أو في النص لخطوات noSpot */
+  /* مكان الـ tooltip: تحت/فوق العنصر، أو في النص لخطوات noSpot */
   const tipStyle: React.CSSProperties = rect
     ? {
         position: "fixed",
@@ -119,7 +119,7 @@ export function Tour({
           style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
         />
       ) : (
-        <div aria-hidden className="absolute inset-0 bg-[#0f172a]/70 backdrop-blur-[2px]" />
+        <div aria-hidden className="absolute inset-0 bg-[var(--tour-scrim)] backdrop-blur-[2px]" />
       )}
 
       {/* الكارت */}
@@ -141,7 +141,7 @@ export function Tour({
         {/* نقاط التقدم */}
         <div className="flex items-center gap-1.5 mt-4 mb-3" aria-hidden>
           {steps.map((_, i) => (
-            <span key={i} className={`h-1.5 rounded-full transition-all ${i === idx ? "w-5 nk-brand-bg" : i < idx ? "w-1.5 bg-[var(--c-primary)]/40" : "w-1.5 bg-border"}`} />
+            <span key={i} className={`h-1.5 rounded-full transition ${i === idx ? "w-5 nk-brand-bg" : i < idx ? "w-1.5 bg-[var(--c-primary)]/40" : "w-1.5 bg-border"}`} />
           ))}
         </div>
 
@@ -153,13 +153,13 @@ export function Tour({
           </button>
           {idx > 0 && (
             <button onClick={prev} aria-label="الخطوة السابقة"
-              className="h-11 w-11 rounded-xl border border-border bg-card grid place-items-center hover:bg-muted/60 transition">
+              className="h-11 w-11 rounded-xl border border-border bg-background grid place-items-center hover:bg-muted/60 transition">
               <ChevronRight className="w-4.5 h-4.5" />
             </button>
           )}
         </div>
         <button onClick={onClose} className="w-full mt-2 text-xs font-bold text-muted-foreground hover:text-foreground transition py-1">
-          تخطي الجولة — هأعرف لوحدي (ترجعلها من زرار المساعدة ❓)
+          تخطي الجولة، هأعرف لوحدي (ترجعلها من زرار المساعدة)
         </button>
       </div>
     </div>

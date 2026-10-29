@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api } from "./lib";
 
-/* تراجع/إعادة (spec §13) — أزرار سريعة في الهيدر.
+/* تراجع/إعادة (spec §13)، أزرار سريعة في الهيدر.
    بتنفّذ آخر عملية قابلة للعكس بتاعة المستخدم الحالي، وبعدها تحديث الصفحة
-   عشان كل الشاشات تظهر آخر حالة — نفس سلوك انتهاء الجلسة. */
+   عشان كل الشاشات تظهر آخر حالة، نفس سلوك انتهاء الجلسة. */
 
 type UndoData = {
   undoable: { id: string; label: string }[];
@@ -35,7 +35,7 @@ export function UndoRedoButtons() {
     try {
       const res = await api<{ label: string }>("/api/undo", { method: "POST", body: { op } });
       toast.success(op === "undo" ? `تم التراجع: ${res.label}` : `تمت الإعادة: ${res.label}`);
-      // إعادة تحميل خفيفة — كل الشاشات بتتجهز من السيرفر
+      // إعادة تحميل خفيفة، كل الشاشات بتتجهز من السيرفر
       setTimeout(() => window.location.reload(), 450);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "مينفعش التراجع على العملية دي.");

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  MessageSquareText, Loader2, Plus, Send, SkipForward, XCircle,
+  MessageSquareText, Loader2, Plus, Send, SkipForward, XCircle, Megaphone, MessageCircle,
   RotateCcw, Copy, Check, StopCircle, Users, AlertTriangle, RefreshCw, CheckCheck,
 } from "lucide-react";
 import { api, type SessionUser } from "./lib";
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select";
 
 /* ============================================================
-   تاب «الرسائل» — كل تحكم السنتر في اللي الطالب يشوفه + الواتساب:
+   تاب «الرسائل»، كل تحكم السنتر في اللي الطالب يشوفه + الواتساب:
    - إعلانات البورتال (مدير + استقبال): بتنزل للطالب فورًا بنفس شكلها
    - طابور رسائل واتساب لولياء الأمور
 ============================================================ */
@@ -29,24 +29,24 @@ type MessagesSection = "portal" | "whatsapp";
 export function MessagesView({ user }: { user: SessionUser }) {
   const [section, setSection] = useState<MessagesSection>("portal");
 
-  // المدرس: إعلانات مجموعاته هو بس — طابور واتساب أولياء الأمور مش من صلاحياته
+  // المدرس: إعلانات مجموعاته هو بس، طابور واتساب أولياء الأمور مش من صلاحياته
   const isTeacher = user.role === "TEACHER";
 
-  const chips: { id: MessagesSection; label: string; icon: string }[] = isTeacher
-    ? [{ id: "portal", label: "إعلانات البورتال", icon: "📢" }]
+  const chips: { id: MessagesSection; label: string; icon: React.ReactNode }[] = isTeacher
+    ? [{ id: "portal", label: "إعلانات البورتال", icon: <Megaphone className="w-4 h-4" aria-hidden="true" /> }]
     : [
-        { id: "portal", label: "إعلانات البورتال", icon: "📢" },
-        { id: "whatsapp", label: "رسائل واتساب", icon: "💬" },
+        { id: "portal", label: "إعلانات البورتال", icon: <Megaphone className="w-4 h-4" aria-hidden="true" /> },
+        { id: "whatsapp", label: "رسائل واتساب", icon: <MessageCircle className="w-4 h-4" aria-hidden="true" /> },
       ];
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="الرسائل"
-        subtitle={isTeacher ? "انشر إعلان لمجموعاتك — بيوصّل لطلاب مجموعتك في البورتال فورًا" : "إعلانات بورتال الطالب + رسائل الواتساب — كله من تاب واحدة"}
+        subtitle={isTeacher ? "انشر إعلان لمجموعاتك، بيوصّل لطلاب مجموعتك في البورتال فورًا" : "إعلانات بورتال الطالب + رسائل الواتساب، كله من تاب واحدة"}
       />
 
-      {/* قسمين — شيبس */}
+      {/* قسمين، شيبس */}
       <div className="flex gap-2 p-1.5 rounded-2xl border border-border bg-card w-fit max-w-full overflow-x-auto nk-scroll">
         {chips.map((c) => (
           <button
@@ -57,7 +57,7 @@ export function MessagesView({ user }: { user: SessionUser }) {
               section === c.id ? "nk-brand-bg text-white shadow" : "text-muted-foreground hover:bg-muted",
             )}
           >
-            <span className="me-1">{c.icon}</span>
+            <span className="me-1 inline-flex">{c.icon}</span>
             {c.label}
           </button>
         ))}
@@ -71,10 +71,10 @@ export function MessagesView({ user }: { user: SessionUser }) {
 }
 
 /* ============================================================
-   طابور الرسائل — تسليم واتساب يدوي واحد-واحد:
+   طابور الرسائل، تسليم واتساب يدوي واحد-واحد:
    - رسالة لرسالة، كل تسليم بضغطة صريحة من الموظف
-   - «تم فتح واتساب» ≠ «تم الإرسال» — التأكيد بيتم من الموظف
-   - التقدّم محفوظ في السيرفر — refresh بيكمل من حيث توقفت
+   - «تم فتح واتساب» ≠ «تم الإرسال»، التأكيد بيتم من الموظف
+   - التقدّم محفوظ في السيرفر، refresh بيكمل من حيث توقفت
    - استراحة أمان بعد 100 تسليم في الجلسة الواحدة
 ============================================================ */
 
@@ -154,7 +154,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
     } catch { /* toast */ } finally { setBusy(false); }
   }
 
-  /** فتح واتساب للرسالة الحالية — تسليم واحد بضغطة واحدة */
+  /** فتح واتساب للرسالة الحالية، تسليم واحد بضغطة واحدة */
   async function openCurrent() {
     if (!data?.current || busy) return;
     const item = data.current;
@@ -163,13 +163,13 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
       await api("/api/queue", { method: "PATCH", body: { action: "open", itemId: item.id } });
       const didOpen = openWhatsAppHandoff(item.waUrl);
       if (didOpen) {
-        toast.success(`فتحنا محادثة واتساب مع ${item.recipientName} — راجع الرسالة وابعتها.`, { duration: 4000 });
+        toast.success(`فتحنا محادثة واتساب مع ${item.recipientName}، راجع الرسالة وابعتها.`, { duration: 4000 });
         const next = handoffs + 1;
         setHandoffs(next);
         if (next >= HANDOFF_BREAK) setPaused(true);
       } else {
         await navigator.clipboard.writeText(item.messageText).catch(() => {});
-        toast.error("المتصفح قفل النافذة — الرسالة اتمنسخت، الصقها بنفسك.", { duration: 6000 });
+        toast.error("المتصفح قفل النافذة، الرسالة اتمنسخت، الصقها بنفسك.", { duration: 6000 });
       }
       await load();
     } catch { /* toast */ } finally { setBusy(false); }
@@ -178,7 +178,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
   async function copyCurrent() {
     if (!data?.current) return;
     await navigator.clipboard.writeText(data.current.messageText).catch(() => {});
-    toast.success("اتنسخت الرسالة — الصقها في واتساب.");
+    toast.success("اتنسخت الرسالة، الصقها في واتساب.");
   }
 
   const stats = data?.stats;
@@ -193,7 +193,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
           <div>
             <h2 className="font-extrabold text-base">طابور رسائل الواتساب</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              رسائل واتساب لولياء الأمور — واحدة واحدة بضغطتك، والتقدّم محفوظ حتى لو قفلت الصفحة
+              رسائل واتساب لولياء الأمور: واحدة واحدة بضغطتك، والتقدّم محفوظ حتى لو قفلت الصفحة
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -210,7 +210,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
       ) : (
         <PageHeader
           title="طابور الرسائل"
-          subtitle="رسائل واتساب لولياء الأمور — واحدة واحدة بضغطتك، والتقدّم محفوظ حتى لو قفلت الصفحة"
+          subtitle="رسائل واتساب لولياء الأمور: واحدة واحدة بضغطتك، والتقدّم محفوظ حتى لو قفلت الصفحة"
           action={
             <div className="flex items-center gap-2">
               <button onClick={load} disabled={loading}
@@ -232,7 +232,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
         <EmptyState
           icon={<MessageSquareText className="w-10 h-10" />}
           title="مفيش طابور رسائل لسه"
-          hint="اعمل دفعة جديدة: تنبيه رصيد لكل اللي عليهم فلوس، أو رسالة لمجموعة، أو حملة عامة — والنظام هيجهّز الرسايل واحدة واحدة تفتحها في واتساب بنفسك."
+          hint="اعمل دفعة جديدة: تنبيه رصيد لكل اللي عليهم فلوس، أو رسالة لمجموعة، أو حملة عامة، والنظام هيجهّز الرسايل واحدة واحدة تفتحها في واتساب بنفسك."
           action={
             <button onClick={() => setCreateOpen(true)}
               className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow">
@@ -248,7 +248,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
               <div>
                 <h2 className="font-extrabold text-base">{data.batch.batchLabel}</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  تسليم يدوي واحد-واحد — «تم فتح واتساب» معناها المحادثة اتفتحت، و«تم الإرسال» بتأكيدك انت
+                  تسليم يدوي واحد-واحد، «تم فتح واتساب» معناها المحادثة اتفتحت، و«تم الإرسال» بتأكيدك انت
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -259,7 +259,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
                   </button>
                 )}
                 {(stats?.queued ?? 0) + (stats?.sending ?? 0) > 0 && (
-                  <button onClick={() => { if (confirm("هتلغي كل الرسايل اللي لسه متبعتتش في الطابور — متأكد؟")) act("stop"); }} disabled={busy}
+                  <button onClick={() => { if (confirm("هتلغي كل الرسايل اللي لسه متبعتتش في الطابور، متأكد؟")) act("stop"); }} disabled={busy}
                     className="inline-flex items-center gap-1.5 text-xs font-bold bg-rose-50 text-rose-600 rounded-lg px-3 py-2 hover:bg-rose-100 disabled:opacity-50 dark:bg-rose-950/40 dark:text-rose-400">
                     <StopCircle className="w-3.5 h-3.5" /> إيقاف الطابور
                   </button>
@@ -289,7 +289,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
                     <span>التقدّم</span><span>{progress}%</span>
                   </div>
                   <div className="h-2.5 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-                    <div className="h-full nk-brand-bg transition-all" style={{ width: `${progress}%` }} />
+                    <div className="h-full nk-brand-bg transition" style={{ width: `${progress}%` }} />
                   </div>
                 </div>
               </>
@@ -302,7 +302,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
               <div className="flex items-center gap-2.5">
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
                 <p className="text-sm font-bold text-amber-800 dark:text-amber-200">
-                  فتحت {HANDOFF_BREAK} محادثة في الجلسة دي — استراحة أمان عشان متتحظرش من واتساب.
+                  فتحت {HANDOFF_BREAK} محادثة في الجلسة دي، استراحة أمان عشان متتحظرش من واتساب.
                 </p>
               </div>
               <button onClick={() => setPaused(false)}
@@ -330,7 +330,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
               </div>
               <div className="flex flex-wrap gap-2">
                 <button onClick={openCurrent} disabled={busy}
-                  className="bg-[#25D366] text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow hover:brightness-95 disabled:opacity-60">
+                  className="bg-[var(--whatsapp)] text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow hover:brightness-95 disabled:opacity-60">
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                   فتح واتساب وإرسالها
                 </button>
@@ -350,11 +350,11 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
             </section>
           ) : (stats?.queued ?? 0) === 0 && (stats?.sending ?? 0) > 0 ? (
             <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-sm font-bold text-amber-800 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-200">
-              خلصت التسليمات — فاضل تأكيد {stats!.sending} رسالة «تم فتح واتساب» من القائمة تحت (دوس ✓ لو بعتها فعلًا).
+              خلصت التسليمات، فاضل تأكيد {stats!.sending} رسالة «تم فتح واتساب» من القائمة تحت (دوس ✓ لو بعتها فعلًا).
             </div>
           ) : (stats?.queued ?? 0) === 0 && (stats?.sending ?? 0) === 0 && (stats?.total ?? 0) > 0 ? (
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm font-bold text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300">
-              الدفعة خلصت تمامًا — مفيش رسايل في الانتظار. تعمل دفعة جديدة؟
+              الدفعة خلصت تمامًا، مفيش رسايل في الانتظار. تعمل دفعة جديدة؟
             </div>
           ) : null}
 
@@ -459,7 +459,7 @@ function CreateBatchDialog({ open, onClose, onCreated, user }: {
       const parts = [`اتعمل طابور بـ ${res.created} رسالة`];
       if (res.deduped > 0) parts.push(`${res.deduped} اتجاوزوا (اتبعتوا قبل كده الشهر ده)`);
       if (res.invalidCount > 0) parts.push(`${res.invalidCount} رقم مش صحيح اتفلتر`);
-      toast.success(parts.join(" — "), { duration: 6000 });
+      toast.success(parts.join("، "), { duration: 6000 });
       onCreated();
       onClose();
       setTitle("");
@@ -500,7 +500,7 @@ function CreateBatchDialog({ open, onClose, onCreated, user }: {
                 <SelectTrigger className="h-11"><SelectValue placeholder="اختار المجموعة" /></SelectTrigger>
                 <SelectContent>
                   {groups.map((g) => (
-                    <SelectItem key={g.id} value={g.id}>{g.grade} — {g.subject} ({g.name})</SelectItem>
+                    <SelectItem key={g.id} value={g.id}>{g.grade}، {g.subject} ({g.name})</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -516,7 +516,7 @@ function CreateBatchDialog({ open, onClose, onCreated, user }: {
 
           <div className="rounded-xl bg-muted/50 p-3 text-[11px] leading-relaxed text-muted-foreground font-semibold">
             التسليم يدوي: النظام هيجهّز الرسايل واحدة واحدة، وانت اللي بتفتح كل محادثة واتساب بنفسك وتابعها.
-            مفيش إرسال أوتوماتيك — ودي الصراحة الكاملة.
+            مفيش إرسال أوتوماتيك، ودي الصراحة الكاملة.
           </div>
 
           <button onClick={create} disabled={busy}
