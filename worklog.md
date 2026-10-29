@@ -1005,3 +1005,25 @@ Work Log:
 Stage Summary:
 - ملفات: src/components/nokhba/nova/voyage.tsx (جديد +303) · src/components/nokhba/nova/nova-dashboard.tsx (import + <Voyage /> في الهيرو) · src/app/globals.css (+120 بلوك Voyage آخر الملف) · src/app/robots.ts (طبقات بوتات AI) · commits: a2bdf0b + 26e4a6a
 - صادق: مسار الرحلة ممدود أفقياً بـ preserveAspectRatio="none" عند العرض الأوسع من 640/190 — الانحناءات بتتفلح شوية على الشاشات العريضة (مقبول بصريًا واتحقق بالسكرينشوت) · الأصوات/الإشعارات/C Wallet معنية بمواصفة Executive القديمة ومش جزء من التاسك ده وملمستهاش · إشعار المالك: Cloudflare (AI Crawl Control + Bot Fight Mode + rate limiting) هو الطبقة الفعلية اللي مش من صلاحياتي — من الداشبورد بتاعه
+
+---
+Task ID: orbit-only
+Agent: Super Z (main agent)
+Task: طلب المالك — «ان شاء الله هستقر عالشكل ده: Orbit — المستقبلي، فضاء داكن + نيون. الغي اي شكل غيره من السيستم» + «في بعض الاخطاء في الموقع من ناحية frontend، زراير بايظة، الجداول مش فالcells بالظبط، الموبايل كمان، وغيرهم، صلحهم»
+
+Work Log:
+- Orbit أصبح الثيم الوحيد: skin.ts اتكتب من جديد (اتشالوا Skin type بثلاث قيم + localStorage nk-skin + subscribe/switcher — بقى applySkinTheme() بس بتفعّل dark دايمًا) · layout.tsx: THEME_INIT بقى سطر واحد (data-skin=orbit + dark قبل أول رسم — مفيش قراءة localStorage) + themeColor اتعدل #0B1B4F → #060A13 (فضاء Orbit)
+- إزالة UI التبديل: settings.tsx (تبويب تفضيلاتي: شبيكة التصميمات الثلاثة اتبدلت بكارت هوية ثابت «Orbit — هوية النظام الوحيدة» + مبدّل المظهر فاتح/غامق اتمسح خالص لأنه بيصارع الثيم الثابت — دالة save بتبعت theme:"dark" دايمًا) · nova-shell.tsx (زرار Sparkles «جرّب الكلاسيكي» + ThemeToggle + شارة ORBIT/NOVA الشرطية → شارة ثابتة) · shell.tsx (زرار «جرّب Nova» + import setSkin)
+- حذف الكود الميت للتصميمات التانية: CenterShell (418 سطر من shell.tsx — الكلاسيكي) · pipeline-home.tsx (اتمسح الملف) · app.tsx (Shell=NovaShell و Home=NovaDashboard على طول — اتشالت الشرطيات skin==="classic")
+- CSS: بلوك body[data-skin="nova"] كامل (توكنز + قواعد + dark variants ~570 سطر) اتمسح مع الحفاظ على كلاسات .nv-* البنيوية المشتركة (unscoped) — ملف 2594 → 2328 سطر · تعليقات outdated اتحدثت (ALNOKHBA ORBIT — الثيم الوحيد)
+- إصلاحات frontend اكتشفها QA بصري (agent-browser، ديسكتوب 1280 + موبايل 390):
+  1) هيرو الحصة الشغالة (nk-ws-head) كان تدرج سيان ساطع مخالف للفضاء (c-primary-strong في orbit = #67e9f9) والنص السيان على السيان تباين بايظ → قاعدة orbit مخصصة: لوح فضائي radial سيان/بنفسجي خافت (نفس لغة الهيرو)
+  2) ناف بورتال الطالب/المدرس السفلي (nk-portal-nav) كان أبيض هاردكود 94% بيكسر الثيم → قاعدة orbit: فضائي #060a13 94% + حافة مدارية
+  3) حماية onNav في app.tsx: إيفنت nk-navigate بدون detail كان بيكسر التطبيق (Uncaught TypeError) → guard `if (!detail?.view) return`
+- بيئة (دروس متكررة اتطبقت): داتابيز الديف فاضية من السنابشوت → seed.ts (admin/manager/reception + nokhba123) · Turbopack watcher واقف على تعديل CSS (القاعدة الجديدة مش بتظهر في الـ chunk — نفس درس الـ worklog السابق) → قتل next-server وإعادة تشغيل dev (القاعدة ظهرت 401952 bytes) · كاش المتصفح كان راجع نسخة CSS قديمة بعد الريستارت → hard reload قبل الحكم
+- تحقق بصري شامل: لاندنج · لوجين · داشبورد (voyage شغال — الكبسولة بتتحرك بين المحطات) · الطلاب (كروت) · الدفع · التقارير · الحسابات · الجداول (جدول أسبوعي سليم الخلايا) · الكتب (جدول مخزون سليم) · الرسائل · المدرسين · الطوارئ · الحصة الحية (FocusShell) · الإعدادات/تفضيلاتي · أدمن بورتال (كروت سناتر) · بورتال طالب (دخول فعلي 10001 + QR فضّي) · بورتال مدرس (دخول فعلي 1234) — ديسكتوب وموبايل 390، كله هوية Orbit موحدة
+- اختبارات: tsc src = 0 · eslint --quiet = 0 · sec1_regression على الديف 14/16 (الفشلين stale قديمين مش من الشغل ده: /api/exams راوت مش موجود أصلًا في الريبو + X-Frame-Options متعوض بـ frame-ancestors في CSP) · live-ann-images-test على الإنتاج 13/13
+
+Stage Summary:
+- ملفات: skin.ts (إعادة كتابة) · layout.tsx · app.tsx · settings.tsx · nova/nova-shell.tsx · shell.tsx (حذف CenterShell) · pipeline-home.tsx (مسح) · globals.css (مسح بلوك Nova + إصلاحين orbit) — صفر تغييرات API/Prisma
+- صادق: «الزراير البايظة» اللي شفتها فعليًا = هيرو الحصة السيان + ناف البورتالات الأبيض (اتصلحوا) — لو فيه زرار تاني بايظ بعين المالك محتاج مثال/سكرين شوت عشان ألمسه بدقة · مبدّل المظهر اتشال عن قصد (Orbit داكن دايمًا) — بورتالات الطالب/المدرس/اللاندنج استقبلت Orbit كمان (light-locked remap) فعالبين داكن موحد

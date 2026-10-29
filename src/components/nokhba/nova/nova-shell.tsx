@@ -1,23 +1,22 @@
 "use client";
 
 /* =====================================================================
-   ALNOKHBA NOVA SHELL — هيكل التنقل للهوية الجديدة
+   ALNOKHBA ORBIT SHELL — هيكل التنقل لهوية «مركز القيادة المداري»
    ─ ديسكتوب: ريل جانبي مقسّم (تشغيل/أشخاص/مالية/تواصل/نظام) + شريط علوي مسطح
    ─ موبايل: هيدر مضغوط + ناف سفلي 5 عناصر + «المزيد» sheet
-   ─ نفس عقد CenterShell بالظبط (props + data-tour + الجولة + المساعدة
-     + جرس الإشعارات + تراجع/إعادة + زكي + بانر الدعم) — التبديل بينهما
-     بيتم من app.tsx حسب data-skin، ومنطق الأدوار والأقسام واحد مش مكرر
+   ─ نفس عقد الشل القديم بالظبط (props + data-tour + الجولة + المساعدة
+     + جرس الإشعارات + تراجع/إعادة + زكي + بانر الدعم) — Orbit هو الثيم
+     الوحيد في السيستم (Nova والكلاسيكي اتشالوا نهائيًا)
      (بنستورد tabsForRole و VIEW_TO_MODULE و VIEW_TO_PERM من shell.tsx).
    ===================================================================== */
 
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  LogOut, MoreHorizontal, Search, Sparkles, LifeBuoy, X,
+  LogOut, MoreHorizontal, Search, LifeBuoy, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "../lib";
-import { ThemeToggle } from "../shared";
 import { Tour } from "../tour";
 import { HelpButton } from "../help";
 import { CENTER_TOUR, RECEPTION_TOUR } from "../help-content";
@@ -29,7 +28,6 @@ import {
   NAV_ICONS, NAV_LABELS, VIEW_TO_MODULE, VIEW_TO_PERM,
   tabsForRole, type ViewId,
 } from "../shell";
-import { setSkin, useSkin } from "../skin";
 
 /* نفس خريطة التسخين — التبديل لحظي */
 const VIEW_PREFETCH: Record<string, string> = {
@@ -75,9 +73,8 @@ export function NovaShell({
 }) {
   const role = user.role === "MANAGER" ? "MANAGER" : user.role === "TEACHER" ? "TEACHER" : "RECEPTIONIST";
   const center = user.center!;
-  const skin = useSkin(); // nova أو orbit — نفس الشل بهويتين (الشارة والثيم بيتغيروا)
 
-  /* فلترة الشاشات — نفس منطق CenterShell حرفيًا (أدوار + صلاحيات دقيقة + أقسام الحساب) */
+  /* فلترة الشاشات — أدوار + صلاحيات دقيقة + أقسام الحساب */
   const groups = useMemo(() => {
     const allowed = new Set(tabsForRole(role).flatMap((t) => t.subs));
     return NOVA_GROUPS
@@ -255,9 +252,7 @@ export function NovaShell({
             <div className="min-w-0 leading-tight">
               <div className="flex items-center gap-1.5">
                 <h1 className="font-extrabold text-[13.5px] md:text-[15px] truncate nk-brand-text">{center.name}</h1>
-                <span className="nv-chip hidden sm:inline-flex" title={skin === "orbit" ? "الثيم المستقبلي — Orbit" : "الهوية التنفيذية — Nova"}>
-                  {skin === "orbit" ? "ORBIT" : "NOVA"}
-                </span>
+                <span className="nv-chip hidden sm:inline-flex" title="الثيم المستقبلي — Orbit">ORBIT</span>
               </div>
               <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate">
                 {roleLabel} · AlNokhba Management
@@ -278,18 +273,7 @@ export function NovaShell({
             </button>
             <UndoRedoButtons />
             <StaffNotificationsBell variant="center" />
-            {/* ثيم orbit داكن دايمًا — مبدّل الوضع معناهوش هنا */}
-            {skin !== "orbit" && <ThemeToggle className="nv-hide-mobile" />}
-            {/* تبديل التصميم — Nova ↔ Classic (القديم محفوظ زي ما هو) */}
-            <button
-              type="button"
-              onClick={() => setSkin("classic")}
-              className="nv-icon-btn"
-              aria-label="التبديل للتصميم الكلاسيكي"
-              title="جرّب التصميم الكلاسيكي"
-            >
-              <Sparkles className="w-4 h-4" />
-            </button>
+            {/* ثيم Orbit داكن دايمًا — مبدّل الوضع/التصميم ملهمش وجود هنا */}
             <span className="hidden md:flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 text-xs font-bold">
               <span className="w-6 h-6 rounded-full nk-brand-grad text-white grid place-items-center text-[10px]">{initials}</span>
               <span className="max-w-[9rem] truncate">{user.name}</span>

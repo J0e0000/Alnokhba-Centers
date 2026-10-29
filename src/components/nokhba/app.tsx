@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlNokhbaMark } from "./shared";
 import { api, applyCenterBranding, type SessionUser } from "./lib";
-import { CenterShell, AdminShell, NAV_LABELS, type ViewId, type AdminViewId } from "./shell";
-import { PipelineHome } from "./pipeline-home";
+import { AdminShell, NAV_LABELS, type ViewId, type AdminViewId } from "./shell";
 import { TodayView } from "./today-view";
 import { FocusShell } from "./focus-shell";
 import { SuccessBarHost } from "./success-bar";
@@ -26,7 +25,7 @@ import { EmergencyView } from "./emergency";
 import { ApprovalsView } from "./approvals";
 import { clearPending } from "./pwa";
 import { CapsProvider } from "./caps";
-import { useSkin, applySkinTheme } from "./skin";
+import { applySkinTheme } from "./skin";
 import { NovaShell } from "./nova/nova-shell";
 import { NovaDashboard } from "./nova/nova-dashboard";
 import type { CapabilityMap } from "@/lib/capabilities";
@@ -41,13 +40,11 @@ import type { AdminData } from "./admin";
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
-  // ALNOKHBA SKINS — ثلاثة تصاميم: nova (افتراضي) / orbit المستقبلي / classic المحفوظ
-  const skin = useSkin();
-  /* ثيم orbit داكن دايمًا — بيفعّل dark طالما شغال، ولما نخرج منه بيرجع
-     تفضيل المستخدم المحفوظ (فاتح/غامق/النظام) — نفس مصدر الحقيقة nk-theme */
+  /* ALNOKHBA ORBIT — الثيم الوحيد: داكن دايمًا (تفعيل احتياطي بعد الترطيب،
+     الأساس سكربت layout.tsx قبل أول رسم) */
   useEffect(() => {
-    applySkinTheme(skin);
-  }, [skin]);
+    applySkinTheme();
+  }, []);
   const [view, _setView] = useState<ViewId>("home");
   // مزامنة الشاشة مع الـ hash — الريفرش أو الـ undo (اللي بيعمل reload) ما يرميكش على الرئيسية
   // وتضيع مكانك في وسط شغل (مدفوعات/ملف طالب/مراجعة حصة)
@@ -112,27 +109,14 @@ export function App() {
     return () => window.removeEventListener("nk-user-updated", onUser);
   }, []);
 
-  // تفضيلات المستخدم (spec §11): المظهر المحفوظ بيتطبق مع كل دخول
-  useEffect(() => {
-    if (!user) return;
-    fetch("/api/preferences", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { preferences?: { theme?: string | null } } | null) => {
-        const theme = d?.preferences?.theme;
-        if (theme && theme !== "system") {
-          const root = document.documentElement;
-          const isDark = root.classList.contains("dark");
-          if (theme === "dark" && !isDark) root.classList.add("dark");
-          if (theme === "light" && isDark) root.classList.remove("dark");
-        }
-      })
-      .catch(() => {});
-  }, [user]);
+  // تفضيلات المستخدم: اللغة والإعدادات بتتسحب من السيرفر — الثيم ثابت Orbit داكن
 
   // custom navigation events (e.g., RED scan → add student / tour → switch view)
   useEffect(() => {
     const onNav = (e: Event) => {
       const detail = (e as CustomEvent<{ view: ViewId; addNew?: boolean }>).detail;
+      // حماية: إيفنت بدون تفاصيل (أو بدون view) ميفضلش يكسر التطبيق
+      if (!detail?.view) return;
       setView(detail.view);
       // تنقل لشاشة تانية = خروج من ملف الطالب/الحصة المفتوحين
       setStudentId(null);
@@ -240,10 +224,9 @@ export function App() {
       />
     );
   } else {
-    const HomeView = skin === "classic" ? PipelineHome : NovaDashboard;
     switch (view) {
       case "home":
-        content = <HomeView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
+        content = <NovaDashboard user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
         break;
       case "today":
         content = <TodayView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
@@ -306,11 +289,11 @@ export function App() {
         content = <ApprovalsView user={user} />;
         break;
       default:
-        content = <HomeView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
+        content = <NovaDashboard user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;
     }
   }
 
-  const Shell = skin === "classic" ? CenterShell : NovaShell;
+  const Shell = NovaShell;
 
   return (
     <CapsProvider value={caps}>

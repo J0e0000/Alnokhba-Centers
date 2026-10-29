@@ -448,6 +448,11 @@
   backdrop-filter: blur(20px) saturate(1.3);
   -webkit-backdrop-filter: blur(20px) saturate(1.3);
 }
+/* في Orbit: الناف الأبيض كان بيكسر الثيم في بورتال الطالب والمدرس — لوح فضائي بدله */
+body[data-skin="orbit"] .nk-portal-nav {
+  background: color-mix(in srgb, #060a13 94%, transparent);
+  border-top-color: var(--orb-line);
+}
 
 /* ناف سفلي للموبايل (التنقل السفلي) — شبه معتم عشان مفيش «نص شبحي» من المحتوى
    يبان تحته وقت السكرول (نفس مشكلة nk-portal-nav اللي اتحلت قبل كده في بورتال الطالب).
@@ -1174,6 +1179,16 @@ button.nk2-stat-gold:active { transform: scale(.985); }
   color: #fff; border-radius: 24px; padding: 18px 20px;
   box-shadow: 0 10px 28px rgba(2, 12, 40, .22);
 }
+/* في Orbit: بدل التدرج السيان الساطع — لوح فضائي هادي بنفس لغة الهيرو
+   (السيان الساطع كان بيخلي «الحضور 0/7» سيان على سيان — تباين بايظ) */
+body[data-skin="orbit"] .nk-ws-head {
+  background:
+    radial-gradient(30rem 14rem at 88% -30%, rgba(34, 211, 238, .16), transparent 60%),
+    radial-gradient(26rem 12rem at -8% 130%, rgba(139, 92, 246, .18), transparent 60%),
+    linear-gradient(140deg, #0b1226, #101b3a 60%, #1b1443);
+  border: 1px solid rgba(125, 211, 252, .18);
+  box-shadow: 0 24px 60px -30px rgba(34, 211, 238, .25), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
 .nk-ws-head .nk-ws-muted { color: color-mix(in srgb, #fff 72%, transparent); }
 .nk-mini {
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16);
@@ -1583,262 +1598,9 @@ button.nk2-stat-gold:active { transform: scale(.985); }
   .nkx .nk-animate-pop { animation: none; }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   ALNOKHBA NOVA — الهوية الجديدة للموقع كله (تصميم تعليمي/إداري تنفيذي)
-   ═══════════════════════════════════════════════════════════════════════════
-   نفس لغة Alnokhba Executive اللي اشتغلت في مساحة الحضور (.nkx) — بس على
-   مستوى الموقع كله: كحلي #182436 (سلطة إدارية) + مريمي #A8C8B4 (نمو/تعليم)
-   + أسطح ورقية هادئة + خط IBM Plex Sans Arabic بدل Cairo (فولباك Cairo).
+/* ═══════════════ Orbit utilities — بنية مكوّنات الشل والداشبورد (الألوان جوه نطاق Orbit) ═══════════════ */
 
-   النطاق: body[data-skin="nova"] — بيتحط قبل أول رسم من سكربت layout.tsx
-   (localStorage «nk-skin»، الافتراضي nova). التصميم الكلاسيكي محفوظ زي ما هو —
-   من غير السمة مفيش أي قاعدة من القواعد دي بتتشال، فالوارث البيض صفر تغيير.
-
-   ليه body مش html؟ لأن applyCenterBranding بيحط --c-* inline على <html>
-   والإعلان على body بيغلب الموروث inline لكل ما تحته — نفس حيلة .nkx.
-   ═══════════════════════════════════════════════════════════════════════════ */
-body[data-skin="nova"] {
-  /* ===== توكنز Nova الخام ===== */
-  --nv-navy: #182436;           /* الكحلي الإداري — الأساسي */
-  --nv-navy-deep: #101a29;      /* أغمق — تدرجات/hero */
-  --nv-navy-mid: #24344a;       /* نهاية التدرج الآمنة مع أبيض (AA) */
-  --nv-navy-soft: #33475f;      /* كحلي متوسط للنصوص الثانوية البراندية */
-  --nv-sage: #a8c8b4;           /* مريمي — حدود/أسطح/لمسات (عمرها ما مؤشر وحيد) */
-  --nv-sage-surface: #f0f4f1;   /* سطح مريمي ناعم */
-  --nv-sage-text: #4a7360;      /* نص مريمي مقروء على فاتح (5.3:1) */
-  --nv-sage-deep: #3a5c4a;      /* نص/أيقونات مريمي أقوى (6.9:1) */
-  --nv-bg: #f6f8fb;             /* خلفية الشاشة — ورق بارد */
-  --nv-card: #ffffff;           /* الكروت والحقول */
-  --nv-ink: #1a2434;            /* النص الأساسي */
-  --nv-mut: #6d7988;            /* نص ثانوي رسمي (للعناوين الكبيرة) */
-  --nv-mut-strong: #5d6a7a;     /* نفس الدرجة مظبوطة AA للمقاسات الصغيرة (5.1:1) */
-  --nv-line: #e3e8ee;           /* حدود هادئة */
-
-  /* ===== إعادة توجيه توكنز shadcn ===== */
-  --background: var(--nv-bg);
-  --foreground: var(--nv-ink);
-  --card: var(--nv-card);
-  --card-foreground: var(--nv-ink);
-  --popover: #ffffff;
-  --popover-foreground: var(--nv-ink);
-  --primary: var(--nv-navy);
-  --primary-foreground: #ffffff;
-  --secondary: var(--nv-sage-surface);
-  --secondary-foreground: var(--nv-sage-deep);
-  --muted: #eef1f5;
-  --muted-foreground: var(--nv-mut-strong);
-  --accent: var(--nv-sage-surface);
-  --accent-foreground: var(--nv-sage-deep);
-  --destructive: #b4362f;
-  --border: var(--nv-line);
-  --input: #d8dfe8;
-  --ring: var(--nv-navy);
-  --success: #2e7d5b;
-  --warning: #9a6b16;
-
-  /* ===== الهوية المحسوبة (تغلب inline البراند على مستوى ما تحتي) ===== */
-  --c-primary: var(--nv-navy);
-  --c-primary-strong: var(--nv-navy);
-  --c-secondary: var(--nv-navy-mid);
-  --c-secondary-strong: var(--nv-navy-mid);
-  --c-accent: var(--nv-sage-text);
-  --c-accent-strong: var(--nv-sage-deep);
-  --c-primary-lift: #c2dccd;
-
-  /* ===== سكيل البراند الخام (متغيرات navy و gold) — كل الاستخدامات المباشرة بتتشال ===== */
-  --navy: var(--nv-navy);
-  --navy-deep: var(--nv-navy-deep);
-  --navy-light: var(--nv-navy-mid);
-  --navy-mid: var(--nv-navy-mid);
-  --navy-soft: #8fa3bd;
-  --navy-100: #e6ecf3;
-  --navy-50: #f2f5f9;
-  --gold: var(--nv-sage-text);
-  --gold-deep: var(--nv-sage-deep);
-  --gold-light: var(--nv-sage);
-
-  /* ===== توكنز الحالة القديمة (حبوب/إيصالات/كشوف) → Executive ===== */
-  --nk-ok-strong: #2e7d5b;   --nk-ok-bg: #eef7f2;      --nk-ok-border: #cfe7db;
-  --nk-warn-strong: #9a6b16; --nk-warn-bg: #fdf7e8;    --nk-warn-border: #f0e2bb;
-  --nk-danger-strong: #b4362f; --nk-danger-bg: #fdf1f0; --nk-danger-border: #f2d4d1;
-  --nk-info-strong: #33639d; --nk-info-bg: #eff5fb;    --nk-info-border: #d4e3f2;
-  --nk-gold-surface: var(--nv-sage-surface);
-
-  /* ===== هندسة + خط Nova =====
-     ملاحظة: --font-sans في @theme inline بيت_inline_ حرفيًا في utility font-sans
-     فتغيير المتغير لوحده مش كفاية — لازم font-family مباشر (unlayered بيفوز). */
-  --radius: 0.8rem;
-  --radius-sm: calc(0.8rem - 4px);
-  --radius-md: calc(0.8rem - 2px);
-  --radius-lg: 0.8rem;
-  --radius-xl: calc(0.8rem + 4px);
-  --font-sans: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
-  font-family: "IBM Plex Sans Arabic", "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
-
-  background-color: var(--nv-bg);
-  color: var(--nv-ink);
-}
-
-/* ===== Nova في الوضع الداكن — نفس الهوية على سطح كحلي غامق =====
-   لازم يعاد التصريح هنا لأن إعلان body الفاتح بيغلب .dark على مستوى html. */
-.dark body[data-skin="nova"] {
-  --nv-navy-mid: #2c3f58;
-  --nv-navy-soft: #7e97b4;
-  --nv-sage-text: #a8c8b4;
-  --nv-sage-deep: #c2dccd;
-  --nv-bg: #0d1522;
-  --nv-card: #141e2e;
-  --nv-ink: #e8edf4;
-  --nv-mut: #93a1b3;
-  --nv-mut-strong: #9aa8ba;
-  --nv-line: #24344a;
-
-  --primary: #7e97b4;
-  --secondary: rgba(168, 200, 180, .14);
-  --secondary-foreground: #c2dccd;
-  --muted: #1a2637;
-  --muted-foreground: #9aa8ba;
-  --accent: rgba(168, 200, 180, .14);
-  --accent-foreground: #c2dccd;
-  --border: #24344a;
-  --input: #2c3d55;
-  --ring: #7e97b4;
-
-  --c-primary: #7e97b4;
-  --c-primary-strong: #7e97b4;
-  --c-secondary: #33475f;
-  --c-secondary-strong: #33475f;
-  --c-accent: #a8c8b4;
-  --c-accent-strong: #c2dccd;
-  --c-primary-lift: #c2dccd;
-
-  --navy: #101a29;
-  --navy-deep: #0a111c;
-  --navy-light: #7e97b4;
-  --navy-mid: #33475f;
-  --navy-soft: #5c718c;
-  --navy-100: #1c2a3e;
-  --navy-50: #16202f;
-  --gold: #a8c8b4;
-  --gold-deep: #c2dccd;
-  --gold-light: #a8c8b4;
-
-  --nk-ok-strong: #7fc9a6;      --nk-ok-bg: rgba(46, 125, 91, .18);    --nk-ok-border: rgba(46, 125, 91, .45);
-  --nk-warn-strong: #e3b04b;    --nk-warn-bg: rgba(154, 107, 22, .16); --nk-warn-border: rgba(154, 107, 22, .45);
-  --nk-danger-strong: #ef8b84;  --nk-danger-bg: rgba(180, 54, 47, .16);--nk-danger-border: rgba(180, 54, 47, .45);
-  --nk-info-strong: #85b3e0;    --nk-info-bg: rgba(51, 99, 157, .18);  --nk-info-border: rgba(51, 99, 157, .45);
-  --nk-gold-surface: rgba(168, 200, 180, .12);
-
-  background-color: var(--nv-bg);
-  color: var(--nv-ink);
-}
-
-/* ===== Nova component polish — نفس المكوّنات بهوية أنظف (أسطح مسطحة بدل الزجاج) ===== */
-
-/* الزجاج → سطح أبيض مسطح بحد هادي (نفس البنية، هوية أصرم) */
-body[data-skin="nova"] .nk-glass {
-  background: var(--nv-card);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 1px solid var(--nv-line);
-  box-shadow: 0 10px 30px -18px rgba(24, 36, 54, .25);
-}
-.dark body[data-skin="nova"] .nk-glass {
-  background: var(--nv-card);
-  border-color: var(--nv-line);
-}
-body[data-skin="nova"] .nk-glass-bar {
-  background: color-mix(in srgb, #ffffff 88%, transparent);
-  backdrop-filter: blur(12px) saturate(1.2);
-  -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  border-bottom: 1px solid var(--nv-line);
-}
-.dark body[data-skin="nova"] .nk-glass-bar {
-  background: color-mix(in srgb, var(--nv-card) 88%, transparent);
-}
-
-/* التدرج البراندي → كحلي مصمت بعمق واحد (بدل التدرج الأزرق) */
-body[data-skin="nova"] .nk-brand-grad {
-  background: linear-gradient(135deg, var(--nv-navy), var(--nv-navy-mid));
-}
-.dark body[data-skin="nova"] .nk-brand-grad {
-  background: linear-gradient(135deg, #24344a, #2c3f58);
-}
-
-/* زرار البراند الأساسي — كحلي مسطح بعتبة مريمية (صدى بوابة اللوجو) */
-body[data-skin="nova"] .nk-btn-brand {
-  background: linear-gradient(135deg, var(--nv-navy), var(--nv-navy-mid));
-  box-shadow:
-    0 10px 22px -12px rgba(24, 36, 54, .55),
-    inset 0 -3px 0 0 color-mix(in srgb, var(--nv-sage) 65%, transparent);
-}
-body[data-skin="nova"] .nk-btn-gold {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--nv-sage) 82%, #ffffff), var(--nv-sage));
-  color: var(--nv-navy-deep);
-  box-shadow:
-    0 10px 22px -12px color-mix(in srgb, var(--nv-sage-deep) 70%, transparent),
-    inset 0 -3px 0 0 color-mix(in srgb, var(--nv-navy) 25%, transparent);
-}
-
-/* البلاطات الإحصائية (nk2-stat) — كحلي Nova + شريط مريمي بدل الأزرق/التيل */
-body[data-skin="nova"] .nk2-stat {
-  background: linear-gradient(135deg, var(--nv-navy), var(--nv-navy-mid));
-  border-radius: var(--radius-lg);
-  box-shadow: 0 10px 24px -14px rgba(24, 36, 54, .3);
-}
-body[data-skin="nova"] .nk2-stat::after { background: var(--nv-sage); }
-body[data-skin="nova"] .nk2-stat.ghost { box-shadow: 0 4px 14px -8px rgba(24, 36, 54, .2); }
-body[data-skin="nova"] .nk2-stat.ghost::after { background: color-mix(in srgb, var(--nv-navy) 16%, transparent); }
-body[data-skin="nova"] .nk2-stat-gold {
-  background: linear-gradient(135deg, var(--nv-sage-deep), var(--nv-sage-text));
-  border-radius: var(--radius-lg);
-  box-shadow: inset 0 -3px 0 rgba(16, 26, 41, .3), 0 10px 24px -14px rgba(58, 92, 74, .5);
-}
-body[data-skin="nova"] .nk2-av {
-  background: linear-gradient(135deg, var(--nv-navy), var(--nv-navy-mid));
-  border-radius: 12px;
-}
-body[data-skin="nova"] .nk2-card { border-radius: var(--radius-lg); }
-body[data-skin="nova"] .nk2-card::before {
-  background: linear-gradient(90deg, var(--nv-sage), var(--nv-navy) 60%);
-}
-body[data-skin="nova"] .nk2-gate {
-  background: linear-gradient(90deg, var(--nv-sage) 0 38%, var(--nv-navy) 38% 100%);
-}
-body[data-skin="nova"] .nk-session-card { border-radius: var(--radius-lg); }
-body[data-skin="nova"] .nk-session-card:hover {
-  border-color: color-mix(in srgb, var(--nv-sage) 60%, var(--nv-line));
-  box-shadow: 0 10px 24px -12px rgba(24, 36, 54, .16);
-}
-body[data-skin="nova"] .nk-session-icon { border-radius: 12px; }
-body[data-skin="nova"] .nk-notice { border-radius: var(--radius-md); }
-body[data-skin="nova"] .nk-menu-sheet { border-radius: var(--radius-lg); }
-
-/* خط شعرة الهيدر — مريمي/كحلي */
-body[data-skin="nova"] .nk-brand-hairline {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--nv-sage) 80%, transparent) 14%,
-    var(--nv-navy) 50%,
-    color-mix(in srgb, var(--nv-sage) 80%, transparent) 86%,
-    transparent 100%
-  );
-}
-
-/* حلقة التركيز بالكيبورد — موحدة على مستوى الموقع */
-body[data-skin="nova"] :focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-/* سكرولبار بارد */
-body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb { background: #c7d2de; }
-body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #9fb0c4; }
-
-/* ═══════════════ Nova utilities — مكونات الشل الجديد والداشبورد ═══════════════ */
-
-/* هيرو لوحة التشغيل — كحلي عميق بشبكة نقاط تعليمية خافتة + توهج مريمي */
+/* هيرو لوحة التشغيل — بنية الهيرو (التدرجات والشبكة المدارية جوه نطاق Orbit) */
 .nv-hero {
   position: relative; overflow: hidden;
   border-radius: 20px;
@@ -1858,9 +1620,6 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
   opacity: .85;
 }
 .nv-hero > * { position: relative; z-index: 1; }
-.dark body[data-skin="nova"] .nv-hero {
-  background: linear-gradient(135deg, #16233a 0%, #1c2c44 70%, #24344a 120%);
-}
 
 /* لابل مقسم — للعناوين الفرعية والأرقام الصغيرة (لغة تنفيذية) */
 .nv-label {
@@ -1913,7 +1672,6 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
 .nv-time b { font-size: .82rem; line-height: 1.1; }
 .nv-time small { font-size: .6rem; font-weight: 700; opacity: .8; }
 .nv-row--live .nv-time { background: var(--nv-navy); color: #ffffff; }
-.dark body[data-skin="nova"] .nv-row--live .nv-time { background: #24344a; color: #e8edf4; }
 
 /* زرار أيقونة هادي للشل */
 .nv-icon-btn {
@@ -1952,7 +1710,6 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
   background: var(--nv-navy); color: #ffffff;
   font-weight: 800;
 }
-.dark body[data-skin="nova"] .nv-nav-item[data-active="true"] { background: #24344a; color: #ffffff; }
 .nv-nav-item[data-active="true"] .nv-nav-mark { opacity: 1; }
 .nv-nav-mark {
   width: 8px; height: 12px; margin-inline-start: auto; opacity: 0;
@@ -1962,7 +1719,7 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
 }
 .nv-nav-group { font-size: .64rem; font-weight: 800; letter-spacing: .08em; color: var(--nv-mut); }
 
-/* شعار Nova الصغير في الشل */
+/* شعار Orbit الصغير في الشل */
 .nv-chip {
   display: inline-flex; align-items: center; gap: .3rem;
   border-radius: 999px; padding: .14rem .55rem;
@@ -1978,9 +1735,6 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   border-top: 1px solid var(--nv-line);
 }
-.dark body[data-skin="nova"] .nv-mobile-nav {
-  background: color-mix(in srgb, var(--nv-card) 96%, transparent);
-}
 .nv-mobile-item {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-height: 3.4rem; font-size: 10px; font-weight: 800;
@@ -1988,13 +1742,12 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
   cursor: pointer; min-width: 0; padding: 0 .125rem;
 }
 .nv-mobile-item[data-active="true"] { color: var(--nv-navy); }
-.dark body[data-skin="nova"] .nv-mobile-item[data-active="true"] { color: #c2dccd; }
 .nv-mobile-item .nv-mob-dot {
   width: 4px; height: 4px; border-radius: 999px; background: transparent; transition: background-color .15s ease;
 }
 .nv-mobile-item[data-active="true"] .nv-mob-dot { background: var(--nv-sage-deep); }
 
-/* حالة فراغ Nova — أيقونة على سطح مريمي */
+/* حالة فراغ — أيقونة على سطح نيون خافت */
 .nv-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; gap: .5rem; padding: 2.5rem 1rem;
@@ -2010,21 +1763,18 @@ body[data-skin="nova"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #
   .nv-row, .nv-icon-btn, .nv-nav-item { transition: none; }
 }
 
-/* nova-timestamp */
-
-/* nova-font-fix-r2 */
-
 /* ═══════════════════════════════════════════════════════════════════════════
-   ALNOKHBA ORBIT — الثيم المستقبلي «مركز القيادة المداري»
+   ALNOKHBA ORBIT — الثيم الوحيد في السيستم «مركز القيادة المداري»
    ═══════════════════════════════════════════════════════════════════════════
-   طلب صاحب الموقع: ثيم تالت «مستقبلي» جنب Nova والكلاسيكي — من غير حذف أي تصميم.
+   قرار صاحب الموقع: «Orbit — المستقبلي (فضاء داكن + نيون)» هو الشكل المستقر —
+   Nova والكلاسيكي اتشالوا من السيستم نهائيًا (مفيش مبدّل تصميم).
    الفكرة: غرفة قيادة تعليمية داكنة — فضاء عميق + نيون سماوي (تشغيل/طاقة تعلم)
    + بنفسجي (استكشاف/ذكاء) + زجاجية حقيقية + شبكة مدارية خافتة.
-   بيستخدم نفس شل وداشبورد Nova بالظبط (صفر تكرار منطق وصفر تغيير وظيفي) —
-   الهوية كلها هنا بالتوكنز على نطاق body[data-skin="orbit"].
+   نفس شل وداشبورد (صفر تكرار منطق وصفر تغيير وظيفي) — الهوية كلها هنا
+   بالتوكنز على نطاق body[data-skin="orbit"].
 
    الوضع الداكن بيتفعّل معاه دايمًا (layout.tsx قبل أول رسم + applySkinTheme
-   في app.tsx) — لأنه أساسًا تصميم داكن، ومبدّل الوضع الفاتح بيتخفي فيه.
+   في app.tsx) — لأنه أساسًا تصميم داكن.
 
    كل القواعد متبوعة بـ body[data-skin="orbit"] (0,2,1) فبتغلب .dark (0,2,0)
    والأساس (0,1,0) — والبلوك ده آخر الملف فيكسب أي تعادل.
@@ -2254,7 +2004,7 @@ body[data-skin="orbit"] :focus-visible {
 body[data-skin="orbit"] .nk-scroll::-webkit-scrollbar-thumb { background: #24335a; }
 body[data-skin="orbit"] .nk-scroll::-webkit-scrollbar-thumb:hover { background: #31456f; }
 
-/* ═══════════════ Orbit utilities — نفس مكوّنات Nova بهوية مدارية ═══════════════ */
+/* ═══════════════ Orbit utilities — نفس مكوّنات الشل بهوية مدارية ═══════════════ */
 
 /* الهيرو — بوابة القيادة: فضاء + شبكة مدارية + توهج ثنائي */
 body[data-skin="orbit"] .nv-hero {
@@ -2477,9 +2227,8 @@ body[data-skin="orbit"] .light-locked .text-blue-600 { color: #93c5fd; }
    VOYAGE — «رحلة اليوم التعليمية» (أنيميشن Moorly بمقاس تعليمي)
    كبسولة طالب بتشرع على مسار مداري مغلق بين ٤ محطات — نفس تقنية المرجع:
    getPointAtLength + atan2 + easing power2.inOut على rAF (صفر تبعيات).
-   المكوّن بيترندر جوه nv-hero في NovaDashboard فقط — يعني nova + orbit بس،
-   والكلاسيكي مش بيشوفه أصلًا. الألوان من توكنز Nova فبتتحول لوحدها في Orbit
-   (--nv-sage: مريمي → سيان، --nv-navy-deep: كحلي → فضائي).
+   المكوّن بيترندر جوه nv-hero في NovaDashboard. الألوان من توكنز الشل
+   فبتتحول لوحدها في Orbit (--nv-sage: سيان، --nv-navy-deep: فضائي).
    ═══════════════════════════════════════════════════════════════════════════ */
 .nv-voyage {
   margin-top: 14px;

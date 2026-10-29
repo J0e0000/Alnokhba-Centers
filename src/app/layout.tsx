@@ -70,16 +70,15 @@ export const viewport: Viewport = {
   maximumScale: 5, // اسمح بالزوم لعين متعبة — بس مش أكثر من 5x
   // ضروري للآيفون: بدونه env(safe-area-inset-*) بترجع صفر والناف السفلي بيقع تحت الـ home indicator
   viewportFit: "cover",
-  themeColor: "#0B1B4F",
+  themeColor: "#060A13",
 };
 
-/* سكربت ما قبل الترطيب — يطبق الوضع المحفوظ قبل أول رسم (يمنع الوميض).
-   الوضع الداكن لتجربة السنتر التشغيلية بس — البوابات التانية مقفولة على الفاتح.
-   ALNOKHBA SKINS: ثلاثة تصاميم — «nova» التنفيذي (الافتراضي) و«orbit»
-   المستقبلي الداكن دايمًا (بيفعّل dark لوحده قبل أول رسم) و«classic»
-   الكلاسيكي المحفوظ زي ما هو. بيتطبق على <body> فورًا لأن السكربت أول عنصر جواه. */
-const THEME_INIT = `try{var t=localStorage.getItem('nk-theme');if(t==='dark'||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}}catch(e){}
-try{var s=localStorage.getItem('nk-skin');var k=(s==='classic'||s==='orbit')?s:'nova';document.body.setAttribute('data-skin',k);if(k==='orbit'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}}catch(e){if(document.body)document.body.setAttribute('data-skin','nova')}`;
+/* سكربت ما قبل الترطيب — يطبق الثيم قبل أول رسم (يمنع الوميض).
+   ALNOKHBA ORBIT — الثيم الوحيد في السيستم: فضاء داكن + نيون.
+   الوضع الداكن ثابت معاه (تصميم داكن بطبيعته) — مفيش مبدّل تصميم
+   ولا مبدّل وضع تاني. البوابات المقفولة فاتح بتستقبل الهوية جوه CSS
+   نطاق body[data-skin="orbit"] في globals.css. */
+const THEME_INIT = `try{document.body.setAttribute('data-skin','orbit');document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}catch(e){}`;
 
 export default function RootLayout({
   children,
