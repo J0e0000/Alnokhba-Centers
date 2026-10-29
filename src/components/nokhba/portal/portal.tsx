@@ -95,12 +95,17 @@ type PortalAnnImage = { id: string; expired: boolean };
 /**
  * شبكة صور إعلان مشتركة (تاب الإعلانات + كارت الرسالة في الرسائل) —
  * الصورة بتتجيب من راوت مصادق بكوكي البورتال (مفيش روابط عامة).
- * الضغط على أي صورة → عارض ملء الشاشة بزوم (pinch/دبل تاب) و pan وسحب-للإغلاق.
+ * الضغط على أي صورة → عارض ملء الشاشة بزوم (pinch/دبل تاب) و pan وسحب-للإغلاق،
+ * ولو الإعلان فيه أكتر من صورة → gallery جوه العارض (سحب أفقي/أزرار/أسهم كيبورد)
+ * بيبدأ من الصورة اللي اتدست وبيمشي في باقي صور نفس الإعلان.
  * المنتهية أو اللي فشل تحميلها بتظهر placeholder واضح، والنص بيفضل موجود دايمًا.
  */
 function AnnouncementImages({ images, title }: { images: PortalAnnImage[]; title: string }) {
   const [broken, setBroken] = useState<Record<string, boolean>>({});
-  const [openImg, setOpenImg] = useState<string | null>(null);
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
+  // الصور القابلة للعرض (غير المنتهية) — المصدر الموحد للشبكة والعارض
+  const viewable = images.filter((im) => !im.expired);
+  const srcs = viewable.map((im) => `/api/announcements/images/${im.id}`);
   if (images.length === 0) return null;
   return (
     <>
@@ -122,7 +127,7 @@ function AnnouncementImages({ images, title }: { images: PortalAnnImage[]; title
             <button
               key={im.id}
               type="button"
-              onClick={(e) => { e.stopPropagation(); setOpenImg(im.id); }}
+              onClick={(e) => { e.stopPropagation(); setOpenIdx(viewable.findIndex((v) => v.id === im.id)); }}
               aria-label={`فتح صورة من إعلان ${title} للتكبير`}
               className="group relative block w-full rounded-xl overflow-hidden border border-border bg-muted/30 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-primary)] transition active:scale-[0.98]"
             >
@@ -140,12 +145,12 @@ function AnnouncementImages({ images, title }: { images: PortalAnnImage[]; title
           ),
         )}
       </div>
-      {openImg && (
+      {openIdx !== null && openIdx >= 0 && srcs.length > 0 && (
         <ImageLightbox
-          key={openImg}
-          src={`/api/announcements/images/${openImg}`}
+          images={srcs}
+          initialIndex={openIdx}
           title={title}
-          onClose={() => setOpenImg(null)}
+          onClose={() => setOpenIdx(null)}
         />
       )}
     </>

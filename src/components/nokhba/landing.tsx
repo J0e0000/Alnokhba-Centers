@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, type SessionUser } from "./lib";
 import { AlNokhbaMark } from "./shared";
+import { Voyage } from "./voyage";
 
 /* ============================================================
    صفحة الهبوط (Landing)، البوابة العامة لمنظومة AlNokhba Management.
@@ -384,10 +385,12 @@ export function LandingPage() {
 
         {/* ================= HOW IT WORKS، DATA → OPERATIONS → INTELLIGENCE → ACTION ================= */}
         <section id="how" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
-          <div className="text-center mb-9">
+          <div className="text-center mb-3">
             <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">فلسفة التشغيل في ٤ مراحل</h2>
             <p className="text-sm text-muted-foreground mt-2 max-w-xl mx-auto">مش وحدات مترصّبة في قايمة، مسار واحد بيوصّل من البيانات للإجراء</p>
           </div>
+          {/* رحلة المسار: مسبار بيمشي من البيانات للإجراء — نفس المسار اللي الكروت تحت بتفصّله */}
+          <Voyage />
           <div className="grid md:grid-cols-4 gap-3 md:gap-4">
             {FLOW.map((s, i) => (
               <div key={s.tag} className="relative">

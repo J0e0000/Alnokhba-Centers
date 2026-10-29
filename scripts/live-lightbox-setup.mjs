@@ -1,5 +1,5 @@
-// إعداد اختبار الـ lightbox البصري: طالب جديد (بدون مجموعة — البورتال محتاج كود+تليفون بس)
-// + إعلان بصورة حقيقية (icon-512.png) → المخرجات للسكانير البصري
+// إعداد اختبار الـ lightbox + الـ gallery: طالب جديد (بدون مجموعة — البورتال محتاج كود+تليفون بس)
+// + إعلان بـ 3 صور حقيقية مختلفة → عشان تمرير الـ gallery يتقاس بصريًا (كل صورة شكلها مختلف)
 import { readFileSync } from "node:fs";
 const BASE = "https://alnokhba-centers-nine.vercel.app";
 function cookiesFrom(res) { return (res.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; "); }
@@ -17,15 +17,19 @@ const st = await api("/api/students", { method: "POST", body: JSON.stringify({ n
 const stud = st.json.student ?? {};
 if (!stud.code) { console.log("فشل إنشاء الطالب", st.status, st.json.error); process.exit(1); }
 
-// صورة حقيقية من الريبو (512x512) — زوم ليها معنى بصري
-const png = readFileSync("public/icon-512.png");
+// 3 صور حقيقية مختلفة المحتوى من الريبو — عشان التمرير بينها يبان بصريًا
+const FILES = [
+  ["public/icon-512.png", "icon-512.png"],
+  ["public/logo-full.png", "logo-full.png"],
+  ["public/apple-touch-icon.png", "apple-touch-icon.png"],
+];
 const TITLE = `اختبار عارض الصور ${Date.now() % 100000}`;
 const fd = new FormData();
 fd.set("title", TITLE);
-fd.set("body", "دوس على الصورة — المفروض تفتح ملء الشاشة بالزوم (دبل كليك/إصبعين) والسحب-للإغلاق.");
+fd.set("body", "دوس على أي صورة — المفروض تفتح ملء الشاشة، وبعدين اسحب يمين/شمال أو استخدم الأسهم للتنقل بين الـ 3 صور.");
 fd.set("audienceType", "ALL");
 fd.set("ttlHours", "24");
-fd.append("images", new Blob([png], { type: "image/png" }), "icon-512.png");
+for (const [p, name] of FILES) fd.append("images", new Blob([readFileSync(p)], { type: "image/png" }), name);
 const post = await fetch(`${BASE}/api/announcements`, { method: "POST", headers: { cookie: staffCookie }, body: fd });
 const pj = await post.json().catch(() => ({}));
-console.log(JSON.stringify({ ok: post.status === 201, title: TITLE, code: stud.code, phone: stud.phone ?? phone, qrToken: stud.qrToken ?? null, annId: pj.announcement?.id ?? null, images: pj.images ?? null, err: pj.error ?? null }));
+console.log(JSON.stringify({ ok: post.status === 201, title: TITLE, code: stud.code, phone: stud.phone ?? phone, qrToken: stud.qrToken ?? null, annId: pj.announcement?.id ?? null, imageCount: (pj.images ?? []).length, err: pj.error ?? null }));
