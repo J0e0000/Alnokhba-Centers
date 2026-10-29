@@ -356,7 +356,7 @@ export function ImageLightbox({
       <div ref={headerRef} className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] bg-gradient-to-b from-black/70 to-transparent">
         <p className="flex-1 min-w-0 text-white text-sm font-extrabold truncate m-0">{title}</p>
         {multi && (
-          <span className="shrink-0 rounded-full bg-white/10 border border-white/15 px-2.5 py-1 text-xs font-extrabold text-white tabular-nums" aria-live="polite">
+          <span dir="ltr" className="shrink-0 rounded-full bg-white/10 border border-white/15 px-2.5 py-1 text-xs font-extrabold text-white tabular-nums" aria-live="polite">
             {index + 1} / {count}
           </span>
         )}
