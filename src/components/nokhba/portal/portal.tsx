@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   Home, CalendarDays, MessageSquareText, LogOut, LogIn, QrCode, ChevronLeft,
   Clock, MapPin, UserRound, Smartphone, CheckCheck, Loader2, BellRing, Wallet, X, RefreshCw,
-  GraduationCap, TrendingUp, Megaphone, Bell, AlarmClock, Undo2, Scale, CheckCircle2, BookOpen,
+  GraduationCap, TrendingUp, Megaphone, Bell, AlarmClock, Undo2, Scale, CheckCircle2, BookOpen, ZoomIn,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import { Tour } from "../tour";
 import { HelpButton } from "../help";
 import { STUDENT_TOUR } from "../help-content";
 import { PortalScanSheet, PortalScanFab } from "./scan";
+import { ImageLightbox } from "./image-lightbox";
 
 // ============================= API =============================
 
@@ -94,38 +95,60 @@ type PortalAnnImage = { id: string; expired: boolean };
 /**
  * شبكة صور إعلان مشتركة (تاب الإعلانات + كارت الرسالة في الرسائل) —
  * الصورة بتتجيب من راوت مصادق بكوكي البورتال (مفيش روابط عامة).
+ * الضغط على أي صورة → عارض ملء الشاشة بزوم (pinch/دبل تاب) و pan وسحب-للإغلاق.
  * المنتهية أو اللي فشل تحميلها بتظهر placeholder واضح، والنص بيفضل موجود دايمًا.
  */
 function AnnouncementImages({ images, title }: { images: PortalAnnImage[]; title: string }) {
   const [broken, setBroken] = useState<Record<string, boolean>>({});
+  const [openImg, setOpenImg] = useState<string | null>(null);
   if (images.length === 0) return null;
   return (
-    <div className={cn("grid gap-2", images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
-      {images.map((im) =>
-        im.expired || broken[im.id] ? (
-          <div
-            key={im.id}
-            className="rounded-xl border border-dashed border-border bg-muted/40 p-3.5 text-center flex flex-col items-center justify-center gap-1"
-            role="img"
-            aria-label={im.expired ? "صورة انتهت صلاحيتها" : "صورة مش متاحة حاليًا"}
-          >
-            <Clock className="w-4 h-4 text-muted-foreground" />
-            <p className="text-[10px] font-bold text-muted-foreground m-0 leading-snug">
-              {im.expired ? "الصورة انتهت صلاحيتها" : "الصورة مش متاحة حاليًا"}
-            </p>
-          </div>
-        ) : (
-          <img
-            key={im.id}
-            src={`/api/announcements/images/${im.id}`}
-            alt={`صورة مرفقة مع إعلان ${title}`}
-            loading="lazy"
-            onError={() => setBroken((b) => ({ ...b, [im.id]: true }))}
-            className="rounded-xl border border-border w-full max-h-72 object-cover bg-muted/30"
-          />
-        ),
+    <>
+      <div className={cn("grid gap-2", images.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
+        {images.map((im) =>
+          im.expired || broken[im.id] ? (
+            <div
+              key={im.id}
+              className="rounded-xl border border-dashed border-border bg-muted/40 p-3.5 text-center flex flex-col items-center justify-center gap-1"
+              role="img"
+              aria-label={im.expired ? "صورة انتهت صلاحيتها" : "صورة مش متاحة حاليًا"}
+            >
+              <Clock className="w-4 h-4 text-muted-foreground" />
+              <p className="text-[10px] font-bold text-muted-foreground m-0 leading-snug">
+                {im.expired ? "الصورة انتهت صلاحيتها" : "الصورة مش متاحة حاليًا"}
+              </p>
+            </div>
+          ) : (
+            <button
+              key={im.id}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setOpenImg(im.id); }}
+              aria-label={`فتح صورة من إعلان ${title} للتكبير`}
+              className="group relative block w-full rounded-xl overflow-hidden border border-border bg-muted/30 cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-primary)] transition active:scale-[0.98]"
+            >
+              <img
+                src={`/api/announcements/images/${im.id}`}
+                alt={`صورة مرفقة مع إعلان ${title}`}
+                loading="lazy"
+                onError={() => setBroken((b) => ({ ...b, [im.id]: true }))}
+                className="w-full max-h-72 object-cover bg-muted/30 pointer-events-none transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              />
+              <span className="absolute top-1.5 end-1.5 h-7 w-7 grid place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm" aria-hidden="true">
+                <ZoomIn className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          ),
+        )}
+      </div>
+      {openImg && (
+        <ImageLightbox
+          key={openImg}
+          src={`/api/announcements/images/${openImg}`}
+          title={title}
+          onClose={() => setOpenImg(null)}
+        />
       )}
-    </div>
+    </>
   );
 }
 
@@ -1183,43 +1206,51 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
 
 /**
  * كارت الرسالة، نفس شكل الإعلان اللي المدير/الاستقبال بينشروه:
- * عنوان بارز + نص + سطر ميتا (الجمهور · المرسل · الوقت) + نقطة جديد
+ * عنوان بارز + نص + سطر ميتا (الجمهور · المرسل · الوقت) + نقطة جديد.
+ * النص/الميتا زرار واحد (الضغط = تعليم كمقروء)، والصور بره الزرار —
+ * ضغط الصورة بيفتح العارض بزوم من غير ما يلمس سلوك الكارت (ممنوع button جوه button).
  */
 function MessageCard({ n, onOpen }: { n: MessagesData["notifications"][number]; onOpen: (id: string) => void }) {
   const isAnn = n.type === "ANNOUNCEMENT";
+  const hasImages = isAnn && !!n.images && n.images.length > 0;
   return (
-    <button
-      onClick={() => onOpen(n.id)}
+    <div
       className={cn(
-        "w-full text-start rounded-2xl border p-4 flex items-start gap-3 transition active:scale-[0.99]",
+        "w-full rounded-2xl border p-4 transition",
         n.read ? "nk-card" : "bg-amber-500/10 border-amber-500/25",
       )}
     >
-      <span className="text-xl leading-none mt-0.5 shrink-0">{notifIcon(n.type)}</span>
-      <span className="flex-1 min-w-0">
-        <span className="flex items-center gap-2 flex-wrap">
-          {isAnn && <Megaphone className="w-4 h-4 shrink-0" />}
-          <span className="font-extrabold text-sm">{n.title}</span>
-          {!n.read && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" aria-label="جديد" />}
-        </span>
-        <span className="block text-sm font-semibold text-foreground/80 mt-1.5 leading-relaxed whitespace-pre-line">{n.body}</span>
-        {isAnn && n.images && n.images.length > 0 && (
-          <span className="block mt-2.5">
-            <AnnouncementImages images={n.images} title={n.title} />
+      <button
+        type="button"
+        onClick={() => onOpen(n.id)}
+        className="w-full text-start flex items-start gap-3 transition active:scale-[0.99]"
+      >
+        <span className="text-xl leading-none mt-0.5 shrink-0">{notifIcon(n.type)}</span>
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center gap-2 flex-wrap">
+            {isAnn && <Megaphone className="w-4 h-4 shrink-0" />}
+            <span className="font-extrabold text-sm">{n.title}</span>
+            {!n.read && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" aria-label="جديد" />}
           </span>
-        )}
-        <span className="block text-[10px] font-bold text-muted-foreground mt-2.5 flex items-center gap-1.5 flex-wrap">
-          {isAnn && n.announcement && (
-            <>
-              <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{n.announcement.audienceName}</span>
-              <span>· من {n.announcement.senderName}</span>
-            </>
-          )}
-          {!isAnn && <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{n.typeMeta.label}</span>}
-          <span>· {timeAgo(n.createdAt)}</span>
+          <span className="block text-sm font-semibold text-foreground/80 mt-1.5 leading-relaxed whitespace-pre-line">{n.body}</span>
+          <span className="block text-[10px] font-bold text-muted-foreground mt-2.5 flex items-center gap-1.5 flex-wrap">
+            {isAnn && n.announcement && (
+              <>
+                <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{n.announcement.audienceName}</span>
+                <span>· من {n.announcement.senderName}</span>
+              </>
+            )}
+            {!isAnn && <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{n.typeMeta.label}</span>}
+            <span>· {timeAgo(n.createdAt)}</span>
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+      {hasImages && (
+        <div className="mt-2.5">
+          <AnnouncementImages images={n.images!} title={n.title} />
+        </div>
+      )}
+    </div>
   );
 }
 

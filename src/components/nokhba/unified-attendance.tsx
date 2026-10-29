@@ -57,6 +57,8 @@ type UARes = {
   attendanceStatus?: string | null;
   sessionClosed?: boolean;
   autoHint?: { kind: string; message: string; sessions: { subject: string; groupName: string; grade: string; status: string; startTime: string }[] } | null;
+  // حصص الطالب النهارده اللي اتفتحت لوحدها وقت المسح (حصته مجدولة النهارده ومتفتحتش)
+  autoOpened?: { subject: string; groupName: string; grade: string; startTime: string }[];
   canRegister?: boolean;
 };
 
@@ -553,6 +555,10 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   // قواعد حتمية: مرشح واحد (أو جارية واحدة) → تسجيل فوري. أكتر من واحد → قايمة مرشحين
   // للموظف يختار (مفيش تخمين). كل حالة تانية → كارت تفاعلي.
   const handleResolved = useCallback(async (r: UARes) => {
+    // شفافية الفتح التلقائي: حصته كانت مجدولة النهارده ومتفتحتش → اتفتحت لوحدها، الموظف لازم يعرف
+    if (r.autoOpened && r.autoOpened.length > 0) {
+      toast.info(`حصته النهاردة اتفتحت تلقائي: ${r.autoOpened.map((s) => `${s.subject} · ${s.groupName} ${formatTime12(s.startTime)}`).join(" ، ")}`, { duration: 6000 });
+    }
     // أكتر من حصة مؤهلة بالتوازي → قايمة مرشحين، مفيش تسجيل تلقائي هنا مهما كان الوضع
     if (r.student && r.candidates && r.candidates.length > 1) {
       feedback("attention"); // نغمة انتباه مميزة، محتاج قرار من الموظف

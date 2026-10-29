@@ -5,6 +5,8 @@ import { hasPermission } from "@/lib/permissions";
 import { cleanRaw, cairoDateStr } from "@/lib/normalize";
 import { studentBalance, effectivePrice, amountDueToday } from "@/lib/finance";
 import { hasCapability } from "@/lib/center-capabilities";
+import { logAudit, AUDIT } from "@/lib/audit";
+import { assertNoSessionConflicts, autoTeacherAttendance } from "@/lib/sessions-core";
 
 export const dynamic = "force-dynamic";
 
@@ -159,21 +161,88 @@ export const POST = handler(async (req: Request) => {
   let autoHint: AutoHint | null = null;
   let candidates: CandidateInfo[] = [];
   let routeKind: "UNIQUE" | "MULTIPLE" | "HINT" = "HINT";
+  // حصص اتفتحت تلقائي أثناء المسح — بتترجع للواجهة عشان تعرض إشعار شفافية
+  const autoOpened: { subject: string; groupName: string; grade: string; startTime: string }[] = [];
   if (body.autoRoute && !body.sessionId) {
     const regGroupIds = [...new Set(student.registrations.map((r) => r.groupId))];
     const today = cairoDateStr(new Date());
-    const todays = regGroupIds.length > 0
-      ? await db.sessionInstance.findMany({
-          where: {
-            centerId: user.centerId, date: today, groupId: { in: regGroupIds },
-            studentSource: { not: "OPEN" }, // الحضور المفتوح مالوش كشف — مش هدف للتوجيه
-          },
-          include: { group: { include: { subject: true, grade: true, teacher: true } } },
-          orderBy: { startTime: "asc" },
-        })
-      : [];
+    const loadTodays = () => db.sessionInstance.findMany({
+      where: {
+        centerId: user.centerId, date: today, groupId: { in: regGroupIds },
+        studentSource: { not: "OPEN" }, // الحضور المفتوح مالوش كشف — مش هدف للتوجيه
+      },
+      include: { group: { include: { subject: true, grade: true, teacher: true } } },
+      orderBy: { startTime: "asc" },
+    });
+    let todays = regGroupIds.length > 0 ? await loadTodays() : [];
 
-    const openSessions = todays.filter((s) => s.status === "OPEN" && s.groupId);
+    let openSessions = todays.filter((s) => s.status === "OPEN" && s.groupId);
+
+    // ===== الفتح التلقائي لحصة اليوم =====
+    // القاعدة الحتمية: طالب متسجل في مجموعة حصتها مجدولة النهارده (يومها بضبط) ومتفتحتش
+    // → موظف عنده صلاحية «فتح حصص» يسحب كوده → الحصة بتتفتح لوحدها والتوجيه يكمل عادي.
+    // بيتجاوز: حصص متلغاة/مقفولة النهارده (قرار بشري مقصود مبيتعادش فتحه تلقائي)،
+    // وموظفين من غير START_SESSION (بياخدوا التلميح زي ما هو).
+    if (openSessions.length === 0 && regGroupIds.length > 0 && (await hasPermission(user, "START_SESSION"))) {
+      const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+      const slots = await db.scheduleSlot.findMany({
+        where: { centerId: user.centerId, dayOfWeek: dow, isActive: true, groupId: { in: regGroupIds } },
+        include: { group: { include: { subject: true, grade: true, teacher: true } } },
+        orderBy: { startTime: "asc" },
+      });
+      if (slots.length > 0) {
+        const existing = await db.sessionInstance.findMany({
+          where: { centerId: user.centerId, date: today, scheduleId: { in: slots.map((s) => s.id) } },
+          select: { scheduleId: true },
+        });
+        const taken = new Set(existing.map((x) => x.scheduleId));
+        for (const slot of slots) {
+          if (taken.has(slot.id) || !slot.groupId || !slot.group) continue;
+          // فحص وجود أخير قبل الإنشاء — بيضيّق نافذة سباق جهازين يسحبوا في نفس اللحظة
+          const dupe = await db.sessionInstance.findFirst({
+            where: { centerId: user.centerId, date: today, scheduleId: slot.id },
+            select: { id: true },
+          });
+          if (dupe) continue;
+          // تعارض قاعة/مدرس → المسح ميتدخّلش، الفتح اليدوي يفضل متاح يفصل في التعارض
+          try {
+            await assertNoSessionConflicts({
+              centerId: user.centerId, date: today,
+              startTime: slot.startTime, endTime: slot.endTime,
+              room: slot.room, teacherId: slot.group.teacherId,
+            });
+          } catch { continue; }
+          const created = await db.sessionInstance.create({
+            data: {
+              centerId: user.centerId, groupId: slot.groupId, date: today, scheduleId: slot.id,
+              startTime: slot.startTime, endTime: slot.endTime, room: slot.room,
+              price: slot.group.sessionPrice, teacherPercent: slot.group.teacherPercent,
+              studentSource: "ROSTER",
+              status: "OPEN", openedBy: user.id,
+            },
+          });
+          await logAudit({
+            user, action: AUDIT.SESSION_OPENED, entity: "SESSION", entityId: created.id,
+            after: { group: slot.group.name, date: today, startTime: slot.startTime, autoOpened: true },
+            reason: "فتح تلقائي — تسجيل حضور طالب من المسح/الكود",
+          });
+          // نفس سلوك الفتح اليدوي: حضور المدرس التلقائي لو القدرة مفعّلة
+          await autoTeacherAttendance({
+            centerId: user.centerId, sessionId: created.id,
+            teacher: slot.group.teacher, openerName: user.name,
+          });
+          autoOpened.push({
+            subject: slot.group.subject.name, groupName: slot.group.name,
+            grade: slot.group.grade?.name ?? "—", startTime: slot.startTime,
+          });
+        }
+        if (autoOpened.length > 0) {
+          todays = await loadTodays();
+          openSessions = todays.filter((s) => s.status === "OPEN" && s.groupId);
+        }
+      }
+    }
+
     if (openSessions.length > 0) {
       const nowMin = cairoNowMin();
       const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
@@ -244,7 +313,7 @@ export const POST = handler(async (req: Request) => {
         routeKind = "UNIQUE";
       }
     } else if (todays.length > 0) {
-      // حصص ليه النهاردة بس مفيش مفتوحة: خلصت أو اتلغت
+      // حصص ليه النهاردة بس مفيش مفتوحة: خلصت أو اتلغت (الفتح التلقائي اتخطاه مقصود)
       const cancelled = todays.find((s) => s.status === "CANCELLED");
       autoHint = {
         kind: cancelled ? "CANCELLED" : "CLOSED",
@@ -260,7 +329,10 @@ export const POST = handler(async (req: Request) => {
       autoHint = {
         kind: "NONE_TODAY",
         message: regGroupIds.length > 0
-          ? "الطالب ده مالوش حصة مفتوحة النهاردة — لو حصته لسه ما فتحتش، افتحها من الجدول فوق."
+          ? (await hasPermission(user, "START_SESSION"))
+            // وصل هنا مع صلاحية الفتح = مفيش slot مجدول النهارده أصلاً، أو التعارض منع الفتح
+            ? "حصته النهاردة لسه متفتحتش ومقدرناش نفتحها لوحدها — افتحها من الجدول فوق."
+            : "حصته النهاردة لسه متفتحتش — وانت مش عندك صلاحية فتح حصص. كلّم المدير أو اللي عنده الصلاحية يفتحها."
           : "الطالب ده مش مسجل في أي مجموعة أصلًا — سجّله في مجموعة الأول.",
         sessions: [],
       };
@@ -301,6 +373,7 @@ export const POST = handler(async (req: Request) => {
     attendanceStatus,
     sessionClosed: session?.status === "CLOSED",
     autoHint,
+    autoOpened: autoOpened.length > 0 ? autoOpened : undefined,
     // Receptionist cannot register a student into a group without permission
     canRegister: user.role === "MANAGER" || user.canAddStudents,
   });

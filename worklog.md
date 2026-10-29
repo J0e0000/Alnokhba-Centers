@@ -1076,3 +1076,21 @@ Work Log:
 Stage Summary:
 - ملفات: globals.css (truncate fix + chip fix + adapter :where + nk-seg-active) · portal/portal.tsx (SUBJECT_TINTS + رصيد + amber + إيموجي) · landing.tsx (هيرو) · unified-attendance.tsx (تاب) · help-content.tsx (إيموجي) — صفر تغييرات API/Prisma/منطق
 - صادق: ماسكوت زكي بيفضل عائم فوق المحتوى عند سكرول معين (سلوك chat-widgets القياسي — التصغير كان هيكسر الرندر) · فرق اللون بين أزرار البورتال (سيان/حبر غامق = nk-brand-bg) وأزرار الشل الأساسية (أزرق كهربائي/أبيض = nk-btn-brand) قرار توكنز قائم — توحيدها = مساسة 167 موقع وعرضها لو الخطأ اتكرر · الـ 167 موقع بتكتب text-white والـ CSS بيحوّلها حبر غامق (شغال صح بس لو القاعدة اتشالت هيتكسروا — tech-debt موثّق)
+
+---
+
+## 2026-10-29 — Auto-Open Today's Session + Portal Image Lightbox (Task ID: auto-open-lightbox)
+
+Task ID: auto-open-lightbox
+Agent: Super Z (main agent)
+Task: طلب المالك — «خليني لو سجلت طالب في حصة هو متسجل فيها و ده يومها تفتح تلقائيا، كمان لما ابعت صورة في portal غير انها تبان فالاشعار كمان اقدر افتح الصورة و اعمل زوم و هكذا»
+
+Work Log:
+- **فتح تلقائي لحصة اليوم (scan API)** — القاعدة الحتمية: طالب متسجل في مجموعة حصتها مجدولة النهارده (dayOfWeek بضبط) ومتفتحتش + الموظف عنده START_SESSION → الحصة بتتجسد (materialize) لوحدها بنفس مسار الفتح اليدوي بالظبط: snapshot سعر/نسبة المدرس + assertNoSessionConflicts (تعارض → skip مش crash) + audit SESSION_OPENED (autoOpened: true + reason) + autoTeacherAttendance. بيتجاوز عمداً: حصص متلغاة/مقفولة النهارده (قرار بشري مبيتعادش تلقائي)، وموظفين من غير صلاحية (بياخدوا hint محسّن بيراعي الصلاحية). فحص وجود أخير قبل create بيضيق نافذة سباق جهازين. الرد بيحمل autoOpened[] واللوحة بتعرض toast شفافية «اتفتحت تلقائي» — التوجيه (live/unique/multiple) يكمل زي ما هو بعد إعادة الجلب
+- **ImageLightbox (ملف جديد portal/image-lightbox.tsx)** — عارض ملء الشاشة: دبل تاب/كليك زوم 2.5x في نقطة اللمس، pinch بإصبعين + عجلة ماوس (non-passive) بزوم حوالين المركز، pan بحدود مبيخليش الصورة تضيع، سحب-للإغلاق عند 1x بشفافية تتبع الإصبع (نمط إنستجرام)، tap بره الصورة يغلق، Escape + زرار X (44px)، قفل سكرول، إرجاع الفوكس للثامبنيل، createPortal لتجنب stacking contexts، شريط تحكم (+/−/reset بنسبة %) لما تكبّر، prefers-reduced-motion محترم في كل الحركات
+- **ربط البورتال** — AnnouncementImages بقى أزرار (cursor-zoom-in + شارة ZoomIn) تفتح الـ lightbox مع stopPropagation، وMessageCard اتعادت هيكلته: النص/الميتا زرار واحد والصور بره الزرار (إصلاح button-inside-button غير الصالح) — نفس الشكل المرئي بالظبط
+- اختبارات: tsc src = 0 · eslint src = 0 · clean build ✓
+
+Stage Summary:
+- الملفات: src/app/api/attendance/scan/route.ts (فتح تلقائي + autoOpened + hints) · src/components/nokhba/unified-attendance.tsx (نوع + toast) · src/components/nokhba/portal/image-lightbox.tsx (جديد) · src/components/nokhba/portal/portal.tsx (AnnouncementImages + MessageCard)
+- صادق: الفتح التلقائي بيفتح كل حصص مجموعته المجدولة النهارده غير الموجودة (مش الجارية بس) عشان التوجيه يشتغل بقواعده الطبيعية — لو اتفتح أكتر من واحدة والوقت متوازي، قايمة المرشحين بتظهر زي ما هي · سباق جهازين في نفس الملي ثانية ممكن ينشئ instance مزدوجة (نفس نافذة المسار اليدوي — موثقة) · مفيش gallery swipe بين صور الإعلان (كل صورة بتفتح لوحدها — طلب المالك كان فتح+زوم)
