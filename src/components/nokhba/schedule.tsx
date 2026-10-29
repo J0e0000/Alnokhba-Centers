@@ -102,37 +102,28 @@ function nowMinCairo(): number {
 
 // ============================= محرك التعارض (زي السيرفر حرفيًا) =============================
 
-/** تداخل فتري حقيقي، كل البلوكات المشغولة، مش مطابقة وقت البداية */
+/** تداخل فتري حقيقي، كل البلوكات المشغولة، مش مطابقة وقت البداية
+    التعارضات بتتجمّع حسب النوع (مدرس/قاعة/تكرار) في علم واحد بتفاصيل مدموجة،
+    بدل تكرار نفس السطر لكل حصة متقاطعة (كان بيطلع «تعارض مدرس» ×4 في الكارت) */
 function computeDayFlags(daySlots: Slot[]): Map<string, SlotFlag[]> {
   const map = new Map<string, SlotFlag[]>();
   const mins = daySlots.map((s) => ({ s, s0: toMin(s.startTime), e0: toMin(s.endTime) }));
   for (const a of mins) {
-    const flags: SlotFlag[] = [];
+    const teachers: string[] = [];
+    const rooms: string[] = [];
+    const dupes: string[] = [];
     for (const b of mins) {
       if (a.s.id === b.s.id) continue; // مفيش self-conflict
       if (!overlapsMin(a.s0, a.e0, b.s0, b.e0)) continue;
-      if (a.s.teacherId && a.s.teacherId === b.s.teacherId) {
-        flags.push({
-          type: "TEACHER",
-          label: `تعارض مدرس، ${a.s.teacher}`,
-          detail: `متقاطع مع ${b.s.subject} (${b.s.groupName}) ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}`,
-        });
-      }
-      if (a.s.room && b.s.room && a.s.room === b.s.room) {
-        flags.push({
-          type: "ROOM",
-          label: `تعارض قاعة، ${a.s.room}`,
-          detail: `القاعة محجوزة لـ ${b.s.subject} (${b.s.groupName}) ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}`,
-        });
-      }
-      if (a.s.groupId === b.s.groupId) {
-        flags.push({
-          type: "DUPLICATE",
-          label: `تكرار محتمل، ${a.s.subject} (${a.s.groupName})`,
-          detail: `نفس المجموعة ليها حصة متقاطعة ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}، لو مقصودة كمّل عادي`,
-        });
-      }
+      const who = `${b.s.subject} (${b.s.groupName}) ${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}`;
+      if (a.s.teacherId && a.s.teacherId === b.s.teacherId) teachers.push(who);
+      if (a.s.room && b.s.room && a.s.room === b.s.room) rooms.push(who);
+      if (a.s.groupId === b.s.groupId) dupes.push(`${formatTime12(b.s.startTime)}–${formatTime12(b.s.endTime)}`);
     }
+    const flags: SlotFlag[] = [];
+    if (teachers.length > 0) flags.push({ type: "TEACHER", label: `تعارض مدرس، ${a.s.teacher}`, detail: `متقاطع مع ${teachers.join(" و ")}` });
+    if (rooms.length > 0) flags.push({ type: "ROOM", label: `تعارض قاعة، ${a.s.room}`, detail: `القاعة محجوزة لـ ${rooms.join(" و ")}` });
+    if (dupes.length > 0) flags.push({ type: "DUPLICATE", label: `تكرار محتمل، ${a.s.subject} (${a.s.groupName})`, detail: `نفس المجموعة ليها حصة متقاطعة ${dupes.join(" و ")}، لو مقصودة كمّل عادي` });
     map.set(a.s.id, flags);
   }
   return map;

@@ -8,7 +8,7 @@ import {
   Sparkles, PlugZap, KeyRound, Trash, Grid3x3,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, applyCenterBranding, darkenForAA, BRAND_DEFAULTS, type SessionUser } from "./lib";
+import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser } from "./lib";
 import { PageHeader, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { AttendanceTab } from "./settings-attendance";
 import { ModulesTab } from "./settings-modules";
@@ -256,20 +256,6 @@ function AgentBrainTab() {
   );
 }
 
-/* لون نص مقروء فوق أي لون براند (داكن للخلفيات الفاتحة، زي الذهبي على كحلي)
-   عشان معاينة الهوية والرقائق الملونة تفضل واضحة مهما كان اختيار السنتر */
-function readableOn(bg: string | null | undefined): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec((bg ?? "").trim());
-  if (!m) return "#ffffff";
-  const n = parseInt(m[1], 16);
-  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const s = v / 255;
-    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
-  return L > 0.22 ? "#1b2635" : "#ffffff";
-}
-
 const TABS = [
   { id: "branding", label: "هوية السنتر", icon: <Palette className="w-4 h-4" /> },
   { id: "attendance", label: "الحضور", icon: <ScanLine className="w-4 h-4" /> },
@@ -422,43 +408,41 @@ function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandin
       <div className="space-y-4">
         <SectionCard title="معاينة حية" icon={<Eye className="w-4 h-4" />}>
           <div className="space-y-3">
-            {/* dashboard card preview */}
-            <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: `linear-gradient(135deg, ${darkenForAA(preview.primaryColor)}, ${darkenForAA(preview.secondaryColor)})` }}>
+            {/* dashboard card preview — بنفس لغة بلاطات Orbit الحقيقية في الرئيسية */}
+            <div className="nk2-stat" style={{ minHeight: 0 }}>
               <div className="flex items-center gap-2.5">
                 {preview.logo ? (
                   <img src={preview.logo} alt="" className="w-9 h-9 rounded-lg object-cover bg-white/90" />
                 ) : (
-                  <span className="w-9 h-9 rounded-lg bg-black/20 grid place-items-center font-extrabold">{preview.name.trim()[0] ?? "ن"}</span>
+                  <span className="w-9 h-9 rounded-lg bg-black/25 grid place-items-center font-extrabold text-white">{preview.name.trim()[0] ?? "ن"}</span>
                 )}
                 <div className="leading-tight">
-                  <p className="font-extrabold text-sm">{preview.name || "اسم السنتر"}</p>
-                  <p className="text-[10px] font-bold opacity-80">{preview.slogan || "شعار السنتر"}</p>
+                  <p className="font-extrabold text-sm text-white">{preview.name || "اسم السنتر"}</p>
+                  <p className="text-[10px] font-bold opacity-80 text-white/85">{preview.slogan || "شعار السنتر"}</p>
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 {["تحصيل اليوم", "الحضور", "الحصص"].map((l, i) => (
-                  <div key={l} className="rounded-lg bg-white/15 py-2">
-                    <p className="text-[9px] font-bold opacity-80">{l}</p>
-                    <p className="font-extrabold nk-num text-sm">{[128, 34, 6][i]}</p>
+                  <div key={l} className="rounded-lg bg-white/12 py-2">
+                    <p className="text-[9px] font-bold opacity-80 text-white/85">{l}</p>
+                    <p className="font-extrabold nk-num text-sm text-white">{[128, 34, 6][i]}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* scan result preview */}
-            <div className="rounded-2xl border p-3.5" style={{ borderColor: preview.primaryColor, background: `color-mix(in srgb, ${preview.primaryColor} 6%, var(--paper))` }}>
-              <p className="text-xs font-bold" style={{ color: darkenForAA(preview.primaryColor) }}>الطالب مسجل في المجموعة دي</p>
-              <div className="flex gap-2 mt-2">
-                <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold" style={{ background: darkenForAA(preview.primaryColor), color: readableOn(darkenForAA(preview.primaryColor)) }}>الحصة 65 ج</span>
-                <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold border" style={{ borderColor: darkenForAA(preview.secondaryColor), color: darkenForAA(preview.secondaryColor) }}>المطلوب اليوم 30 ج</span>
-                {preview.accentColor && (
-                  <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold" style={{ background: preview.accentColor, color: readableOn(preview.accentColor) }}>رصيد 35 ج</span>
-                )}
+            {/* scan result preview — سطح داكن بنفس نتيجة المسح الحقيقية */}
+            <div className="rounded-2xl border p-3.5 bg-card" style={{ borderColor: "color-mix(in srgb, var(--nk-ok-strong) 36%, transparent)", background: "var(--nk-ok-bg)" }}>
+              <p className="text-xs font-bold" style={{ color: "var(--nk-ok-strong)" }}>الطالب مسجل في المجموعة دي</p>
+              <div className="flex gap-2 mt-2 flex-wrap">
+                <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold nk-btn-gold">الحصة 65 ج</span>
+                <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold border" style={{ borderColor: "var(--orb-line-strong)", color: "var(--orb-cyan-soft)" }}>المطلوب اليوم 30 ج</span>
+                <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold" style={{ background: "var(--nk-ok-strong)", color: "#04121c" }}>رصيد 35 ج</span>
               </div>
             </div>
 
             <p className="text-[11px] text-muted-foreground font-semibold text-center leading-relaxed">
-              الهوية دي بتظهر على: الداشبورد، كارت الطالب، الإيصالات، رسايل الواتساب، التقارير، والمطبوعات.
+              واجهة المنصة بهوية Orbit الموحدة، وألوان السنتر من هنا بتظهر في الإيصالات ورسايل الواتساب والمطبوعات.
             </p>
           </div>
         </SectionCard>

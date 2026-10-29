@@ -88,7 +88,7 @@ export const FAQ_IMAGES: Record<string, { src: string; alt: string; caption?: st
 export const CENTER_TOUR: TourStep[] = [
   {
     noSpot: true,
-    title: "أهلاً بيك في AlNokhba Management 👋",
+    title: "أهلاً بيك في AlNokhba Management",
     body: "دي جولة سريعة (دقيقتين) بتوريّلك النظام كله شاشة شاشة. تقدر تتخطاها دلوقتي وترجعلها أي وقت من زرار المساعدة ❓ اللي تحت عالشمال.",
   },
   {
@@ -179,7 +179,7 @@ export const RECEPTION_TOUR: TourStep[] = CENTER_TOUR.filter(
 export const ADMIN_TOUR: TourStep[] = [
   {
     noSpot: true,
-    title: "أهلاً بيك في بورتال AlNokhba Management 👋",
+    title: "أهلاً بيك في بورتال AlNokhba Management",
     body: "من هنا بتدير كل السناتر المشتركة في المنصة: الاشتراكات، الفواتير، والمراقبة. جولة دقيقة واحدة وخلاص.",
   },
   {
@@ -229,7 +229,7 @@ export const ADMIN_TOUR: TourStep[] = [
 export const STUDENT_TOUR: TourStep[] = [
   {
     noSpot: true,
-    title: "أهلاً بيك في بورتال الطالب 👋",
+    title: "أهلاً بيك في بورتال الطالب",
     body: "من هنا الطالب بيشوف رصيده وجدوله وكارته، من غير ما يكلم الاستقبال. جولة ٣٠ ثانية.",
   },
   {
@@ -271,7 +271,7 @@ export const STUDENT_TOUR: TourStep[] = [
 export const TEACHER_TOUR: TourStep[] = [
   {
     noSpot: true,
-    title: "أهلاً بيك في بورتال المدرس 👋",
+    title: "أهلاً بيك في بورتال المدرس",
     body: "جدولك وعدد طلابك، ولو محتاج تبعت رسالة للإدارة. جولة دقيقة واحدة.",
   },
   {

@@ -211,7 +211,12 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
           <>
             <button
               onClick={openWa}
-              className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] transition text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm"
+              className="flex-1 h-11 rounded-xl border font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
+              style={{
+                background: "color-mix(in srgb, var(--whatsapp) 13%, transparent)",
+                borderColor: "color-mix(in srgb, var(--whatsapp) 38%, transparent)",
+                color: "color-mix(in srgb, var(--whatsapp) 82%, white)",
+              }}
             >
               <MessageCircle className="w-4.5 h-4.5" /> واتساب
             </button>

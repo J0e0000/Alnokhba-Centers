@@ -531,7 +531,7 @@ export function PortalApp() {
       {/* ===== بانر التنبيهات الأحمر، ظاهر طول ما الإشعارات مش مفعّلة (طلب المالك) ===== */}
       {pushState && pushState !== "granted" && pushState !== "unsupported" && (
         <div className="w-full mx-auto max-w-lg px-4 pt-3" role="alert">
-          <div className="rounded-2xl border-2 border-red-300 bg-red-50 text-red-900 px-4 py-3 flex items-center gap-3 shadow-sm nk-anim-in">
+          <div className="rounded-2xl border-2 border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 px-4 py-3 flex items-center gap-3 shadow-sm nk-anim-in">
             <BellRing className="w-5 h-5 shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="font-extrabold text-[13px] leading-snug m-0">
@@ -545,7 +545,7 @@ export function PortalApp() {
               </p>
               <p className="text-[11px] font-semibold opacity-80 m-0">
                 {pushState === "denied"
-                  ? "فعّلها من أيقونة القفل 🔒 جنب عنوان الموقع في المتصفح."
+                  ? "فعّلها من أيقونة القفل جنب عنوان الموقع في المتصفح."
                   : "فعّلها عشان توصلك الدفعات والإعلانات وتغييرات المواعيد لحظتها."}
               </p>
             </div>

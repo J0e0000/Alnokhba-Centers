@@ -2350,6 +2350,104 @@ html[data-theme="orbit"] [data-scheme="light"] .text-blue-600 { color: var(--fli
   html[data-theme="orbit"] .nv-icon-btn { transition: none; }
 }
 
+/* ═══════════════ Deeper restyle pass — جولة التهدئة والتوحيد (2026-10-29) ═══════════════
+   فوق أساس Orbit: خطوط توقيع أهدأ، زجاج أنقى، وهج مقيّد، وحدود حالة
+   الحرفية (بتاعتها dark variants ناقصة) بتترحّل لعائلة توكنز الثيم.
+   البلوك ده آخر تعديلات الثيم فيكسب أي تعادل بنفس الخصوصية. */
+
+/* 1) كروت nk2 — شعرة توقيع صغيرة بدل الشريط المتوهج العريض */
+html[data-theme="orbit"] .nk2-card {
+  background: color-mix(in srgb, var(--orb-panel) 84%, transparent);
+  border-color: color-mix(in srgb, var(--orb-sky) 13%, transparent);
+  box-shadow: 0 8px 24px -16px color-mix(in srgb, var(--void) 65%, transparent);
+}
+html[data-theme="orbit"] .nk2-card::before {
+  height: 2px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--orb-cyan) 32%, transparent) 12%,
+    color-mix(in srgb, var(--orb-cyan) 32%, transparent) 88%,
+    transparent 100%);
+}
+
+/* 2) بلاطات الإحصاء — تعميق التدرج، الحافة النيونية شعرة بهيج خفيف */
+html[data-theme="orbit"] .nk2-stat {
+  background: linear-gradient(140deg, var(--orb-stat-a), var(--orb-stat-b) 72%, var(--orb-indigo-deep) 135%);
+  box-shadow: 0 12px 30px -20px color-mix(in srgb, var(--void) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 6%, transparent);
+}
+html[data-theme="orbit"] .nk2-stat::after {
+  width: 3px;
+  background: color-mix(in srgb, var(--orb-cyan) 58%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--orb-cyan) 32%, transparent);
+}
+html[data-theme="orbit"] .nk2-stat-gold {
+  background: linear-gradient(140deg, var(--orb-stat-b), var(--orb-indigo-deep) 135%);
+  box-shadow: 0 12px 30px -20px color-mix(in srgb, var(--void) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--orb-cyan-bright) 10%, transparent);
+}
+html[data-theme="orbit"] .nk2-stat-gold::after {
+  width: 3px; background: color-mix(in srgb, var(--orb-cyan-bright) 38%, transparent); box-shadow: none;
+}
+
+/* 3) الكارت الداكن القديم (سلاّب أزرق ملكي) — عمق فضائي + توهج مداري هادي */
+html[data-theme="orbit"] .nk-portal-card-dark {
+  background:
+    radial-gradient(34rem 16rem at 88% -12%, color-mix(in srgb, var(--orb-cyan) 10%, transparent), transparent 62%),
+    linear-gradient(145deg, var(--orb-stat-a), var(--orb-indigo-deep) 130%);
+  border: 1px solid color-mix(in srgb, var(--orb-sky) 16%, transparent);
+  box-shadow: 0 26px 52px -32px color-mix(in srgb, var(--void) 65%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 5%, transparent);
+}
+
+/* 4) زر البراند — النيون حاضر بس مش صارخ */
+html[data-theme="orbit"] .nk-btn-brand {
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--orb-cyan) 36%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 18%, transparent);
+}
+html[data-theme="orbit"] .nk-btn-gold {
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--orb-cyan) 42%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 30%, transparent);
+}
+
+/* 5) خط شعرة الهيرو — أهدأ شوية */
+html[data-theme="orbit"] .nv-hero::after { box-shadow: none; opacity: .8; }
+
+/* 6) حدود الحالة الحرفية من غير dark variant — لعائلة توكنز الثيم (نفس أسلوب بلوك النصوص) */
+html[data-theme="orbit"] .border-amber-300,
+html[data-theme="orbit"] [data-scheme="light"] .border-amber-300 { border-color: color-mix(in srgb, var(--nk-warn-strong) 36%, transparent); }
+html[data-theme="orbit"] .border-emerald-300,
+html[data-theme="orbit"] [data-scheme="light"] .border-emerald-300 { border-color: color-mix(in srgb, var(--nk-ok-strong) 36%, transparent); }
+html[data-theme="orbit"] .border-rose-300,
+html[data-theme="orbit"] [data-scheme="light"] .border-rose-300 { border-color: color-mix(in srgb, var(--nk-danger-strong) 36%, transparent); }
+html[data-theme="orbit"] .border-sky-300,
+html[data-theme="orbit"] [data-scheme="light"] .border-sky-300 { border-color: color-mix(in srgb, var(--nk-info-strong) 36%, transparent); }
+html[data-theme="orbit"] .border-amber-200,
+html[data-theme="orbit"] [data-scheme="light"] .border-amber-200 { border-color: color-mix(in srgb, var(--nk-warn-strong) 26%, transparent); }
+/* خلفيات حالة فاتحة حرفية (pills/بنرات من غير dark variant) — تبقى تنت عميقة */
+html[data-theme="orbit"] .bg-amber-50,
+html[data-theme="orbit"] [data-scheme="light"] .bg-amber-50 { background-color: var(--nk-warn-bg); }
+html[data-theme="orbit"] .bg-amber-100,
+html[data-theme="orbit"] [data-scheme="light"] .bg-amber-100 { background-color: color-mix(in srgb, var(--nk-warn-strong) 16%, transparent); }
+html[data-theme="orbit"] .bg-emerald-100,
+html[data-theme="orbit"] [data-scheme="light"] .bg-emerald-100 { background-color: color-mix(in srgb, var(--nk-ok-strong) 15%, transparent); }
+html[data-theme="orbit"] .bg-red-100,
+html[data-theme="orbit"] [data-scheme="light"] .bg-red-100 { background-color: color-mix(in srgb, var(--nk-danger-strong) 15%, transparent); }
+html[data-theme="orbit"] .bg-orange-100,
+html[data-theme="orbit"] [data-scheme="light"] .bg-orange-100 { background-color: color-mix(in srgb, var(--nk-warn-strong) 18%, transparent); }
+html[data-theme="orbit"] .bg-rose-50,
+html[data-theme="orbit"] [data-scheme="light"] .bg-rose-50 { background-color: var(--nk-danger-bg); }
+html[data-theme="orbit"] [data-scheme="light"] .text-amber-800 { color: var(--nk-warn-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-amber-900 { color: var(--nk-warn-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-emerald-800 { color: var(--nk-ok-strong); }
+html[data-theme="orbit"] [data-scheme="light"] .text-orange-700 { color: var(--nk-warn-strong); }
+
+/* 7) حقول الإدخال — حدود هادية في الراحة (توكن --input)، النيون لحظة التركيز بس */
+html[data-theme="orbit"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+html[data-theme="orbit"] textarea,
+html[data-theme="orbit"] select { border-color: var(--input); }
+html[data-theme="orbit"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus-visible,
+html[data-theme="orbit"] textarea:focus-visible,
+html[data-theme="orbit"] select:focus-visible { border-color: color-mix(in srgb, var(--orb-cyan) 55%, transparent); }
+
+/* 8) صناديق اختيار/شرائح مختارة — سيان شفاف بدل الأزرق الكحلي المهدهد */
+html[data-theme="orbit"] .nk-brand-row { background: color-mix(in srgb, var(--orb-cyan) 9%, var(--card)); border-color: color-mix(in srgb, var(--orb-cyan) 30%, var(--card)); }
+
 /* orbit-timestamp */
 
 /* ═══════════════════════════════════════════════════════════════════════════

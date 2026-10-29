@@ -299,6 +299,27 @@ export type { BrandableCenter } from "@/lib/branding";
 export function applyCenterBranding(center: BrandableCenter | null) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  // Orbit = الهوية الوحيدة في السيستم: هوية مدارية موحدة مهما كان براند السنتر المخزن.
+  // من غير الخطوة دي، الـ inline styles على <html> بتغلب بلوك html[data-theme="orbit"]
+  // في globals.css (inline > أي selector) فبتطلع أزرار كحلي بحبر غامق (غير مقروءة).
+  if (root.getAttribute("data-theme") === "orbit") {
+    root.style.setProperty("--primary", "var(--orb-cyan)");
+    root.style.setProperty("--ring", "var(--orb-cyan)");
+    root.style.setProperty("--sidebar-primary", "var(--orb-blue)");
+    root.style.setProperty("--c-primary", "var(--orb-cyan)");
+    root.style.setProperty("--c-secondary", "var(--orb-blue)");
+    root.style.setProperty("--c-accent", "var(--orb-violet)");
+    root.style.setProperty("--accent", "color-mix(in srgb, var(--orb-violet) 14%, transparent)");
+    root.style.setProperty("--accent-foreground", "var(--orb-violet-soft)");
+    // نسخ آمنة للتباين على الأسطح الداكنة — نفس أسماء التوكنز، قيم مدارية
+    root.style.setProperty("--c-primary-strong", "var(--orb-cyan-soft)");
+    root.style.setProperty("--c-secondary-strong", "var(--orb-blue-soft)");
+    root.style.setProperty("--c-accent-strong", "var(--orb-violet-soft)");
+    root.style.setProperty("--c-primary-lift", "var(--orb-cyan-bright)");
+    const metaOrbit = document.querySelector('meta[name="theme-color"]');
+    if (metaOrbit) metaOrbit.setAttribute("content", "#060a13");
+    return;
+  }
   // القيم القديمة من الداتابيز بترجع لهوية اللوجو قبل التطبيق
   const c = normalizeCenterBranding(center);
   // الافتراضي = هوية AlNokhba Management الرسمية (كحلي + أزرق + تركواز من البراند شيت)
