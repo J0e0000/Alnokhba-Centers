@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
 import { AlNokhbaMark } from "./shared";
 import { Tour } from "./tour";
+import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, tourScopeKey } from "@/lib/tour-state";
 import { HelpButton } from "./help";
 import { CENTER_TOUR, RECEPTION_TOUR, ADMIN_TOUR } from "./help-content";
 import { StaffNotificationsBell } from "./staff-bell";
@@ -199,24 +200,44 @@ export function AdminShell({
     applyCenterBranding(null); // platform identity = AlNokhba navy/gold الرسمي
   }, []);
 
-  // ===== الجولة التعليمية للأدمن =====
+  // ===== الجولة التعليمية للأدمن — إكمال واستكمال (محلي + سيرفر) =====
   const [tourOpen, setTourOpen] = useState(false);
-  const tourKey = `nk-tour-admin-${user.id}`;
+  const [tourStart, setTourStart] = useState(0);
+  const tourScope = tourScopeKey("admin", user.id);
   useEffect(() => {
     const t = setTimeout(() => {
       const automated = typeof navigator !== "undefined" && (navigator as Navigator & { webdriver?: boolean }).webdriver === true;
-      try { if (!localStorage.getItem(tourKey) && !automated) setTourOpen(true); } catch { /* ignore */ }
+      if (automated) return;
+      const local = loadTourLocal(tourScope);
+      if (local?.done || local?.snooze) return;
+      void startServerToursFetch(user.id).then((tours) => {
+        const server = tours?.[tourScope];
+        if (server?.done) { saveTourLocal(tourScope, { done: true }); return; }
+        const step = Math.max(local?.step ?? 0, server?.step ?? 0);
+        setTourStart(step);
+        setTourOpen(true);
+      });
     }, 700);
     return () => clearTimeout(t);
-  }, [tourKey]);
+  }, [tourScope, user.id]);
   useEffect(() => {
-    const onStart = () => setTourOpen(true);
+    const onStart = () => {
+      const local = loadTourLocal(tourScope);
+      setTourStart(local?.done ? 0 : Math.max(0, local?.step ?? 0));
+      setTourOpen(true);
+    };
     window.addEventListener("nk-start-tour", onStart);
     return () => window.removeEventListener("nk-start-tour", onStart);
-  }, []);
+  }, [tourScope]);
   const finishTour = () => {
     setTourOpen(false);
-    try { localStorage.setItem(tourKey, "1"); } catch { /* ignore */ }
+    saveTourLocal(tourScope, { done: true, v: 1 });
+    pushTourProgress(user.id, tourScope, { done: true, v: 1 });
+  };
+  const skipTour = () => {
+    setTourOpen(false);
+    const step = loadTourLocal(tourScope)?.step ?? 0;
+    saveTourLocal(tourScope, { step, snooze: true });
   };
 
   async function logout() {
@@ -337,7 +358,7 @@ export function AdminShell({
       </nav>
 
       {/* الجولة + المساعدة */}
-      <Tour steps={ADMIN_TOUR} open={tourOpen} onClose={finishTour} onFinish={finishTour} onNavigate={(v) => setView(v as AdminViewId)} />
+      <Tour steps={ADMIN_TOUR} open={tourOpen} initialStep={tourStart} onStepChange={(i) => { saveTourLocal(tourScope, { step: i }); pushTourProgress(user.id, tourScope, { step: i }); }} onClose={skipTour} onFinish={finishTour} onNavigate={(v) => setView(v as AdminViewId)} />
       <HelpButton view={`admin-${view}`} viewLabel={`أدمن، ${ADMIN_NAV.find((n) => n.id === view)?.label ?? view}`} role="ADMIN" />
     </div>
   );

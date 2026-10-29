@@ -22,12 +22,18 @@ export function Tour({
   onClose,
   onFinish,
   onNavigate,
+  initialStep = 0,
+  onStepChange,
 }: {
   steps: TourStep[];
   open: boolean;
   onClose: () => void; // تخطي
   onFinish: () => void; // خلص كل الخطوات
   onNavigate?: (view: string) => void;
+  /** بداية من خطوة معينة (استكمال جولة متوقفة) */
+  initialStep?: number;
+  /** بيصلك كل تغيير خطوة — للحفظ والاستكمال */
+  onStepChange?: (index: number) => void;
 }) {
   const [idx, setIdx] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -80,17 +86,29 @@ export function Tour({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  // reset الفهرس لما الجولة تتفتح من جديد، تعديل أثناء الرندر (نمط React الرسمي)
+  // reset الفهرس لما الجولة تتفتح من جديد (لأول خطوة جديدة أو لخطوة الاستكمال)
+  // تعديل أثناء الرندر (نمط React الرسمي)
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
     setPrevOpen(open);
-    if (open) setIdx(0);
+    if (open) {
+      const start = Math.min(Math.max(0, initialStep), Math.max(0, steps.length - 1));
+      setIdx(start);
+      onStepChange?.(start);
+    }
   }
 
   if (!open || !step) return null;
 
-  const next = () => (idx === steps.length - 1 ? onFinish() : setIdx(idx + 1));
-  const prev = () => setIdx(Math.max(0, idx - 1));
+  const next = () => {
+    if (idx === steps.length - 1) { onFinish(); return; }
+    setIdx(idx + 1);
+    onStepChange?.(idx + 1);
+  };
+  const prev = () => {
+    setIdx(Math.max(0, idx - 1));
+    onStepChange?.(Math.max(0, idx - 1));
+  };
 
   /* مكان الـ tooltip: تحت/فوق العنصر، أو في النص لخطوات noSpot */
   const tipStyle: React.CSSProperties = rect
@@ -148,7 +166,7 @@ export function Tour({
         <div className="flex items-center gap-2">
           <button onClick={next}
             className="nk-btn-brand flex-1 h-11 rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5">
-            {idx === steps.length - 1 ? "خلصنا 🎉" : "التالي"}
+            {idx === steps.length - 1 ? "خلصنا" : "التالي"}
             {idx !== steps.length - 1 && <ChevronLeft className="w-4 h-4" />}
           </button>
           {idx > 0 && (

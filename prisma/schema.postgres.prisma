@@ -21,116 +21,124 @@ datasource db {
 // ============================= TENANT =============================
 
 model Center {
-  id             String   @id @default(cuid())
-  name           String
-  slug           String   @unique
-  logo           String? // data URL
-  primaryColor   String   @default("#0B1B4F") // كحلي اللوجو — هوية AlNokhba
-  secondaryColor String   @default("#2563EB") // أزرق اللوجو
-  accentColor    String?  // لو فاضي بيفضل تركواز اللوجو #10B981 من applyCenterBranding
-  phone          String?
-  whatsapp       String?
-  address        String?
-  social         String? // JSON { facebook, instagram, website }
-  slogan         String?
-  signature      String? // WhatsApp closing signature
-  status         String   @default("ACTIVE") // ACTIVE | SUSPENDED
+  id                    String   @id @default(cuid())
+  name                  String
+  slug                  String   @unique
+  logo                  String? // data URL
+  primaryColor          String   @default("#0B1B4F") // كحلي اللوجو — هوية AlNokhba
+  secondaryColor        String   @default("#2563EB") // أزرق اللوجو
+  accentColor           String? // لو فاضي بيفضل تركواز اللوجو #10B981 من applyCenterBranding
+  phone                 String?
+  whatsapp              String?
+  address               String?
+  social                String? // JSON { facebook, instagram, website }
+  slogan                String?
+  signature             String? // WhatsApp closing signature
+  status                String   @default("ACTIVE") // ACTIVE | SUSPENDED
   // WhatsApp parent-notification opt-in (manual handoff via wa.me — no provider configured)
-  waPaymentsEnabled    Boolean @default(false)
-  waLowBalanceEnabled  Boolean @default(false)
-  waLowBalanceThreshold Int   @default(5000) // piastres
-  waConsentNote        String? // free-text consent record (who agreed, when)
+  waPaymentsEnabled     Boolean  @default(false)
+  waLowBalanceEnabled   Boolean  @default(false)
+  waLowBalanceThreshold Int      @default(5000) // piastres
+  waConsentNote         String? // free-text consent record (who agreed, when)
   // Zaki Agent — العقل الذكي: اتصال أي موديل متوافق مع OpenAI (اختياري).
   // فاضي = المخ الحتمي المدمج (fallback brain) + ZAI لو متاح في بيئة النشر.
-  agentLlmBaseUrl String?
-  agentLlmModel   String?
-  agentLlmApiKey  String? // بتتخزن سيرفري بس — مش بترجع للعميل أبدًا (GET بيرجع ذيلها بس)
-  agentSttModel   String? // موديل تحويل الصوت لنص (whisper) — فاضي = الافتراضي whisper-large-v3-turbo
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  agentLlmBaseUrl       String?
+  agentLlmModel         String?
+  agentLlmApiKey        String? // بتتخزن سيرفري بس — مش بترجع للعميل أبدًا (GET بيرجع ذيلها بس)
+  agentSttModel         String? // موديل تحويل الصوت لنص (whisper) — فاضي = الافتراضي whisper-large-v3-turbo
+  // ===== قاعدة بيانات مخصّصة (DB-per-center — مسار opt-in) =====
+  // dedicatedDb مفعّلة فقط لو السنتر اترحّل لقاعدة منفصلة — القراءة/الكتابة بتتجري
+  // عبر src/lib/tenant-db.ts. السر مش بيتخزن هنا: dbUrlEnv = *اسم* متغير بيئة
+  // (زي NK_TENANT_DB_ALNOKHBA_MAIN) بيحمل الـ connection string — العنوان نفسه
+  // بسيرفري بس ومش بيرجع للعميل أبدًا.
+  dedicatedDb           Boolean  @default(false)
+  dbUrlEnv              String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  users        User[]
-  students     Student[]
-  teachers     Teacher[]
-  subjects     Subject[]
-  grades       Grade[]
-  rooms        Room[]
-  groups       Group[]
-  schedules    ScheduleSlot[]
-  sessions     SessionInstance[]
-  expenses     Expense[]
-  cashDays     CashDay[]
-  settlements  TeacherSettlement[]
-  billings     PlatformBilling[]
-  templates    WhatsAppTemplate[]
-  auditLogs    AuditLog[]
-  agentTasks   AgentTask[]
-  agentUsages  AgentUsage[]
-  books        Book[]
-  subscription Subscription?
-  txns         CenterTransaction[]
-  receipts     Receipt[]
-  notifications NotificationAttempt[]
-  messageQueue MessageQueueItem[]
-  announcements Announcement[]
-  emergencyImports EmergencyImport[]
-  emergencyPackages EmergencyPackage[]
+  users                    User[]
+  students                 Student[]
+  teachers                 Teacher[]
+  subjects                 Subject[]
+  grades                   Grade[]
+  rooms                    Room[]
+  groups                   Group[]
+  schedules                ScheduleSlot[]
+  sessions                 SessionInstance[]
+  expenses                 Expense[]
+  cashDays                 CashDay[]
+  settlements              TeacherSettlement[]
+  billings                 PlatformBilling[]
+  templates                WhatsAppTemplate[]
+  auditLogs                AuditLog[]
+  agentTasks               AgentTask[]
+  agentUsages              AgentUsage[]
+  books                    Book[]
+  subscription             Subscription?
+  txns                     CenterTransaction[]
+  receipts                 Receipt[]
+  notifications            NotificationAttempt[]
+  messageQueue             MessageQueueItem[]
+  announcements            Announcement[]
+  emergencyImports         EmergencyImport[]
+  emergencyPackages        EmergencyPackage[]
   emergencyRecoveryImports EmergencyRecoveryImport[]
-  approvalRequests ApprovalRequest[]
-  staffNotifications StaffNotification[]
-  sessionQrTokens  SessionQRToken[]
-  capabilities     CenterCapability[]
-  attendanceEvents AttendanceEvent[]
-  attendanceDevices AttendanceDevice[]
-  staffQrTokens    StaffQrToken[]
-  fingerprintEnrollments FingerprintEnrollment[]
-  trustedDeviceBindings TrustedDeviceBinding[]
-  subscriptionEvents SubscriptionEvent[]
-  backupRuns       BackupRun[]
-  undoEntries      UndoEntry[]
-  checkInAttempts  CheckInAttempt[]
+  approvalRequests         ApprovalRequest[]
+  staffNotifications       StaffNotification[]
+  sessionQrTokens          SessionQRToken[]
+  capabilities             CenterCapability[]
+  attendanceEvents         AttendanceEvent[]
+  attendanceDevices        AttendanceDevice[]
+  staffQrTokens            StaffQrToken[]
+  fingerprintEnrollments   FingerprintEnrollment[]
+  trustedDeviceBindings    TrustedDeviceBinding[]
+  subscriptionEvents       SubscriptionEvent[]
+  backupRuns               BackupRun[]
+  undoEntries              UndoEntry[]
+  checkInAttempts          CheckInAttempt[]
+  domains                  TenantDomain[]
 }
 
 model User {
-  id             String   @id @default(cuid())
-  centerId       String? // null => platform admin (أو مقدم طلب انضمام مستني تعيين)
-  username       String   @unique
-  passwordHash   String
-  name           String
-  role           String // ADMIN | MANAGER | RECEPTIONIST | PENDING (طلب انضمام) | REJECTED
-  canAddStudents Boolean  @default(true) // receptionist permission
-  isActive       Boolean  @default(true)
+  id                    String              @id @default(cuid())
+  centerId              String? // null => platform admin (أو مقدم طلب انضمام مستني تعيين)
+  username              String              @unique
+  passwordHash          String
+  name                  String
+  role                  String // ADMIN | MANAGER | RECEPTIONIST | PENDING (طلب انضمام) | REJECTED
+  canAddStudents        Boolean             @default(true) // receptionist permission
+  isActive              Boolean             @default(true)
   // per-user receipt preferences
-  autoPrintReceipt Boolean @default(false) // print receipt automatically after each payment
-  receiptFormat    String  @default("THERMAL") // THERMAL (80mm) | A4
+  autoPrintReceipt      Boolean             @default(false) // print receipt automatically after each payment
+  receiptFormat         String              @default("THERMAL") // THERMAL (80mm) | A4
   // صلاحيات حساسة دقيقة يتحكم فيها المدير (JSON { REFUND_PAYMENT: true, ... })
   // null = افتراضي الدور. الصلاحيات دي فوق الافتراضي — بتقرأها resolvePermissions()
-  permissions     String?
+  permissions           String?
   // أقسام المنتج على مستوى المستخدم (JSON { grants: { finance: false, ... } }) —
   // null = وراثة السنتر بالكامل. الـ false بيحجب القسم للحساب ده بس —
   // الـ true عمره ما بيفتح قسم مقفول من الخطة/الاشتراك/السنتر (fail-safe — تقييم في entitlements.ts)
-  modules         String?
+  modules               String?
   // بيانات طلب الانضمام (لما role = PENDING)
-  phone           String?
+  phone                 String?
   // ربط حساب مدرس (role = TEACHER) بكيان المدرس في الجدول —
   // بيسمح للداشبورد والجدول يفلتر لحصصه هو بس. null = مش مربوط (بيشوف جدول السنتر كله)
-  teacherRefId    String? @unique
-  teacherRef      Teacher? @relation(fields: [teacherRefId], references: [id], onDelete: SetNull)
-  center          Center?  @relation(fields: [centerId], references: [id])
-  authSessions   AuthSession[]
-  auditLogs      AuditLog[]
-  supportAdminSessions   SupportSession[] @relation("SupportAdmin")
-  supportTargetSessions  SupportSession[] @relation("SupportTarget")
-  teamMemberships TeamMember[] @relation("TeamMembers")
-  approvalRequested ApprovalRequest[] @relation("ApprovalRequester")
-  approvalDecided  ApprovalRequest[] @relation("ApprovalDecider")
-  staffNotifications StaffNotification[]
-  preference       UserPreference?
-  undoEntries      UndoEntry[]        @relation("UndoEntries")
-  agentTasks       AgentTask[]
-  agentMemories    AgentMemory[]
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  teacherRefId          String?             @unique
+  teacherRef            Teacher?            @relation(fields: [teacherRefId], references: [id], onDelete: SetNull)
+  center                Center?             @relation(fields: [centerId], references: [id])
+  authSessions          AuthSession[]
+  auditLogs             AuditLog[]
+  supportAdminSessions  SupportSession[]    @relation("SupportAdmin")
+  supportTargetSessions SupportSession[]    @relation("SupportTarget")
+  teamMemberships       TeamMember[]        @relation("TeamMembers")
+  approvalRequested     ApprovalRequest[]   @relation("ApprovalRequester")
+  approvalDecided       ApprovalRequest[]   @relation("ApprovalDecider")
+  staffNotifications    StaffNotification[]
+  preference            UserPreference?
+  undoEntries           UndoEntry[]         @relation("UndoEntries")
+  agentTasks            AgentTask[]
+  agentMemories         AgentMemory[]
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
 
   @@index([centerId])
   @@index([role, isActive])
@@ -150,11 +158,11 @@ model AuthSession {
 // ============================= ACADEMICS =============================
 
 model Grade {
-  id       String  @id @default(cuid())
+  id       String    @id @default(cuid())
   centerId String
   name     String // "الأول الثانوي"
-  order    Int     @default(0)
-  center   Center  @relation(fields: [centerId], references: [id])
+  order    Int       @default(0)
+  center   Center    @relation(fields: [centerId], references: [id])
   groups   Group[]
   students Student[]
   books    Book[]
@@ -163,10 +171,10 @@ model Grade {
 }
 
 model Subject {
-  id       String @id @default(cuid())
+  id       String  @id @default(cuid())
   centerId String
   name     String // "فيزياء"
-  center   Center @relation(fields: [centerId], references: [id])
+  center   Center  @relation(fields: [centerId], references: [id])
   groups   Group[]
   books    Book[]
 
@@ -174,22 +182,22 @@ model Subject {
 }
 
 model Teacher {
-  id        String  @id @default(cuid())
-  centerId  String
-  name      String
-  phone     String?
-  loginCode String? // كود 4 أرقام لدخول بورتال المدرس (فريد داخل السنتر)
-  notes     String?
-  isActive  Boolean @default(true)
-  center    Center  @relation(fields: [centerId], references: [id])
-  groups    Group[]
-  settlements TeacherSettlement[]
+  id             String                 @id @default(cuid())
+  centerId       String
+  name           String
+  phone          String?
+  loginCode      String? // كود 4 أرقام لدخول بورتال المدرس (فريد داخل السنتر)
+  notes          String?
+  isActive       Boolean                @default(true)
+  center         Center                 @relation(fields: [centerId], references: [id])
+  groups         Group[]
+  settlements    TeacherSettlement[]
   portalSessions TeacherPortalSession[]
   // حساب الموظف المرتبط بالمدرس ده (1:1 اختياري — داشبورد المدرس في التطبيق الرئيسي)
-  staffAccount User?
+  staffAccount   User?
 
-  @@index([centerId])
   @@unique([centerId, loginCode])
+  @@index([centerId])
 }
 
 // جلسة بورتال المدرس — زي جلسة الطالب بالظبط (معزولة تمامًا عن جلسات الموظفين)
@@ -205,22 +213,22 @@ model TeacherPortalSession {
 }
 
 model Group {
-  id             String   @id @default(cuid())
+  id             String            @id @default(cuid())
   centerId       String
   name           String // "A"
   gradeId        String
   subjectId      String
   teacherId      String?
   sessionPrice   Int // piastres
-  teacherPercent Int      @default(50) // 0..100
+  teacherPercent Int               @default(50) // 0..100
   room           String?
   whatsappUrl    String? // https://chat.whatsapp.com/<invite> — جروب واتساب أولياء الأمور للمجموعة
-  isActive       Boolean  @default(true)
-  createdAt      DateTime @default(now())
-  center         Center   @relation(fields: [centerId], references: [id])
-  grade          Grade    @relation(fields: [gradeId], references: [id])
-  subject        Subject  @relation(fields: [subjectId], references: [id])
-  teacher        Teacher? @relation(fields: [teacherId], references: [id])
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  center         Center            @relation(fields: [centerId], references: [id])
+  grade          Grade             @relation(fields: [gradeId], references: [id])
+  subject        Subject           @relation(fields: [subjectId], references: [id])
+  teacher        Teacher?          @relation(fields: [teacherId], references: [id])
   students       StudentGroup[]
   sessions       SessionInstance[]
   schedules      ScheduleSlot[]
@@ -247,33 +255,33 @@ model Room {
 // ============================= STUDENTS =============================
 
 model Student {
-  id          String   @id @default(cuid())
-  centerId    String
-  code        String // 5-digit, unique per center
-  qrToken     String   @unique // secure opaque token encoded in QR (no PII)
-  name        String
-  phone       String?
-  parentName  String?
-  parentPhone String?
-  gradeId     String?
-  school      String?
-  status      String   @default("ACTIVE") // ACTIVE | PAUSED | ARCHIVED
-  notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  center      Center   @relation(fields: [centerId], references: [id])
-  grade       Grade?   @relation(fields: [gradeId], references: [id])
-  registrations StudentGroup[]
-  attendance  Attendance[]
-  txns        StudentTransaction[]
-  bookSales   BookSale[]
-  receipts    Receipt[]
-  notifications NotificationAttempt[]
-  queueItems  MessageQueueItem[]
-  portalSessions StudentPortalSession[]
+  id                   String                 @id @default(cuid())
+  centerId             String
+  code                 String // 5-digit, unique per center
+  qrToken              String                 @unique // secure opaque token encoded in QR (no PII)
+  name                 String
+  phone                String?
+  parentName           String?
+  parentPhone          String?
+  gradeId              String?
+  school               String?
+  status               String                 @default("ACTIVE") // ACTIVE | PAUSED | ARCHIVED
+  notes                String?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  center               Center                 @relation(fields: [centerId], references: [id])
+  grade                Grade?                 @relation(fields: [gradeId], references: [id])
+  registrations        StudentGroup[]
+  attendance           Attendance[]
+  txns                 StudentTransaction[]
+  bookSales            BookSale[]
+  receipts             Receipt[]
+  notifications        NotificationAttempt[]
+  queueItems           MessageQueueItem[]
+  portalSessions       StudentPortalSession[]
   studentNotifications StudentNotification[]
-  pushSubs    PushSubscription[]
-  trustedDevice TrustedDeviceBinding?
+  pushSubs             PushSubscription[]
+  trustedDevice        TrustedDeviceBinding?
 
   @@unique([centerId, code])
   @@index([centerId, name])
@@ -325,37 +333,37 @@ model StudentGroup {
 // ============================= SCHEDULE & SESSIONS =============================
 
 model ScheduleSlot {
-  id        String   @id @default(cuid())
-  centerId  String
-  dayOfWeek Int // 0=Sunday .. 6=Saturday
-  startTime String // "17:00"
-  endTime   String // "18:30"
-  groupId   String
-  room      String?
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id             String    @id @default(cuid())
+  centerId       String
+  dayOfWeek      Int // 0=Sunday .. 6=Saturday
+  startTime      String // "17:00"
+  endTime        String // "18:30"
+  groupId        String
+  room           String?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
   // قفل التزامن (optimistic locking) — PATCH بيتفشل بـ 409 لو حد تاني عدّل السلوت من بعد ما المستخدم فتحه
-  updatedAt DateTime @updatedAt
+  updatedAt      DateTime  @updatedAt
   // آخر تعارض اتعدي رغم التحذير — سجل التدقيق بيسجل التفاصيل (actor/timestamp/reason)
   lastOverrideAt DateTime?
-  center    Center   @relation(fields: [centerId], references: [id])
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  center         Center    @relation(fields: [centerId], references: [id])
+  group          Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@index([centerId, dayOfWeek])
 }
 
 model SessionInstance {
-  id            String    @id @default(cuid())
-  centerId      String
-  scheduleId    String?
+  id                String       @id @default(cuid())
+  centerId          String
+  scheduleId        String?
   // groupId قابل للإخفاء (null) لحصص "الحضور المفتوح" — حصة من غير كشف/مجموعة (spec: Open Attendance).
   // حصص الكشف (ROSTER) زي ما هي — المجموعة هي الكشف، والغايب = مسجل في المجموعة ومحضرش (مُشتق، مش بيتخزن).
-  groupId       String?
-  name          String? // اسم الحصة (إجباري للحضور المفتوح — "رياضيات — الأسبوع 4")
+  groupId           String?
+  name              String? // اسم الحصة (إجباري للحضور المفتوح — "رياضيات — الأسبوع 4")
   // مصدر الطلاب: ROSTER (كشف/مجموعة — السلوك الحالي) | OPEN (أي حد يدخل اسمه + كوده بطول محدد)
-  studentSource String    @default("ROSTER") // ROSTER | OPEN
+  studentSource     String       @default("ROSTER") // ROSTER | OPEN
   // ROSTER: طالب مش مطابق للكشف يتقبل كـ"غير مسجل" (true) أو يترفض (false) — قرار إداري على مستوى الحصة
-  allowUnregistered Boolean @default(false)
+  allowUnregistered Boolean      @default(false)
   // OPEN: طول كود الطالب المطلوب (3..12) — ممنوع hardcode 5 (spec §2)
   studentCodeLength Int?
   // ===== مضادات الغش (anti-cheat layer) =====
@@ -363,61 +371,61 @@ model SessionInstance {
   // بتتعرض بخط كبير على شاشة الحصة جنب الـ QR، والطالب يكتبها مع اسمه وكوده.
   // السكرين شوت المتبعت لحد بره القاعة لازم يكون مصور الكود PIN بنفس اللحظة،
   // والاتنين بيغيّروا بسرعة — فالمشاركة عن بُعد محتاجة «موصل حي» جوه القاعة كل شوية.
-  requireRoomPin Boolean @default(false)
+  requireRoomPin    Boolean      @default(false)
   // شبكة القاعة المرجعية: الـ IP العام لجهاز اللي فتح الحصة — التسجيلات الواردة من شبكة
   // مختلفة بتتعلّم للمراجعة (flag مش رفض — الواي فاي المشترك/NAT مش هوية، spec §18)
-  anchorIp String?
-  date          String // YYYY-MM-DD
-  startTime     String
-  endTime       String
-  room          String?
-  price         Int // snapshot of group price (piastres) — 0 للحضور المفتوح (مفيش حسابات)
-  teacherPercent Int // snapshot — 0 للحضور المفتوح
-  status        String    @default("OPEN") // OPEN | CLOSED | CANCELLED
-  openedBy      String?
-  closedBy      String?
-  closedAt      DateTime?
+  anchorIp          String?
+  date              String // YYYY-MM-DD
+  startTime         String
+  endTime           String
+  room              String?
+  price             Int // snapshot of group price (piastres) — 0 للحضور المفتوح (مفيش حسابات)
+  teacherPercent    Int // snapshot — 0 للحضور المفتوح
+  status            String       @default("OPEN") // OPEN | CLOSED | CANCELLED
+  openedBy          String?
+  closedBy          String?
+  closedAt          DateTime?
   // close-time aggregates (piastres)
-  presentCount  Int?
-  totalRevenue  Int?
-  teacherShare  Int?
-  centerShare   Int?
-  createdAt     DateTime  @default(now())
-  center        Center    @relation(fields: [centerId], references: [id])
-  group         Group?    @relation(fields: [groupId], references: [id])
-  attendance    Attendance[]
+  presentCount      Int?
+  totalRevenue      Int?
+  teacherShare      Int?
+  centerShare       Int?
+  createdAt         DateTime     @default(now())
+  center            Center       @relation(fields: [centerId], references: [id])
+  group             Group?       @relation(fields: [groupId], references: [id])
+  attendance        Attendance[]
 
   @@index([centerId, date])
   @@index([groupId, date])
 }
 
 model Attendance {
-  id         String         @id @default(cuid())
-  centerId   String
-  sessionId  String
+  id                String          @id @default(cuid())
+  centerId          String
+  sessionId         String
   // studentId قابل للإخفاء (null) لحصص الحضور المفتوح أو الطلاب "غير المسجلين" المقبولين —
   // الاسم/الكود الخام بيتخزنوا في studentName/studentCode (snapshot للـ CSV) — unique(sessionId, studentId)
   // لسه بتحمي الطلاب الحقيقيين، و NULLs مش بتتعارض (كل طالب غير مسجل صف مستقل).
-  studentId  String?
-  status     String         @default("PRESENT") // PRESENT | LATE | EXCUSED
+  studentId         String?
+  status            String          @default("PRESENT") // PRESENT | LATE | EXCUSED
   // كيف اتسجل الحضور: MANUAL (بحث/تحديد يدوي) | QR_SCAN (مسح كارت الطالب) | SESSION_QR (QR الحصة المتنقل)
-  method     String         @default("MANUAL")
-  idemKey    String?  @unique // offline-sync idempotency key — duplicate retries return the same record
-  charged    Int? // actual charge in piastres (null = not charged) — دايمًا null للحضور المفتوح/غير المسجل
-  note       String?
-  recordedBy String?
+  method            String          @default("MANUAL")
+  idemKey           String?         @unique // offline-sync idempotency key — duplicate retries return the same record
+  charged           Int? // actual charge in piastres (null = not charged) — دايمًا null للحضور المفتوح/غير المسجل
+  note              String?
+  recordedBy        String?
   // قفل الجهاز لكل حصة (device-locked attendance — spec "ONE DEVICE = ONE ATTENDANCE PER SESSION"):
   // device_id معرّف عشوائي من المتصفح (UUID من كوكي/LocalStorage — مش PII ومش معرّف هاردوير)،
   // unique(sessionId, deviceId) على مستوى الداتابيز هي آخر خط دفاع ضد السباق (قاعدة العمل الأساسية).
-  deviceId   String?
+  deviceId          String?
   // بيانات تدقيق/كشف إساءة (risk signals — مش هوية): IP مجرد إشارة (NAT/واي فاي مشترك) وUA للتحليل
-  ipAddress  String?
-  userAgent  String?
-  riskScore  Int            @default(0) // درجة الخطورة المحسوبة وقت القبول (0 = عادي)
-  riskFlags  String? // JSON array من علامات الخطورة وقت القبول (لو حصلت)
+  ipAddress         String?
+  userAgent         String?
+  riskScore         Int             @default(0) // درجة الخطورة المحسوبة وقت القبول (0 = عادي)
+  riskFlags         String? // JSON array من علامات الخطورة وقت القبول (لو حصلت)
   // snapshot خام لاسم/كود الطالب وقت التسجيل (الحضور المفتوح + غير المسجلين + CSV) — للطلاب الحقيقيين بيتملّوا كمان
-  studentName String?
-  studentCode String?
+  studentName       String?
+  studentCode       String?
   // بصمة المتصفح عالية الإنتروبيا (canvas + audio + WebGL + خطوط + هاردوير + شاشة) —
   // بتقفل ثغرة الإنكوجنتو/مسح بيانات الموقع: نفس المتصفح الفيزيائي بيطلع نفس البصمة
   // حتى بعد مسح الكوكي/LocalStorage أو فتح نافذة خاصة. مش إثبات هوية مطلق —
@@ -426,10 +434,10 @@ model Attendance {
   // هوية الكود للحضور المفتوح/غير المسجلين: كود الطالب بيتقبل مرة واحدة لكل حصة
   // مهما كان الجهاز — بيقفل الغش «هسجّل كود صاحبي الغايب من موبايلي».
   // للطلاب الحقيقيين (ليهم studentId) الحماية جاية من unique(sessionId, studentId) — فبنسيبهم null.
-  attendanceCode String?
-  createdAt  DateTime       @default(now())
-  session    SessionInstance @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  student    Student?        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  attendanceCode    String?
+  createdAt         DateTime        @default(now())
+  session           SessionInstance @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student           Student?        @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, studentId])
   // القاعدة الأساسية: جهاز واحد = حضور واحد ناجح لكل حصة (الـ NULLs مش بتتعارض — الحضور الموظفين/اليدوي بيفضل شغال)
@@ -450,20 +458,20 @@ model Attendance {
 // Balance = SUM(amount): >0 => student has credit, <0 => student owes.
 
 model StudentTransaction {
-  id        String   @id @default(cuid())
-  centerId  String
-  studentId String
-  sessionId String?
-  type      String // CHARGE | PAYMENT | REFUND | ADJUSTMENT
-  amount    Int // signed piastres
-  method    String? // CASH | VODAFONE | INSTAPAY (payments)
-  reason    String?
-  idemKey   String?  @unique // idempotency key (emergency EMG-… / payments client key) — duplicate posts return the original
-  refTxnId  String? // المعاملة الأصلية اللي العملية دي بتصححها (استرداد/عكس مرتبط) — الأصل عمره ما يتعمل عليه update/delete
-  createdBy String // userId
-  createdAt DateTime @default(now())
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  receipt   Receipt?
+  id          String               @id @default(cuid())
+  centerId    String
+  studentId   String
+  sessionId   String?
+  type        String // CHARGE | PAYMENT | REFUND | ADJUSTMENT
+  amount      Int // signed piastres
+  method      String? // CASH | VODAFONE | INSTAPAY (payments)
+  reason      String?
+  idemKey     String?              @unique // idempotency key (emergency EMG-… / payments client key) — duplicate posts return the original
+  refTxnId    String? // المعاملة الأصلية اللي العملية دي بتصححها (استرداد/عكس مرتبط) — الأصل عمره ما يتعمل عليه update/delete
+  createdBy   String // userId
+  createdAt   DateTime             @default(now())
+  student     Student              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  receipt     Receipt?
   refTxn      StudentTransaction?  @relation("TxnCorrections", fields: [refTxnId], references: [id])
   corrections StudentTransaction[] @relation("TxnCorrections")
 
@@ -558,23 +566,23 @@ model WhatsAppTemplate {
 // Center sells books/study materials. Money in INTEGER PIASTRES like everywhere.
 
 model Book {
-  id        String   @id @default(cuid())
-  centerId  String
-  name      String // "كتاب الفيزياء — الأول الثانوي"
-  gradeId   String? // optional curriculum grade
-  subjectId String? // optional subject
-  price     Int // sale price (piastres)
-  costPrice Int      @default(0) // purchase cost (piastres) — for gross-profit reports
-  stock     Int      @default(0) // current copies on shelf
-  reorderThreshold Int @default(3) // low-stock warning level
-  notes     String?
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  center    Center   @relation(fields: [centerId], references: [id])
-  grade     Grade?   @relation(fields: [gradeId], references: [id])
-  subject   Subject? @relation(fields: [subjectId], references: [id])
-  sales     BookSale[]
+  id               String     @id @default(cuid())
+  centerId         String
+  name             String // "كتاب الفيزياء — الأول الثانوي"
+  gradeId          String? // optional curriculum grade
+  subjectId        String? // optional subject
+  price            Int // sale price (piastres)
+  costPrice        Int        @default(0) // purchase cost (piastres) — for gross-profit reports
+  stock            Int        @default(0) // current copies on shelf
+  reorderThreshold Int        @default(3) // low-stock warning level
+  notes            String?
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  center           Center     @relation(fields: [centerId], references: [id])
+  grade            Grade?     @relation(fields: [gradeId], references: [id])
+  subject          Subject?   @relation(fields: [subjectId], references: [id])
+  sales            BookSale[]
 
   @@unique([centerId, name])
   @@index([centerId])
@@ -582,23 +590,23 @@ model Book {
 }
 
 model BookSale {
-  id         String   @id @default(cuid())
-  centerId   String
-  bookId     String
-  studentId  String? // null = walk-in customer (buyerName instead)
-  buyerName  String? // snapshot display name (student name or walk-in)
-  qty        Int
-  unitPrice  Int // snapshot at sale time (piastres)
-  unitCost   Int      @default(0) // snapshot of book costPrice at sale time (profit reports)
-  total      Int // qty × unitPrice
-  method     String? // CASH | VODAFONE | INSTAPAY
-  idemKey    String?  @unique // idempotency key — repeated submissions return the same sale
-  date       String // YYYY-MM-DD business date
-  note       String?
-  createdBy  String
-  createdAt  DateTime @default(now())
-  book       Book     @relation(fields: [bookId], references: [id])
-  student    Student? @relation(fields: [studentId], references: [id])
+  id        String   @id @default(cuid())
+  centerId  String
+  bookId    String
+  studentId String? // null = walk-in customer (buyerName instead)
+  buyerName String? // snapshot display name (student name or walk-in)
+  qty       Int
+  unitPrice Int // snapshot at sale time (piastres)
+  unitCost  Int      @default(0) // snapshot of book costPrice at sale time (profit reports)
+  total     Int // qty × unitPrice
+  method    String? // CASH | VODAFONE | INSTAPAY
+  idemKey   String?  @unique // idempotency key — repeated submissions return the same sale
+  date      String // YYYY-MM-DD business date
+  note      String?
+  createdBy String
+  createdAt DateTime @default(now())
+  book      Book     @relation(fields: [bookId], references: [id])
+  student   Student? @relation(fields: [studentId], references: [id])
 
   @@index([centerId, date])
   @@index([centerId, bookId])
@@ -608,11 +616,11 @@ model BookSale {
 // One receipt per PAYMENT transaction, sequential per center (RC-000001).
 
 model Receipt {
-  id            String   @id @default(cuid())
+  id            String             @id @default(cuid())
   centerId      String
   seq           Int // per-center sequence
   number        String // display number "RC-000042"
-  txnId         String   @unique // the StudentTransaction this receipt covers
+  txnId         String             @unique // the StudentTransaction this receipt covers
   txn           StudentTransaction @relation(fields: [txnId], references: [id])
   studentId     String
   amount        Int // piastres received
@@ -623,9 +631,9 @@ model Receipt {
   issuedBy      String // userId
   issuedByName  String // denormalized staff display name
   date          String // YYYY-MM-DD business date
-  createdAt     DateTime @default(now())
-  center        Center   @relation(fields: [centerId], references: [id])
-  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt     DateTime           @default(now())
+  center        Center             @relation(fields: [centerId], references: [id])
+  student       Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([centerId, seq])
   @@index([centerId, createdAt])
@@ -636,22 +644,22 @@ model Receipt {
 // credentials configured) — attempts are persisted with honest statuses.
 
 model NotificationAttempt {
-  id            String   @id @default(cuid())
-  centerId      String
-  studentId     String?
-  txnId         String? // payment ref — dedupe key for payment templates
-  template      String // template name ("تأكيد دفعة" ...)
-  channel       String   @default("WA_HANDOFF") // WA_HANDOFF | PROVIDER
-  recipient     String // phone number
-  status        String   @default("PENDING") // PENDING | OPENED | SENT | FAILED
-  providerRef   String?
-  error         String?
-  bodySnapshot  String
-  createdBy     String
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  center        Center   @relation(fields: [centerId], references: [id])
-  student       Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id           String   @id @default(cuid())
+  centerId     String
+  studentId    String?
+  txnId        String? // payment ref — dedupe key for payment templates
+  template     String // template name ("تأكيد دفعة" ...)
+  channel      String   @default("WA_HANDOFF") // WA_HANDOFF | PROVIDER
+  recipient    String // phone number
+  status       String   @default("PENDING") // PENDING | OPENED | SENT | FAILED
+  providerRef  String?
+  error        String?
+  bodySnapshot String
+  createdBy    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  center       Center   @relation(fields: [centerId], references: [id])
+  student      Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([txnId, template]) // one attempt per payment+template (explicit retry resets it)
   @@index([centerId, createdAt])
@@ -664,31 +672,31 @@ model NotificationAttempt {
 // QUEUED → SENDING (chat opened) → SENT (staff confirmed) | FAILED | SKIPPED | CANCELLED.
 
 model MessageQueueItem {
-  id              String    @id @default(cuid())
-  centerId        String
-  batchId         String // grouping key for one campaign run
-  batchLabel      String // display label ("تنبيه رصيد — مارس")
-  studentId       String?
-  recipientPhone  String
-  recipientName   String
-  channel         String    @default("WA_HANDOFF") // WA_HANDOFF | PROVIDER
-  templateKey     String // low_balance | campaign | payment_confirm
-  messageText     String
-  dedupeKey       String // centerId:studentId:template:period — skip duplicates
-  status          String    @default("QUEUED") // QUEUED | SENDING | SENT | FAILED | SKIPPED | CANCELLED
-  attempts        Int       @default(0)
-  maxAttempts     Int       @default(3)
-  nextAttemptAt   DateTime?
-  lockedAt        DateTime?
+  id                String    @id @default(cuid())
+  centerId          String
+  batchId           String // grouping key for one campaign run
+  batchLabel        String // display label ("تنبيه رصيد — مارس")
+  studentId         String?
+  recipientPhone    String
+  recipientName     String
+  channel           String    @default("WA_HANDOFF") // WA_HANDOFF | PROVIDER
+  templateKey       String // low_balance | campaign | payment_confirm
+  messageText       String
+  dedupeKey         String // centerId:studentId:template:period — skip duplicates
+  status            String    @default("QUEUED") // QUEUED | SENDING | SENT | FAILED | SKIPPED | CANCELLED
+  attempts          Int       @default(0)
+  maxAttempts       Int       @default(3)
+  nextAttemptAt     DateTime?
+  lockedAt          DateTime?
   providerMessageId String?
-  lastError       String?
-  handoffCount    Int       @default(0) // how many times the chat was opened
-  createdBy       String
-  createdAt       DateTime  @default(now())
-  sentAt          DateTime?
-  updatedAt       DateTime  @updatedAt
-  center          Center    @relation(fields: [centerId], references: [id])
-  student         Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lastError         String?
+  handoffCount      Int       @default(0) // how many times the chat was opened
+  createdBy         String
+  createdAt         DateTime  @default(now())
+  sentAt            DateTime?
+  updatedAt         DateTime  @updatedAt
+  center            Center    @relation(fields: [centerId], references: [id])
+  student           Student?  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([dedupeKey])
   @@index([centerId, status, nextAttemptAt])
@@ -716,18 +724,18 @@ model StudentPortalSession {
 // والنظام بيحوله تلقائيًا لإشعار لكل طالب في الجمهور ده.
 
 model Announcement {
-  id           String   @id @default(cuid())
-  centerId     String
-  title        String
-  body         String
-  audienceType String // ALL | GRADE | GROUP | SUBJECT
-  audienceId   String? // gradeId | groupId | subjectId (null for ALL)
-  audienceName String // denormalized label for lists ("كل الطلاب" / "أولى ثانوي")
-  recipients   Int // عدد الطلاب اللي وصلهم الإعلان
-  createdBy    String
+  id            String                @id @default(cuid())
+  centerId      String
+  title         String
+  body          String
+  audienceType  String // ALL | GRADE | GROUP | SUBJECT
+  audienceId    String? // gradeId | groupId | subjectId (null for ALL)
+  audienceName  String // denormalized label for lists ("كل الطلاب" / "أولى ثانوي")
+  recipients    Int // عدد الطلاب اللي وصلهم الإعلان
+  createdBy     String
   createdByName String
-  createdAt    DateTime @default(now())
-  center       Center   @relation(fields: [centerId], references: [id])
+  createdAt     DateTime              @default(now())
+  center        Center                @relation(fields: [centerId], references: [id])
   notifications StudentNotification[]
   images        AnnouncementImage[]
 
@@ -736,9 +744,9 @@ model Announcement {
 
 // مرفقات صور مؤقتة للإعلانات — التجربة المضبوطة:
 // لا ملفات على ديسك (serverless read-only) ولا خدمات تخزين جديدة —
-// البايتات نفسها في DB (bytea) وتُقدَّم عبر راوت مصادق فقط، وبتموت تلقائيًا:
+// البايتات نفسها في DB (Bytes) وتُقدَّم عبر راوت مصادق فقط، وبتموت تلقائيًا:
 // (1) الراوت يرجّع 410 بعد expiresAt (2) الـ cron اليومي بيكتب tombstone
-// (data فاضية + deletedAt) = حذف فيزيائي للـ TOAST storage + بقاء metadata
+// (data فاضية + deletedAt) = حذف فيزيائي للبايتات + بقاء metadata
 // عشان البورتال يقدر يوضّح «الصورة انتهت». نص الإعلان دايمًا موجود.
 model AnnouncementImage {
   id             String       @id @default(cuid())
@@ -807,18 +815,18 @@ model VapidKey {
 // سجل عمليات مزامنة الإكسل الطارئ — الإكسل مصدر استرداد مش مصدر حقيقة.
 
 model EmergencyImport {
-  id          String   @id @default(cuid())
-  centerId    String
-  fileName    String
-  totalRows   Int
-  imported    Int
-  duplicates  Int
-  conflicts   Int
-  details     String? // JSON: صفوف التعارض وأسبابها
-  importedBy  String
+  id             String   @id @default(cuid())
+  centerId       String
+  fileName       String
+  totalRows      Int
+  imported       Int
+  duplicates     Int
+  conflicts      Int
+  details        String? // JSON: صفوف التعارض وأسبابها
+  importedBy     String
   importedByName String
-  createdAt   DateTime @default(now())
-  center      Center   @relation(fields: [centerId], references: [id])
+  createdAt      DateTime @default(now())
+  center         Center   @relation(fields: [centerId], references: [id])
 
   @@index([centerId, createdAt])
 }
@@ -829,11 +837,11 @@ model EmergencyImport {
 // المفتاح الخاص محفوظ على السيرفر بس (db/emergency-signing.pem) — مش بيتشحن مع الحزمة أبدًا.
 
 model EmergencyPackage {
-  id              String    @id // packageId (NK-EMG-...)
+  id              String                    @id // packageId (NK-EMG-...)
   centerId        String
   snapshotId      String
   centerName      String // denormalized عند الإصدار
-  licenseVersion  Int       @default(1)
+  licenseVersion  Int                       @default(1)
   licenseJson     String // canonical payload (النص الموقّع حرفيًا)
   signature       String // base64 RSA-SHA256
   snapshotDigest  String // sha256 hex للقطة
@@ -841,12 +849,12 @@ model EmergencyPackage {
   studentCount    Int
   groupCount      Int
   sessionCount    Int
-  createdAt       DateTime  @default(now())
+  createdAt       DateTime                  @default(now())
   expiresAt       DateTime
   revokedAt       DateTime?
   generatedBy     String // userId
   generatedByName String
-  center          Center    @relation(fields: [centerId], references: [id])
+  center          Center                    @relation(fields: [centerId], references: [id])
   recoveryImports EmergencyRecoveryImport[]
   importedTxns    EmergencyImportedTxn[]
 
@@ -855,7 +863,7 @@ model EmergencyPackage {
 
 // كل عملية استيراد لملف استرداد (JSON) — سجل مستقل عن استيراد الإكسل القديم
 model EmergencyRecoveryImport {
-  id             String   @id @default(cuid())
+  id             String                 @id @default(cuid())
   centerId       String
   packageId      String
   fileName       String
@@ -867,26 +875,26 @@ model EmergencyRecoveryImport {
   details        String? // JSON: التعارضات والقرارات
   importedBy     String
   importedByName String
-  createdAt      DateTime @default(now())
-  package        EmergencyPackage @relation(fields: [packageId], references: [id])
-  txnMarks      EmergencyImportedTxn[]
-  center        Center           @relation(fields: [centerId], references: [id])
+  createdAt      DateTime               @default(now())
+  package        EmergencyPackage       @relation(fields: [packageId], references: [id])
+  txnMarks       EmergencyImportedTxn[]
+  center         Center                 @relation(fields: [centerId], references: [id])
 
   @@index([centerId, createdAt])
 }
 
 // علامات استيراد كل معاملة طوارئ (ETX) — منع الاستيراد المتكرر نهائيًا مهما اترفع الملف كام مرة
 model EmergencyImportedTxn {
-  id         String   @id // ETX id (UUID) — فريد عالميًا
+  id         String                   @id // ETX id (UUID) — فريد عالميًا
   packageId  String
   centerId   String
   opType     String
   entityType String
   entityId   String?
   importId   String?
-  importedAt DateTime @default(now())
-  package    EmergencyPackage          @relation(fields: [packageId], references: [id])
-  import     EmergencyRecoveryImport?  @relation(fields: [importId], references: [id])
+  importedAt DateTime                 @default(now())
+  package    EmergencyPackage         @relation(fields: [packageId], references: [id])
+  import     EmergencyRecoveryImport? @relation(fields: [importId], references: [id])
 
   @@unique([id])
   @@index([packageId])
@@ -897,7 +905,7 @@ model EmergencyImportedTxn {
 
 model AuditLog {
   id        String   @id @default(cuid())
-  centerId String?
+  centerId  String?
   userId    String?
   userName  String // denormalized display name
   action    String // STUDENT_CREATED | PAYMENT_RECORDED | SESSION_CLOSED ...
@@ -915,37 +923,37 @@ model AuditLog {
 }
 
 model SubscriptionPlan {
-  id              String @id @default(cuid())
+  id              String         @id @default(cuid())
   name            String // Starter | Professional | Enterprise
   pricePerStudent Int // piastres / student / month
   maxStudents     Int? // null = unlimited
   // Master Prompt §5 — خطة كقالب ميزات: JSON array من مفاتيح الأقسام (module keys)
   // null = كل أقسام المنتج مفتوحة (توافق عكسي كامل — المراكز القديمة صفر تراجع)
   features        String?
-  isActive        Boolean @default(true)
+  isActive        Boolean        @default(true)
   subscriptions   Subscription[]
 }
 
 model Subscription {
-  id            String           @id @default(cuid())
-  centerId      String           @unique
-  planId        String
+  id              String              @id @default(cuid())
+  centerId        String              @unique
+  planId          String
   // Lifecycle: TRIAL → ACTIVE → (RENEWAL_DUE محسوب من renewalDate) → GRACE → EXPIRED | CANCELLED
   // ⚠️ انتهاء الاشتراك عمره ما بيحذف بيانات السنتر تلقائيًا — القرار للأدمن فقط (spec §7)
-  status        String           @default("ACTIVE") // TRIAL | ACTIVE | GRACE | EXPIRED | CANCELLED
-  billingPeriod String           @default("MONTHLY") // MONTHLY | QUARTERLY | YEARLY
-  pricePerStudent Int            @default(2500) // piastres snapshot
-  startDate     String
-  renewalDate   String // YYYY-MM-DD (next renewal/expiry date)
-  paymentStatus String           @default("PENDING") // PAID | PENDING
+  status          String              @default("ACTIVE") // TRIAL | ACTIVE | GRACE | EXPIRED | CANCELLED
+  billingPeriod   String              @default("MONTHLY") // MONTHLY | QUARTERLY | YEARLY
+  pricePerStudent Int                 @default(2500) // piastres snapshot
+  startDate       String
+  renewalDate     String // YYYY-MM-DD (next renewal/expiry date)
+  paymentStatus   String              @default("PENDING") // PAID | PENDING
   // Trial / grace lifecycle timestamps
-  trialEndsAt   DateTime?
-  graceUntil    DateTime?
-  lastRenewedAt DateTime?
-  cancelledAt   DateTime?
-  center        Center           @relation(fields: [centerId], references: [id])
-  plan          SubscriptionPlan @relation(fields: [planId], references: [id])
-  events        SubscriptionEvent[]
+  trialEndsAt     DateTime?
+  graceUntil      DateTime?
+  lastRenewedAt   DateTime?
+  cancelledAt     DateTime?
+  center          Center              @relation(fields: [centerId], references: [id])
+  plan            SubscriptionPlan    @relation(fields: [planId], references: [id])
+  events          SubscriptionEvent[]
 
   @@index([status])
   @@index([renewalDate])
@@ -953,17 +961,17 @@ model Subscription {
 
 // Platform billing records (admin renews a center => BILLING entry)
 model PlatformBilling {
-  id           String   @id @default(cuid())
-  centerId     String
-  students     Int // active student count at billing time
+  id              String   @id @default(cuid())
+  centerId        String
+  students        Int // active student count at billing time
   pricePerStudent Int
-  amount       Int
-  periodStart  String
-  periodEnd    String
-  status       String   @default("PAID")
-  createdBy    String
-  createdAt    DateTime @default(now())
-  center       Center   @relation(fields: [centerId], references: [id])
+  amount          Int
+  periodStart     String
+  periodEnd       String
+  status          String   @default("PAID")
+  createdBy       String
+  createdAt       DateTime @default(now())
+  center          Center   @relation(fields: [centerId], references: [id])
 
   @@index([centerId])
 }
@@ -972,16 +980,16 @@ model PlatformBilling {
 // الأدمن بيدخل باسم مستخدم لمساعدته — من غير ما يشوف الباسورد أبدًا.
 // جلسة مؤقتة (30 دقيقة افتراضيًا) + عودة تلقائية لحساب الأدمن.
 model SupportSession {
-  id            String    @id @default(cuid())
-  adminId       String
-  admin         User      @relation("SupportAdmin", fields: [adminId], references: [id])
-  targetUserId  String
-  targetUser    User      @relation("SupportTarget", fields: [targetUserId], references: [id])
-  reason        String
-  sessionToken  String    @unique // جلسة الموظف المؤقتة اللي بتتعمل للهدف
-  startedAt     DateTime  @default(now())
-  expiresAt     DateTime // انتهاء الدعم (افتراضي 30 دقيقة)
-  endedAt       DateTime?
+  id           String    @id @default(cuid())
+  adminId      String
+  admin        User      @relation("SupportAdmin", fields: [adminId], references: [id])
+  targetUserId String
+  targetUser   User      @relation("SupportTarget", fields: [targetUserId], references: [id])
+  reason       String
+  sessionToken String    @unique // جلسة الموظف المؤقتة اللي بتتعمل للهدف
+  startedAt    DateTime  @default(now())
+  expiresAt    DateTime // انتهاء الدعم (افتراضي 30 دقيقة)
+  endedAt      DateTime?
 
   @@index([adminId])
   @@index([targetUserId])
@@ -999,13 +1007,13 @@ model Team {
 }
 
 model TeamMember {
-  id         String   @id @default(cuid())
-  teamId     String
-  userId     String
-  addedById  String?
-  addedAt    DateTime @default(now())
-  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user       User     @relation("TeamMembers", fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  teamId    String
+  userId    String
+  addedById String?
+  addedAt   DateTime @default(now())
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user      User     @relation("TeamMembers", fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([teamId, userId])
 }
@@ -1016,28 +1024,28 @@ model TeamMember {
 // المدير بيقرر، والتنفيذ بيحصل بعد الاعتماد بس — بأثر مالي عكسي (مفيش مسح لدفعة أبدًا).
 
 model ApprovalRequest {
-  id               String    @id @default(cuid())
-  centerId         String
-  seq              Int // per-center sequence (AR-000001)
-  number           String // display "AR-000001"
-  type             String // REFUND | ADJUSTMENT | SESSION_CANCEL | STUDENT_CANCEL
-  status           String    @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
-  studentId        String? // الطالب المعني (لو فيه)
-  payload          String // JSON: { amount, reason, sessionId, ... } snapshot وقت الطلب
-  amount           Int? // الأثر المالي بالقروش (موجب = فلوس خارجة من السنتر للطالب)
-  reason           String // سبب الطلب من الموظف
-  requestedBy      String
-  requestedByName  String // denormalized
-  decidedBy        String?
-  decidedByName    String? // denormalized
-  decidedAt        DateTime?
-  decisionNote     String? // سبب القرار (رفض/اعتماد)
-  executedTxnId    String? // StudentTransaction اللي اتنفذ بعد الاعتماد
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  center           Center    @relation(fields: [centerId], references: [id])
-  requester        User      @relation("ApprovalRequester", fields: [requestedBy], references: [id])
-  decider          User?     @relation("ApprovalDecider", fields: [decidedBy], references: [id])
+  id              String    @id @default(cuid())
+  centerId        String
+  seq             Int // per-center sequence (AR-000001)
+  number          String // display "AR-000001"
+  type            String // REFUND | ADJUSTMENT | SESSION_CANCEL | STUDENT_CANCEL
+  status          String    @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+  studentId       String? // الطالب المعني (لو فيه)
+  payload         String // JSON: { amount, reason, sessionId, ... } snapshot وقت الطلب
+  amount          Int? // الأثر المالي بالقروش (موجب = فلوس خارجة من السنتر للطالب)
+  reason          String // سبب الطلب من الموظف
+  requestedBy     String
+  requestedByName String // denormalized
+  decidedBy       String?
+  decidedByName   String? // denormalized
+  decidedAt       DateTime?
+  decisionNote    String? // سبب القرار (رفض/اعتماد)
+  executedTxnId   String? // StudentTransaction اللي اتنفذ بعد الاعتماد
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  center          Center    @relation(fields: [centerId], references: [id])
+  requester       User      @relation("ApprovalRequester", fields: [requestedBy], references: [id])
+  decider         User?     @relation("ApprovalDecider", fields: [decidedBy], references: [id])
 
   @@unique([centerId, seq])
   @@index([centerId, status, createdAt])
@@ -1183,22 +1191,22 @@ model FingerprintEnrollment {
 // كل محاولة حضور عام (نجاح أو رفض) بتتسجل هنا — ده مصدر لوحة "نشاط مشبوه" ومحرك المخاطر.
 // مفيش بيانات حساسة: كود الطالب المقصوص + آخر التوكن بس + IP/UA كإشارات تدقيق (data minimization).
 model CheckInAttempt {
-  id          String   @id @default(cuid())
-  centerId    String
-  sessionId   String
-  outcome     String // ACCEPTED | ALREADY_SAME_STUDENT | ALREADY_ATTENDED | DEVICE_LOCKED | EXPIRED_TOKEN | REPLAYED_TOKEN | INVALID_TOKEN | CLOSED_SESSION | CANCELLED_SESSION | NOT_TODAY | INVALID_STUDENT | INACTIVE_STUDENT | NOT_REGISTERED | RATE_LIMITED | CAPABILITY_OFF | INVALID_REQUEST
-  studentId   String? // لو الكود اتحل لطالب حقيقي
-  studentCode String? // الكود المكتوب (مقصوص — للتدقيق)
-  studentName String? // الاسم المكتوب (الحضور المفتوح/غير المسجلين — للمراجعة)
-  deviceId    String?
+  id                String   @id @default(cuid())
+  centerId          String
+  sessionId         String
+  outcome           String // ACCEPTED | ALREADY_SAME_STUDENT | ALREADY_ATTENDED | DEVICE_LOCKED | EXPIRED_TOKEN | REPLAYED_TOKEN | INVALID_TOKEN | CLOSED_SESSION | CANCELLED_SESSION | NOT_TODAY | INVALID_STUDENT | INACTIVE_STUDENT | NOT_REGISTERED | RATE_LIMITED | CAPABILITY_OFF | INVALID_REQUEST
+  studentId         String? // لو الكود اتحل لطالب حقيقي
+  studentCode       String? // الكود المكتوب (مقصوص — للتدقيق)
+  studentName       String? // الاسم المكتوب (الحضور المفتوح/غير المسجلين — للمراجعة)
+  deviceId          String?
   deviceFingerprint String? // بصمة المتصفح (للتدقيق — مين حاول يستخدم نفس المتصفح بهوية جديدة)
-  ipAddress   String?
-  userAgent   String?
-  riskScore   Int      @default(0)
-  riskFlags   String? // JSON array
-  tokenTail   String? // آخر 8 حروف من التوكن (مش التوكن نفسه)
-  createdAt   DateTime @default(now())
-  center      Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  ipAddress         String?
+  userAgent         String?
+  riskScore         Int      @default(0)
+  riskFlags         String? // JSON array
+  tokenTail         String? // آخر 8 حروف من التوكن (مش التوكن نفسه)
+  createdAt         DateTime @default(now())
+  center            Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
   @@index([sessionId, createdAt])
   @@index([sessionId, deviceId])
@@ -1209,18 +1217,18 @@ model CheckInAttempt {
 }
 
 model SessionQRToken {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   centerId      String?
   sessionId     String // SessionInstance.id
-  token         String   @unique // opaque random hex — هو اللي بيتشفر في QR
-  isActive      Boolean  @default(true) // rotate = قفل القديم وإنشاء جديد
+  token         String    @unique // opaque random hex — هو اللي بيتشفر في QR
+  isActive      Boolean   @default(true) // rotate = قفل القديم وإنشاء جديد
   expiresAt     DateTime // قصير العمر (دقائق)
-  useCount      Int      @default(0)
+  useCount      Int       @default(0)
   lastUsedAt    DateTime?
   createdById   String
   createdByName String
-  createdAt     DateTime @default(now())
-  center        Center?  @relation(fields: [centerId], references: [id])
+  createdAt     DateTime  @default(now())
+  center        Center?   @relation(fields: [centerId], references: [id])
 
   @@index([sessionId, isActive])
   @@index([centerId, createdAt])
@@ -1323,23 +1331,23 @@ model UndoEntry {
 // ============================================================
 
 model AgentTask {
-  id        String   @id @default(cuid())
-  centerId  String
-  userId    String // صاحب الطلب — كل الصلاحيات بتتحسب على أساسه
-  title     String // عنوان قصير للمهمة (بيتولد من الطلب)
-  goal      String // نص المستخدم الأصلي
+  id            String               @id @default(cuid())
+  centerId      String
+  userId        String // صاحب الطلب — كل الصلاحيات بتتحسب على أساسه
+  title         String // عنوان قصير للمهمة (بيتولد من الطلب)
+  goal          String // نص المستخدم الأصلي
   // ACTIVE | WAITING_CONFIRMATION | COMPLETED | FAILED | CANCELLED
-  status    String   @default("ACTIVE")
-  plan      Json? // [{title, tool, why}] — ملخص آمن للمستخدم (مش reasoning)
-  result    Json? // الملخص النهائي + الكروت
-  error     String?
-  provider  String? // zai | openai-compatible | fallback — من أجل التتبع
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  center    Center   @relation(fields: [centerId], references: [id])
-  user      User     @relation(fields: [userId], references: [id])
-  messages    AgentMessage[]
-  executions  AgentToolExecution[]
+  status        String               @default("ACTIVE")
+  plan          Json? // [{title, tool, why}] — ملخص آمن للمستخدم (مش reasoning)
+  result        Json? // الملخص النهائي + الكروت
+  error         String?
+  provider      String? // zai | openai-compatible | fallback — من أجل التتبع
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  center        Center               @relation(fields: [centerId], references: [id])
+  user          User                 @relation(fields: [userId], references: [id])
+  messages      AgentMessage[]
+  executions    AgentToolExecution[]
   confirmations AgentConfirmation[]
 
   @@index([centerId, createdAt])
@@ -1348,56 +1356,56 @@ model AgentTask {
 }
 
 model AgentMessage {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   taskId    String
   // role: user | assistant | tool — الترتيب ده هو transcript الـ LLM
   role      String
   // kind: text | plan | cards | confirmation | result | error | observation
-  kind      String   @default("text")
+  kind      String    @default("text")
   content   Json // {text} أو {plan:[...]} أو {cards:[...]} أو ملاحظة الأداة
   // تقييم المستخدم للرد (§8 حلقة التحسين): UP | DOWN — باقي null
   feedback  String?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
   task      AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId, createdAt])
 }
 
 model AgentToolExecution {
-  id         String   @id @default(cuid())
-  taskId     String
-  toolName   String
-  stepIndex  Int      @default(0)
-  input      Json
-  output     Json?
+  id          String    @id @default(cuid())
+  taskId      String
+  toolName    String
+  stepIndex   Int       @default(0)
+  input       Json
+  output      Json?
   // PENDING | RUNNING | SUCCEEDED | FAILED | SKIPPED | BLOCKED (صلاحية) | AWAITING_CONFIRM
-  status     String   @default("PENDING")
-  risk       String   @default("LOW") // LOW | MEDIUM | HIGH
+  status      String    @default("PENDING")
+  risk        String    @default("LOW") // LOW | MEDIUM | HIGH
   confirmedBy String? // userId لو اتنفذت بعد تأكيد
-  error      String?
-  durationMs Int?
-  createdAt  DateTime @default(now())
-  task       AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  error       String?
+  durationMs  Int?
+  createdAt   DateTime  @default(now())
+  task        AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId])
   @@index([toolName, createdAt])
 }
 
 model AgentConfirmation {
-  id           String   @id @default(cuid())
-  taskId       String
-  executionId  String? // صف التنفيذ المعلق
-  toolName     String
-  args         Json
-  summary      String // "هسجل أحمد محمد في Group B" — نص التأكيد الآمن
-  details      Json? // معاينة: المتأثرين، النتيجة المتوقعة
-  risk         String   @default("MEDIUM")
+  id          String    @id @default(cuid())
+  taskId      String
+  executionId String? // صف التنفيذ المعلق
+  toolName    String
+  args        Json
+  summary     String // "هسجل أحمد محمد في Group B" — نص التأكيد الآمن
+  details     Json? // معاينة: المتأثرين، النتيجة المتوقعة
+  risk        String    @default("MEDIUM")
   // PENDING | CONFIRMED | CANCELLED | EXPIRED
-  status       String   @default("PENDING")
-  decidedBy    String?
-  createdAt    DateTime @default(now())
-  decidedAt    DateTime?
-  task         AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  status      String    @default("PENDING")
+  decidedBy   String?
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+  task        AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId])
   @@index([status])
@@ -1436,4 +1444,22 @@ model AgentMemory {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, scope, key])
+}
+
+// ============================= TENANT DOMAINS (سجل الدومينات) =============================
+// دومين مخصص لكل سنتر — السجل هو المصدر الوحيد لتحويل Host → centerId على السيرفر.
+// unknown/unverified domain مبيوصلش لداتا حد (src/middleware.ts بيمنعه قبل أي راوت).
+// مفيش أسرار ولا بيانات طلاب هنا — تهيئة توجيه فقط.
+model TenantDomain {
+  id                String    @id @default(cuid())
+  centerId          String
+  // normalized: lowercase بدون scheme/منفذ — زي "center.example.com"
+  domain            String    @unique
+  verified          Boolean   @default(false)
+  verificationToken String    @unique @default(cuid())
+  verifiedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  center            Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId])
 }

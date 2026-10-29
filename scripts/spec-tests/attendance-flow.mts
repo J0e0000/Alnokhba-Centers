@@ -113,7 +113,7 @@ async function main() {
       });
 
     // وقت جاري دلوقتي (نافذة ليف) — من 3 ساعات لحد بعد ساعتين، عشان isLive يشتغل
-    const nowMin = (() => { const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false }); const [h, m] = f.format(new Date()).split(":").map(Number); return h * 60 + m; })();
+    const nowMin = (() => { const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false }); const [h, m] = f.format(new Date()).split(":").map(Number); return Math.min(h * 60 + m, 21 * 60); })(); // ⚠️ سقف 21:00 — now+120 ميعديش منتصف الليل (isLive مش بيدعم العبور الليلي — السويت كان بيفشل زمنيًا بعد 22:00 القاهرة)
     const t = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
     const LIVE_START = t(nowMin - 180), LIVE_END = t(nowMin + 120);
 
@@ -160,8 +160,8 @@ async function main() {
     await db.sessionInstance.update({ where: { id: chemSess.id }, data: { startTime: "00:00", endTime: "00:30" } });
     {
       const r = await call(srv, recep.token, "/api/attendance/scan", { method: "POST", body: { query: s4.code, autoRoute: true } });
-      const j = r.json as { route?: string; session?: { id: string } | null };
-      check("الجارية اترشحت لوحدها", j.route === "UNIQUE" && j.session?.id === sess2.id, { route: j.route, sess: j.session?.id });
+      const j = r.json as { route?: string; session?: { id: string } | null; candidates?: { sessionId: string; startTime?: string }[] };
+      check("الجارية اترشحت لوحدها", j.route === "UNIQUE" && j.session?.id === sess2.id, { route: j.route, sess: j.session?.id, cands: j.candidates?.map((c) => `${c.sessionId.slice(-4)}@${c.startTime}`) });
     }
 
     console.log("\n━━━ 5) طالب في مجموعتين يحضر في الحقتين — مش بيرفض غلط ━━━");

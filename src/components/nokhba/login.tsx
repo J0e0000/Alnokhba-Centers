@@ -19,6 +19,8 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
+  // هوية السنتر حسب الدومين (multi-tenant) — هوست المنصة = null والهوية الرسمية
+  const [tenant, setTenant] = useState<{ name: string; slogan: string | null; logo: string | null } | null>(null);
   // الصفحة مفتوحة جوه إطار مدمج (معاينة شات/ويب فيو)؟، سفاري ومتصفحات صارمة بتمنع
   // كوكي الجلسة جوه الإطارات فبيحصل «دخول → خروج فوري»؛ الحل المضمون تبويب مستقل
   const [embedded, setEmbedded] = useState(false);
@@ -26,6 +28,18 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
   const [dbDemo, setDbDemo] = useState(false);
   useEffect(() => {
     try { setEmbedded(window.self !== window.top); } catch { setEmbedded(true); }
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/tenant/branding")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { tenant?: { name: string; slogan: string | null; logo: string | null } | null } | null) => {
+        if (!alive || !j?.tenant) return;
+        setTenant(j.tenant);
+        try { document.title = `${j.tenant.name} · دخول — AlNokhba Management`; } catch { /* ignore */ }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
   }, []);
   useEffect(() => {
     let alive = true;
@@ -69,12 +83,16 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
 
       <div className="w-full max-w-md z-10">
         <div className="flex flex-col items-center gap-3 mb-6 text-center">
-          <AlNokhbaMark size={56} />
+          {tenant?.logo ? (
+            <img src={tenant.logo} alt={`شعار ${tenant.name}`} className="h-14 w-auto max-w-[180px] object-contain rounded-lg" />
+          ) : (
+            <AlNokhbaMark size={56} />
+          )}
           <div>
-            <h1 className="text-2xl font-extrabold mt-1 nk-brand-text">AlNokhba Management</h1>
+            <h1 className="text-2xl font-extrabold mt-1 nk-brand-text">{tenant?.name ?? "AlNokhba Management"}</h1>
             <span className="block nk-portal-divider mx-auto mt-2" aria-hidden />
             <p className="text-sm text-muted-foreground mt-1.5">
-              نظام تشغيل السنترات: حضور وحسابات من غير وجع دماغ
+              {tenant ? (tenant.slogan || "بوابة دخول فريق السنتر") : "نظام تشغيل السنترات: حضور وحسابات من غير وجع دماغ"}
             </p>
           </div>
         </div>

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { normalizeDigits, smartPhoneDigits, formatTime12, dayNameAR, formatDateAR } from "@/lib/normalize";
 import { defaultCapabilityMap, type CapabilityMap } from "@/lib/capabilities";
 import { applyCenterBranding } from "../lib";
+import { loadTourLocal, saveTourLocal, tourScopeKey } from "@/lib/tour-state";
 import { AlNokhbaMark } from "../shared";
 import { SmartPhoneInput } from "../smart-phone-input";
 import { Tour } from "../tour";
@@ -394,16 +395,27 @@ export function PortalApp() {
     };
   }, [boot, pushToast]);
 
-  // ===== الجولة التعليمية: أول دخول للطالب + إعادة من زرار المساعدة =====
+  // ===== الجولة التعليمية: أول دخول للطالب + استكمال + إعادة من زرار المساعدة =====
   const [tourOpen, setTourOpen] = useState(false);
+  const [tourStart, setTourStart] = useState(0);
+  const studentTourScope = tourScopeKey("portal", home?.student?.id ?? "x");
   useEffect(() => {
-    const onStart = () => setTourOpen(true);
+    const onStart = () => {
+      const local = loadTourLocal(studentTourScope);
+      setTourStart(local?.done ? 0 : Math.max(0, local?.step ?? 0));
+      setTourOpen(true);
+    };
     window.addEventListener("nk-start-tour", onStart);
     return () => window.removeEventListener("nk-start-tour", onStart);
-  }, []);
+  }, [studentTourScope]);
   const finishTour = () => {
     setTourOpen(false);
-    try { localStorage.setItem(`nk-tour-portal-${home?.student?.id ?? "x"}`, "1"); } catch { /* ignore */ }
+    saveTourLocal(studentTourScope, { done: true, v: 1 });
+  };
+  const skipTour = () => {
+    setTourOpen(false);
+    const step = loadTourLocal(studentTourScope)?.step ?? 0;
+    saveTourLocal(studentTourScope, { step, snooze: true });
   };
 
   useEffect(() => {
@@ -431,10 +443,13 @@ export function PortalApp() {
         setUnread(d.unread);
         setBoot("app");
         applyCenterBranding(d.student.center);
-        // أول دخول للطالب ده؟ → افتح الجولة التعليمية بعد ما الشاشة تهدى
+        // أول دخول للطالب ده؟ → افتح الجولة (أوكمّلها لو واقفة) بعد ما الشاشة تهدى
         try {
-          if (!localStorage.getItem(`nk-tour-portal-${d.student.id}`)) {
-            setTimeout(() => setTourOpen(true), 800);
+          const scope = tourScopeKey("portal", d.student.id);
+          const local = loadTourLocal(scope);
+          if (!local?.done && !local?.snooze) {
+            const step = Math.max(0, local?.step ?? 0);
+            setTimeout(() => { setTourStart(step); setTourOpen(true); }, 800);
           }
         } catch { /* ignore */ }
       } catch (e) {
@@ -645,7 +660,7 @@ export function PortalApp() {
       )}
 
       {/* ===== الجولة التعليمية (أول دخول) + زرار المساعدة (مدرك للدور والقدرات) ===== */}
-      <Tour steps={STUDENT_TOUR} open={tourOpen} onClose={finishTour} onFinish={finishTour} onNavigate={(v) => setTab(v as TabId)} />
+      <Tour steps={STUDENT_TOUR} open={tourOpen} initialStep={tourStart} onStepChange={(i) => saveTourLocal(studentTourScope, { step: i })} onClose={skipTour} onFinish={finishTour} onNavigate={(v) => setTab(v as TabId)} />
       <HelpButton view="student-portal" viewLabel="بورتال الطالب" role="STUDENT" caps={caps} />
     </div>
   );

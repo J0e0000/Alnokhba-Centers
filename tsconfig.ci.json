@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "tsBuildInfoFile": null
+  },
+  // CI يفحص كود التطبيق فقط (src) — scripts/ وscratch/ فيها أدوات تشغيل
+  // بأنواع فضفاضة مقصودة ومش جزء من الباندل
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "next-env.d.ts",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", "scripts", "scratch", "qae", "docs"]
+}

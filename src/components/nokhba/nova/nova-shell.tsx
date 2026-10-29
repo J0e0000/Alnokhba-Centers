@@ -20,6 +20,8 @@ import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from
 import { Tour } from "../tour";
 import { HelpButton } from "../help";
 import { CENTER_TOUR, RECEPTION_TOUR } from "../help-content";
+import { OnboardingQuest } from "../onboarding";
+import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, tourScopeKey } from "@/lib/tour-state";
 import { StaffNotificationsBell } from "../staff-bell";
 import { AgentDock } from "../agent";
 import { UndoRedoButtons } from "../undo-buttons";
@@ -144,24 +146,51 @@ export function NovaShell({
     onLogout();
   }
 
-  /* ===== الجولة التعليمية، نفس مفاتيح الكلاسيك ===== */
+  /* ===== الجولة التعليمية — إكمال واستكمال لكل مستخدم (محلي + سيرفر) ===== */
   const [tourOpen, setTourOpen] = useState(false);
-  const tourKey = `nk-tour-center-${user.id}`;
+  const [tourStart, setTourStart] = useState(0);
+  const tourScope = tourScopeKey("center", user.id);
   useEffect(() => {
     const t = setTimeout(() => {
       const automated = typeof navigator !== "undefined" && (navigator as Navigator & { webdriver?: boolean }).webdriver === true;
-      try { if (!localStorage.getItem(tourKey) && !automated) setTourOpen(true); } catch { /* ignore */ }
+      if (automated) return;
+      const local = loadTourLocal(tourScope);
+      if (local?.done || local?.snooze) return; // خلّصها أو مخطيها على الجهاز ده — مفيش فتح تلقائي
+      // الجهاز مش شايفها خلصت → اسأل السيرفر (خلصها من جهاز تاني؟)
+      void startServerToursFetch(user.id).then((tours) => {
+        const server = tours?.[tourScope];
+        if (server?.done) { saveTourLocal(tourScope, { done: true }); return; }
+        // استكمال: في خطوة محفوظة → افتح من عندها، وإلا من الأول
+        const step = Math.max(local?.step ?? 0, server?.step ?? 0);
+        setTourStart(step);
+        setTourOpen(true);
+        if (step > 0) toast.info("مكملين جولتك من حيث وقفت — تقدر تخطيها في أي وقت");
+      });
     }, 700);
     return () => clearTimeout(t);
-  }, [tourKey]);
+  }, [tourScope, user.id]);
   useEffect(() => {
-    const onStart = () => setTourOpen(true);
+    const onStart = () => {
+      // إعادة التشغيل من زرار المساعدة: لو خلصها قبل كده → من الأول (مراجعة)،
+      // لو مخطيها/واقفة → استكمال من آخر خطوة محفوظة
+      const local = loadTourLocal(tourScope);
+      setTourStart(local?.done ? 0 : Math.max(0, local?.step ?? 0));
+      setTourOpen(true);
+    };
     window.addEventListener("nk-start-tour", onStart);
     return () => window.removeEventListener("nk-start-tour", onStart);
-  }, []);
+  }, [tourScope]);
   const finishTour = () => {
     setTourOpen(false);
-    try { localStorage.setItem(tourKey, "1"); } catch { /* ignore */ }
+    saveTourLocal(tourScope, { done: true, v: 1 });
+    pushTourProgress(user.id, tourScope, { done: true, v: 1 });
+  };
+  const skipTour = () => {
+    // التخطي = ميتفتحش تلقائي على الجهاز ده تاني (snooze محلي)،
+    // لكن آخر خطوة بتفضل محفوظة — «شغّل الجولة» من المساعدة بيكمل من عندها
+    setTourOpen(false);
+    const step = loadTourLocal(tourScope)?.step ?? 0;
+    saveTourLocal(tourScope, { step, snooze: true });
   };
 
   /* ===== بانر الدعم الفني ===== */
@@ -336,6 +365,8 @@ export function NovaShell({
         </aside>
 
         <main className="flex-1 min-w-0 px-3 md:px-6 py-4 md:py-6 pb-36 lg:pb-8">
+        {/* قائمة «ابدأ من هنا»: تقدم حقيقي من داتا السنتر — كانت مبرمجة ومش مربوطة (اتفعّلت) */}
+        {view === "home" ? <OnboardingQuest user={user} setView={(v) => go(v as ViewId)} /> : null}
           <div className="mx-auto max-w-[1200px] w-full">
             {children}
           </div>
@@ -416,7 +447,9 @@ export function NovaShell({
       <Tour
         steps={role === "MANAGER" ? CENTER_TOUR : RECEPTION_TOUR}
         open={tourOpen}
-        onClose={finishTour}
+        initialStep={tourStart}
+        onStepChange={(i) => { saveTourLocal(tourScope, { step: i }); pushTourProgress(user.id, tourScope, { step: i }); }}
+        onClose={skipTour}
         onFinish={finishTour}
         onNavigate={(v) => go(v as ViewId)}
       />

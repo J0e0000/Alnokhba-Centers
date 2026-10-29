@@ -12,6 +12,7 @@ import { normalizeDigits, formatTime12, formatDateAR } from "@/lib/normalize";
 import { applyCenterBranding } from "../lib";
 import { AlNokhbaMark } from "../shared";
 import { Tour } from "../tour";
+import { loadTourLocal, saveTourLocal, tourScopeKey } from "@/lib/tour-state";
 import { HelpButton } from "../help";
 import { TEACHER_TOUR } from "../help-content";
 
@@ -102,16 +103,28 @@ export function TeacherPortalApp() {
   const [tab, setTab] = useState<TabId>("home");
   const [refreshing, setRefreshing] = useState(false);
 
-  // ===== الجولة التعليمية (أول دخول + إعادة من زرار المساعدة) =====
+  // ===== الجولة التعليمية (أول دخول + استكمال + إعادة من زرار المساعدة) =====
   const [tourOpen, setTourOpen] = useState(false);
+  const [tourStart, setTourStart] = useState(0);
+  const teacherId = home?.teacher?.id ?? "x";
+  const tourScope = tourScopeKey("teacher", teacherId);
   useEffect(() => {
-    const onStart = () => setTourOpen(true);
+    const onStart = () => {
+      const local = loadTourLocal(tourScope);
+      setTourStart(local?.done ? 0 : Math.max(0, local?.step ?? 0));
+      setTourOpen(true);
+    };
     window.addEventListener("nk-start-tour", onStart);
     return () => window.removeEventListener("nk-start-tour", onStart);
-  }, []);
+  }, [tourScope]);
   const finishTour = () => {
     setTourOpen(false);
-    try { localStorage.setItem(`nk-tour-teacher-${home?.teacher?.id ?? "x"}`, "1"); } catch { /* ignore */ }
+    saveTourLocal(tourScope, { done: true, v: 1 });
+  };
+  const skipTour = () => {
+    setTourOpen(false);
+    const step = loadTourLocal(tourScope)?.step ?? 0;
+    saveTourLocal(tourScope, { step, snooze: true });
   };
 
   const refreshHome = useCallback(async () => {
@@ -120,10 +133,15 @@ export function TeacherPortalApp() {
       setHome(d);
       setBoot(d.teacher ? "app" : "login");
       if (d.teacher) applyCenterBranding(d.teacher.center ?? null); // هوية السنتر، كانت ناقصة خالص في بورتال المدرس
-      // أول دخول للمدرس ده → افتح الجولة بعد ما الشاشة تهدى
+      // أول دخول للمدرس ده → افتح الجولة (أوكمّلها لو واقفة) بعد ما الشاشة تهدى
       if (d.teacher) {
         try {
-          if (!localStorage.getItem(`nk-tour-teacher-${d.teacher.id}`)) setTimeout(() => setTourOpen(true), 800);
+          const scope = tourScopeKey("teacher", d.teacher.id);
+          const local = loadTourLocal(scope);
+          if (!local?.done && !local?.snooze) {
+            const step = Math.max(0, local?.step ?? 0);
+            setTimeout(() => { setTourStart(step); setTourOpen(true); }, 800);
+          }
         } catch { /* ignore */ }
       }
     } catch (e) {
@@ -247,6 +265,17 @@ export function TeacherPortalApp() {
           ))}
         </div>
       </nav>
+
+      {/* الجولة — كانت متسطبة مبرمجياً ومش بتترندر أبداً (باج اتصلح) */}
+      <Tour
+        steps={TEACHER_TOUR}
+        open={tourOpen}
+        initialStep={tourStart}
+        onStepChange={(i) => saveTourLocal(tourScope, { step: i })}
+        onClose={skipTour}
+        onFinish={finishTour}
+        onNavigate={(v) => setTab(v as TabId)}
+      />
     </div>
   );
 }
