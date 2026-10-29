@@ -120,6 +120,11 @@
 
 /* Hallmark F3 — العناوين ما بتقفش على كلمة يتيمة */
 h1, h2, h3 { text-wrap: balance; }
+/* تعارض كاسكيد اتكتشف بـ QA بصري: قاعدة balance دي (unlayered) بتلغي white-space:nowrap
+   بتاعة utilities زي .truncate/.whitespace-nowrap على أي h1/h2/h3 — المتصفح بيحسب
+   text-wrap:balance أوضح من الـ nowrap المشتق، فالعناوين بتلتف سطرين (هيدر الموبايل مثلًا).
+   الـ unlayered class selector بيتغلب على h1 المجرد فيرجّع المعنى المقصود للـ truncate. */
+.truncate, .whitespace-nowrap { text-wrap: nowrap; }
 /* Hallmark 34 — مفيش سكرول أفقي أبدًا (على المستوي العلوي كمان) */
 html, body { overflow-x: clip; }
 /* Hallmark 26a — حلقة التركيز فورية وواضحة في كل الثيمات */
@@ -1809,7 +1814,9 @@ html[data-theme="orbit"] .nk-ws-head {
 
 /* شعار Orbit الصغير في الشل */
 .nv-chip {
-  display: inline-flex; align-items: center; gap: .3rem;
+  /* العرض (display) بيتحكم فيه الـ utilities من الـ tsx (hidden sm:inline-flex) —
+     الـ display هنا كان بيغلب hidden على الموبايل (unlayered > layered) */
+  align-items: center; gap: .3rem;
   border-radius: 999px; padding: .14rem .55rem;
   background: var(--nv-sage-surface); border: 1px solid color-mix(in srgb, var(--nv-sage) 55%, transparent);
   color: var(--nv-sage-deep);
@@ -2408,34 +2415,47 @@ html[data-theme="orbit"] .nk-btn-gold {
 /* 5) خط شعرة الهيرو — أهدأ شوية */
 html[data-theme="orbit"] .nv-hero::after { box-shadow: none; opacity: .8; }
 
-/* 6) حدود الحالة الحرفية من غير dark variant — لعائلة توكنز الثيم (نفس أسلوب بلوك النصوص) */
-html[data-theme="orbit"] .border-amber-300,
-html[data-theme="orbit"] [data-scheme="light"] .border-amber-300 { border-color: color-mix(in srgb, var(--nk-warn-strong) 36%, transparent); }
-html[data-theme="orbit"] .border-emerald-300,
-html[data-theme="orbit"] [data-scheme="light"] .border-emerald-300 { border-color: color-mix(in srgb, var(--nk-ok-strong) 36%, transparent); }
-html[data-theme="orbit"] .border-rose-300,
-html[data-theme="orbit"] [data-scheme="light"] .border-rose-300 { border-color: color-mix(in srgb, var(--nk-danger-strong) 36%, transparent); }
-html[data-theme="orbit"] .border-sky-300,
-html[data-theme="orbit"] [data-scheme="light"] .border-sky-300 { border-color: color-mix(in srgb, var(--nk-info-strong) 36%, transparent); }
-html[data-theme="orbit"] .border-amber-200,
-html[data-theme="orbit"] [data-scheme="light"] .border-amber-200 { border-color: color-mix(in srgb, var(--nk-warn-strong) 26%, transparent); }
-/* خلفيات حالة فاتحة حرفية (pills/بنرات من غير dark variant) — تبقى تنت عميقة */
-html[data-theme="orbit"] .bg-amber-50,
-html[data-theme="orbit"] [data-scheme="light"] .bg-amber-50 { background-color: var(--nk-warn-bg); }
-html[data-theme="orbit"] .bg-amber-100,
-html[data-theme="orbit"] [data-scheme="light"] .bg-amber-100 { background-color: color-mix(in srgb, var(--nk-warn-strong) 16%, transparent); }
-html[data-theme="orbit"] .bg-emerald-100,
-html[data-theme="orbit"] [data-scheme="light"] .bg-emerald-100 { background-color: color-mix(in srgb, var(--nk-ok-strong) 15%, transparent); }
-html[data-theme="orbit"] .bg-red-100,
-html[data-theme="orbit"] [data-scheme="light"] .bg-red-100 { background-color: color-mix(in srgb, var(--nk-danger-strong) 15%, transparent); }
-html[data-theme="orbit"] .bg-orange-100,
-html[data-theme="orbit"] [data-scheme="light"] .bg-orange-100 { background-color: color-mix(in srgb, var(--nk-warn-strong) 18%, transparent); }
-html[data-theme="orbit"] .bg-rose-50,
-html[data-theme="orbit"] [data-scheme="light"] .bg-rose-50 { background-color: var(--nk-danger-bg); }
-html[data-theme="orbit"] [data-scheme="light"] .text-amber-800 { color: var(--nk-warn-strong); }
-html[data-theme="orbit"] [data-scheme="light"] .text-amber-900 { color: var(--nk-warn-strong); }
-html[data-theme="orbit"] [data-scheme="light"] .text-emerald-800 { color: var(--nk-ok-strong); }
-html[data-theme="orbit"] [data-scheme="light"] .text-orange-700 { color: var(--nk-warn-strong); }
+/* 6) مكيّف الباليتة الفاتحة الخام — إغلاق تسريب الألوان الفاتحة في الفضاء الداكن
+   الجذور: البوابات (لاندنج/دخول/بورتالات) على data-scheme="light" → الـ dark: variants
+   متقفولة جواها (@custom-variant)، وأي كلاس فاتح خام (bg-emerald-50/70 …) بينور بالقيمة
+   الخام الفاتحة. نمط :where() بيخلي الخصوصية أقل من أزواج dark: الموجودة (مش بيغيرها)
+   وأعلى من الكلاس الخام لوحده (بيغطيه). المطبوعات آمنة (print.tsx صفر كلاسات خام). */
+html[data-theme="orbit"] {
+  --tint-emerald: #6ee7b7;  /* emerald-300 — نصوص النجاح على داكن */
+  --tint-teal: #5eead4;     /* teal-300 */
+  --tint-sky: #7dd3fc;      /* sky-300 — نفس عائلة info */
+  --tint-blue: #93c5fd;     /* blue-300 */
+  --tint-violet: #c4b5fd;   /* violet-300 */
+  --tint-orange: #fdba74;   /* orange-300 */
+  --tint-rose: #fda4af;     /* rose-300 */
+  --tint-red: #fca5a5;      /* red-300 */
+  --tint-amber: #fcd34d;    /* amber-300 — نصوص التحذير على داكن */
+}
+/* خلفيات درجة 50 (أسطح تنت عميقة) */
+html[data-theme="orbit"] :where(.bg-emerald-50, .bg-emerald-50\/60, .bg-emerald-50\/70, .bg-green-50, .bg-teal-50) { background-color: color-mix(in srgb, var(--nk-ok-strong) 11%, transparent); }
+html[data-theme="orbit"] :where(.bg-sky-50, .bg-blue-50, .bg-indigo-50, .bg-cyan-50) { background-color: color-mix(in srgb, var(--nk-info-strong) 11%, transparent); }
+html[data-theme="orbit"] :where(.bg-amber-50, .bg-amber-50\/70, .bg-yellow-50, .bg-orange-50, .bg-orange-50\/70) { background-color: var(--nk-warn-bg); }
+html[data-theme="orbit"] :where(.bg-rose-50, .bg-red-50, .bg-pink-50) { background-color: var(--nk-danger-bg); }
+html[data-theme="orbit"] :where(.bg-violet-50, .bg-purple-50, .bg-fuchsia-50) { background-color: color-mix(in srgb, var(--orb-violet) 12%, transparent); }
+/* خلفيات درجة 100 (تنت أقوى للـ pills) */
+html[data-theme="orbit"] :where(.bg-emerald-100, .bg-green-100, .bg-teal-100) { background-color: color-mix(in srgb, var(--nk-ok-strong) 15%, transparent); }
+html[data-theme="orbit"] :where(.bg-sky-100, .bg-blue-100, .bg-indigo-100, .bg-cyan-100) { background-color: color-mix(in srgb, var(--nk-info-strong) 15%, transparent); }
+html[data-theme="orbit"] :where(.bg-amber-100, .bg-yellow-100, .bg-orange-100) { background-color: color-mix(in srgb, var(--nk-warn-strong) 16%, transparent); }
+html[data-theme="orbit"] :where(.bg-rose-100, .bg-red-100, .bg-pink-100) { background-color: color-mix(in srgb, var(--nk-danger-strong) 15%, transparent); }
+html[data-theme="orbit"] :where(.bg-violet-100, .bg-purple-100, .bg-fuchsia-100) { background-color: color-mix(in srgb, var(--orb-violet) 17%, transparent); }
+/* نصوص الدرجات الغامقة → درجات مضيئة مضبوطة AA على داكن */
+html[data-theme="orbit"] :where(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-green-600, .text-green-700, .text-green-800, .text-teal-600, .text-teal-700) { color: var(--tint-emerald); }
+html[data-theme="orbit"] :where(.text-sky-600, .text-sky-700, .text-sky-800, .text-cyan-600, .text-cyan-700) { color: var(--tint-sky); }
+html[data-theme="orbit"] :where(.text-blue-600, .text-blue-700, .text-blue-800, .text-indigo-600, .text-indigo-700) { color: var(--tint-blue); }
+html[data-theme="orbit"] :where(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-600, .text-yellow-700, .text-yellow-800, .text-orange-600, .text-orange-700, .text-orange-800) { color: var(--tint-amber); }
+html[data-theme="orbit"] :where(.text-rose-600, .text-rose-700, .text-rose-800, .text-red-600, .text-red-700, .text-red-800, .text-red-900, .text-pink-600, .text-pink-700) { color: var(--tint-rose); }
+html[data-theme="orbit"] :where(.text-violet-600, .text-violet-700, .text-purple-600, .text-purple-700, .text-fuchsia-600, .text-fuchsia-700) { color: var(--tint-violet); }
+/* حدود درجات 200/300 → خطوط حالة شفافة من نفس العائلة */
+html[data-theme="orbit"] :where(.border-emerald-200, .border-emerald-300, .border-green-200, .border-green-300, .border-teal-200, .border-teal-300) { border-color: color-mix(in srgb, var(--nk-ok-strong) 30%, transparent); }
+html[data-theme="orbit"] :where(.border-sky-200, .border-sky-300, .border-blue-200, .border-blue-300, .border-cyan-200, .border-cyan-300, .border-indigo-200, .border-indigo-300) { border-color: color-mix(in srgb, var(--nk-info-strong) 30%, transparent); }
+html[data-theme="orbit"] :where(.border-amber-200, .border-amber-300, .border-yellow-200, .border-yellow-300, .border-orange-200, .border-orange-300) { border-color: color-mix(in srgb, var(--nk-warn-strong) 30%, transparent); }
+html[data-theme="orbit"] :where(.border-rose-200, .border-rose-300, .border-red-200, .border-red-300, .border-pink-200, .border-pink-300) { border-color: color-mix(in srgb, var(--nk-danger-strong) 30%, transparent); }
+html[data-theme="orbit"] :where(.border-violet-200, .border-violet-300, .border-purple-200, .border-purple-300) { border-color: color-mix(in srgb, var(--orb-violet) 32%, transparent); }
 
 /* 7) حقول الإدخال — حدود هادية في الراحة (توكن --input)، النيون لحظة التركيز بس */
 html[data-theme="orbit"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
@@ -2447,6 +2467,14 @@ html[data-theme="orbit"] select:focus-visible { border-color: color-mix(in srgb,
 
 /* 8) صناديق اختيار/شرائح مختارة — سيان شفاف بدل الأزرق الكحلي المهدهد */
 html[data-theme="orbit"] .nk-brand-row { background: color-mix(in srgb, var(--orb-cyan) 9%, var(--card)); border-color: color-mix(in srgb, var(--orb-cyan) 30%, var(--card)); }
+
+/* 9) التابات المجزّأة (segmented) — الحالة النشطة كانت bg-background (#060a13 أسود
+   صرف على مسار panel-2) شكلها «زرار بايظ». النشط دلوقتي سطح مداري مرفوع بحافة سيان. */
+html[data-theme="orbit"] .nk-seg-active {
+  background: color-mix(in srgb, var(--orb-cyan) 13%, var(--orb-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orb-cyan) 26%, transparent), 0 1px 3px rgb(0 0 0 / 0.35);
+  color: var(--orb-cyan-bright);
+}
 
 /* orbit-timestamp */
 

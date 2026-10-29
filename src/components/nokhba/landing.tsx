@@ -289,7 +289,7 @@ export function LandingPage() {
                         { t: "١٨:٣٠", g: "رياضيات، تانية (B)", r: "قاعة ٢", s: "شغّالة", tone: "g" },
                         { t: "٢٠:٠٠", g: "إنجليزي، ثالثة (C)", r: "المعمل", s: "جاية", tone: "n" },
                       ].map((row) => (
-                        <tr key={row.t} className={row.tone === "g" ? "bg-emerald-50/60 dark:bg-emerald-500/10" : "bg-background"}>
+                        <tr key={row.t} className={row.tone === "g" ? "bg-emerald-500/10" : "bg-background"}>
                           <td className="px-3 py-2.5 nk-num">{row.t}</td>
                           <td className="px-3 py-2.5">{row.g}</td>
                           <td className="px-3 py-2.5 hidden sm:table-cell text-muted-foreground">{row.r}</td>
@@ -308,18 +308,18 @@ export function LandingPage() {
               </div>
 
               {/* كارت عائم: نتيجة مسح */}
-              <div className="absolute -bottom-5 -start-2 md:-start-6 w-[15rem] rounded-2xl bg-card border border-emerald-200 dark:border-emerald-500/30 shadow-lg p-3.5 rotate-[-2deg]">
+              <div className="absolute -bottom-5 -start-2 md:-start-6 w-[15rem] rounded-2xl bg-card border border-emerald-500/30 shadow-lg p-3.5 rotate-[-2deg]">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <span className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-600 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300 grid place-items-center">
+                  <span className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 grid place-items-center">
                     <QrCode className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="font-extrabold text-xs truncate">يوسف السيد (١٠٠٠١)</p>
-                    <p className="text-xs font-bold text-muted-foreground flex items-center gap-1">فيزياء · حضر <Check className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-300" aria-hidden="true" /></p>
+                    <p className="text-xs font-bold text-muted-foreground flex items-center gap-1">فيزياء · حضر <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" /></p>
                   </div>
                 </div>
                 <p className="text-xs font-bold text-muted-foreground leading-relaxed">
-                  دفع <span className="nk-num text-emerald-700 dark:text-emerald-300">١٠٠ ج</span>، الباقي <span className="nk-num text-emerald-700 dark:text-emerald-300">٣٥ ج</span> اتحط في المحفظة
+                  دفع <span className="nk-num text-emerald-300">١٠٠ ج</span>، الباقي <span className="nk-num text-emerald-300">٣٥ ج</span> اتحط في المحفظة
                 </p>
               </div>
             </div>

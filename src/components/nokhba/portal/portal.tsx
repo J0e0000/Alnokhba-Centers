@@ -235,9 +235,9 @@ export function PortalApp() {
     setPushState("enabling");
     const st = await enablePortalPush();
     setPushState(st);
-    if (st === "granted") toast.success("تم تفعيل التنبيهات 🔔، الرسايل هتوصلک فورًا");
+    if (st === "granted") toast.success("تم تفعيل التنبيهات، الرسايل هتوصلک فورًا");
     else if (st === "denied") toast.info("التنبيهات اترفض من المتصفح، فعّلها من إعدادات الموقع (أيقونة القفل جنب اللينك).", { duration: 8000 });
-    else if (st === "ios-browser") toast.info("على الآيفون: زرار المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة وفعّل التنبيهات.", { duration: 9000 });
+    else if (st === "ios-browser") toast.info("على الآيفون: زرار المشاركة ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة وفعّل التنبيهات.", { duration: 9000 });
   }
 
   // سكان الحضور: زرار عائم في كل الشاشات + ديب-لينك /portal?scan=1 يفتحه على طول
@@ -734,17 +734,17 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
         {s.gradeName && <p className="text-sm text-muted-foreground font-bold mt-0.5">{s.gradeName}</p>}
       </div>
 
-      {/* رصيد الطالب */}
+      {/* رصيد الطالب — tints داكنة أصلًا (البورتال مش بيشيل dark: variants جوا data-scheme=light) */}
       <section data-tour="portal-balance" className={cn(
         "rounded-2xl border p-4 flex items-center gap-3",
-        bal > 0 ? "bg-emerald-50/70 border-emerald-200" :
-        bal < 0 ? "bg-orange-50/70 border-orange-200" :
+        bal > 0 ? "bg-emerald-500/10 border-emerald-500/25" :
+        bal < 0 ? "bg-orange-500/10 border-orange-500/25" :
         "nk-card",
       )}>
         <span className={cn(
           "w-11 h-11 rounded-xl grid place-items-center shrink-0",
-          bal > 0 ? "bg-emerald-100 text-emerald-700" :
-          bal < 0 ? "bg-orange-100 text-orange-700" :
+          bal > 0 ? "bg-emerald-500/15 text-emerald-300" :
+          bal < 0 ? "bg-orange-500/15 text-orange-300" :
           "bg-muted text-muted-foreground",
         )}>
           <Wallet className="w-5 h-5" />
@@ -755,13 +755,13 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
             key={Math.round(data.balance)}
             className={cn(
               "nk-num font-extrabold text-xl mt-0.5 nk-anim-num",
-              bal > 0 ? "text-emerald-700" : bal < 0 ? "text-orange-600" : "text-foreground",
+              bal > 0 ? "text-emerald-300" : bal < 0 ? "text-orange-300" : "text-foreground",
             )}
           >
             {balText}
             <span className={cn(
               "text-[10px] font-bold ms-2 align-middle",
-              bal > 0 ? "text-emerald-700" : bal < 0 ? "text-orange-700" : "text-muted-foreground",
+              bal > 0 ? "text-emerald-300" : bal < 0 ? "text-orange-300" : "text-muted-foreground",
             )}>
               {bal > 0 ? "رصيد ليك" : bal < 0 ? "مستحق عليك" : "متوازن"}
             </span>
@@ -814,7 +814,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
               <span className="font-extrabold text-lg">{nl.subject}</span>
               <span className={cn(
                 "text-[11px] font-extrabold rounded-full px-2.5 py-1",
-                nl.isNow ? "nk-brand-bg text-white" : nl.isToday ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-muted text-muted-foreground",
+                nl.isNow ? "nk-brand-bg text-white" : nl.isToday ? "bg-amber-500/12 text-amber-300 border border-amber-500/25" : "bg-muted text-muted-foreground",
               )}>
                 {nl.isNow ? "شغالة دلوقتي" : nl.isToday ? "النهاردة" : nl.dayName}
               </span>
@@ -854,7 +854,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
         onClick={() => onGoTab("messages")}
         className={cn(
           "w-full rounded-2xl border p-4 flex items-center justify-between gap-2 transition active:scale-[0.99]",
-          data.unread > 0 ? "bg-amber-50 border-amber-200" : "nk-card",
+          data.unread > 0 ? "bg-amber-500/10 border-amber-500/25" : "nk-card",
         )}
       >
         <span className="flex items-center gap-2.5 font-extrabold text-sm">
@@ -884,12 +884,12 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
 // ============================= Schedule (جدولي) =============================
 
 const SUBJECT_TINTS = [
-  "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "bg-sky-50 text-sky-700 border-sky-200",
-  "bg-violet-50 text-violet-700 border-violet-200",
-  "bg-orange-50 text-orange-700 border-orange-200",
-  "bg-rose-50 text-rose-700 border-rose-200",
-  "bg-teal-50 text-teal-700 border-teal-200",
+  "bg-emerald-500/10 text-emerald-300 border-emerald-500/20",
+  "bg-sky-500/10 text-sky-300 border-sky-500/20",
+  "bg-violet-500/10 text-violet-300 border-violet-500/20",
+  "bg-orange-500/10 text-orange-300 border-orange-500/20",
+  "bg-rose-500/10 text-rose-300 border-rose-500/20",
+  "bg-teal-500/10 text-teal-300 border-teal-500/20",
 ];
 function subjectTint(subject: string): string {
   let h = 0;
@@ -1081,7 +1081,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
     if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
       // آيفون سفاري جوّه المتصفح: التنبيهات محتاجة تضاف للشاشة الرئيسية الأول (iOS 16.4+)
       if (isIOS() && !isStandalone()) {
-        toast.info("على الآيفون: دوس زرار المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة ← فعّل التنبيهات من هنا.", { duration: 8000 });
+        toast.info("على الآيفون: دوس زرار المشاركة ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة ← فعّل التنبيهات من هنا.", { duration: 8000 });
         return;
       }
       toast.info("المتصفح ده مش بيدعم التنبيهات، البورتال شغال من غيرها عادي.");
@@ -1103,7 +1103,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
       });
       await papi("/api/portal/push", { method: "POST", body: { subscription: sub.toJSON() } });
       setPushOn(true);
-      toast.success("تم تفعيل التنبيهات 🔔");
+      toast.success("تم تفعيل التنبيهات");
     } catch {
       toast.error("حصلت مشكلة في تفعيل التنبيهات، جرب تاني بعدين.");
     }
@@ -1147,8 +1147,8 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
           </button>
           {/* آيفون جوّه سفاري: التنبيهات محتاجة التطبيق يتضاف للشاشة الرئيسية الأول */}
           {isIOS() && !isStandalone() && (
-            <p className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-[12px] font-semibold text-amber-800 leading-relaxed">
-              على الآيفون: التنبيهات بتشتغل لما تضيف التطبيق للشاشة الرئيسية، دوس زرار المشاركة ⬆️ فوق في سفاري ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتح التطبيق من الأيقونة وفعّل التنبيهات.
+            <p className="rounded-2xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 text-[12px] font-semibold text-amber-200 leading-relaxed">
+              على الآيفون: التنبيهات بتشتغل لما تضيف التطبيق للشاشة الرئيسية، دوس زرار المشاركة فوق في سفاري ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتح التطبيق من الأيقونة وفعّل التنبيهات.
             </p>
           )}
         </>
@@ -1192,7 +1192,7 @@ function MessageCard({ n, onOpen }: { n: MessagesData["notifications"][number]; 
       onClick={() => onOpen(n.id)}
       className={cn(
         "w-full text-start rounded-2xl border p-4 flex items-start gap-3 transition active:scale-[0.99]",
-        n.read ? "nk-card" : "bg-amber-50/70 border-amber-200",
+        n.read ? "nk-card" : "bg-amber-500/10 border-amber-500/25",
       )}
     >
       <span className="text-xl leading-none mt-0.5 shrink-0">{notifIcon(n.type)}</span>

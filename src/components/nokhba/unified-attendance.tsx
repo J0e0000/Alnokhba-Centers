@@ -749,7 +749,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
               onClick={() => { setMode(b.k); setRes(null); setQuery(""); setCamOn(b.k === "scan"); if (!b.ok) toast.info(b.offMsg); }}
               className={cn(
                 "flex-1 rounded-[10px] py-2.5 px-1 font-extrabold text-[12.5px] min-h-[44px] inline-flex items-center justify-center gap-1.5 transition",
-                mode === b.k ? "bg-background shadow-sm nk-brand-text" : "text-muted-foreground hover:text-foreground",
+                mode === b.k ? "nk-seg-active shadow-sm" : "text-muted-foreground hover:text-foreground",
                 !b.ok && "opacity-60",
               )}>
               <b.icon className="w-4 h-4 shrink-0" />
