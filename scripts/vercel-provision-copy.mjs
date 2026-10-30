@@ -127,7 +127,7 @@ if (!db) {
 
 /* ─── 5) ربط Git (auto-deploy على كل push لـ main) ─── */
 console.log("\n[5/6] 🔗 ربط GitHub (auto-deploy)…");
-const link = await api(`/v9/projects/${projectId}/link`, { method: "POST", teamId, body: { org: ORG, repo: REPO, gitType: "github" } });
+const link = await api(`/v9/projects/${projectId}/link`, { method: "POST", teamId, body: { org: ORG, repo: REPO, type: "github" } });
 if (link.ok) {
   console.log(`   ✓ اتربط: github.com/${ORG}/${REPO} → كل push لـ main بينشر تلقائيًا`);
 } else {

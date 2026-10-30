@@ -1205,3 +1205,20 @@ Work Log:
 Stage Summary:
 - كل حاجة جاهزة للتنفيذ اللحظي بعد (1) تأكيد المالك للـ device flow (2) وصول connection string لقاعدة wztah: poll التوكن → vercel-provision-copy → provision-teachers-copy بشر --domain → تقرير usage حي.
 - جاري: انتظار تأكيد المالك للينك.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: teachers-copy-3
+Agent: Super Z (main agent)
+Task: المالك أكّد device flow + «Set up Vercel for me — اتبع vercel.com/get-started.md».
+
+Work Log:
+- **التوكن اتسحب** (device flow THPV-PLBZ → scripts/.vercel-token chmod 600).
+- **get-started.md**: طبقنا الجزء المنطبق — تثبيت Vercel CLI 65.8.0 + توثيق بالتوكن (whoami ✓ = joussefsoliman87-6830). أجزاء الـ plugins/MCP (لـ Cursor/VS Code/Claude Code) مش منطبقة على بيئة الشغل، و--temporary مش مطلوبة (عندنا مشروع دائم).
+- **إنشاء مشروع النسخة**: teacherscenter (prj_AWefdV78XaUD3GgxaShtXpuLkHBZ) على فريق «Youssef's projects» (team_o8Qpk9vlO97eXE6d9mQQVAlK) — **الدومين المُسند: teacherscenter-xi.vercel.app** (الاسم الصافي teacherscenter.vercel.app محجوز عالميًا — Vercel أسند -xi).
+- **env مضبوط** (production/preview/development): NK_SINGLE_TENANT=1 ✓ · NEXT_PUBLIC_SITE_URL=https://teacherscenter-xi.vercel.app ✓ · DATABASE_URL مستني الباسورد (السكريبت بيمنع النشر من غيره).
+- **ربط GitHub**: API (`/v9/projects/{id}/link` body type:github) + CLI (`vercel git connect`) الاتنين فشلوا بنفس السبب المشروع: **«You need to add a Login Connection to your GitHub account first»** — حساب Vercel ده مش مربوط بـ GitHub أصلًا (مختلف عن الحساب اللي شغال عليه النخبة الأصلية). حلقة وصول: المالك يفتح vercel.com/account/login-connections → GitHub.
+- **اكتشاف مهم**: التوكن الحالي شايف فريق واحد بس — نسخة النخبة الأصلية (39 نشر/4 أيام من تقرير 13 أكتوبر) على فريق/حساب Vercel تاني (team_w8PxkM7uGzBh1Dh5rbqAoHki «alnokhba»). التقرير الحي للأصلية محتاج device flow من الحساب ده.
+- إصلاح vercel-provision-copy.mjs (gitType → type للـ API). .env.local (OIDC token فقط) gitignored.
+
+Stage Summary:
+- جاهز للتشغيل اللحظي بعد (1) ربط GitHub من المالك (ضغطة واحدة) (2) connection string لقاعدة wztah: vercel git connect → provision-teachers-copy --domain teacherscenter-xi.vercel.app → نشر أول نسخة.
