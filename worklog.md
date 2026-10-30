@@ -1189,3 +1189,19 @@ Work Log:
 Stage Summary:
 - الاكتشاف الأهم: `host.endsWith(".vercel.app")` كان بيخلي النسخة المباعة تعرض صفحة المنصة على دماغ صاحبها — اتصلح بوضع صريح مُوثّق ومُختبر بدل escape hatch.
 - جاهز للتشغيل لحظة وصول: (1) connection string لقاعدة wztah (2) توكن Vercel (device flow) لإنشاء المشروع الجديد وضبط env ونشر النسخة.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: teachers-copy-2
+Agent: Super Z (main agent)
+Task: «ابعت اللينك تاني + نفذ كل توصياتك» — device flow جديد + تجهيز كل خطوات التنفيذ الممكنة بدون انتظار.
+
+Work Log:
+- Device flow جديد (الكود TTNN-FRDL، صلاحية 10 دقايق) — اللينك اتبعت للمالك.
+- اكتشاف: دعم وسم Google Search Console كان جاهز بالفعل في layout.tsx (env GOOGLE_SITE_VERIFICATION → metadata.verification) — مطلوب بس قيمة الوسم من المالك بعد إنشاء الـ property.
+- `scripts/vercel-provision-copy.mjs`: إنشاء مشروع النسخة على Vercel أوتوماتيك (فحص توكن → إنشاء/استخدام مشروع باسم teacherscenter → قراءة الدومين المُسند فعليًا → upsert لـ DATABASE_URL + NK_SINGLE_TENANT=1 + NEXT_PUBLIC_SITE_URL → ربط GitHub للـ auto-deploy → نشر اختياري --deploy). آمن: بيرفض النشر من غير DATABASE_URL (مفيش build فاشل ببلاش).
+- `scripts/vercel-usage-report.mjs`: تقرير استخدام محسوب (نشر/يوم، متوسط دقائق البناء، النشرات الفاشلة، ذاكرة الدوال، الدومينات) + توصيات رقمية (توفير متوقع من تجميع الـ commits).
+- الاثنين syntax-checked. **Commit محلي بدون push عمدًا** — تطبيقًا لتوصية تجميع النشرات: هيتدفّع مع أول تغيير فعلي جاي.
+
+Stage Summary:
+- كل حاجة جاهزة للتنفيذ اللحظي بعد (1) تأكيد المالك للـ device flow (2) وصول connection string لقاعدة wztah: poll التوكن → vercel-provision-copy → provision-teachers-copy بشر --domain → تقرير usage حي.
+- جاري: انتظار تأكيد المالك للينك.
