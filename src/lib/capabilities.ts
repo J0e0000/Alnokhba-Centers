@@ -18,9 +18,14 @@ export type CapabilityKey =
   | "fingerprint"            // حضور ببصمة (عتاد خارجي — اختياري)
   | "late_checkin"           // السماح بتسجيل حضور "متأخر"
   | "teacher_auto_attendance" // حضور المدرس تلقائي عند بدء الحصة
-  | "trusted_devices";       // ربط جهاز موثوق بطالب (Master Prompt §10) — افتراضي مقفول
+  | "trusted_devices"        // ربط جهاز موثوق بطالب (Master Prompt §10) — افتراضي مقفول
+  // أقسام الموقع العام (/center-home) — تحكم المنصة/المدير في إيه اللي يبان للسنتر
+  | "site_teachers"
+  | "site_groups"
+  | "site_payments"
+  | "site_services";
 
-export type CapabilityGroup = "students" | "staff";
+export type CapabilityGroup = "students" | "staff" | "site";
 
 export type CapabilityMeta = {
   label: string;
@@ -94,6 +99,30 @@ export const CAPABILITY_CATALOG: Record<CapabilityKey, CapabilityMeta> = {
     group: "students",
     defaultEnabled: false,
     methods: ["DYNAMIC_QR", "STATIC_QR"],
+  },
+  site_teachers: {
+    label: "الموقع: قايمة المدرسين",
+    desc: "قسم المدرسين والمواد في الموقع العام بتاع السنتر (صفحة الدومين).",
+    group: "site",
+    defaultEnabled: true,
+  },
+  site_groups: {
+    label: "الموقع: جروبات واتساب",
+    desc: "قسم جروبات المراحل وزرار طلب اللينك على واتساب في الموقع العام.",
+    group: "site",
+    defaultEnabled: true,
+  },
+  site_payments: {
+    label: "الموقع: طرق الدفع",
+    desc: "قسم فودافون كاش / انستاباي / أونلاين في الموقع العام.",
+    group: "site",
+    defaultEnabled: true,
+  },
+  site_services: {
+    label: "الموقع: الخدمات والمكتبة",
+    desc: "قسم الخدمات (كتب، أكواد، مكتبة، ورش) ومواعيدها في الموقع العام.",
+    group: "site",
+    defaultEnabled: true,
   },
 };
 

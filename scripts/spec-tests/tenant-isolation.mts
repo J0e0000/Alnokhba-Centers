@@ -199,6 +199,53 @@ async function main(): Promise<void> {
   const viaEvil2 = await fetch(`${baseUrl}/api/announcements/images/${imgAId}`, { headers: { "x-forwarded-host": "evil-tenant.example.com", cookie: `nokhba_session=${tokens.mgrA}` } });
   check("حتى صور سنتر نفسه محجوبة على هوست مجهول", viaEvil2.status === 404, `got ${viaEvil2.status}`);
 
+  /* ═══ 5.5) الموقع العام للسنتر (/center-home + preview + site-profile) ═══ */
+  console.log("\n━━━ 5.5) الموقع العام للسنتر ━━━");
+  // "/" على دومين موثّق = موقع السنتر (مش صفحة المنصة)
+  const siteA = await fetch(`${baseUrl}/`, { headers: { "x-forwarded-host": domainA } });
+  const siteHtml = await siteA.text();
+  check("الرئيسية على دومين A بترندر موقع السنتر (اسمه ظاهر)", siteA.status === 200 && siteHtml.includes(`سنتر A سري ${stamp}`), `got ${siteA.status}`);
+  check("الرئيسية على دومين A مفيهاش هويّة صفحة المنصة", !siteHtml.includes("طبقة إدارة واحدة"));
+  // "/" على هوست المنصة = صفحة المنصة زي ما هي
+  const platHome = await fetch(`${baseUrl}/`);
+  const platHtml = await platHome.text();
+  check("الرئيسية على هوست المنصة بتفضل صفحة المنصة", platHome.status === 200 && platHtml.includes("طبقة إدارة واحدة"));
+  check("الرئيسية على المنصة مفيهاش اسم سنتر A", !platHtml.includes(`سنتر A سري ${stamp}`));
+  // /center-home مباشرة على هوست المنصة → 404
+  const directHome = await fetch(`${baseUrl}/center-home`);
+  check("/center-home على هوست المنصة → 404", directHome.status === 404, `got ${directHome.status}`);
+  // معاينة الأدمن بس
+  const prevAnon = await fetch(`${baseUrl}/preview/${A.center.slug}`);
+  check("/preview بدون جلسة → 404", prevAnon.status === 404, `got ${prevAnon.status}`);
+  const prevMgr = await call(`/preview/${A.center.slug}`, { as: "mgrA" });
+  check("/preview بمدير سنتر → 404", prevMgr.status === 404, `got ${prevMgr.status}`);
+  const prevAdmin = await call(`/preview/${A.center.slug}`, { as: "admin" });
+  const prevHtml = await prevAdmin.text();
+  check("/preview بأدمن المنصة → 200 وموقع A", prevAdmin.status === 200 && prevHtml.includes(`سنتر A سري ${stamp}`), `got ${prevAdmin.status}`);
+  // محتوى الموقع: قراءة للمدير + تعديل + ظهور حي + تحكم الأعلام
+  const profGet = await call("/api/center/site-profile", { as: "mgrA" });
+  check("GET site-profile لمدير سنتره → 200", profGet.status === 200, `got ${profGet.status}`);
+  const profPatch = await call("/api/center/site-profile", {
+    as: "mgrA", method: "PATCH",
+    body: { profile: { teachers: [{ subject: "فيزياء", names: [`أستاذسري${stamp}`] }], branches: [{ label: "فرع", address: `عنوانسري${stamp}` }] } },
+  });
+  check("PATCH profile بمدير سنتره → 200", profPatch.status === 200, `got ${profPatch.status}`);
+  const withTeachers = await fetch(`${baseUrl}/`, { headers: { "x-forwarded-host": domainA } });
+  const withTeachersHtml = await withTeachers.text();
+  check("المحتوى الجديد ظاهر في موقع السنتر", withTeachersHtml.includes(`أستاذسري${stamp}`) && withTeachersHtml.includes(`عنوانسري${stamp}`));
+  const flagOff = await call("/api/center/site-profile", { as: "mgrA", method: "PATCH", body: { flags: [{ key: "site_teachers", enabled: false }] } });
+  check("إطفاء site_teachers بمدير السنتر → 200", flagOff.status === 200, `got ${flagOff.status}`);
+  const withoutTeachers = await fetch(`${baseUrl}/`, { headers: { "x-forwarded-host": domainA } });
+  const withoutTeachersHtml = await withoutTeachers.text();
+  check("قسم المدرسين اختفى من الموقع بعد الإطفاء", !withoutTeachersHtml.includes(`أستاذسري${stamp}`));
+  check("باقي المحتوى مازال ظاهر (العلم محدود النطاق)", withoutTeachersHtml.includes(`عنوانسري${stamp}`));
+  const badFlag = await call("/api/center/site-profile", { as: "mgrA", method: "PATCH", body: { flags: [{ key: "dynamic_qr", enabled: false }] } });
+  check("مفتاح غير site_* مرفوض من راوت الموقع → 400", badFlag.status === 400, `got ${badFlag.status}`);
+  const recPatch = await call("/api/center/site-profile", { as: "recA", method: "PATCH", body: { profile: {} } });
+  check("PATCH بموظف استقبال → 403", recPatch.status === 403, `got ${recPatch.status}`);
+  const flagOn = await call("/api/center/site-profile", { as: "mgrA", method: "PATCH", body: { flags: [{ key: "site_teachers", enabled: true }] } });
+  check("إرجاع site_teachers شغال تاني → 200", flagOn.status === 200, `got ${flagOn.status}`);
+
   /* ═══ 6) مستأجر تاني (B) مش شايف A — الاتجاه المعاكس ═══ */
   console.log("\n━━━ 6) العزل في الاتجاه المعاكس ━━━");
   const listB = await call("/api/students", { as: "mgrB" });

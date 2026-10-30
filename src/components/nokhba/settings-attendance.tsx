@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Fingerprint, QrCode, ScanLine, UserRound, Users, MonitorSmartphone,
   RefreshCcw, Plus, Copy, CheckCircle2, Clock, Loader2, ExternalLink, Trash2, Timer, ShieldCheck, Smartphone,
+  GraduationCap, MessageCircle, Wallet, BookOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -398,6 +399,11 @@ const CAP_ICONS: Record<CapabilityKey, React.ReactNode> = {
   late_checkin: <Clock className="w-4 h-4" />,
   teacher_auto_attendance: <ShieldCheck className="w-4 h-4" />,
   trusted_devices: <Smartphone className="w-4 h-4" />,
+  // مفاتيح الموقع العام — مش بتترندر في إعدادات الحضور (الفلتر بالـ group)، النوع بس اللي محتاجها
+  site_teachers: <GraduationCap className="w-4 h-4" />,
+  site_groups: <MessageCircle className="w-4 h-4" />,
+  site_payments: <Wallet className="w-4 h-4" />,
+  site_services: <BookOpen className="w-4 h-4" />,
 };
 
 /** حقل رقمي بحفظ عند التغيير */

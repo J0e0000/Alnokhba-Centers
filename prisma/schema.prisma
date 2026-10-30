@@ -26,6 +26,10 @@ model Center {
   whatsapp              String?
   address               String?
   social                String? // JSON { facebook, instagram, website }
+  // محتوى الموقع العام للسنتر (JSON) — مراحل/مدرسين/خدمات/فروع/دفع/مواعيد.
+  // /center-home على دومين السنتر بيتبنى منه. إعداده عبر /api/center/site-profile.
+  // إظهار/إخفاء الأقسام نفسها = مفاتيح site_* في CenterCapability (مش هنا).
+  profile               String?
   slogan                String?
   signature             String? // WhatsApp closing signature
   status                String   @default("ACTIVE") // ACTIVE | SUSPENDED

@@ -73,7 +73,20 @@ export async function middleware(req: NextRequest) {
 
   const hosts = await verifiedHosts(req.nextUrl.origin);
   if (hosts?.has(host)) {
-    // دومين سنتر موثّق — مرّ، والقرار النهائي للداتا بيفضل من الجلسة على السيرفر
+    // دومين سنتر موثّق — الصفحة الرئيسية "/" تتبدل بموقع السنتر (/center-home)،
+    // والقرار النهائي للداتا بيفضل من الجلسة على السيرفر.
+    if (pathname === "/") {
+      const home = req.nextUrl.clone();
+      home.pathname = "/center-home";
+      home.search = "";
+      // الهوست بيتمرر صراحةً في request headers — الـ x-forwarded-host الأصلي
+      // مش مضمون يعدّي على الطلب المعاد توجيهه داخلياً (بيطلع 404 خطأ).
+      const reqHeaders = new Headers(req.headers);
+      reqHeaders.set("x-nk-tenant-host", host);
+      const homeRes = NextResponse.rewrite(home, { request: { headers: reqHeaders } });
+      homeRes.headers.set("x-nk-tenant-host", host);
+      return homeRes;
+    }
     const res = NextResponse.next();
     res.headers.set("x-nk-tenant-host", host);
     return res;

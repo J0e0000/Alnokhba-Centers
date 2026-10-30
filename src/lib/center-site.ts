@@ -1,0 +1,263 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { verifiedTenantDomains, normalizeHost } from "@/lib/tenant";
+
+/* ============================================================
+   موقع السنتر العام (/center-home) — طبقة المحتوى فوق الهوية
+   ------------------------------------------------------------
+   - المحتوى (مراحل/مدرسين/خدمات/فروع/دفع/مواعيد) قادم من Center.profile (JSON)
+     وبيتعالج هنا بتطبيع صارم (whitelist) — أي قيمة غريبة بتتساقط بأمان.
+   - إظهار/إخفاء الأقسام = مفاتيح site_* في CenterCapability (نفس بنية
+     قدرات المركز: كاش 30ث + API مدير + audit) — ده «التحكم في التحديثات».
+   - مفيش أي داتا سرية هنا: كل اللي بيرجع نفس ما بيظهر للعامة أصلًا.
+============================================================ */
+
+const PROFILE_MAX_CHARS = 80_000;
+
+export type CenterProfileBranch = { label: string; address: string; note?: string };
+export type CenterProfileStage = { name: string; note?: string; subjects: string[] };
+export type CenterProfileTeacherGroup = { subject: string; names: string[] };
+export type CenterProfileService = { icon: "book" | "code" | "library" | "workshop" | "users" | "wallet" | "clock" | "star"; title: string; desc?: string };
+export type CenterProfileGroup = { stage: string; hint?: string };
+
+export type CenterProfile = {
+  tagline: string;
+  intro: string;
+  branches: CenterProfileBranch[];
+  phones: { main: string[]; whatsapp: string; landline: string[]; payments: string[]; online: string[] };
+  libraryHours: string;
+  facebook: string;
+  stages: CenterProfileStage[];
+  teachers: CenterProfileTeacherGroup[];
+  services: CenterProfileService[];
+  groups: CenterProfileGroup[];
+};
+
+export type CenterSiteFlags = {
+  teachers: boolean;
+  groups: boolean;
+  payments: boolean;
+  services: boolean;
+};
+
+export type CenterSiteData = {
+  center: {
+    id: string;
+    name: string;
+    slug: string;
+    logo: string | null;
+    slogan: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    address: string | null;
+    facebook: string | null;
+  };
+  profile: CenterProfile;
+  flags: CenterSiteFlags;
+};
+
+/* ---------------- التطبيع الصارم (whitelist) ---------------- */
+
+function str(v: unknown, max: number): string {
+  if (typeof v !== "string") return "";
+  return v.trim().slice(0, max);
+}
+function strArr(v: unknown, maxItems: number, maxLen: number): string[] {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const item of v) {
+    const s = str(item, maxLen);
+    if (s) out.push(s);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+function phoneArr(v: unknown, maxItems: number): string[] {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const item of v) {
+    const s = str(item, 20).replace(/[^\d+]/g, "");
+    if (s.length >= 6 && s.length <= 16) out.push(s);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+const SERVICE_ICONS = ["book", "code", "library", "workshop", "users", "wallet", "clock", "star"] as const;
+
+/** تطبيع محتوى الموقع من JSON خام — صفر ثقة في الشكل الوارد */
+export function normalizeCenterProfile(raw: unknown): CenterProfile {
+  const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const phones = (p.phones && typeof p.phones === "object" ? p.phones : {}) as Record<string, unknown>;
+
+  const branches: CenterProfileBranch[] = [];
+  if (Array.isArray(p.branches)) {
+    for (const b of p.branches.slice(0, 6)) {
+      const o = (b && typeof b === "object" ? b : {}) as Record<string, unknown>;
+      const label = str(o.label, 80);
+      const address = str(o.address, 240);
+      if (!label && !address) continue;
+      branches.push({ label: label || "السنتر", address, note: str(o.note, 160) || undefined });
+    }
+  }
+
+  const stages: CenterProfileStage[] = [];
+  if (Array.isArray(p.stages)) {
+    for (const s of p.stages.slice(0, 6)) {
+      const o = (s && typeof s === "object" ? s : {}) as Record<string, unknown>;
+      const name = str(o.name, 60);
+      if (!name) continue;
+      stages.push({ name, note: str(o.note, 120) || undefined, subjects: strArr(o.subjects, 20, 40) });
+    }
+  }
+
+  const teachers: CenterProfileTeacherGroup[] = [];
+  if (Array.isArray(p.teachers)) {
+    for (const t of p.teachers.slice(0, 20)) {
+      const o = (t && typeof t === "object" ? t : {}) as Record<string, unknown>;
+      const subject = str(o.subject, 60);
+      const names = strArr(o.names, 12, 60);
+      if (!subject || !names.length) continue;
+      teachers.push({ subject, names });
+    }
+  }
+
+  const services: CenterProfileService[] = [];
+  if (Array.isArray(p.services)) {
+    for (const s of p.services.slice(0, 8)) {
+      const o = (s && typeof s === "object" ? s : {}) as Record<string, unknown>;
+      const title = str(o.title, 60);
+      if (!title) continue;
+      const icon = SERVICE_ICONS.includes(o.icon as never) ? (o.icon as CenterProfileService["icon"]) : "star";
+      services.push({ icon, title, desc: str(o.desc, 200) || undefined });
+    }
+  }
+
+  const groups: CenterProfileGroup[] = [];
+  if (Array.isArray(p.groups)) {
+    for (const g of p.groups.slice(0, 8)) {
+      const o = (g && typeof g === "object" ? g : {}) as Record<string, unknown>;
+      const stage = str(o.stage, 60);
+      if (!stage) continue;
+      groups.push({ stage, hint: str(o.hint, 120) || undefined });
+    }
+  }
+
+  return {
+    tagline: str(p.tagline, 120),
+    intro: str(p.intro, 600),
+    branches,
+    phones: {
+      main: phoneArr(phones.main, 4),
+      whatsapp: phoneArr(phones.whatsapp, 1)[0] ?? "",
+      landline: phoneArr(phones.landline, 2),
+      payments: phoneArr(phones.payments, 4),
+      online: phoneArr(phones.online, 4),
+    },
+    libraryHours: str(p.libraryHours, 160),
+    facebook: str(p.facebook, 200),
+    stages,
+    teachers,
+    services,
+    groups,
+  };
+}
+
+export function parseProfileJson(raw: string | null): CenterProfile {
+  if (!raw || raw.length > PROFILE_MAX_CHARS) return normalizeCenterProfile(null);
+  try {
+    return normalizeCenterProfile(JSON.parse(raw));
+  } catch {
+    return normalizeCenterProfile(null);
+  }
+}
+
+/* ---------------- الأعلام (site_* capabilities) ---------------- */
+
+const SITE_CAPABILITY_KEYS = ["site_teachers", "site_groups", "site_payments", "site_services"] as const;
+
+/**
+ * تحويل قدرات المركز لأعلام أقسام الموقع.
+ * قراءة مباشرة من الداتابيز (بدون كاش 30ث بتاع قدرات الحضور) — تعديل الأدمن/المدير
+ * لازم يبان لحظياً على الموقع العام، والاستعلام واحد مفهرس رخيص على صفحة عامة.
+ * المفاتيح الناقصة = افتراضي شغال (defaultEnabled في الكتالوج).
+ */
+export async function centerSiteFlags(centerId: string): Promise<CenterSiteFlags> {
+  const rows = await db.centerCapability.findMany({
+    where: { centerId, key: { in: [...SITE_CAPABILITY_KEYS] } },
+    select: { key: true, enabled: true },
+  });
+  const enabled = new Map(rows.map((r) => [r.key, r.enabled]));
+  return {
+    teachers: enabled.get("site_teachers") ?? true,
+    groups: enabled.get("site_groups") ?? true,
+    payments: enabled.get("site_payments") ?? true,
+    services: enabled.get("site_services") ?? true,
+  };
+}
+
+/* ---------------- التحميل ---------------- */
+
+const CENTER_SITE_SELECT = {
+  id: true, name: true, slug: true, logo: true, slogan: true,
+  phone: true, whatsapp: true, address: true, social: true, profile: true, status: true,
+} as const;
+
+function siteFromCenter(row: {
+  id: string; name: string; slug: string; logo: string | null; slogan: string | null;
+  phone: string | null; whatsapp: string | null; address: string | null; social: string | null;
+  profile: string | null;
+}, flags: CenterSiteFlags): CenterSiteData {
+  let facebook: string | null = null;
+  if (row.social) {
+    try {
+      const s = JSON.parse(row.social) as { facebook?: unknown };
+      if (typeof s.facebook === "string" && s.facebook.trim()) facebook = s.facebook.trim().slice(0, 200);
+    } catch { /* social تالف → تجاهل */ }
+  }
+  return {
+    center: {
+      id: row.id, name: row.name, slug: row.slug, logo: row.logo,
+      slogan: row.slogan, phone: row.phone, whatsapp: row.whatsapp,
+      address: row.address, facebook,
+    },
+    profile: parseProfileJson(row.profile),
+    flags,
+  };
+}
+
+/** تحميل موقع سنتر بالـ slug — للأدمن (معاينة) والإدارة */
+export async function loadCenterSiteBySlug(slug: string): Promise<CenterSiteData | null> {
+  const row = await db.center.findUnique({ where: { slug }, select: CENTER_SITE_SELECT });
+  if (!row || row.status !== "ACTIVE") return null;
+  return siteFromCenter(row, await centerSiteFlags(row.id));
+}
+
+/** تحميل موقع سنتر من الهوست — دومين موثّق فقط (نفس سجل الـ registry) */
+export async function loadCenterSiteByHost(host: string): Promise<CenterSiteData | null> {
+  const h = normalizeHost(host);
+  if (!h) return null;
+  const list = await verifiedTenantDomains();
+  const hit = list.find((d) => d.domain === h);
+  if (!hit) return null;
+  const row = await db.center.findUnique({ where: { id: hit.centerId }, select: CENTER_SITE_SELECT });
+  if (!row || row.status !== "ACTIVE") return null;
+  return siteFromCenter(row, await centerSiteFlags(row.id));
+}
+
+/* ---------------- أدوات الروابط ---------------- */
+
+/** رقم مصري → رابط واتساب دولي (011… → 2011…) */
+export function waLink(phone: string, text?: string): string {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = `20${digits.slice(1)}`;
+  if (!digits.startsWith("20") && digits.length === 10) digits = `20${digits}`;
+  const q = text ? `?text=${encodeURIComponent(text)}` : "";
+  return `https://wa.me/${digits}${q}`;
+}
+
+/** رقم → رابط اتصال */
+export function telLink(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}

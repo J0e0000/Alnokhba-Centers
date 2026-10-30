@@ -1148,3 +1148,28 @@ Stage Summary:
 - صادق: DB-per-center كمسار opt-in جاهز — مفيش سنتر اترحل فعلًا (محتاج إجراء يدوي موثق + نافذة صيانة) · CI محتاج تفعيل يدوي من GitHub UI (توكن البيئة) · الـ previews بتاعة Vercel مسموحة بـ *.vercel.app (مش ممكن تُختطف خارجيًا — routing جوا Vercel نفسه).
 - commits: d6c6e95 (platform) + 659ea80 (ci docs) — deploy ~108s.
 
+
+---
+
+## 2026-10-30 — موقع سنتر مستقل (/center-home) + أول مستأجر حقيقي: Teachers Center (Task ID: center-site)
+
+Task ID: center-site
+Agent: Super Z (main agent)
+Task: طلب المالك — «موقع شبه مستقل لسنتر محدد (Teachers Center) بلوحة مدير مستقلة، نفس الديزاين، مربوط بنفس GitHub، والتحكم في إيه اللي يوصلهم من التحديثات».
+
+Work Log:
+- **مطابقة الريبو**: ci.yml نزل من GitHub UI (توكن البيئة من غير workflow scope) — rebase على origin (تعارض mode-change فقط) + push المتبقي (pngs + tsconfig mode) → **الـ CI بقى شغال على كل push** (0709623 → 9b206f3).
+- **Schema additive**: `Center.profile` (JSON محتوى الموقع — String على قاعدة SQLite-compatible) + regen `schema.postgres.prisma` + db push ديف + client regen. مفيش أي حذف.
+- **التحكم في التحديثات**: 4 مفاتيح جديدة في `CAPABILITY_CATALOG` (`site_teachers/site_groups/site_payments/site_services` — group `"site"` جديد) — بيرثوا كل بنية قدرات المركز (seed افتراضي + API مدير + audit + قواعد).
+- **src/lib/center-site.ts**: تطبيع whitelist صارم لمحتوى الموقع (سقف 80KB، كابات لكل قائمة، أرقام متحققة) + `loadCenterSiteByHost/Slug` + `centerSiteFlags` (قراءة مباشرة من DB — شوف الدرس التقني) + `waLink/telLink`.
+- **src/components/nokhba/center-landing.tsx** (Server Component، RTL، نفس توكينز Orbit): navbar بلوجو السنتر + hero (اسم/سلوجان/تاجلاين/مواد/ثقة) + كارت تواصل سريع + المراحل + المدرسين (12 مجموعة) + الخدمات والمكتبة + جروبات واتساب بـ CTA wa.me جاهز النص + الدفع + الفروع + تواصل كامل + فوتر «مشغّل بمنصة AlNokhba Management». كل قسم محكوم بداتا موجودة + علم site_*.
+- **التوجيه**: middleware بيوجّه `/` على الدومين الموثّق لـ `/center-home` (مرور الهوست في request headers صراحة) · `/center-home` 404 على هوست المنصة · `/preview/[slug]` لأدمن المنصة فقط (noindex) · راوت `/api/center/site-profile` GET/PATCH (مدير=سنتره، أدمن=الكل، site_* keys فقط).
+- **Teachers Center**: كل بيانات الصفحة الرسمية في `scripts/teachers-center-content.ts` (اسم/سلوجان/فرعين/5 أرقام/مواعيد مكتبة/3 مراحل بموادها/12 مجموعة مدرسين/5 خدمات/6 جروبات/فيسبوك) + لوجو نحلة مولّد (1024→256→data URL) · `dev-seed` (Prisma/SQLite) و`seed-teachers-center.mts` (SQL خام على pg — upsert آمن، مدير ON CONFLICT DO NOTHING، باسورد مولّد يظهر مرة).
+- **فحوصات جديدة في tenant-isolation.mts (31 → 48)**: تبديل `/` حسب الهوست، مفيش تسريب هوية المنصة/السنتر بالاتجاهين، /center-home محجوبة على المنصة، preview مقفول لغير الأدمن، GET/PATCH المحتوى، علم يخفي قسم فوراً والعلم محدود النطاق، رفض مفاتيح غريبة و403 للاستقبال.
+
+Stage Summary:
+- **دروس تقنية موثقة في TENANCY.md §6**: (1) x-forwarded-host مش بيوصل للطلب بعد rewrite → تمرير الهوست في request headers صراحة (سبب 404 غامض اتشخّص بسكريبت مؤقت: /center-home مباشرة 200 لكن الـ rewrite 404) (2) كاش الـ 30ث بيتضاعف بين طبقة RSC وطبقة routes (instances مختلفة) → أعلام الموقع بتتقرا من DB مباشرة.
+- اختبارات: **tenant-isolation 48/48** · hardening-final 48/48 · attendance-flow 56/56 · tsc ci-config clean · eslint clean · build نظيف ×3 (بعد كل إصلاح).
+- **تحقق بصري حقيقي (standalone + ديف مبذر)**: ديسكتوب 1440 كامل الأقسام بلوجو النحلة ✓ · موبايل 390 RTL سليم وأزرار 44px ✓ · صفحة المنصة زي ما هي على هوست المنصة ✓ · preview anon 404 ✓ — لقطات: qae/results/center-site-{desktop,mobile}.png + platform-home-ref.png.
+- صادق: **مفيش سنتر اتزرع في الإنتاج لسه** — الباسورد اللي وصل من المالك طلع لمشروع Supabase تاني (401 + auth failed) فالبذر (`seed-teachers-center.mts`) جاهز مستني DATABASE_URL صح · الدومين لسه ماتسجلش (مستني اسمه من المالك) — لحد ساعتها الموقع بيتشاف عبر /preview لأدمن المنصة.
+- ملفات الأسرار (scripts/.dbpass*) gitignored ومتحقق منها قبل كل push.
