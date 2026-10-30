@@ -1173,3 +1173,19 @@ Stage Summary:
 - **تحقق بصري حقيقي (standalone + ديف مبذر)**: ديسكتوب 1440 كامل الأقسام بلوجو النحلة ✓ · موبايل 390 RTL سليم وأزرار 44px ✓ · صفحة المنصة زي ما هي على هوست المنصة ✓ · preview anon 404 ✓ — لقطات: qae/results/center-site-{desktop,mobile}.png + platform-home-ref.png.
 - صادق: **مفيش سنتر اتزرع في الإنتاج لسه** — الباسورد اللي وصل من المالك طلع لمشروع Supabase تاني (401 + auth failed) فالبذر (`seed-teachers-center.mts`) جاهز مستني DATABASE_URL صح · الدومين لسه ماتسجلش (مستني اسمه من المالك) — لحد ساعتها الموقع بيتشاف عبر /preview لأدمن المنصة.
 - ملفات الأسرار (scripts/.dbpass*) gitignored ومتحقق منها قبل كل push.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: teachers-copy-1
+Agent: Super Z (main agent)
+Task: طلب المالك — «قاعدة البيانات الفاضية دي (wztah…) هتبقى خاصة بسنتر هيشتري نسخة من الكود — انسخ البيانات ليها واربطها بـ Vercel مختلف بالدومين الجديد».
+
+Work Log:
+- **تشخيص قاعدة البيانات الجديدة بدون أي سر**: `db_region_probe.mjs` لقى المشروع `wztahwufwumachutpful` على `aws-0-eu-west-1.pooler.supabase.com` (إيرلندا) — بيتحدّى الباسورد فالمشروع موجود وجاهز. الاتصال الفعلي محتاج connection string من المالك (project URL لوحده مش كفاية).
+- **وضع النسخة المفردة (NK_SINGLE_TENANT=1)**: اكتشاف حرج — البوابة القديمة بتعامل أي `*.vercel.app` كهوست منصة، فالنسخة على vercel.app كانت هتعرض صفحة المنصة بدل موقع السنتر. الإصلاح: `src/middleware.ts` + `src/lib/tenant.ts` — في وضع النسخة مفيش إعفاء vercel.app خلاص، كل هوست لازم يتوثّق في TenantDomain (fail-closed). الوضع الافتراضي للمنصة ماتغيرش حرفيًا.
+- **سكريبت التجهيز `scripts/provision-teachers-copy.mts`**: schema sync (db push additive زي build script) + بذر سنتر تيتشرز (نفس seed الرسمي) + تسجيل دومين/دومينات النسخة verified + حساب أدمن مالك (centerId=null) + حساب مدير — كله idempotent والباسوردات بتظهر مرة واحدة.
+- **اختبارات**: `scripts/test-single-tenant-mode.mts` (منطق platformHosts — 8/8) + spec جديد `scripts/spec-tests/single-tenant-copy.mts` (سيرفر معزول بوضع النسخة — **13/13**: الجذر بيتبدل بموقع السنتر، هوست المنصة القديم متحجب 404، هوست غريب fail-closed، فوتر powered-by موجود بقصد). **tenant-isolation القديمة فضلت 48/48** — مفيش أي رجوع للخلف. Build نظيف + eslint نظيف.
+- **توثيق**: TENANCY.md §7 (نموذج النسخة المباعة كامل: env، التشغيل، النتيجة، الاختبارات).
+
+Stage Summary:
+- الاكتشاف الأهم: `host.endsWith(".vercel.app")` كان بيخلي النسخة المباعة تعرض صفحة المنصة على دماغ صاحبها — اتصلح بوضع صريح مُوثّق ومُختبر بدل escape hatch.
+- جاهز للتشغيل لحظة وصول: (1) connection string لقاعدة wztah (2) توكن Vercel (device flow) لإنشاء المشروع الجديد وضبط env ونشر النسخة.

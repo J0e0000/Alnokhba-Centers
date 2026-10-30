@@ -19,12 +19,22 @@ export type TenantPublic = {
   slogan: string | null;
 };
 
+/** وضع النسخة المفردة (NK_SINGLE_TENANT=1) — نشر مخصص لسنتر مشتري نسخة من الكود:
+ *  مفيش هوست منصة على Vercel — كل هوست غير localhost لازم يتوثّق في TenantDomain. */
+export function isSingleTenantMode(): boolean {
+  return process.env.NK_SINGLE_TENANT === "1";
+}
+
 /** هوستات المنصة نفسها (مش مستأجرين) — بيئة النشر + التطوير */
 export function platformHosts(): string[] {
   const envHosts = (process.env.NK_PLATFORM_HOSTS ?? "")
     .split(",")
     .map((h) => normalizeHost(h))
     .filter(Boolean);
+  if (isSingleTenantMode()) {
+    // نسخة سنتر: localhost بس للتطوير — مفيش vercel.app منصة
+    return [...new Set(["localhost", "127.0.0.1", "[::1]", ...envHosts])].filter(Boolean);
+  }
   const vercel = normalizeHost(process.env.NK_PLATFORM_VERCEL_HOST ?? "alnokhba-centers-nine.vercel.app");
   return [...new Set(["localhost", "127.0.0.1", "[::1]", vercel, ...envHosts])].filter(Boolean);
 }

@@ -14,6 +14,10 @@ import { NextRequest, NextResponse } from "next/server";
 const PLATFORM_HOSTS = (process.env.NK_PLATFORM_HOSTS ?? "")
   .split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 const VERCEL_HOST = (process.env.NK_PLATFORM_VERCEL_HOST ?? "alnokhba-centers-nine.vercel.app").toLowerCase();
+// وضع النسخة المفردة (NK_SINGLE_TENANT=1) — نشر مخصص لسنتر مشتري نسخة من الكود:
+// مفيش "هوست منصة" على Vercel خلاص — كل هوست غير localhost لازم يتوثّق في
+// TenantDomain (fail-closed زي أي دومين مجهول) عشان "/" تتبدل بموقع السنتر.
+const SINGLE_TENANT = process.env.NK_SINGLE_TENANT === "1";
 
 /** المسارات اللي بتشتغل على أي هوست (حتى المجهول) — إثبات الملكية + الصفحة نفسها */
 const OPEN_PATHS = ["/api/tenant/verify", "/api/tenant-registry", "/blocked-host"];
@@ -34,8 +38,11 @@ function normalizeHost(raw: string | null | undefined): string {
 function isPlatformHost(host: string): boolean {
   return (
     host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "0.0.0.0"
-    || host === VERCEL_HOST
-    || host.endsWith(".vercel.app") // دومينات المنصة + روابط preview بتاعة Vercel (بتتحل جوا Vercel نفسه — مش ممكن تُختطف خارجيًا)
+    || (!SINGLE_TENANT && (
+        host === VERCEL_HOST
+        // دومينات المنصة + روابط preview بتاعة Vercel (بتتحل جوا Vercel نفسه — مش ممكن تُختطف خارجيًا)
+        || host.endsWith(".vercel.app")
+      ))
     || PLATFORM_HOSTS.includes(host)
     || process.env.NK_ALLOW_ANY_HOST === "1" // escape hatch موثق: self-host/تجارب محلية فقط — ممنوع في الإنتاج
   );

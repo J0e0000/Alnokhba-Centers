@@ -132,3 +132,31 @@
   الهوست بيتمرر صراحةً في `request.headers` بتاعة الـ rewrite (`x-nk-tenant-host`).
 - كاش قدرات المركز (30ث) بيتضاعف بين طبقة RSC وطبقة route handlers (webpack module
   instances مختلفة) — عشان كده أعلام الموقع بتتقرا مباشرة من الداتابيز بدون كاش.
+
+## 7) نموذج «النسخة المباعة» — نشر مخصص لسنتر واحد (NK_SINGLE_TENANT=1)
+
+للعملاء اللي بيشروا نسخة كاملة من الكود: كل عميل = قاعدة Supabase منفصلة + مشروع
+Vercel منفصل (نفس الريبو — أي إصلاح بينزل للكل تلقائيًا)، والتحديثات والتكوين بتفضل
+في إيد المنصة بالكامل.
+
+**الإعداد على مشروع النسخة (Vercel env):**
+- `DATABASE_URL` = connection string بتاع قاعدة العميل (Session pooler :5432)
+- `NK_SINGLE_TENANT=1` — بيقلب فلسفة البوابة: مفيش «هوست منصة» على Vercel خلاص،
+  كل هوست (حتى `*.vercel.app`) بيتعامل كمستأجر لازم يتوثّق في `TenantDomain`،
+  وأي هوست مجهول بيتحجب 404 (fail-closed زي ما هو).
+- `NEXT_PUBLIC_SITE_URL` = لينك النسخة (للسيو)
+
+**التشغيل (idempotent — آمن للتكرار):**
+```
+npx tsx scripts/provision-teachers-copy.mts --url "postgresql://…" --domain "<دومين النشر>"
+```
+بيطبّق السكيما (db push additive) + يبذر السنتر + يسجل الدومين verified + يعمل
+حساب أدمن للمالك (centerId=null) وحساب مدير للسنتر — الباسوردات بتظهر مرة واحدة.
+
+**النتيجة على دومين النسخة:** `/` بتخدم موقع السنتر مباشرة، `/login` للبانل
+(أدمن المالك + مدير العميل)، وفوتر «مشغّل بمنصة AlNokhba Management» فاضل علامة تجارية.
+
+**اختبارات:** `scripts/spec-tests/single-tenant-copy.mts` (13 اختبار — سيرفر معزول
+بـ NK_SINGLE_TENANT=1: الجذر بيتبدل بموقع السنتر، هوست المنصة القديم متحجب،
+هوست غريب fail-closed، فوتر powered-by موجود بقصد). منطق platformHosts مفحوص
+في `scripts/test-single-tenant-mode.mts`.
