@@ -1,5 +1,9 @@
 import type { MetadataRoute } from "next";
+import { headers } from "next/headers";
 import { SITE_URL, PRIVATE_PATHS } from "@/lib/seo";
+import { normalizeHost, verifiedTenantDomains } from "@/lib/tenant";
+
+export const dynamic = "force-dynamic";
 
 /* robots.txt ديناميكي — مصدره نفس قائمة المسارات الخاصة في seo.ts.
    ⚠️ robots.txt أداة زحف مش أداة أمن: الحماية الفعلية للمسارات الخاصة
@@ -11,9 +15,28 @@ import { SITE_URL, PRIVATE_PATHS } from "@/lib/seo";
    ─ سكرابرز عدوانية معروفة (تدريب جماعي/نسخ مواقع): ممنوعة من الموقع كله.
    ─ الباقي: نفس قواعد المسارات الخاصة.
    الحماية على مستوى الشبكة (AI Crawl Control / Bot Fight Mode) إعداد
-   حساب Cloudflare بتاع المالك — مش من الكود. */
-export default function robots(): MetadataRoute.Robots {
+   حساب Cloudflare بتاع المالك — مش من الكود.
+
+   حسب الهوست: على دومين سنتر موثّق، لينك الـ sitemap والـ host بيبقوا
+   بتوع السنتر نفسه — مش بتوع المنصة. */
+export default async function robots(): Promise<MetadataRoute.Robots> {
   const privateRules = [...PRIVATE_PATHS, "/api/"];
+
+  let sitemapUrl = `${SITE_URL}/sitemap.xml`;
+  let hostUrl = SITE_URL;
+  const h = await headers();
+  const host = normalizeHost(h.get("x-nk-tenant-host") ?? h.get("x-forwarded-host") ?? h.get("host"));
+  if (host) {
+    try {
+      const list = await verifiedTenantDomains();
+      if (list.some((d) => d.domain === host)) {
+        sitemapUrl = `https://${host}/sitemap.xml`;
+        hostUrl = `https://${host}`;
+      }
+    } catch {
+      /* فشل الـ registry → قيم المنصة الافتراضية */
+    }
+  }
 
   return {
     rules: [
@@ -49,7 +72,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: privateRules,
       },
     ],
-    sitemap: `${SITE_URL}/sitemap.xml`,
-    host: SITE_URL,
+    sitemap: sitemapUrl,
+    host: hostUrl,
   };
 }

@@ -84,3 +84,6 @@ scripts/rotation/
 /backup/
 .ref-hallmark/
 .hallmark/
+scripts/.vercel_device.json
+scripts/.vercel-token
+scripts/.vercel-refresh

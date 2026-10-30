@@ -42,6 +42,8 @@ export const TEACHERS_CENTER = {
       online: ["01107777636"],
     },
     libraryHours: "المكتبة يومياً من 12 ظهراً لـ 8 مساءً — ماعدا الجمعة",
+    /* مواعيد عمل السنتر الفعلية (نفس مواعيد المكتبة الموثقة) — بتغذي الـ JSON-LD */
+    openingHours: [{ days: ["Mo", "Tu", "We", "Th", "Sa", "Su"], opens: "12:00", closes: "20:00" }],
     facebook: "https://www.facebook.com/teachers.express.center",
     stages: [
       {

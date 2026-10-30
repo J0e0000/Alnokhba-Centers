@@ -19,6 +19,8 @@ export type CenterProfileStage = { name: string; note?: string; subjects: string
 export type CenterProfileTeacherGroup = { subject: string; names: string[] };
 export type CenterProfileService = { icon: "book" | "code" | "library" | "workshop" | "users" | "wallet" | "clock" | "star"; title: string; desc?: string };
 export type CenterProfileGroup = { stage: string; hint?: string };
+/** مواعيد العمل المهيكلة (للـ JSON-LD) — أيام بصيغة Mo/Tu/We/Th/Fr/Sa/Su */
+export type CenterProfileOpeningHours = { days: string[]; opens: string; closes: string };
 
 export type CenterProfile = {
   tagline: string;
@@ -31,6 +33,7 @@ export type CenterProfile = {
   teachers: CenterProfileTeacherGroup[];
   services: CenterProfileService[];
   groups: CenterProfileGroup[];
+  openingHours?: CenterProfileOpeningHours[];
 };
 
 export type CenterSiteFlags = {
@@ -143,6 +146,21 @@ export function normalizeCenterProfile(raw: unknown): CenterProfile {
     }
   }
 
+  /* مواعيد العمل المهيكلة — اختيارية، لأقسام الـ JSON-LD (محركات البحث) */
+  const JSONLD_DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+  const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const openingHours: CenterProfileOpeningHours[] = [];
+  if (Array.isArray(p.openingHours)) {
+    for (const o of p.openingHours.slice(0, 2)) {
+      const rec = (o && typeof o === "object" ? o : {}) as Record<string, unknown>;
+      const days = [...new Set(strArr(rec.days, 7, 2).filter((d) => JSONLD_DAYS.includes(d)))];
+      const opens = str(rec.opens, 5);
+      const closes = str(rec.closes, 5);
+      if (!days.length || !HHMM.test(opens) || !HHMM.test(closes)) continue;
+      openingHours.push({ days, opens, closes });
+    }
+  }
+
   return {
     tagline: str(p.tagline, 120),
     intro: str(p.intro, 600),
@@ -160,6 +178,7 @@ export function normalizeCenterProfile(raw: unknown): CenterProfile {
     teachers,
     services,
     groups,
+    openingHours: openingHours.length ? openingHours : undefined,
   };
 }
 
@@ -260,4 +279,46 @@ export function waLink(phone: string, text?: string): string {
 /** رقم → رابط اتصال */
 export function telLink(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+/* ---------------- الـ JSON-LD (LocalBusiness لمحركات البحث) ---------------- */
+
+const JSONLD_DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+/**
+ * بيانات منظمة Schema.org للموقع العام — بتظهر للـ Google ككيان محلي حقيقي
+ * (اسم + تليفون + فرعين بعناوينهم + مواعيد + فيسبوك). بتبني من الداتا المتطابعة
+ * بعد الـ whitelist بس — مفيش أي قيمة غير موثقة بتوصل هنا.
+ */
+export function centerSiteJsonLd(site: CenterSiteData, host: string | null): Record<string, unknown> | null {
+  if (!host) return null;
+  const data: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": ["EducationalOrganization", "LocalBusiness"],
+    name: site.center.name,
+    url: `https://${host}/`,
+  };
+  const desc = site.profile.intro || site.center.slogan;
+  if (desc) data.description = desc;
+  if (site.profile.tagline) data.alternateName = site.profile.tagline;
+  const phone = site.profile.phones.main[0] || site.center.phone;
+  if (phone) data.telephone = phone;
+  if (site.profile.branches.length) {
+    data.location = site.profile.branches.map((b) => ({
+      "@type": "Place",
+      name: b.label,
+      address: { "@type": "PostalAddress", streetAddress: b.address, addressCountry: "EG" },
+    }));
+  }
+  if (site.profile.openingHours?.length) {
+    data.openingHoursSpecification = site.profile.openingHours.map((o) => ({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: o.days.filter((d) => JSONLD_DAYS.includes(d)),
+      opens: o.opens,
+      closes: o.closes,
+    }));
+  }
+  const sameAs = [...new Set([site.profile.facebook, site.center.facebook].filter((x): x is string => !!x))];
+  if (sameAs.length) data.sameAs = sameAs;
+  return data;
 }

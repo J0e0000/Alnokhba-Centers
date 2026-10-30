@@ -21,7 +21,7 @@ export const SITE_DESCRIPTION =
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://alnokhba-centers.vercel.app"
+  "https://alnokhba-centers-nine.vercel.app"
 ).replace(/\/+$/, "");
 
 /** الصفحات العامة القابلة للفهرسة — حافظ عليها متزامنة مع sitemap و robots و llms.txt */
@@ -33,10 +33,12 @@ export const PRIVATE_PATHS = [
   "/app",
   "/portal",
   "/teacher",
+  "/academia",
   "/staff-screen",
   "/s/",
   "/a/",
   "/c/",
+  "/prototypes",
   "/zaki-preview",
   "/ux-lab",
 ] as const;
