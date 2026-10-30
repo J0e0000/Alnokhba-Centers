@@ -1241,3 +1241,19 @@ Stage Summary:
 - **النسخة الأولى من نموذج «النسخة المباعة» عايشة**: https://teacherscenter-xi.vercel.app — قاعدة معزولة تمامًا (wztah) + حساب مالك (alnokhba.admin) + حساب مدير (tc.manager) + دومين موثّق.
 - المتبقي على المالك: ضغطة GitHub login connection → vercel git connect → التحديثات التلقائية تشتغل زي المنصة.
 - الإصلاحات رفعت على GitHub (seed/provision scripts + vercelignore).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: teachers-copy-5
+Agent: Super Z (main agent)
+Task: المالك طلب اكونت أدمن باسم @teachers على نسخة سنتر تيتشرز + يقدر يعمل اكونتات.
+
+Work Log:
+- **فحص قيود اسم المستخدم قبل الإنشاء**: تسجيل الدخول (auth/route.ts login flow) مفيهوش regex — normalizeDigits + lowercase بس، فـ @teachers بيدخل عادي. إنشاء الحسابات من الواجهة (staff/signup) مقيد [a-z0-9_.]{3,20} — يعني @ مسموحة في الدخول بس مش في أسماء حسابات جديدة من اللوحة.
+- **الإنشاء بالمسار الرسمي**: provision-teachers-copy.mts --admin-user "@teachers" --skip-schema --skip-seed (idempotent — الدومين اترفع تاني بنفس الـ id، الحسابات القديمة ماتأثرتش).
+- **التحقق الحي**: POST /api/auth على teacherscenter-xi.vercel.app بحساب @teachers → HTTP 200 + جلسة ADMIN كاملة.
+- الاسم المعروض اتظبط: "مالك سنتر تيتشرز" (كان الافتراضي العام).
+- باسورد الحساب اتعرض مرة واحدة في الشات (Nk-8b0c49d65e07) — مش متخزن في أي ملف.
+
+Stage Summary:
+- أدمن النسخة الأساسي بقى @teachers (ADMIN, centerId=null) — وادخل من الموقع المباشر متأكد. alnokhba.admin فاضل احتياطي، tc.manager مدير السنتر.
+- تعليمات عمل الاكونتات من اللوحة مؤكدة: موظفين مباشر (RECEPTIONIST/TEACHER/MANAGER) أو موافقة طلبات الانضمام (PENDING → تعيين للسنتر).
