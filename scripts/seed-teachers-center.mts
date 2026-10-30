@@ -107,8 +107,8 @@ async function main(): Promise<void> {
   } else {
     const password = "Tc-" + randomBytes(6).toString("hex");
     await client.query(
-      `INSERT INTO "User" ("id","centerId","username","passwordHash","name","role")
-       VALUES ($1,$2,$3,$4,$5,'MANAGER')`,
+      `INSERT INTO "User" ("id","centerId","username","passwordHash","name","role","updatedAt")
+       VALUES ($1,$2,$3,$4,$5,'MANAGER', now())`,
       [cuid(), centerId, username, hashPassword(password), "مدير Teachers Center"],
     );
     console.log(`+ حساب المدير: ${username} / ${password}`);

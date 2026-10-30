@@ -1222,3 +1222,22 @@ Work Log:
 
 Stage Summary:
 - جاهز للتشغيل اللحظي بعد (1) ربط GitHub من المالك (ضغطة واحدة) (2) connection string لقاعدة wztah: vercel git connect → provision-teachers-copy --domain teacherscenter-xi.vercel.app → نشر أول نسخة.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: teachers-copy-4
+Agent: Super Z (main agent)
+Task: المالك بعت connection string قاعدة wztah — «هي دي؟» → تنفيذ النسخة الكاملة: قاعدة + Vercel + نشر.
+
+Work Log:
+- **credentials**: .dbpass (chmod 600, gitignored) + .dbref=wztah… + .dbhost=aws-0-eu-west-1.pooler (الـ region المثبت بالـ probe) — الاتصال الأولي: OK، public_tables=0 (فاضية فعلًا).
+- **تجهيز القاعدة**: schema sync (prisma db push — 63 جدول، 67ث عبر session pooler 5432) + بذر سنتر تيتشرز (upsert + لوجو 48KB) + TenantDomain verified + حسابان.
+- **إصلاح bug حقيقي**: INSERT خام في seed-teachers-copy/provision كان بينسى "updatedAt" (Prisma @updatedAt = client-level، مفيش DB default) → فشل أول تشغيل 23502، اتصلح (updatedAt=now()) وأعيد التشغيل بنجاح — idempotency متأكدة عمليًا (السنتر ماتكررش، الحساب اتضاف).
+- **Vercel**: DATABASE_URL (encrypted) اتحط على المشروع — NK_SINGLE_TENANT/NEXT_PUBLIC_SITE_URL كانوا متظبطين من قبل (ENV_CONFLICT متوقعة). النشر الأول CLI (--prod) من غير GitHub connection: build 2 دقيقة → **aliased على teacherscenter-xi.vercel.app**.
+- **.vercelignore تقوية**: أسرار (.db*/token) + مجلدات ثقيلة مش محتاجها البناء.
+- **تحقق حي**: / → 200، x-nk-tenant-host ✓، «سنتر تيتشرز» ظاهر، مفيش «طبقة إدارة واحدة»، فوتر powered-by ✓، title مطلق «Teachers Center — دروس ومراجعات»، robots+sitemap host-aware شغالين على الدومين الجديد، الداتا: 12 مجموعة مواد / 33 مدرس / 5 خدمات / 6 جروبات / فرعين.
+- **ملاحظة للأداء**: Vercel حذّر إن memory في vercel.json بيتاهمل على Active CPU billing (fluid) — تنظيف لاحق.
+
+Stage Summary:
+- **النسخة الأولى من نموذج «النسخة المباعة» عايشة**: https://teacherscenter-xi.vercel.app — قاعدة معزولة تمامًا (wztah) + حساب مالك (alnokhba.admin) + حساب مدير (tc.manager) + دومين موثّق.
+- المتبقي على المالك: ضغطة GitHub login connection → vercel git connect → التحديثات التلقائية تشتغل زي المنصة.
+- الإصلاحات رفعت على GitHub (seed/provision scripts + vercelignore).

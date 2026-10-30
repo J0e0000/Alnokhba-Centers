@@ -19,3 +19,13 @@ db/custom.db
 scripts/*.pdf
 scripts/*.png
 scripts/*.jpg
+scripts/.dbpass
+scripts/.dbref
+scripts/.dbhost
+scripts/.vercel-token
+scripts/.vercel_device.json
+scripts/.vercel-refresh
+scratch/
+.ref-alnokhba/
+qae/
+docs/

@@ -154,8 +154,8 @@ async function main(): Promise<void> {
   } else {
     const password = "Nk-" + randomBytes(6).toString("hex");
     await client.query(
-      `INSERT INTO "User" ("id","centerId","username","passwordHash","name","role","isActive")
-       VALUES ($1,NULL,$2,$3,$4,'ADMIN',true)`,
+      `INSERT INTO "User" ("id","centerId","username","passwordHash","name","role","isActive","updatedAt")
+       VALUES ($1,NULL,$2,$3,$4,'ADMIN',true, now())`,
       [cuid(), adminUser, hashPassword(password), "مالك منصة النخبة — نسخة السنتر"],
     );
     console.log(`   + حساب الأدمن: ${adminUser} / ${password}`);
