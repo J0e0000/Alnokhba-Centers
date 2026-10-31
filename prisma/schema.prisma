@@ -624,6 +624,7 @@ model CodeType {
   name          String // "كود حصة فيزياء"
   price         Int // سعر البيع (قرش)
   purchasePrice Int        @default(0) // تكلفة الشراء (قرش) — لحساب الربح
+  stock         Int? // عدد الأكواد المتاح — اختياري: null = من غير تتبع، أي رقم = تتبع تلقائي (البيع بينقصه ويقفل عند الصفر)
   isActive      Boolean    @default(true)
   notes         String?
   createdAt     DateTime   @default(now())

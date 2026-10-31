@@ -10,6 +10,8 @@ export const dynamic = "force-dynamic";
 /* ============================================================
    كودات الحصص — بيع أكواد الدروس أونلاين زي بيع الكتب بالظبط:
    - أنواع الأكواد (مدير فقط): اسم + سعر بيع + سعر شراء
+   - عدد الأكواد (اختياري): من غير رقم = مفيش تتبع — أول ما المدير يحط رقم
+     يبدأ التتبع: كل بيعة بتخصم تلقائيًا والبيع بيقفل عند الصفر
    - بيع سريع (أي موظف): نوع + كمية (افتراضي 1) + مرجع طالب اختياري
    - أسعار البيعة snapshots — تغيير الأسعار بعدين مبيغيرش التاريخ
    - مفيش أرقام تسلسلية ولا تتبع فردي — النوع والكمية بس (ببساطة)
@@ -115,7 +117,17 @@ type CodeTypeBody = {
   purchasePrice?: number;
   notes?: string;
   isActive?: boolean;
+  stock?: number | string | null; // عدد الأكواد — null/غياب = من غير تتبع
 };
+
+/** عدد الأكواد: رقم صحيح ≥ 0 — يرجع null لو مش متبعت/فاضي، وعرضة خطأ لو بايظ */
+function validateStock(v: unknown): number | null {
+  if (v === undefined || v === null || v === ("" as unknown)) return null;
+  const n = Math.trunc(Number(v));
+  if (!Number.isFinite(n) || n < 0) throw new ApiError("عدد الأكواد لازم يكون رقم صحيح ≥ 0.");
+  if (n > 99999) throw new ApiError("عدد الأكواد كبير بشكل غير منطقي — راجعه.");
+  return n;
+}
 
 function validatePrices(body: CodeTypeBody) {
   let price: number | null = null;
@@ -148,12 +160,15 @@ export const POST = handler(async (req: Request) => {
   if (exists && exists.isActive) throw new ApiError("في نوع كود بنفس الاسم مسجل قبل كده.", 409);
 
   const codeType = await db.codeType.create({
-    data: { centerId: user.centerId, name, price, purchasePrice: purchasePrice ?? 0, notes: body.notes?.trim() || null },
+    data: {
+      centerId: user.centerId, name, price, purchasePrice: purchasePrice ?? 0,
+      stock: validateStock(body.stock), notes: body.notes?.trim() || null,
+    },
   });
 
   await logAudit({
     user, action: AUDIT.CODE_TYPE_CREATED, entity: "CODE_TYPE", entityId: codeType.id,
-    after: { name, price, purchasePrice: codeType.purchasePrice },
+    after: { name, price, purchasePrice: codeType.purchasePrice, stock: codeType.stock },
   });
   return ok({ codeType: { id: codeType.id } }, { status: 201 });
 });
@@ -182,16 +197,38 @@ export const PATCH = handler(async (req: Request) => {
   if (body.notes !== undefined) data.notes = body.notes?.trim() || null;
   if (body.isActive !== undefined) data.isActive = !!body.isActive;
 
+  // عدد الأكواد — طريقتين: تحديد مباشر (stock) أو توريد نسبي (addStock)
+  let restockQty: number | null = null;
+  const addRaw = (body as CodeTypeBody & { addStock?: number | string }).addStock;
+  if (addRaw !== undefined && addRaw !== null && addRaw !== ("" as unknown)) {
+    const add = Math.trunc(Number(addRaw));
+    if (!Number.isFinite(add) || add === 0) throw new ApiError("اكتب كمية أكواد (بالموجب توريد — بالسالب تسوية).");
+    const next = (codeType.stock ?? 0) + add;
+    if (next < 0) throw new ApiError(`الرقم ده هيخلي العدد بالسالب — المتاح حاليًا ${codeType.stock ?? 0}.`);
+    if (next > 99999) throw new ApiError("العدد كبير بشكل غير منطقي — راجعه.");
+    data.stock = next;
+    restockQty = add;
+  } else if (body.stock !== undefined) {
+    // stock:null صراحةً = إلغاء التتبع — stock:رقم = تحديد العدد
+    data.stock = body.stock === null ? null : validateStock(body.stock);
+  }
+
   if (Object.keys(data).length === 0) throw new ApiError("مفيش أي تغيير اتبعت.");
 
   const updated = await db.codeType.update({ where: { id: codeType.id }, data: data as never });
 
   await logAudit({
-    user, action: AUDIT.CODE_TYPE_UPDATED, entity: "CODE_TYPE", entityId: codeType.id,
-    before: { name: codeType.name, price: codeType.price, purchasePrice: codeType.purchasePrice, isActive: codeType.isActive },
-    after: data,
+    user,
+    action: restockQty !== null ? AUDIT.CODE_TYPE_RESTOCKED : AUDIT.CODE_TYPE_UPDATED,
+    entity: "CODE_TYPE", entityId: codeType.id,
+    before: restockQty !== null
+      ? { name: codeType.name, stock: codeType.stock }
+      : { name: codeType.name, price: codeType.price, purchasePrice: codeType.purchasePrice, isActive: codeType.isActive },
+    after: restockQty !== null
+      ? { name: updated.name, stock: updated.stock, added: restockQty }
+      : data,
   });
-  return ok({ codeType: { id: updated.id, price: updated.price, isActive: updated.isActive } });
+  return ok({ codeType: { id: updated.id, price: updated.price, stock: updated.stock, isActive: updated.isActive } });
 });
 
 /** DELETE /api/codes?id= — حذف (مدير): لو له مبيعات → أرشفة بدل الحذف حفاظًا على التاريخ */
@@ -259,7 +296,22 @@ export const PUT = handler(async (req: Request) => {
   const grossProfit = total - totalCost;
   const date = todayStr();
 
+  // تتبع العدد اختياري: null = بيع حر من غير خصم — أي رقم = خصم إلزامي بقفل عند الصفر
+  const stockNow = codeType.stock; // number | null
+  if (stockNow !== null && stockNow < qty) {
+    throw new ApiError(`المتاح من الكود ده ${stockNow} بس — راجع الكمية أو زوّد العدد.`, 409);
+  }
+
   const sale = await db.$transaction(async (tx) => {
+    // حارس ذري جوه الترانزاكشن — بيعين في نفس اللحظة مبيعدّيوش العدد المتاح
+    if (stockNow !== null) {
+      const fresh = await tx.codeType.findUnique({ where: { id: codeType.id }, select: { isActive: true, stock: true } });
+      if (!fresh || !fresh.isActive || fresh.stock === null || fresh.stock < qty) {
+        throw new ApiError(`المتاح من الكود ده ${fresh?.stock ?? 0} بس — راجع الكمية.`, 409);
+      }
+      await tx.codeType.update({ where: { id: codeType.id }, data: { stock: fresh.stock - qty } });
+    }
+
     const s = await tx.codeSale.create({
       data: {
         centerId: user.centerId,
@@ -296,11 +348,13 @@ export const PUT = handler(async (req: Request) => {
 
   await logAudit({
     user, action: AUDIT.CODE_SOLD, entity: "CODE_SALE", entityId: sale.id,
-    after: { codeType: codeType.name, qty, total, studentRef, method },
+    after: { codeType: codeType.name, qty, total, studentRef, method, remainingStock: stockNow !== null ? stockNow - qty : null },
   });
 
   return ok({
-    sale: { id: sale.id, total, qty },
-    message: `تم بيع ${qty} × ${codeType.name} بـ ${(total / 100).toLocaleString("en-EG")} جنيه.`,
+    sale: { id: sale.id, total, qty, remainingStock: stockNow !== null ? stockNow - qty : null },
+    message: stockNow !== null
+      ? `تم بيع ${qty} × ${codeType.name} بـ ${(total / 100).toLocaleString("en-EG")} جنيه — باقي ${stockNow - qty} كود.`
+      : `تم بيع ${qty} × ${codeType.name} بـ ${(total / 100).toLocaleString("en-EG")} جنيه.`,
   }, { status: 201 });
 });

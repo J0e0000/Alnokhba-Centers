@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   QrCode, ShoppingCart, Loader2, Plus, Minus, Pencil, Trash2, BarChart3,
-  RefreshCw, KeyRound, Power, BookOpen,
+  RefreshCw, KeyRound, Power, BookOpen, PackagePlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, PAY_METHOD_LABEL, type SessionUser } from "./lib";
@@ -19,13 +19,19 @@ import {
 /* ============================================================
    كودات الحصص — بيع أكواد الدروس جنب الكتب بنفس التجربة:
    - البيع السريع هنا في الصفحة نفسها (من غير نوافذ): نوع → كمية (1) → تأكيد
+   - عدد الأكواد (اختياري): المدير يحط العدد المتاح — كل بيعة بتخصم منه
+     تلقائيًا والبيع بيقفل عند الصفر. من غير رقم = بيع حر من غير تتبع
    - مرجع الطالب اختياري تمامًا — عمره ما بيتطلب
    - الأسعار من نوع الكود، والإجمالي بيتحسب لوحده
-   - المدير بس: إضافة/تعديل الأنواع + الأسعار + التقرير اليومي
+   - المدير بس: إضافة/تعديل الأنواع + الأسعار + التوريد + التقرير اليومي
 ============================================================ */
+
+/** حد التنبيه: العدد ≤ الرقم ده = قرب يخلص */
+const CODE_LOW_STOCK = 5;
 
 type CodeTypeRow = {
   id: string; name: string; price: number; purchasePrice: number;
+  stock: number | null; // عدد الأكواد المتاح — null = من غير تتبع
   isActive: boolean; notes: string | null;
   soldQtyToday: number; soldTotalToday: number;
 };
@@ -67,6 +73,7 @@ export function CodesView({ user }: { user: SessionUser }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CodeTypeRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<CodeTypeRow | null>(null);
+  const [restockType, setRestockType] = useState<CodeTypeRow | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -87,6 +94,12 @@ export function CodesView({ user }: { user: SessionUser }) {
   const types = data?.types ?? [];
   const selected = types.find((t) => t.id === typeId) ?? types[0] ?? null;
   const total = selected ? selected.price * qty : 0;
+  // تتبع العدد: null = بيع حر — رقم = كمية محدودة بالمتاح وقفل عند الصفر
+  const available = selected?.stock ?? null;
+  const qtyCap = available ?? 999;
+  const anyTracking = types.some((t) => t.stock !== null);
+  const totalAvailable = types.reduce((a, t) => a + (t.stock ?? 0), 0);
+  const lowCount = types.filter((t) => t.stock !== null && t.stock <= CODE_LOW_STOCK).length;
 
   async function sell() {
     if (!selected || busy) return;
@@ -110,7 +123,7 @@ export function CodesView({ user }: { user: SessionUser }) {
     <div className="space-y-4">
       {/* ===== إحصائيات سريعة ===== */}
       {data && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Stat
             label="كودات اتباعت النهاردة"
             value={<>{data.stats.soldTodayQty} <span className="text-xs font-bold opacity-70">كود</span></>}
@@ -119,6 +132,15 @@ export function CodesView({ user }: { user: SessionUser }) {
             icon={<KeyRound className="w-4 h-4" />}
           />
           <Stat label="أنواع الأكواد" value={data.stats.typesCount} hint="الشغالة حاليًا" icon={<QrCode className="w-4 h-4" />} />
+          {anyTracking && (
+            <Stat
+              label="أكواد متاحة"
+              value={totalAvailable}
+              hint={lowCount > 0 ? (lowCount === 1 ? "نوع قرب يخلص" : `${lowCount} أنواع قربت تخلص`) : "من الأنواع المتتبعة"}
+              tone={lowCount > 0 ? "warning" : "default"}
+              icon={<PackagePlus className="w-4 h-4" />}
+            />
+          )}
           {isManager && (
             <button onClick={() => setShowReport((v) => !v)}
               className="rounded-2xl border border-border bg-card p-4 text-start hover:bg-muted/40 transition">
@@ -161,13 +183,22 @@ export function CodesView({ user }: { user: SessionUser }) {
                   <SelectContent>
                     {types.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name} — {fmt(t.price)} ج
+                        {t.name} — {fmt(t.price)} ج{t.stock !== null ? ` · متاح ${t.stock}` : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {selected && selected.stock !== null && (
+                  <p className={cn(
+                    "text-xs font-bold",
+                    selected.stock === 0 ? "text-rose-600" : selected.stock <= CODE_LOW_STOCK ? "text-amber-600" : "text-muted-foreground"
+                  )}>
+                    المتاح: {selected.stock} كود
+                    {selected.stock === 0 ? " — خلص، لازم توريد" : selected.stock <= CODE_LOW_STOCK ? " — قرب يخلص" : ""}
+                  </p>
+                )}
               </div>
-              {/* الكمية */}
+              {/* الكمية — محدودة بالمتاح لو التتبع شغال */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-muted-foreground">الكمية</label>
                 <div className="flex items-center gap-2">
@@ -176,16 +207,16 @@ export function CodesView({ user }: { user: SessionUser }) {
                     <Minus className="w-4 h-4" />
                   </button>
                   <input
-                    type="number" min={1} max={999} inputMode="numeric"
+                    type="number" min={1} max={qtyCap} inputMode="numeric"
                     value={qty}
                     onChange={(e) => {
                       const n = Math.trunc(Number(e.target.value));
-                      setQty(Number.isFinite(n) && n > 0 ? Math.min(999, n) : 1);
+                      setQty(Number.isFinite(n) && n > 0 ? Math.min(qtyCap, n) : 1);
                     }}
                     className="nk-num w-16 h-12 text-center font-extrabold text-xl rounded-xl border-2 border-input bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label="الكمية"
                   />
-                  <button type="button" onClick={() => setQty((n) => Math.min(999, n + 1))}
+                  <button type="button" onClick={() => setQty((n) => Math.min(qtyCap, n + 1))}
                     className="w-12 h-12 rounded-xl border-2 border-input bg-card grid place-items-center active:scale-95 transition">
                     <Plus className="w-4 h-4" />
                   </button>
@@ -223,11 +254,16 @@ export function CodesView({ user }: { user: SessionUser }) {
               <span className="font-bold text-sm">الإجمالي ({qty} × {fmt(selected?.price ?? 0)} ج)</span>
               <span className="font-extrabold text-xl nk-num" dir="ltr">{fmt(total)} ج</span>
             </div>
-            <button onClick={sell} disabled={busy || !selected}
+            <button onClick={sell} disabled={busy || !selected || selected.stock === 0}
               className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-4 shadow active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2">
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <ShoppingCart className="w-5 h-5" />}
               تأكيد البيع
             </button>
+            {selected?.stock === 0 && (
+              <p className="text-xs font-bold text-rose-600 text-center">
+                الأكواد خلصت — البيع متقفل لحد ما المدير يزوّد العدد من «أنواع الأكواد».
+              </p>
+            )}
           </div>
         </SectionCard>
       )}
@@ -248,12 +284,13 @@ export function CodesView({ user }: { user: SessionUser }) {
             <EmptyState title="مفيش أنواع أكواد لسه" hint='اضغط "إضافة كود" وسجّل أول نوع (مثال: كود حصة فيزياء) بسعره.' />
           ) : (
             <div className="overflow-x-auto nk-scroll -mx-1 px-1">
-              <table className="w-full min-w-[560px] text-sm">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="text-start text-xs text-muted-foreground border-b bg-muted/40">
                     <th className="text-start font-bold px-3 py-2.5 rounded-s-xl">الكود</th>
                     <th className="text-start font-bold px-3 py-2.5">سعر البيع</th>
                     <th className="text-start font-bold px-3 py-2.5">سعر الشراء</th>
+                    <th className="text-start font-bold px-3 py-2.5">المتاح</th>
                     <th className="text-start font-bold px-3 py-2.5">النهاردة</th>
                     <th className="text-start font-bold px-3 py-2.5 rounded-e-xl">إجراءات</th>
                   </tr>
@@ -264,6 +301,20 @@ export function CodesView({ user }: { user: SessionUser }) {
                       <td className="px-3 py-2.5 font-extrabold">{t.name}</td>
                       <td className="px-3 py-2.5 nk-num font-bold" dir="ltr">{fmt(t.price)} ج</td>
                       <td className="px-3 py-2.5 nk-num text-muted-foreground font-bold" dir="ltr">{fmt(t.purchasePrice)} ج</td>
+                      <td className="px-3 py-2.5">
+                        {t.stock === null ? (
+                          <span className="text-xs text-muted-foreground font-bold" title="من غير تتبع عدد — حط رقم من التعديل لبدء التتبع">—</span>
+                        ) : (
+                          <span className={cn(
+                            "inline-block rounded-full border px-2 py-0.5 text-xs font-extrabold nk-num",
+                            t.stock === 0
+                              ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300"
+                              : t.stock <= CODE_LOW_STOCK
+                                ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300"
+                                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300"
+                          )} dir="ltr">{t.stock}</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2.5 text-xs font-bold nk-num" dir="ltr">
                         {t.soldQtyToday > 0 ? `${t.soldQtyToday}× · ${fmt(t.soldTotalToday)} ج` : "—"}
                       </td>
@@ -272,6 +323,10 @@ export function CodesView({ user }: { user: SessionUser }) {
                           <button onClick={() => { setEditing(t); setFormOpen(true); }} title="تعديل"
                             className="rounded-lg border border-border bg-card p-1.5 hover:bg-muted/60 transition">
                             <Pencil className="w-4 h-4 text-muted-foreground" />
+                          </button>
+                          <button onClick={() => setRestockType(t)} title="توريد أكواد"
+                            className="rounded-lg border border-border bg-card p-1.5 hover:bg-muted/60 transition">
+                            <PackagePlus className="w-4 h-4 text-muted-foreground" />
                           </button>
                           <button
                             onClick={async () => {
@@ -353,6 +408,11 @@ export function CodesView({ user }: { user: SessionUser }) {
         onClose={() => setConfirmDelete(null)}
         onDone={() => { setConfirmDelete(null); load(); }}
       />
+      <RestockCodeDialog
+        target={restockType}
+        onClose={() => setRestockType(null)}
+        onDone={() => { setRestockType(null); load(); }}
+      />
     </div>
   );
 }
@@ -419,6 +479,7 @@ function CodeTypeFormDialog({ open, editing, onClose, onSaved }: {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [purchasePrice, setPurchasePrice] = useState("");
+  const [stock, setStock] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -426,15 +487,23 @@ function CodeTypeFormDialog({ open, editing, onClose, onSaved }: {
       setName(editing?.name ?? "");
       setPrice(editing ? String(editing.price / 100) : "");
       setPurchasePrice(editing && editing.purchasePrice > 0 ? String(editing.purchasePrice / 100) : "");
+      setStock(editing && editing.stock !== null ? String(editing.stock) : "");
     }
   }, [open, editing]);
 
   async function save() {
     if (busy) return;
+    const stockTrim = stock.trim();
+    if (stockTrim !== "" && (!/^\d+$/.test(stockTrim) || Number(stockTrim) > 99999)) {
+      toast.error("عدد الأكواد لازم يكون رقم صحيح ≥ 0.");
+      return;
+    }
     const body: Record<string, unknown> = {
       name: name.trim(),
       price: Number(price),
       purchasePrice: purchasePrice.trim() ? Number(purchasePrice) : 0,
+      // فاضي = من غير تتبع عدد — رقم = يبدأ التتبع (البيع يخصم منه تلقائيًا)
+      stock: stockTrim === "" ? null : Number(stockTrim),
     };
     setBusy(true);
     try {
@@ -473,6 +542,16 @@ function CodeTypeFormDialog({ open, editing, onClose, onSaved }: {
                 onChange={(e) => setPurchasePrice(e.target.value)} placeholder="اختياري"
                 className="nk-num flex h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" dir="ltr" />
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-bold">عدد الأكواد المتاح</label>
+            <input dir="ltr" inputMode="numeric" value={stock}
+              onChange={(e) => setStock(e.target.value.replace(/[^\d]/g, ""))} placeholder="اختياري — العدد اللي معاك"
+              className="nk-num flex h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <p className="text-[11px] text-muted-foreground font-semibold">
+              حط العدد اللي معاك (مثال: 100 كود) — كل بيعة بتخصم منه تلقائيًا والبيع بيقفل لما يخلص.
+              سيبه فاضي = بيع من غير تتبع عدد.
+            </p>
           </div>
           <p className="text-[11px] text-muted-foreground font-semibold">
             سعر الشراء اختياري — بيستخدم لحساب الربح. تغيير الأسعار هنا مبيأثرش على المبيعات المسجلة قبل كده.
@@ -526,6 +605,70 @@ function DeleteCodeDialog({ target, onClose, onDone }: {
           </button>
           <button onClick={onClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5 text-sm">إلغاء</button>
         </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* =====================================================================
+   توريد أكواد (مدير) — بالموجب = أكواد جديدة وصلت · بالسالب = تسوية عدد ناقص
+===================================================================== */
+
+function RestockCodeDialog({ target, onClose, onDone }: {
+  target: CodeTypeRow | null; onClose: () => void; onDone: () => void;
+}) {
+  const [qty, setQty] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (target) setQty(""); }, [target]);
+
+  const n = Math.trunc(Number(qty));
+  const valid = qty.trim() !== "" && Number.isFinite(n) && n !== 0;
+
+  async function restock() {
+    if (!target || !valid || busy) return;
+    setBusy(true);
+    try {
+      const res = await api<{ codeType: { stock: number | null } }>("/api/codes", {
+        method: "PATCH",
+        body: { id: target.id, addStock: n },
+      });
+      toast.success(
+        n > 0
+          ? `تم توريد ${n} كود، المتاح دلوقتي ${res.codeType.stock ?? 0}.`
+          : `تم خصم ${-n} كود، المتاح دلوقتي ${res.codeType.stock ?? 0}.`
+      );
+      onDone();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  return (
+    <Dialog open={!!target} onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <PackagePlus className="w-5 h-5 nk-brand-text" /> توريد أكواد — {target?.name}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2">
+          <span className="text-xs font-bold text-muted-foreground">المتاح حاليًا</span>
+          <span className="nk-num font-extrabold" dir="ltr">
+            {target?.stock === null || target?.stock === undefined ? "مش متتبع" : target.stock}
+          </span>
+        </div>
+        <input dir="ltr" inputMode="numeric" value={qty}
+          onChange={(e) => setQty(e.target.value.replace(/[^\d-]/g, ""))} placeholder="مثال: 50"
+          className="nk-num flex h-12 w-full rounded-xl border border-input bg-card px-3 text-lg font-extrabold text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onKeyDown={(e) => { if (e.key === "Enter" && valid) restock(); }} />
+        <p className="text-[11px] text-muted-foreground font-semibold">
+          الكمية بالموجب = أكواد جديدة وصلت · بالسالب = تسوية عدد ناقص.
+          {target?.stock == null && " أول رقم بتكتبه هيبدأ التتبع التلقائي للعدد."}
+        </p>
+        <button onClick={restock} disabled={!valid || busy}
+          className="nk-brand-bg text-white font-extrabold rounded-xl py-3 text-sm w-full inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackagePlus className="w-4 h-4" />}
+          تأكيد التوريد
+        </button>
       </DialogContent>
     </Dialog>
   );

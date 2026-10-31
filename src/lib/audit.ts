@@ -95,6 +95,7 @@ export const AUDIT = {
   BOOK_SOLD: "بيع كتاب",
   CODE_TYPE_CREATED: "إنشاء نوع كود",
   CODE_TYPE_UPDATED: "تعديل نوع كود",
+  CODE_TYPE_RESTOCKED: "توريد أكواد",
   CODE_TYPE_DELETED: "حذف نوع كود",
   CODE_SOLD: "بيع كود حصة",
   BACKUP_CREATED: "إنشاء نسخة احتياطية",
