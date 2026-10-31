@@ -27,5 +27,7 @@ scripts/.vercel_device.json
 scripts/.vercel-refresh
 scratch/
 .ref-alnokhba/
+.ref-qb/
+.next
 qae/
 docs/

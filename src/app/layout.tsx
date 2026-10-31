@@ -65,14 +65,20 @@ export const metadata: Metadata = {
   ...(GOOGLE_VERIFICATION ? { verification: { google: GOOGLE_VERIFICATION } } : {}),
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 5, // اسمح بالزوم لعين متعبة، بس مش أكثر من 5x
-  // ضروري للآيفون: بدونه env(safe-area-inset-*) بترجع صفر والناف السفلي بيقع تحت الـ home indicator
-  viewportFit: "cover",
-  themeColor: "#060A13",
-};
+// themeColor ديناميكي على الثيم الفعّال (البنفسجي/الأصفر/الأبيض للنسخ —
+// والمداري #060a13 للمنصة الأساسية بنفس القيمة القديمة بالظبط) —
+// عشان شريط المتصفح ميفلشش بلون غلط قبل الهيدرايشن.
+export async function generateViewport(): Promise<Viewport> {
+  const themeColor = UI_THEME_META[await getActiveUiTheme()];
+  return {
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: 5, // اسمح بالزوم لعين متعبة، بس مش أكثر من 5x
+    // ضروري للآيفون: بدونه env(safe-area-inset-*) بترجع صفر والناف السفلي بيقع تحت الـ home indicator
+    viewportFit: "cover",
+    themeColor,
+  };
+}
 
 /* سكربت ما قبل الترطيب، يطبق الثيم قبل أول رسم (يمنع الوميض).
    ALNOKHBA ORBIT، أساس التصميم الوحيد: فضاء داكن + نيون.
