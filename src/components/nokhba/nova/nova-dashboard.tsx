@@ -237,7 +237,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             <h1 className="text-xl md:text-[1.45rem] font-black leading-snug m-0">
               {greeting}، {user.name.split(" ")[0]}
             </h1>
-            <p className="text-[12.5px] font-bold mt-1" style={{ color: "rgba(255,255,255,.72)" }}>
+            <p className="text-[12.5px] font-bold mt-1" style={{ color: "var(--nv-hero-sub, rgba(255,255,255,.72))" }}>
               {isTeacher
                 ? "جدولك وتعليقات مجموعاتك في مكان واحد"
                 : "كل حاجة في يومك التعليمي، حضور، تحصيل، ومتابعة"}
@@ -253,7 +253,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             <button
               onClick={() => goScan()}
               className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98] shadow-lg"
-              style={{ background: "var(--nv-sage)", color: "var(--nv-navy-deep)" }}
+              style={{ background: "var(--nv-sage)", color: "var(--nv-hero-scan-ink, var(--nv-navy-deep))" }}
               data-tour="hero-scan"
             >
               <ScanLine className="w-4.5 h-4.5" />
@@ -262,7 +262,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             <button
               onClick={() => setView("today")}
               className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98] border"
-              style={{ borderColor: "color-mix(in srgb, var(--pure) 28%, transparent)", color: "var(--pure)", background: "color-mix(in srgb, var(--pure) 6%, transparent)" }}
+              style={{ borderColor: "color-mix(in srgb, var(--nv-hero-line, var(--pure)) 28%, transparent)", color: "var(--nv-hero-ink, var(--pure))", background: "color-mix(in srgb, var(--nv-hero-line, var(--pure)) 6%, transparent)" }}
             >
               <CalendarClock className="w-4.5 h-4.5" />
               حصص اليوم

@@ -2009,6 +2009,218 @@ html[data-theme="orbit"] {
 /* تحديد النص بلون الثيم */
 html[data-theme="orbit"] ::selection { background: color-mix(in srgb, var(--orb-cyan) 35%, transparent); }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   ثيمات ألوان نسخ السنترات (NK_SINGLE_TENANT) — فوق Orbit مباشرة
+   ─────────────────────────────────────────────────────────────────────
+   Orbit بيفضل هو أساس التصميم الوحيد (هندسة/زجاج/شبكة/تايبوجرافي) —
+   الثيمات هنا بتغيّر عائلة الألوان فقط بإعادة تعريف التوكنز الخام
+   --orb-* على نطاق أعلى دقة html[data-theme="orbit"][data-color="…"]
+   فكل التوكنز المشتقة (وخلفيات التوهج والشبكة) بتتحسب لوحدها من غير
+   تكرار قاعدة واحدة. المنصة الأساسية من غير data-color → شكلها ثابت.
+   التفعيل: سكربت layout.tsx قبل أول رسم + مبدّل الثيم في الإعدادات
+   (نسخة السنتر بس) — وبيتخزن في Center.uiTheme.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ─── بنفسجي — عائلة لوجو سنتر تيتشرز (بنفسجي + فوشيا على فضاء موف) ─── */
+html[data-theme="orbit"][data-color="purple"] {
+  --orb-space: #0b0716;        /* فضاء موف عميق */
+  --orb-panel: #150d29;
+  --orb-panel-2: #1b1236;
+  --orb-popover: #181030;
+  --orb-line: #2c2054;
+  --orb-line-strong: #43327a;
+  --orb-input: #2f2458;
+  --orb-input-strong: #5a4a96;
+  --orb-ink: #ece7fb;
+  --orb-mut: #a79cc8;
+  --orb-mut-strong: #b7add6;
+  --orb-cyan: #c084fc;         /* النيون الأساسي — بنفسجي فاتح (حبر غامق عليه) */
+  --orb-cyan-soft: #ddd6fe;    /* بنفسجي نصي على الفضاء */
+  --orb-cyan-bright: #ede9fe;
+  --orb-violet: #e879f9;       /* النيون الثانوي — فوشيا (لمسة اللوجو) */
+  --orb-violet-soft: #f5d0fe;
+  --orb-blue: #6d28d9;         /* أزرار وعناصر نشطة (أبيض عليه 6.6:1) */
+  --orb-blue-soft: #c4b5fd;
+  --orb-blue-mid: #8b5cf6;
+  --orb-indigo: #7c3aed;
+  --orb-indigo-deep: #2a1660;
+  --orb-on-accent: #1e0a3c;    /* حبر غامق على التعبئة البنفسجية */
+  --grad-a: #6d28d9;
+  --grad-b: #a855f7;
+  --orb-stat-a: #1c1140;
+  --orb-stat-b: #251754;
+  --orb-stat-c: #2b1b60;
+  --orb-hero-a: #1c1244;
+  --orb-teal-deep: #5b21b6;
+  --orb-navy-deep: #2a0e52;    /* حبر غامق على التعبئة الفاتحة (كانت مش معرّفة خالص) */
+  --orb-navy-soft: #37246b;
+  background-color: var(--orb-space);
+  background-image:
+    radial-gradient(58rem 30rem at 88% -8%, color-mix(in srgb, var(--orb-cyan) 10%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, color-mix(in srgb, var(--orb-violet) 8%, transparent), transparent 62%),
+    linear-gradient(color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed, fixed, scroll, scroll;
+}
+html[data-theme="orbit"][data-color="purple"] ::selection { background: color-mix(in srgb, var(--orb-violet) 35%, transparent); }
+
+/* ─── أصفر — عنبر/ذهبي على فضاء دافئ (الثانوي برتقالي من اللوجو) ─── */
+html[data-theme="orbit"][data-color="yellow"] {
+  --orb-space: #0e0b05;        /* فضاء دافئ شبه أسود */
+  --orb-panel: #1a1508;
+  --orb-panel-2: #221c0b;
+  --orb-popover: #1e1809;
+  --orb-line: #3a3014;
+  --orb-line-strong: #55471e;
+  --orb-input: #3e3416;
+  --orb-input-strong: #7a6630;
+  --orb-ink: #faf3df;
+  --orb-mut: #c0b088;
+  --orb-mut-strong: #cdbc95;
+  --orb-cyan: #fbbf24;         /* النيون الأساسي — عنبر (حبر غامق عليه) */
+  --orb-cyan-soft: #fde68a;
+  --orb-cyan-bright: #fef3c7;
+  --orb-violet: #fb923c;       /* النيون الثانوي — برتقالي */
+  --orb-violet-soft: #fed7aa;
+  --orb-blue: #92400e;         /* أزرار وعناصر نشطة (أبيض عليه 6.1:1) */
+  --orb-blue-soft: #fcd34d;
+  --orb-blue-mid: #d97706;
+  --orb-indigo: #a16207;
+  --orb-indigo-deep: #3a2a05;
+  --orb-on-accent: #241a02;    /* حبر غامق على التعبئة العنبرية */
+  --grad-a: #b45309;
+  --grad-b: #f59e0b;
+  --orb-stat-a: #261e0a;
+  --orb-stat-b: #2f2610;
+  --orb-stat-c: #382d13;
+  --orb-hero-a: #281f09;
+  --orb-teal-deep: #92400e;
+  --orb-navy-deep: #3a2a05;    /* حبر غامق على التعبئة العنبرية */
+  --orb-navy-soft: #4d3a10;
+  background-color: var(--orb-space);
+  background-image:
+    radial-gradient(58rem 30rem at 88% -8%, color-mix(in srgb, var(--orb-cyan) 9%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, color-mix(in srgb, var(--orb-violet) 8%, transparent), transparent 62%),
+    linear-gradient(color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed, fixed, scroll, scroll;
+}
+html[data-theme="orbit"][data-color="yellow"] ::selection { background: color-mix(in srgb, var(--orb-cyan) 35%, transparent); }
+
+/* ─── أبيض — ورق فاتح بالكامل: أسطح بيضاء وحبر كحلي ونيون بنفسجي ───
+   الوضع الفاتح بيتفعّل معاه (data-mode="light" من سكربت layout/skin)
+   عشان أدوات dark: الدلالية ترجع لأساسها الفاتح المتواجد أصلًا
+   (نفس أساس بوابات [data-scheme="light"] المختبرة بصريًا). */
+html[data-theme="orbit"][data-color="white"] {
+  --orb-space: #f4f6fb;        /* ورق */
+  --orb-panel: #ffffff;
+  --orb-panel-2: #eef1f8;
+  --orb-popover: #ffffff;
+  --orb-line: #dee4f0;
+  --orb-line-strong: #c3cde0;
+  --orb-input: #d8dfec;
+  --orb-input-strong: #aab6cc;
+  --orb-ink: #111a2e;
+  --orb-mut: #5b6472;          /* 4.9:1 على الأبيض */
+  --orb-mut-strong: #454f63;   /* 7:1 على الأبيض */
+  --orb-cyan: #7c3aed;         /* النيون الأساسي — بنفسجي-600 (أبيض عليه 5.6:1) */
+  --orb-cyan-soft: #6d28d9;    /* بنفسجي نصي على الأبيض 7.5:1 */
+  --orb-cyan-bright: #5b21b6;
+  --orb-violet: #ea580c;       /* النيون الثانوي — برتقالي اللوجو */
+  --orb-violet-soft: #c2410c;
+  --orb-blue: #6d28d9;
+  --orb-blue-soft: #6d28d9;
+  --orb-blue-mid: #7c3aed;
+  --orb-indigo: #6d28d9;
+  --orb-indigo-deep: #312e81;
+  --orb-on-accent: #ffffff;    /* حبر أبيض على التعبئة البنفسجية */
+  --grad-a: #6d28d9;
+  --grad-b: #a855f7;
+  --orb-stat-a: #f3f0ff;
+  --orb-stat-b: #ece7ff;
+  --orb-stat-c: #e5ddff;
+  --orb-hero-a: #f5f2ff;
+  --orb-teal-deep: #6d28d9;
+  --orb-navy-deep: #101d3c;    /* كحلي غامق للأسطح البراندية */
+  --orb-navy-soft: #223466;
+  /* حبر الهيرو — البوابة الداكنة بقت ورق: النصوص الفاتحة المضمنة بترجع لحبر داكن
+     عبر توكنز fallback (nova-dashboard بيقراها بصيغة var(--x, fallback)) */
+  --nv-hero-sub: color-mix(in srgb, var(--orb-ink) 76%, transparent);
+  --nv-hero-ink: var(--orb-ink);
+  --nv-hero-line: var(--orb-ink);
+  --nv-hero-scan-ink: #ffffff; /* حبر أبيض على زرار المسح البنفسجي */
+  /* توكنز الحالة الدلالية بدرجات AA على الأبيض — الخلفيات/الحدود المشتقة بتتبعها */
+  --nk-ok-strong: #047857;
+  --nk-warn-strong: #b45309;
+  --nk-danger-strong: #be123c;
+  --nk-info-strong: #0369a1;
+  --nk-gold-surface: color-mix(in srgb, var(--orb-cyan) 8%, transparent);
+  color-scheme: light;
+  scrollbar-color: var(--orb-input) transparent;
+  background-color: var(--orb-space);
+  background-image:
+    radial-gradient(58rem 30rem at 88% -8%, color-mix(in srgb, var(--orb-cyan) 6%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, color-mix(in srgb, var(--orb-violet) 5%, transparent), transparent 62%),
+    linear-gradient(color-mix(in srgb, var(--orb-line) 26%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--orb-line) 26%, transparent) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed, fixed, scroll, scroll;
+  color: var(--orb-ink);
+}
+html[data-theme="orbit"][data-color="white"] ::selection { background: color-mix(in srgb, var(--orb-cyan) 22%, transparent); }
+/* البوابات المقفولة فاتح: color-scheme يبقى فاتح كمان — الأسطح نفسها بتبقى ورق أبيض */
+html[data-theme="orbit"][data-color="white"] [data-scheme="light"] { color-scheme: light; }
+html[data-theme="orbit"][data-color="white"] :focus-visible { outline: 2px solid var(--orb-cyan); outline-offset: 2px; }
+
+/* الهيرو على الورق: حبر داكن بدل الأبيض المضمون (الأساس .nv-hero لونه --pure) */
+html[data-theme="orbit"][data-color="white"] .nv-hero { color: var(--orb-ink); }
+html[data-theme="orbit"][data-color="white"] .nv-hero .nv-label { color: color-mix(in srgb, var(--orb-ink) 66%, transparent); }
+html[data-theme="orbit"][data-color="white"] .nv-hero::before {
+  background-image:
+    radial-gradient(circle at 86% -30%, color-mix(in srgb, var(--orb-cyan) 14%, transparent), transparent 52%),
+    radial-gradient(color-mix(in srgb, var(--orb-ink) 5%, transparent) 1px, transparent 1.4px);
+}
+html[data-theme="orbit"][data-color="white"] .nv-hero button[data-tour="hero-scan"] {
+  box-shadow: 0 10px 26px -12px color-mix(in srgb, var(--orb-cyan) 55%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pure) 24%, transparent);
+}
+
+/* رحلة اليوم (voyage) مبنية على mixes من --pure للأسطح الداكنة — على الورق بتبقى حبر داكن */
+html[data-theme="orbit"][data-color="white"] .nv-voyage {
+  background: color-mix(in srgb, var(--orb-ink) 4%, transparent);
+  border-color: color-mix(in srgb, var(--orb-ink) 11%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--orb-ink) 4%, transparent);
+}
+html[data-theme="orbit"][data-color="white"] .nv-voyage-chip {
+  background: color-mix(in srgb, var(--orb-ink) 6%, transparent);
+  border-color: color-mix(in srgb, var(--orb-ink) 14%, transparent);
+  color: color-mix(in srgb, var(--orb-ink) 85%, transparent);
+}
+html[data-theme="orbit"][data-color="white"] .nv-voyage-pause {
+  background: color-mix(in srgb, var(--orb-ink) 6%, transparent);
+  border-color: color-mix(in srgb, var(--orb-ink) 14%, transparent);
+  color: color-mix(in srgb, var(--orb-ink) 72%, transparent);
+}
+html[data-theme="orbit"][data-color="white"] .nv-voyage-pause:hover { background: color-mix(in srgb, var(--orb-ink) 12%, transparent); color: var(--orb-ink); }
+html[data-theme="orbit"][data-color="white"] .nv-voyage-route { stroke: color-mix(in srgb, var(--orb-ink) 24%, transparent); }
+html[data-theme="orbit"][data-color="white"] .nv-voyage-stop-ring {
+  background: color-mix(in srgb, #ffffff 88%, transparent);
+  border-color: color-mix(in srgb, var(--orb-ink) 24%, transparent);
+  color: color-mix(in srgb, var(--orb-ink) 78%, transparent);
+}
+html[data-theme="orbit"][data-color="white"] .nv-voyage-stop:hover .nv-voyage-stop-ring { color: var(--orb-ink); }
+html[data-theme="orbit"][data-color="white"] .nv-voyage-stop-label { color: color-mix(in srgb, var(--orb-ink) 58%, transparent); }
+html[data-theme="orbit"][data-color="white"] .nv-voyage-stop.is-active .nv-voyage-stop-label { color: var(--orb-cyan-soft); }
+html[data-theme="orbit"][data-color="white"] .nv-voyage-pod,
+html[data-theme="orbit"][data-color="white"] .nv-voyage-stop.is-active .nv-voyage-stop-ring { color: #ffffff; }
+
+/* المدرّج البراندي (nk-brand-grad) — توكن --sky-solid مش معرّف في Orbit أصلًا (الخلفية بتفضل فاضية)،
+   وبعض مضغّطات CSS بتحذف تعريفاته المكررة فبن override القاعدة مباشرة لكل ثيم */
+html[data-theme="orbit"][data-color="purple"] .nk-brand-grad { background: linear-gradient(135deg, #6d28d9, #8b5cf6); }
+html[data-theme="orbit"][data-color="yellow"] .nk-brand-grad { background: linear-gradient(135deg, #92400e, #b45309); }
+html[data-theme="orbit"][data-color="white"] .nk-brand-grad { background: linear-gradient(135deg, #6d28d9, #8b5cf6); }
+
 /* ═══ استرجاع توكنز Orbit جوه البوابات المقفولة على الفاتح ═══
    [data-scheme="light"] (دخول/هبوط/بورتال طالب/مدرس) بيعيد تعريف كل توكنز الوضع
    الفاتح جواه — فبنعيد تطبيق توكنز Orbit فوقيه (0,2,1 تغلب 0,1,0)

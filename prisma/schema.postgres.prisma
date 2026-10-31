@@ -38,6 +38,9 @@ model Center {
   profile               String?
   slogan                String?
   signature             String? // WhatsApp closing signature
+  // ثيم ألوان الواجهة (نسخ السنترات المفردة): orbit | purple | yellow | white
+  // فاضي = المداري الافتراضي — المنصة الأساسية مش بتقرأه خالص (isSingleTenantMode)
+  uiTheme               String?
   status                String   @default("ACTIVE") // ACTIVE | SUSPENDED
   // WhatsApp parent-notification opt-in (manual handoff via wa.me — no provider configured)
   waPaymentsEnabled     Boolean  @default(false)

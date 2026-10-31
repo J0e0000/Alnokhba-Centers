@@ -13,6 +13,7 @@ import "@fontsource/ibm-plex-sans-arabic/latin-700.css";
 import { Toaster } from "@/components/ui/sonner";
 import { PWARegister } from "@/components/nokhba/pwa";
 import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from "@/lib/seo";
+import { getActiveUiTheme, UI_THEME_META } from "@/lib/ui-theme";
 
 /* تحقق Google Search Console، اختياري وآمن:
    لو المالك ضاف GOOGLE_SITE_VERIFICATION في متغيرات البيئة على Vercel
@@ -74,15 +75,21 @@ export const viewport: Viewport = {
 };
 
 /* سكربت ما قبل الترطيب، يطبق الثيم قبل أول رسم (يمنع الوميض).
-   ALNOKHBA ORBIT، الثيم الوحيد في السيستم: فضاء داكن + نيون.
+   ALNOKHBA ORBIT، أساس التصميم الوحيد: فضاء داكن + نيون.
    الوضع الداكن ثابت معاه (تصميم داكن بطبيعته)، مفيش مبدّل تصميم
    ولا مبدّل وضع تاني. البوابات المقفولة فاتح بتستقبل الهوية جوه CSS
-   نطاق html[data-theme="orbit"] في globals.css. */
-const THEME_INIT = `try{document.documentElement.setAttribute('data-theme','orbit');document.documentElement.setAttribute('data-mode','dark');document.documentElement.style.colorScheme='dark'}catch(e){}`;
+   نطاق html[data-theme="orbit"] في globals.css.
 
-export default function RootLayout({
+   نسخ السنترات (NK_SINGLE_TENANT=1) بس: ثيم ألوان اختياري فوق Orbit
+   (data-color — بنفسجي/أصفر/أبيض) بيتقرا من قاعدة السنتر عبر
+   getActiveUiTheme — المنصة الأساسية بترجع "orbit" فورًا بنفس
+   السلوك القديم بالظبط. ثيم الأبيض بيرفع الوضع الفاتح معاه. */
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const uiTheme = await getActiveUiTheme();
+  const light = uiTheme === "white";
+  const THEME_INIT = `try{var d=document.documentElement;d.setAttribute('data-theme','orbit');d.setAttribute('data-color','${uiTheme}');d.setAttribute('data-mode','${light ? "light" : "dark"}');d.style.colorScheme='${light ? "light" : "dark"}';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','${UI_THEME_META[uiTheme]}')}catch(e){}`;
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>

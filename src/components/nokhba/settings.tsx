@@ -5,10 +5,11 @@ import { toast } from "sonner";
 import {
   Palette, MessageCircle, Users, ScrollText, Loader2, Save, Plus, Pencil, Trash2,
   ShieldCheck, Eye, Upload, Variable, Smartphone, SlidersHorizontal, ScanLine,
-  Sparkles, PlugZap, KeyRound, Trash, Grid3x3,
+  Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser } from "./lib";
+import { applyUiColorTheme, normalizeUiColorTheme, type UiColorTheme } from "./skin";
 import { PageHeader, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { AttendanceTab } from "./settings-attendance";
 import { ModulesTab } from "./settings-modules";
@@ -309,7 +310,7 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
         ))}
       </div>
 
-      {tab === "branding" && <BrandingTab user={user} onBrandingChanged={onBrandingChanged} />}
+      {tab === "branding" && <BrandingTab user={user} singleTenant={singleTenant} onBrandingChanged={onBrandingChanged} />}
       {/* الحضور (قدرات المركز) للمدير بس، السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
       {tab === "attendance" && user.role === "MANAGER" && <AttendanceTab />}
       {tab === "modules" && modulesTabVisible && <ModulesTab />}
@@ -335,19 +336,42 @@ type Branding = {
   slogan: string; signature: string;
 };
 
-function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandingChanged: (c: SessionUser["center"]) => void }) {
+function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: SessionUser; /** نسخة السنتر: مبدّل ثيم الألوان بيتظهر هنا بس */ singleTenant?: boolean; onBrandingChanged: (c: SessionUser["center"]) => void }) {
   const [form, setForm] = useState<Branding | null>(null);
+  const [uiTheme, setUiTheme] = useState<UiColorTheme>("orbit");
+  const [themeBusy, setThemeBusy] = useState<UiColorTheme | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    api<{ branding: Branding }>("/api/settings").then((d) => setForm(d.branding)).catch(() => {});
+    api<{ branding: Branding; uiTheme?: string }>("/api/settings").then((d) => {
+      setForm(d.branding);
+      setUiTheme(normalizeUiColorTheme(d.uiTheme));
+    }).catch(() => {});
   }, []);
 
   if (!form) return <Loading />;
 
   function set<K extends keyof Branding>(k: K, v: Branding[K]) {
     setForm((f) => (f ? { ...f, [k]: v } : f));
+  }
+
+  /** تبديل ثيم الألوان — بيظهر فورًا على الجهاز وبيتحفظ في قاعدة السنتر */
+  async function pickTheme(t: UiColorTheme) {
+    if (t === uiTheme || themeBusy) return;
+    const prev = uiTheme;
+    setUiTheme(t);
+    applyUiColorTheme(t); // معاينة فورية — قبل ما السيرفر يرد
+    setThemeBusy(t);
+    try {
+      await api("/api/settings", { method: "PATCH", body: { uiTheme: t === "orbit" ? null : t } });
+      toast.success(t === "orbit" ? "رجعنا للثيم المداري." : "الثيم اتغيّر واتحفظ — هيبقى على كل الأجهزة.");
+    } catch {
+      setUiTheme(prev);
+      applyUiColorTheme(prev); // رجّع الشكل القديم لو الحفظ فشل
+    } finally {
+      setThemeBusy(null);
+    }
   }
 
   async function save() {
@@ -375,7 +399,10 @@ function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandin
   const preview = form;
 
   return (
-    <div className="grid lg:grid-cols-2 gap-4">
+    <div className="space-y-4">
+      {/* ثيم الألوان — نسخ السنترات بس (المنصة الأساسية بهوية Orbit الثابتة) */}
+      {singleTenant && <UiThemeCard current={uiTheme} busy={themeBusy} onPick={pickTheme} />}
+      <div className="grid lg:grid-cols-2 gap-4">
       <SectionCard title="بيانات الهوية" icon={<Palette className="w-4 h-4" />} action={
         <button onClick={save} disabled={busy} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2 shadow flex items-center gap-1.5 text-sm disabled:opacity-60">
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} حفظ
@@ -481,7 +508,65 @@ function BrandingTab({ user, onBrandingChanged }: { user: SessionUser; onBrandin
           </div>
         </div>
       </div>
+      </div>
     </div>
+  );
+}
+
+/* ============================================================
+   ثيم ألوان الواجهة — نسخ السنترات بس (NK_SINGLE_TENANT=1)
+   أربع عائلات ألوان فوق نفس تصميم Orbit: المداري (الافتراضي)
+   + بنفسجي/أصفر/أبيض. الاختيار بيطبّق فورًا على الجهاز وبيتحفظ
+   في قاعدة السنتر فكل الأجهزة والبوابات تستقبل الثيم من السيرفر.
+============================================================ */
+const UI_THEME_OPTIONS: { id: UiColorTheme; label: string; hint: string; swatch: [string, string, string] }[] = [
+  { id: "orbit", label: "مداري", hint: "الافتراضي — سيان على فضاء داكن", swatch: ["#22d3ee", "#1d4ed8", "#060a13"] },
+  { id: "purple", label: "بنفسجي", hint: "عائلة بنفسجي وفوشيا", swatch: ["#c084fc", "#6d28d9", "#0b0716"] },
+  { id: "yellow", label: "أصفر", hint: "عنبر ذهبي على فضاء دافئ", swatch: ["#fbbf24", "#b45309", "#0e0b05"] },
+  { id: "white", label: "أبيض", hint: "ورق فاتح بالكامل", swatch: ["#7c3aed", "#ea580c", "#f4f6fb"] },
+];
+
+function UiThemeCard({ current, busy, onPick }: {
+  current: UiColorTheme;
+  busy: UiColorTheme | null;
+  onPick: (t: UiColorTheme) => void;
+}) {
+  return (
+    <SectionCard title="ثيم الألوان" icon={<Paintbrush className="w-4 h-4" />}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {UI_THEME_OPTIONS.map((opt) => {
+          const active = current === opt.id;
+          return (
+            <button
+              key={opt.id}
+              onClick={() => onPick(opt.id)}
+              disabled={!!busy && !active}
+              className={cn(
+                "relative rounded-2xl border-2 p-3 text-start transition hover:-translate-y-0.5 disabled:opacity-60",
+                active ? "border-transparent ring-2 ring-offset-2 ring-offset-background" : "border-border hover:border-foreground/25",
+              )}
+              style={active ? { boxShadow: "0 0 0 2px " + opt.swatch[0], borderColor: "transparent" } : undefined}
+              aria-pressed={active}
+            >
+              {/* عيّنة الألوان الثلاثة للثيم */}
+              <span className="flex h-7 rounded-lg overflow-hidden mb-2 border border-black/10" aria-hidden>
+                {opt.swatch.map((c, i) => (
+                  <span key={i} className="flex-1" style={{ background: c }} />
+                ))}
+              </span>
+              <span className="flex items-center gap-1.5 font-extrabold text-sm">
+                {opt.label}
+                {busy === opt.id ? <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" /> : active ? <Check className="w-3.5 h-3.5 nk-brand-text" /> : null}
+              </span>
+              <span className="block text-[10.5px] font-semibold text-muted-foreground mt-0.5 leading-snug">{opt.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-muted-foreground font-semibold mt-3 leading-relaxed">
+        الثيم بيغيّر ألوان المنصة كلها (شاشة + بوابة الطالب والمدرس + شريط المتصفح) من غير أي تغيير في الشكل أو الوظايف، وبيتحفظ لكل الأجهزة.
+      </p>
+    </SectionCard>
   );
 }
 

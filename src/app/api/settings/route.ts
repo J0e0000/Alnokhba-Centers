@@ -4,6 +4,8 @@ import { requireManager } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw } from "@/lib/normalize";
 import { normalizeCenterBranding } from "@/lib/branding";
+import { isSingleTenantMode } from "@/lib/tenant";
+import { UI_THEMES, invalidateUiThemeCache } from "@/lib/ui-theme";
 import { resetLLMCache } from "@/ai/providers";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +19,8 @@ export const GET = handler(async () => {
   // القيم الافتراضية القديمة بتتقرا كهوية اللوجو الرسمية — والفورم بيتخزن بالنظيفة فقاعدة الداتا بتتشفى مع أول حفظ
   const b = normalizeCenterBranding(center);
   return ok({
+    // ثيم ألوان الواجهة (نسخ السنترات بس) — فاضي = المداري الافتراضي
+    uiTheme: center?.uiTheme ?? "orbit",
     branding: b
       ? {
           name: b.name, logo: b.logo, primaryColor: b.primaryColor,
@@ -58,6 +62,8 @@ type BrandBody = {
   name?: string; logo?: string | null; primaryColor?: string; secondaryColor?: string;
   accentColor?: string | null; phone?: string; whatsapp?: string; address?: string;
   slogan?: string; signature?: string; social?: Record<string, string>;
+  // ثيم ألوان الواجهة (نسخ السنترات بس — orbit/purple/yellow/white)
+  uiTheme?: string | null;
   // تنبيهات الواتساب (opt-in)
   waPaymentsEnabled?: boolean; waLowBalanceEnabled?: boolean;
   waLowBalanceThreshold?: number; waConsentNote?: string | null;
@@ -111,6 +117,12 @@ export const PATCH = handler(async (req: Request) => {
   if (body.slogan !== undefined) data.slogan = String(body.slogan).trim() || null;
   if (body.signature !== undefined) data.signature = String(body.signature).trim() || null;
   if (body.social !== undefined) data.social = body.social && Object.keys(body.social).length ? JSON.stringify(body.social) : null;
+  // ثيم ألوان الواجهة — للنسخ المفردة بس (NK_SINGLE_TENANT=1)؛ المنصة الأساسية بتفاهله
+  if (body.uiTheme !== undefined && isSingleTenantMode()) {
+    const t = body.uiTheme === null || String(body.uiTheme).trim() === "" ? null : String(body.uiTheme).trim();
+    if (t && !(UI_THEMES as readonly string[]).includes(t)) throw new Error("الثيم مش معروف — اختار من القايمة.");
+    data.uiTheme = t;
+  }
 
   // تنبيهات الواتساب — تحديث منفصل لأنه boolean/number مش string|null
   const waData: Record<string, boolean | number | string | null> = {};
@@ -188,6 +200,7 @@ export const PATCH = handler(async (req: Request) => {
   }
 
   await db.center.update({ where: { id: center.id }, data: data as never });
+  if (data.uiTheme !== undefined) invalidateUiThemeCache(); // الرندر السيرفري يشوف الثيم الجديد فورًا
 
   const before: Record<string, unknown> = {};
   for (const k of Object.keys(data)) before[k] = (center as unknown as Record<string, unknown>)[k];

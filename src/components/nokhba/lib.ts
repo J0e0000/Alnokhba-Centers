@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 import { normalizeDigits, formatEGP, formatTime12, formatDateAR, dayNameAR, todayStr } from "@/lib/normalize";
 import { BRAND_DEFAULTS, normalizeCenterBranding, type BrandableCenter } from "@/lib/branding";
+import { applyUiColorTheme, normalizeUiColorTheme } from "./skin";
 
 export { normalizeDigits, formatEGP, formatTime12, formatDateAR, dayNameAR, todayStr };
 
@@ -318,8 +319,8 @@ export function applyCenterBranding(center: BrandableCenter | null) {
     root.style.setProperty("--c-secondary-strong", "var(--orb-blue-soft)");
     root.style.setProperty("--c-accent-strong", "var(--orb-violet-soft)");
     root.style.setProperty("--c-primary-lift", "var(--orb-cyan-bright)");
-    const metaOrbit = document.querySelector('meta[name="theme-color"]');
-    if (metaOrbit) metaOrbit.setAttribute("content", "#060a13");
+    // ثيم اللون الفعّال (orbit/purple/yellow/white) — mode + colorScheme + meta theme-color
+    applyUiColorTheme(normalizeUiColorTheme(root.getAttribute("data-color")));
     return;
   }
   // القيم القديمة من الداتابيز بترجع لهوية اللوجو قبل التطبيق
