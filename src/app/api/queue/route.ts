@@ -17,7 +17,102 @@ export const dynamic = "force-dynamic";
    - الحالة صادقة: QUEUED → SENDING (اتفتح واتساب) → SENT (الموظف أكّد)
      | FAILED | SKIPPED | CANCELLED
    - التقدّم محفوظ في الداتابيز — refresh بيكمل من أول رسالة QUEUED
+
+   حماية الرقم من الحظر (anti-block pacing) — 2026-10-31:
+   - واتساب بيحظر الأرقام اللي بتبعت بمعدل آلي/متسارع أو بكميات يومية كبيرة
+   - طبقات التبريد حسب عمليات الفتح في آخر ساعة (من lockedAt):
+       <10 → طبيعي (إيقاع بشري) · 10-19 → 45ث · 20-34 → 90ث · 35-49 → 3د
+       ≥50 → إيقاف لحد ما نافذة الساعة تفضى
+   - jitter ±25% على كل طبقة عشان النمط ميبقاش ميكانيكي
+   - سقف يومي (NK_WA_DAILY_CAP، افتراضي 150) — بعده الفتح بيتقفل لليوم
+   - التعديل: نص الرسالة قابل للتغيير قبل الإرسال (QUEUED/FAILED) +
+     إعادة بناء نصوص الانتظار من قالب السنتر الحالي
 ============================================================ */
+
+/** طبقات التبريد — minOpens = أقل عدد فتحات/ساعة يفعّل الطبقة */
+const PACING_TIERS = [
+  { minOpens: 35, wait: 180 },
+  { minOpens: 20, wait: 90 },
+  { minOpens: 10, wait: 45 },
+] as const;
+const PACING_HARD_STOP = 50; // 50+ فتحة/ساعة → إيقاف لحد نهاية النافذة
+const DAILY_CAP_DEFAULT = 150;
+
+type QueueSafety = {
+  opensLastHour: number;
+  sentToday: number;
+  dailyCap: number;
+  cooldownRemaining: number; // ثواني مستنية قبل الفتح الجاي
+  dailyCapped: boolean;
+  lastOpenAt: string | null;
+};
+
+/** حالة حماية الرقم — قراءة واحدة من الداتابيز، بتتقاس لحظة النداء */
+async function queueSafety(centerId: string): Promise<QueueSafety> {
+  const hourAgo = new Date(Date.now() - 60 * 60_000);
+  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  const [opensLastHour, lastOpen, sentToday] = await Promise.all([
+    db.messageQueueItem.count({ where: { centerId, lockedAt: { gte: hourAgo } } }),
+    db.messageQueueItem.findFirst({
+      where: { centerId, lockedAt: { not: null } },
+      orderBy: { lockedAt: "desc" },
+      select: { lockedAt: true },
+    }),
+    db.messageQueueItem.count({ where: { centerId, status: "SENT", sentAt: { gte: dayStart } } }),
+  ]);
+
+  const dailyCap = Math.max(1, Number(process.env.NK_WA_DAILY_CAP) || DAILY_CAP_DEFAULT);
+  const lastOpenAt = lastOpen?.lockedAt ?? null;
+
+  let wait = 0;
+  let hardStop = false;
+  if (opensLastHour >= PACING_HARD_STOP) hardStop = true;
+  else for (const t of PACING_TIERS) if (opensLastHour >= t.minOpens) { wait = t.wait; break; }
+  if (wait > 0) wait = Math.round(wait * (0.75 + Math.random() * 0.5)); // jitter ±25%
+
+  let cooldownRemaining = 0;
+  if (lastOpenAt) {
+    const until = hardStop
+      ? lastOpenAt.getTime() + 60 * 60_000
+      : wait > 0 ? lastOpenAt.getTime() + wait * 1000 : 0;
+    cooldownRemaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  }
+
+  return {
+    opensLastHour,
+    sentToday,
+    dailyCap,
+    cooldownRemaining,
+    dailyCapped: sentToday >= dailyCap,
+    lastOpenAt: lastOpenAt?.toISOString() ?? null,
+  };
+}
+
+/** ثواني لحد منتصف الليل (وقت السيرفر) — للسقف اليومي */
+function secondsUntilMidnight(): number {
+  const end = new Date(); end.setHours(24, 0, 0, 0);
+  return Math.max(1, Math.ceil((end.getTime() - Date.now()) / 1000));
+}
+
+/** الدفعة المعروضة: آخر دفعة لسه فيها شغل، وإلا آخر دفعة خالص */
+async function resolveBatch(centerId: string, batchId: string | null): Promise<{ batchId: string; batchLabel: string } | null> {
+  if (batchId) {
+    const item = await db.messageQueueItem.findFirst({ where: { centerId, batchId }, select: { batchId: true, batchLabel: true } });
+    return item ? { batchId: item.batchId, batchLabel: item.batchLabel } : null;
+  }
+  const active = await db.messageQueueItem.findFirst({
+    where: { centerId, status: { in: ["QUEUED", "SENDING"] } },
+    orderBy: { createdAt: "desc" },
+    select: { batchId: true, batchLabel: true },
+  });
+  if (active) return { batchId: active.batchId, batchLabel: active.batchLabel };
+  const latest = await db.messageQueueItem.findFirst({
+    where: { centerId },
+    orderBy: { createdAt: "desc" },
+    select: { batchId: true, batchLabel: true },
+  });
+  return latest ? { batchId: latest.batchId, batchLabel: latest.batchLabel } : null;
+}
 
 /** GET /api/queue — الطابور الحالي + إحصائياته + آخر دفعة */
 export const GET = handler(async (req: Request) => {
@@ -25,31 +120,11 @@ export const GET = handler(async (req: Request) => {
   const url = new URL(req.url);
   const batchId = url.searchParams.get("batchId");
 
-  // آخر دفعة لسه فيها شغل، وإلا آخر دفعة خالص
-  let batch: { batchId: string; batchLabel: string } | null = null;
-  if (batchId) {
-    const item = await db.messageQueueItem.findFirst({ where: { centerId: user.centerId, batchId } });
-    batch = item ? { batchId: item.batchId, batchLabel: item.batchLabel } : null;
-  } else {
-    const active = await db.messageQueueItem.findFirst({
-      where: { centerId: user.centerId, status: { in: ["QUEUED", "SENDING"] } },
-      orderBy: { createdAt: "desc" },
-      select: { batchId: true, batchLabel: true },
-    });
-    if (active) {
-      batch = { batchId: active.batchId, batchLabel: active.batchLabel };
-    } else {
-      const latest = await db.messageQueueItem.findFirst({
-        where: { centerId: user.centerId },
-        orderBy: { createdAt: "desc" },
-        select: { batchId: true, batchLabel: true },
-      });
-      batch = latest ? { batchId: latest.batchId, batchLabel: latest.batchLabel } : null;
-    }
-  }
+  const safety = await queueSafety(user.centerId);
+  const batch = await resolveBatch(user.centerId, batchId);
 
   if (!batch) {
-    return ok({ batch: null, stats: null, current: null, items: [], waUrl: null });
+    return ok({ batch: null, stats: null, current: null, items: [], waUrl: null, safety });
   }
 
   const items = await db.messageQueueItem.findMany({
@@ -76,6 +151,7 @@ export const GET = handler(async (req: Request) => {
   return ok({
     batch,
     stats,
+    safety,
     current: currentItem
       ? {
           id: currentItem.id,
@@ -227,9 +303,11 @@ export const POST = handler(async (req: Request) => {
 });
 
 type ActionBody = {
-  action?: "open" | "skip" | "confirm-sent" | "fail" | "retry-failed" | "stop" | "retry-item";
+  action?: "open" | "skip" | "confirm-sent" | "fail" | "retry-failed" | "stop" | "retry-item" | "edit-text" | "rebuild-texts";
   itemId?: string;
   error?: string;
+  text?: string;
+  batchId?: string;
 };
 
 /** PATCH /api/queue — أفعال الطابور (واحدة لكل رسالة أو أفعال جماعية) */
@@ -246,6 +324,14 @@ export const PATCH = handler(async (req: Request) => {
     if (!item) throw new ApiError("الرسالة دي مش موجودة في الطابور.", 404);
 
     if (action === "open") {
+      // حماية الرقم الأول — لو في تبريد لسه أو السقف اليومي اتقفل، الفتح بيرجع مؤجل (من غير ما نفتح واتساب)
+      const safety = await queueSafety(user.centerId);
+      if (safety.dailyCapped) {
+        return ok({ ok: false, blocked: true, reason: "daily", waitSeconds: secondsUntilMidnight(), safety });
+      }
+      if (safety.cooldownRemaining > 0) {
+        return ok({ ok: false, blocked: true, reason: "pacing", waitSeconds: safety.cooldownRemaining, safety });
+      }
       // الموظف داس «فتح واتساب» — الحالة الصادقة: SENDING (اتفتحت المحادثة)
       await db.messageQueueItem.update({
         where: { id: item.id },
@@ -257,7 +343,7 @@ export const PATCH = handler(async (req: Request) => {
           lastError: null,
         },
       });
-      return ok({ ok: true, status: "SENDING" });
+      return ok({ ok: true, status: "SENDING", safety: await queueSafety(user.centerId) });
     }
     if (action === "skip") {
       await db.messageQueueItem.update({ where: { id: item.id }, data: { status: "SKIPPED" } });
@@ -286,6 +372,56 @@ export const PATCH = handler(async (req: Request) => {
       data: { status: "QUEUED", lastError: null },
     });
     return ok({ ok: true, status: "QUEUED" });
+  }
+
+  // ---- تعديل نص رسالة واحدة (قبل الإرسال بس) ----
+  if (action === "edit-text") {
+    const item = await db.messageQueueItem.findFirst({
+      where: { id: String(body.itemId ?? ""), centerId: user.centerId },
+    });
+    if (!item) throw new ApiError("الرسالة دي مش موجودة في الطابور.", 404);
+    if (item.status !== "QUEUED" && item.status !== "FAILED") {
+      throw new ApiError("التعديل متاح للرسايل اللي في الانتظار أو الفاشلة بس — اللي اتبعتت بتفضل زي ما اتبعتت.", 400);
+    }
+    const text = String(body.text ?? "").trim();
+    if (text.length < 2 || text.length > 2000) {
+      throw new ApiError("نص الرسالة لازم يكون بين 2 و 2000 حرف.");
+    }
+    await db.messageQueueItem.update({ where: { id: item.id }, data: { messageText: text } });
+    await logAudit({
+      user, action: AUDIT.QUEUE_TEXT_EDITED, entity: "MESSAGE_QUEUE", entityId: item.id,
+      before: { chars: item.messageText.length },
+      after: { recipient: item.recipientName, chars: text.length },
+    });
+    return ok({ ok: true });
+  }
+
+  // ---- إعادة بناء نصوص الانتظار من قالب السنتر الحالي ----
+  if (action === "rebuild-texts") {
+    const batch = await resolveBatch(user.centerId, body.batchId ? String(body.batchId) : null);
+    if (!batch) throw new ApiError("مفيش دفعة لتحديث نصوصها.", 400);
+    const items = await db.messageQueueItem.findMany({
+      where: { centerId: user.centerId, batchId: batch.batchId, status: { in: ["QUEUED", "FAILED"] } },
+      select: { id: true, studentId: true, templateKey: true },
+    });
+    const studentIds = items.map((i) => i.studentId).filter((v): v is string => !!v);
+    const students = studentIds.length
+      ? await db.student.findMany({ where: { id: { in: studentIds } } })
+      : [];
+    const byId = new Map(students.map((s) => [s.id, s]));
+    let updated = 0;
+    for (const it of items) {
+      const s = it.studentId ? byId.get(it.studentId) : undefined;
+      if (!s) continue;
+      const msg = await buildCampaignMessage({ center: user.center!, student: s, templateKey: it.templateKey });
+      await db.messageQueueItem.update({ where: { id: it.id }, data: { messageText: msg } });
+      updated++;
+    }
+    await logAudit({
+      user, action: AUDIT.QUEUE_TEXTS_REBUILT, entity: "MESSAGE_QUEUE", entityId: batch.batchId,
+      after: { batch: batch.batchLabel, updated },
+    });
+    return ok({ ok: true, updated });
   }
 
   // ---- أفعال جماعية ----

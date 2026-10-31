@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   MessageSquareText, Loader2, Plus, Send, SkipForward, XCircle, Megaphone, MessageCircle,
   RotateCcw, Copy, Check, StopCircle, Users, AlertTriangle, RefreshCw, CheckCheck,
+  Pencil, ShieldCheck, Timer, FileText,
 } from "lucide-react";
 import { api, type SessionUser } from "./lib";
 import { PageHeader, EmptyState, Loading } from "./shared";
@@ -90,18 +91,37 @@ type QueueItem = {
   createdAt: string;
 };
 
+type QueueSafety = {
+  opensLastHour: number;
+  sentToday: number;
+  dailyCap: number;
+  cooldownRemaining: number;
+  dailyCapped: boolean;
+  lastOpenAt: string | null;
+};
+
 type QueueData = {
   batch: { batchId: string; batchLabel: string } | null;
   stats: {
     total: number; queued: number; sending: number; sent: number;
     failed: number; skipped: number; cancelled: number;
   } | null;
+  safety?: QueueSafety | null;
   current: {
     id: string; recipientName: string; recipientPhone: string;
     templateKey: string; messageText: string; status: string;
     handoffCount: number; waUrl: string;
   } | null;
   items: QueueItem[];
+};
+
+type OpenResult = {
+  ok: boolean;
+  status?: string;
+  blocked?: boolean;
+  reason?: "pacing" | "daily";
+  waitSeconds?: number;
+  safety?: QueueSafety;
 };
 
 const STATUS_LABEL: Record<QueueItem["status"], string> = {
@@ -124,6 +144,12 @@ const STATUS_STYLE: Record<QueueItem["status"], string> = {
 
 const HANDOFF_BREAK = 100; // استراحة أمان بعد 100 تسليم
 
+/** ثواني → د:ثص للعرض */
+function mmss(total: number): string {
+  const m = Math.floor(total / 60), s = total % 60;
+  return m > 0 ? `${m}:${String(s).padStart(2, "0")} د` : `${s}ث`;
+}
+
 export function MessageQueueView({ user, embedded }: { user: SessionUser; embedded?: boolean }) {
   const [data, setData] = useState<QueueData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -131,12 +157,19 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
   const [handoffs, setHandoffs] = useState(0); // تسليمات هذه الجلسة
   const [paused, setPaused] = useState(false); // استراحة الـ 100
   const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<{ id: string; name: string; text: string } | null>(null);
+  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null); // حماية الرقم — عداد التبريد
+  const [nowTick, setNowTick] = useState(Date.now());
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
     try {
       const d = await api<QueueData>("/api/queue", { silent: true });
       setData(d);
+      // لو السيرفر شايف تبريد لسه (tab تاني مثلًا) — نبنّيه محليًا
+      if ((d.safety?.cooldownRemaining ?? 0) > 0) {
+        setCooldownUntil((prev) => prev ?? Date.now() + (d.safety?.cooldownRemaining ?? 0) * 1000);
+      }
     } catch { /* silent */ } finally { setLoading(false); }
   }, []);
 
@@ -145,22 +178,43 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
     return () => { if (reloadTimer.current) clearTimeout(reloadTimer.current); };
   }, [load]);
 
-  async function act(action: string, itemId?: string, error?: string) {
-    if (busy) return;
+  // تاكت العدّاد — شغال بس لما في تبريد شغال
+  useEffect(() => {
+    if (cooldownUntil == null) return;
+    const t = setInterval(() => {
+      setNowTick(Date.now());
+      setCooldownUntil((u) => (u != null && Date.now() >= u ? null : u));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [cooldownUntil]);
+
+  async function act(action: string, itemId?: string, error?: string, extra?: Record<string, unknown>) {
+    if (busy) return null;
     setBusy(true);
     try {
-      await api("/api/queue", { method: "PATCH", body: { action, itemId, error } });
+      const r = await api<Record<string, unknown>>("/api/queue", { method: "PATCH", body: { action, itemId, error, ...extra } });
       await load();
-    } catch { /* toast */ } finally { setBusy(false); }
+      return r;
+    } catch { /* toast */ return null; } finally { setBusy(false); }
   }
 
-  /** فتح واتساب للرسالة الحالية، تسليم واحد بضغطة واحدة */
+  /** فتح واتساب للرسالة الحالية — السيرفر بيأجل لو الحماية شايفة تسارع */
   async function openCurrent() {
     if (!data?.current || busy) return;
     const item = data.current;
     setBusy(true);
     try {
-      await api("/api/queue", { method: "PATCH", body: { action: "open", itemId: item.id } });
+      const r = await api<OpenResult>("/api/queue", { method: "PATCH", body: { action: "open", itemId: item.id } });
+      if (r.blocked) {
+        const secs = Math.max(1, r.waitSeconds ?? 30);
+        setCooldownUntil(Date.now() + secs * 1000);
+        if (r.reason === "daily") {
+          toast.warning("وصلت الحد اليومي الآمن للرقم — الفتح متقفل لحد بكرة عشان واتساب مايحظرش الرقم.", { duration: 8000 });
+        } else {
+          toast.info(`استراحة حماية للرقم: ${mmss(secs)} وبعدها تكمل طبيعي.`, { duration: 6000 });
+        }
+        return;
+      }
       const didOpen = openWhatsAppHandoff(item.waUrl);
       if (didOpen) {
         toast.success(`فتحنا محادثة واتساب مع ${item.recipientName}، راجع الرسالة وابعتها.`, { duration: 4000 });
@@ -182,6 +236,9 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
   }
 
   const stats = data?.stats;
+  const safety = data?.safety;
+  const cooldownLeft = cooldownUntil != null ? Math.max(0, Math.ceil((cooldownUntil - nowTick) / 1000)) : 0;
+  const openBlocked = cooldownLeft > 0 || (safety?.dailyCapped ?? false);
   const progress = stats && stats.total > 0
     ? Math.round(((stats.sent + stats.sending + stats.skipped + stats.failed + stats.cancelled) / stats.total) * 100)
     : 0;
@@ -252,6 +309,18 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                {(stats?.queued ?? 0) + (stats?.failed ?? 0) > 0 && (
+                  <button
+                    onClick={async () => {
+                      const r = await act("rebuild-texts");
+                      if (r && r.updated != null) toast.success(`اتحدّث ${r.updated} رسالة من قالب السنتر الحالي.`);
+                    }}
+                    disabled={busy}
+                    title="بيعيد بناء نصوص الرسايل اللي لسه مش بعتها من قالب السنتر الحالي (بعد ما تعدّله من الإعدادات)"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold border border-border rounded-lg px-3 py-2 hover:bg-muted/60 disabled:opacity-50">
+                    <FileText className="w-3.5 h-3.5" /> تحديث نصوص الانتظار
+                  </button>
+                )}
                 {stats && stats.failed > 0 && (
                   <button onClick={() => act("retry-failed")} disabled={busy}
                     className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-100 text-amber-800 rounded-lg px-3 py-2 hover:bg-amber-200 disabled:opacity-50 dark:text-amber-200">
@@ -296,6 +365,25 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
             )}
           </section>
 
+          {/* ===== حماية الرقم من حظر واتساب ===== */}
+          {safety && (
+            <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-bold dark:bg-emerald-950/20 dark:border-emerald-800/50">
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="w-4 h-4" /> حماية الرقم
+              </span>
+              <span className="text-muted-foreground">تم اليوم: <span className="text-foreground">{safety.sentToday}/{safety.dailyCap}</span></span>
+              <span className="text-muted-foreground">فتح آخر ساعة: <span className="text-foreground">{safety.opensLastHour}</span></span>
+              {cooldownLeft > 0 && (
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                  <Timer className="w-3.5 h-3.5 animate-pulse" /> استراحة: {mmss(cooldownLeft)}
+                </span>
+              )}
+              {safety.dailyCapped && (
+                <span className="text-rose-600 dark:text-rose-400">الحد اليومي اتقفل — استكمل بكرة عشان الرقم يفضل آمن</span>
+              )}
+            </div>
+          )}
+
           {/* ===== استراحة الأمان بعد 100 ===== */}
           {paused && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex items-center justify-between gap-3 dark:bg-amber-950/40 dark:border-amber-800/60">
@@ -329,10 +417,19 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
                 {data.current.messageText}
               </div>
               <div className="flex flex-wrap gap-2">
-                <button onClick={openCurrent} disabled={busy}
+                <button onClick={openCurrent} disabled={busy || openBlocked}
                   className="bg-[var(--whatsapp)] text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow hover:brightness-95 disabled:opacity-60">
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  فتح واتساب وإرسالها
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : openBlocked ? <Timer className="w-4 h-4" />
+                    : <Send className="w-4 h-4" />}
+                  {openBlocked
+                    ? cooldownLeft > 0 ? `استراحة حماية — ${mmss(cooldownLeft)}` : "الحد اليومي اتقفل — بكرة"
+                    : "فتح واتساب وإرسالها"}
+                </button>
+                <button
+                  onClick={() => setEditTarget({ id: data.current!.id, name: data.current!.recipientName, text: data.current!.messageText })}
+                  className="inline-flex items-center gap-1.5 text-sm font-bold border border-border rounded-xl px-3.5 py-2.5 hover:bg-muted/60">
+                  <Pencil className="w-4 h-4" /> تعديل النص
                 </button>
                 <button onClick={copyCurrent}
                   className="inline-flex items-center gap-1.5 text-sm font-bold border border-border rounded-xl px-3.5 py-2.5 hover:bg-muted/60">
@@ -366,7 +463,13 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
             </div>
             <div className="max-h-[26rem] overflow-y-auto divide-y divide-border">
               {data.items.map((it) => (
-                <QueueRow key={it.id} item={it} busy={busy} act={act} />
+                <QueueRow
+                  key={it.id}
+                  item={it}
+                  busy={busy}
+                  act={act}
+                  onEdit={(it) => setEditTarget({ id: it.id, name: it.recipientName, text: it.messageText })}
+                />
               ))}
             </div>
           </section>
@@ -374,14 +477,77 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
       )}
 
       <CreateBatchDialog open={createOpen} onClose={() => setCreateOpen(false)} onCreated={load} user={user} />
+      <EditTextDialog
+        target={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={async () => { setEditTarget(null); await load(); }}
+      />
     </div>
   );
 }
 
-function QueueRow({ item, busy, act }: {
+/** مودال تعديل نص رسالة قبل الإرسال — متاح للانتظار والفاشل بس (السيرفر بيمنع الباقي) */
+function EditTextDialog({ target, onClose, onSaved }: {
+  target: { id: string; name: string; text: string } | null;
+  onClose: () => void;
+  onSaved: () => void | Promise<void>;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { if (target) setText(target.text); }, [target]);
+
+  async function save() {
+    if (!target || busy) return;
+    const t = text.trim();
+    if (t.length < 2) { toast.error("اكتب نص الرسالة (حرفين على الأقل)."); return; }
+    if (t.length > 2000) { toast.error("النص طويل — الحد 2000 حرف."); return; }
+    setBusy(true);
+    try {
+      await api("/api/queue", { method: "PATCH", body: { action: "edit-text", itemId: target.id, text: t } });
+      toast.success("اتعدّل نص الرسالة — هيتستخدم في فتح واتساب الجاي.");
+      await onSaved();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  return (
+    <Dialog open={!!target} onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="w-5 h-5" /> تعديل الرسالة — {target?.name}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={7}
+            maxLength={2000}
+            dir="auto"
+            aria-label="نص الرسالة"
+            className="flex w-full rounded-xl border border-input bg-card px-3 py-2.5 text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-32"
+          />
+          <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+            <span>التعديل متاح قبل الإرسال بس — الرسايل المرسلة بتفضل زي ما اتبعتت.</span>
+            <span>{text.length}/2000</span>
+          </div>
+          <button onClick={save} disabled={busy || text.trim().length < 2}
+            className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 text-sm w-full inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            حفظ التعديل
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function QueueRow({ item, busy, act, onEdit }: {
   item: QueueItem;
   busy: boolean;
-  act: (action: string, itemId?: string, error?: string) => Promise<void>;
+  act: (action: string, itemId?: string, error?: string) => Promise<Record<string, unknown> | null>;
+  onEdit: (item: QueueItem) => void;
 }) {
   return (
     <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30">
@@ -397,6 +563,13 @@ function QueueRow({ item, busy, act }: {
         {item.lastError && <p className="text-[11px] text-rose-600 mt-0.5 dark:text-rose-400">{item.lastError}</p>}
       </div>
       <div className="flex items-center gap-1 shrink-0">
+        {(item.status === "QUEUED" || item.status === "FAILED") && (
+          <button title="تعديل النص" disabled={busy}
+            onClick={() => onEdit(item)}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground hover:text-foreground rounded-lg px-2 py-1.5 disabled:opacity-50">
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        )}
         {item.status === "SENDING" && (
           <>
             <button title="تأكيد: بعتها فعلًا في واتساب" disabled={busy}

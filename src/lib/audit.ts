@@ -103,6 +103,8 @@ export const AUDIT = {
   QUEUE_CREATED: "إنشاء طابور رسائل",
   QUEUE_SENT: "تأكيد إرسال رسالة من الطابور",
   QUEUE_STOPPED: "إيقاف طابور رسائل",
+  QUEUE_TEXT_EDITED: "تعديل نص رسالة في الطابور",
+  QUEUE_TEXTS_REBUILT: "تحديث نصوص الطابور من القالب",
   SUBSCRIPTION_RENEWED: "تجديد اشتراك",
   CENTER_STATUS_CHANGED: "تغيير حالة سنتر",
   SUPPORT_ACCESS_STARTED: "بدء جلسة دعم فني",
