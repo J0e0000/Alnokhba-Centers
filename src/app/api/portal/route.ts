@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { ApiError, rateLimit } from "@/lib/auth";
 import { todayStr } from "@/lib/normalize";
+import { studentPortalQrUrl } from "@/lib/req-origin";
 import { studentBalance } from "@/lib/finance";
 import { isSingleTenantMode } from "@/lib/tenant";
 import QRCode from "qrcode";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 // ============================= GET — بيانات الرئيسية =============================
 
-export const GET = handler(async () => {
+export const GET = handler(async (req: Request) => {
   const student = await getPortalStudent();
   if (!student) return ok({ student: null });
 
@@ -23,7 +24,9 @@ export const GET = handler(async () => {
     db.studentNotification.count({ where: { studentId: student.id, readAt: null } }),
     computeNextLesson(student.id),
     latestAnnouncementsFor(student.id, student.centerId, student.gradeId ?? null, 1),
-    QRCode.toDataURL(student.qrToken, {
+    // لينك البورتال الكامل بدل التوكن الخام — نفس لينك الكارت: كاميرا خارجية
+    // بتفتح بورتال الطالب، وسكانر الاستقبال بيستخرج التوكن وبيسجل الحضور عادي
+    QRCode.toDataURL(studentPortalQrUrl(req, student.qrToken), {
       margin: 1, width: 512, errorCorrectionLevel: "M",
       color: { dark: "#111827", light: "#FFFFFF" },
     }),

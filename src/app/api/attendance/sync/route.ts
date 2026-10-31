@@ -3,7 +3,7 @@ import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { effectivePrice } from "@/lib/finance";
-import { cleanRaw } from "@/lib/normalize";
+import { extractStudentQrToken } from "@/lib/normalize";
 import { notifyStudentsAttendance } from "@/lib/notify";
 import { hasCapability } from "@/lib/center-capabilities";
 import { recordAttendanceEvent } from "@/lib/attendance-core";
@@ -34,7 +34,8 @@ export const POST = handler(async (req: Request) => {
     return ok({ studentName: st?.name ?? byKey.studentName ?? "طالب", alreadyAttended: true });
   }
 
-  const q = cleanRaw(String(body.query ?? ""));
+  // بيفهم التوكن الخام (طابور أوفلاين قديم) ولينك البورتال من كاميرا خارجية
+  const q = extractStudentQrToken(String(body.query ?? ""));
   if (!q) throw new ApiError("الكود مفقود.");
 
   const isToken = q.length >= 16 && /^[0-9a-f]+$/i.test(q);

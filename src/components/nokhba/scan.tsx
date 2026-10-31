@@ -9,7 +9,7 @@ import {
   CalendarDays, CalendarPlus, Loader2, ChevronDown, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, normalizeDigits, formatTime12, sessionPhase, nowHM, ATTENDANCE_LABEL, type SessionUser } from "./lib";
+import { api, fmt, normalizeDigits, extractStudentQrToken, formatTime12, sessionPhase, nowHM, ATTENDANCE_LABEL, type SessionUser } from "./lib";
 import { PageHeader, SectionCard, Loading, Chip, ChipsSkeleton } from "./shared";
 import { useAcademics, Field, inputCls } from "./students";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -231,7 +231,8 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
     try {
       // أوفلاين: نطابق الكود/الـQR الخام في الطابور المحلي ونتزامن أول ما النت يرجع
       if (!online) {
-        const cleaned = normalizeDigits(raw).trim();
+        // بيفهم التوكن الخام (كروت قديمة) ولينك البورتال من كاميرا موبايل خارجية
+        const cleaned = extractStudentQrToken(raw);
         const isToken = cleaned.length >= 16 && /^[0-9a-f]+$/i.test(cleaned);
         const isCode = cleaned.length === 5 && /^\d+$/.test(cleaned);
         if ((isToken || isCode) && activeSessionId) {

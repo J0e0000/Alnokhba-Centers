@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, rateLimit } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
-import { cleanRaw, cairoDateStr } from "@/lib/normalize";
+import { extractStudentQrToken, cairoDateStr } from "@/lib/normalize";
 import { studentBalance, effectivePrice, amountDueToday } from "@/lib/finance";
 import { hasCapability } from "@/lib/center-capabilities";
 import { logAudit, AUDIT } from "@/lib/audit";
@@ -44,7 +44,8 @@ export const POST = handler(async (req: Request) => {
   const body = await readJson<ScanBody>(req);
 
   const raw = String(body.query ?? "").trim();
-  const q = cleanRaw(raw);
+  // بيفهم التوكن الخام (كروت قديمة) ولينك البورتال الكامل من كاميرا موبايل خارجية
+  const q = extractStudentQrToken(raw);
   if (!q) return ok({ status: "RED", message: "امسح الكود أو اكتب كود الطالب." });
 
   // تدقيق المرحلة 2 #6: المسح بيحلّل هوية الطالب (اسم/رصيد) — محتاج صلاحية عرض الطلاب.

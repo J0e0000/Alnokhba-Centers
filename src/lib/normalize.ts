@@ -24,6 +24,32 @@ export function cleanRaw(input: string): string {
     .replace(/[\s\-()ـ\u200f\u200e\u202a-\u202e]/g, "");
 }
 
+/**
+ * استخراج توكن QR الطالب من أي صيغة مسح (طلب المالك: «مسح كود الطالب من برة
+ * يودّي على بورتاله»):
+ * - لينك كامل من كاميرا موبايل خارجية (زي https://host/portal?qr=<توكن>)
+ *   → بيتسحب التوكن من ?qr= أو من آخر قطعة في الـ path لو hex طويل.
+ * - توكن خام (hex طويل ≥16) زي الكروت المطبوعة القديمة → يرجع زي ما هو.
+ * - كود 5 أرقام → يرجع منضّف عادي.
+ * مفيش تغيير حالة حروف — مطابقة الداتابيز exact. أي حاجة تانية تترجع منضفة
+ * عادي والسيرفر هو اللي بيرفضها برسالته الواضحة.
+ */
+export function extractStudentQrToken(raw: string): string {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  const urlMatch = s.match(/https?:\/\/[^\s]+/i);
+  if (urlMatch) {
+    try {
+      const u = new URL(urlMatch[0]);
+      const qr = u.searchParams.get("qr") ?? "";
+      if (/^[0-9a-f]{16,}$/i.test(qr)) return qr;
+      const last = u.pathname.split("/").filter(Boolean).pop() ?? "";
+      if (/^[0-9a-f]{16,}$/i.test(last)) return last;
+    } catch { /* لينك تالف → التنظيف العادي */ }
+  }
+  return cleanRaw(s);
+}
+
 export type PhoneCheck =
   | { ok: true; normalized: string }
   | { ok: false; error: string };

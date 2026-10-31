@@ -1,11 +1,11 @@
 "use client";
 
 import { toast } from "sonner";
-import { normalizeDigits, formatEGP, formatTime12, formatDateAR, dayNameAR, todayStr } from "@/lib/normalize";
+import { normalizeDigits, extractStudentQrToken, formatEGP, formatTime12, formatDateAR, dayNameAR, todayStr } from "@/lib/normalize";
 import { BRAND_DEFAULTS, normalizeCenterBranding, type BrandableCenter } from "@/lib/branding";
 import { applyUiColorTheme, normalizeUiColorTheme } from "./skin";
 
-export { normalizeDigits, formatEGP, formatTime12, formatDateAR, dayNameAR, todayStr };
+export { normalizeDigits, extractStudentQrToken, formatEGP, formatTime12, formatDateAR, dayNameAR, todayStr };
 
 // ============================= API =============================
 
