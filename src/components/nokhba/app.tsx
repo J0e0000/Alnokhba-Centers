@@ -1,42 +1,71 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { AlNokhbaMark } from "./shared";
 import { api, applyCenterBranding, type SessionUser } from "./lib";
 import { AdminShell, NAV_LABELS, type ViewId, type AdminViewId } from "./shell";
-import { TodayView } from "./today-view";
 import { FocusShell } from "./focus-shell";
 import { SuccessBarHost } from "./success-bar";
-import { ScanView } from "./scan";
-import { PaymentsView } from "./payments-view";
-import { StudentsView } from "./students";
-import { StudentProfileView } from "./student-profile";
-import { TeachersView } from "./teachers";
-import { ScheduleView } from "./schedule";
-import { GroupsView } from "./groups";
-import { BooksView } from "./books";
-import { MessagesView } from "./message-queue";
-import { AccountingView } from "./accounting";
-import { ReportsView } from "./reports";
 import { PrintProvider } from "./print";
-import { SettingsView } from "./settings";
-import { SessionLiveView } from "./session-live";
-import { EmergencyView } from "./emergency";
-import { ApprovalsView } from "./approvals";
 import { clearPending } from "./pwa";
 import { CapsProvider } from "./caps";
 import { applySkinTheme } from "./skin";
 import { NovaShell } from "./nova/nova-shell";
 import { NovaDashboard } from "./nova/nova-dashboard";
-import type { CapabilityMap } from "@/lib/capabilities";
-
 import { CommandPalette } from "./command-palette";
-import {
-  AdminCentersView, AdminSubscriptionsView, AdminStudentsView,
-  AdminBillingView, AdminSystemView, AdminMonitorView, AdminTeamsView, AdminBackupsView,
-  AdminRequestsView, AdminAnalyticsView, AdminEntitlementsView,
-} from "./admin";
+import type { CapabilityMap } from "@/lib/capabilities";
 import type { AdminData } from "./admin";
+
+/* ============================================================
+   تحميل الشاشات عند الطلب (CODE SPLITTING) — ⚡ سرعة
+   ------------------------------------------------------------
+   كل شاشة بقت chunk منفصل: أول فتح للتطبيق بينزّل الباندل الخفيف بس
+   (الشل + الرئيسية + زكي)، وأول ضغطة على أي شاشة بتجيب chunk بتاعها
+   من الكاش/الـ CDN. وبعد ما التطبيق يهدى بنسخّل كل الشاشات في الخلفية
+   (تسخين تحت) عشان أول استخدام فعلي يبقى فوري.
+   الشاشة الحية (Focus Mode) بتفضل شلها ثابت عشان تفتح في لحظة.
+============================================================ */
+function ViewLoading() {
+  return (
+    <div className="min-h-[55vh] grid place-items-center">
+      <div className="flex flex-col items-center gap-3">
+        <AlNokhbaMark size={44} />
+        <span className="w-6 h-6 rounded-full border-[3px] border-[var(--c-primary)] border-t-transparent animate-spin" />
+      </div>
+    </div>
+  );
+}
+
+const TodayView = dynamic(() => import("./today-view").then((m) => m.TodayView), { loading: () => <ViewLoading /> });
+const ScanView = dynamic(() => import("./scan").then((m) => m.ScanView), { loading: () => <ViewLoading /> });
+const PaymentsView = dynamic(() => import("./payments-view").then((m) => m.PaymentsView), { loading: () => <ViewLoading /> });
+const StudentsView = dynamic(() => import("./students").then((m) => m.StudentsView), { loading: () => <ViewLoading /> });
+const StudentProfileView = dynamic(() => import("./student-profile").then((m) => m.StudentProfileView), { loading: () => <ViewLoading /> });
+const TeachersView = dynamic(() => import("./teachers").then((m) => m.TeachersView), { loading: () => <ViewLoading /> });
+const ScheduleView = dynamic(() => import("./schedule").then((m) => m.ScheduleView), { loading: () => <ViewLoading /> });
+const GroupsView = dynamic(() => import("./groups").then((m) => m.GroupsView), { loading: () => <ViewLoading /> });
+const BooksView = dynamic(() => import("./books").then((m) => m.BooksView), { loading: () => <ViewLoading /> });
+const MessagesView = dynamic(() => import("./message-queue").then((m) => m.MessagesView), { loading: () => <ViewLoading /> });
+const AccountingView = dynamic(() => import("./accounting").then((m) => m.AccountingView), { loading: () => <ViewLoading /> });
+const ReportsView = dynamic(() => import("./reports").then((m) => m.ReportsView), { loading: () => <ViewLoading /> });
+const SettingsView = dynamic(() => import("./settings").then((m) => m.SettingsView), { loading: () => <ViewLoading /> });
+const SessionLiveView = dynamic(() => import("./session-live").then((m) => m.SessionLiveView), { loading: () => <ViewLoading /> });
+const EmergencyView = dynamic(() => import("./emergency").then((m) => m.EmergencyView), { loading: () => <ViewLoading /> });
+const ApprovalsView = dynamic(() => import("./approvals").then((m) => m.ApprovalsView), { loading: () => <ViewLoading /> });
+
+// شاشات الأدمن كلها chunk واحد مشترك — بتتحمل بس للبورتال الإداري
+const AdminCentersView = dynamic(() => import("./admin").then((m) => m.AdminCentersView), { loading: () => <ViewLoading /> });
+const AdminSubscriptionsView = dynamic(() => import("./admin").then((m) => m.AdminSubscriptionsView), { loading: () => <ViewLoading /> });
+const AdminStudentsView = dynamic(() => import("./admin").then((m) => m.AdminStudentsView), { loading: () => <ViewLoading /> });
+const AdminBillingView = dynamic(() => import("./admin").then((m) => m.AdminBillingView), { loading: () => <ViewLoading /> });
+const AdminSystemView = dynamic(() => import("./admin").then((m) => m.AdminSystemView), { loading: () => <ViewLoading /> });
+const AdminMonitorView = dynamic(() => import("./admin").then((m) => m.AdminMonitorView), { loading: () => <ViewLoading /> });
+const AdminTeamsView = dynamic(() => import("./admin").then((m) => m.AdminTeamsView), { loading: () => <ViewLoading /> });
+const AdminBackupsView = dynamic(() => import("./admin").then((m) => m.AdminBackupsView), { loading: () => <ViewLoading /> });
+const AdminRequestsView = dynamic(() => import("./admin").then((m) => m.AdminRequestsView), { loading: () => <ViewLoading /> });
+const AdminAnalyticsView = dynamic(() => import("./admin").then((m) => m.AdminAnalyticsView), { loading: () => <ViewLoading /> });
+const AdminEntitlementsView = dynamic(() => import("./admin").then((m) => m.AdminEntitlementsView), { loading: () => <ViewLoading /> });
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
@@ -75,6 +104,45 @@ export function App() {
       .then((d) => setUser(d.user))
       .catch(() => setUser(null));
   }, []);
+
+  // ===== التسخين (PREWARM) — بعد ما الرئيسية تتهدى بننزّل باقي الشاشات في الخلفية =====
+  // الـ chunks بتنزل مرة واحدة وبتتكاش (المتصفح + الـ service worker)،
+  // فأول ضغطة حقيقية على أي شاشة بتكون فورية. الموبايل على الداتا بيكسب برضه:
+  // التحميل بيحصل وهو المستخدم مش بيطلب حاجة (idle) مش في نص استخدام.
+  useEffect(() => {
+    if (!user) return;
+    const warmCore = () => {
+      import("./students"); import("./scan"); import("./session-live");
+      import("./today-view"); import("./payments-view"); import("./schedule");
+      import("./message-queue"); import("./books"); import("./settings");
+    };
+    const warmRest = () => {
+      import("./teachers"); import("./groups"); import("./accounting");
+      import("./reports"); import("./emergency"); import("./approvals");
+      import("./student-profile"); import("./admin");
+    };
+    let restTimer: ReturnType<typeof setTimeout> | undefined;
+    const warm = () => {
+      warmCore();
+      restTimer = setTimeout(warmRest, 3500);
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    let idleHandle: number | undefined;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    if (typeof w.requestIdleCallback === "function") {
+      idleHandle = w.requestIdleCallback(warm, { timeout: 4000 });
+    } else {
+      fallbackTimer = setTimeout(warm, 2000);
+    }
+    return () => {
+      if (idleHandle !== undefined) w.cancelIdleCallback?.(idleHandle);
+      if (fallbackTimer !== undefined) clearTimeout(fallbackTimer);
+      if (restTimer !== undefined) clearTimeout(restTimer);
+    };
+  }, [user?.id]);
 
   // استرجاع الشاشة من الـ hash عند الإقلاع (المفاتيح من NAV_LABELS، نفس union بالظبط)
   useEffect(() => {

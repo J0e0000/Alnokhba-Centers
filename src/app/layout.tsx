@@ -86,9 +86,10 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
-        {/* تحميل مسبق لخطوط Cairo الذاتية، LCP أسرع لأول رسم نصي */}
-        <link rel="preload" href="/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preload" href="/fonts/cairo-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* مفيش preload للخطوط هنا: الخط الفعّال في هوية Orbit هو IBM Plex Sans Arabic
+            (بيتعرض من @fontsource بـ unicode-range فالمتصفح بينزّل الأوزان المطلوبة بس)،
+            وpreload لخط Cairo الاحتياطي كان بينزّل ~64KB مالهمش لازمة في كل زيارة
+            (Cairo بيتحمّل لوحده فقط لو فشل Plex — وهو كمان متكاش في الـ service worker للعمل أوفلاين). */}
       </head>
       {/* suppressHydrationWarning: سكربت ما قبل الترطيب بيحط data-skin وdark على body
           قبل ما React يرطّب، الفرق في السمة ده متعمد ومفهوم (نفس حيلة html فوق) */}

@@ -88,6 +88,18 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: SECURITY_HEADERS,
       },
+      // ⚡ كاش دائم للأصول الثابتة غير المتغيرة: الخطوط الذاتية والصور/الأيقونات.
+      // افتراضيًا Vercel بيخدم ملفات public/ بـ max-age=0 (ريفاليدات كل مرة) —
+      // دي بتجيب زيارة تانية أسرع بكتير (خصوصًا الخطوط: 3 ملفات woff2 بتترجع من الكاش فورًا
+      // من غير طلب شبكة). الخطوط أسماءها ثابتة ومحتواها مش بيتغير — لو اتغيرت يتسمّوا باسم جديد.
+      {
+        source: "/fonts/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
+        source: "/:path*.(png|jpg|jpeg|webp|svg|ico|woff2|woff)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   // نماذج التصميم (public/prototypes/*.html) — روابط نضيفة من غير .html:

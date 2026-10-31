@@ -11,6 +11,7 @@
    ===================================================================== */
 
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   LogOut, MoreHorizontal, Search, LifeBuoy, X,
 } from "lucide-react";
@@ -23,7 +24,10 @@ import { CENTER_TOUR, RECEPTION_TOUR } from "../help-content";
 import { OnboardingQuest } from "../onboarding";
 import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, tourScopeKey } from "@/lib/tour-state";
 import { StaffNotificationsBell } from "../staff-bell";
-import { AgentDock } from "../agent";
+// زكي بيتحمّل عند الطلب (chunk منفصل) — وبيتركّب بعد ما الشل يهدى (idle)
+// عشان مبانديش يحمّل الـ chunk بتاعه في نص تحميل الرئيسية. زكي بيسمع
+// إيفنتات السياق live (nk-agent-context) فالتركيب المتأخر مش بيضيّع حاجة.
+const AgentDock = dynamic(() => import("../agent").then((m) => m.AgentDock), { loading: () => null });
 import { UndoRedoButtons } from "../undo-buttons";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -75,6 +79,27 @@ export function NovaShell({
 }) {
   const role = user.role === "MANAGER" ? "MANAGER" : user.role === "TEACHER" ? "TEACHER" : "RECEPTIONIST";
   const center = user.center!;
+
+  // تركيب زكي بعد ما الشل يهدى (idle) — الـ chunk بتاعه بينزل وقت الفراغ مش مع أول رسم
+  const [agentMounted, setAgentMounted] = useState(false);
+  useEffect(() => {
+    const mount = () => setAgentMounted(true);
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    let idleHandle: number | undefined;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    if (typeof w.requestIdleCallback === "function") {
+      idleHandle = w.requestIdleCallback(mount, { timeout: 3000 });
+    } else {
+      fallbackTimer = setTimeout(mount, 1500);
+    }
+    return () => {
+      if (idleHandle !== undefined) w.cancelIdleCallback?.(idleHandle);
+      if (fallbackTimer !== undefined) clearTimeout(fallbackTimer);
+    };
+  }, []);
 
   /* فلترة الشاشات، أدوار + صلاحيات دقيقة + أقسام الحساب */
   const groups = useMemo(() => {
@@ -393,8 +418,8 @@ export function NovaShell({
         </button>
       )}
 
-      {/* ===== زكي ===== */}
-      <AgentDock user={user} view={view} />
+      {/* ===== زكي (بيتركّب بعد ما الشل يهدى) ===== */}
+      {agentMounted ? <AgentDock user={user} view={view} /> : null}
 
       {/* ===== ناف الموبايل ===== */}
       <nav
