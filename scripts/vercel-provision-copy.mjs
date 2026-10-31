@@ -112,7 +112,10 @@ if (!db) {
       body: { key, value, type: sensitive ? "encrypted" : "plain", target: TARGETS },
     });
     if (created.ok) return "اضاف";
-    if (created.status === 409) {
+    // Vercel بيرد ENV_CONFLICT بكود 400 (ومش 409 دايمًا) — الاتنين معناهم: المتغير موجود → حدّثه
+    const conflict = created.status === 409
+      || (created.status === 400 && JSON.stringify(created.json).includes("ENV_CONFLICT"));
+    if (conflict) {
       const list = await api(`/v10/projects/${projectId}/env`, { teamId });
       const hit = (list.json.envs ?? []).find((e) => e.key === key);
       if (hit) {
