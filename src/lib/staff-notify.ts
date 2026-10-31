@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 ============================================================ */
 
 export type StaffNotifInput = {
-  type: "APPROVAL_REQUEST" | "APPROVAL_DECIDED" | "SIGNUP_REQUEST" | "ATTENDANCE" | "PUBLISH" | "SYSTEM";
+  type: "APPROVAL_REQUEST" | "APPROVAL_DECIDED" | "SIGNUP_REQUEST" | "ATTENDANCE" | "PUBLISH" | "ENROLLMENT" | "SYSTEM";
   title: string;
   body: string;
   link?: string;

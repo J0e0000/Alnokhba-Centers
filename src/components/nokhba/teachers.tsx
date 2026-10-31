@@ -12,12 +12,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  CalendarClock, Users, Search, Loader2, Banknote, Phone, MessageCircle, Presentation,
+  CalendarClock, Users, Search, Loader2, Banknote, Phone, MessageCircle, Presentation, UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, formatTime12, type SessionUser } from "./lib";
 import { PageHeader, Stat, MoneyStat, Chip, EmptyState, Loading } from "./shared";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
+import { TeacherEnrollDialog } from "./teacher-enroll";
 
 type NextSession = {
   dayOfWeek: number; dayName: string; isToday: boolean;
@@ -46,10 +47,13 @@ function nextLabel(n: NextSession): string {
   return n.dayName;
 }
 
-export function TeachersView({ user }: { user: SessionUser }) {
+export function TeachersView({ user, singleTenant = false }: { user: SessionUser; /** نسخة السنتر: زرار تسجيل التلاميذ من كارت المدرس بيبان هنا بس */ singleTenant?: boolean }) {
   const [data, setData] = useState<TeachersData | null>(null);
   const [q, setQ] = useState("");
   const isManager = user.role === "MANAGER";
+  // تسجيل التلاميذ من كارت المدرس — نسخ السنترات بس، ونفس صلاحية الإضافة الفردية
+  const canEnroll = singleTenant && (user.role === "MANAGER" || (user.role === "RECEPTIONIST" && user.canAddStudents));
+  const [enrollFor, setEnrollFor] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(() => {
     api<TeachersData>("/api/teachers").then(setData).catch(() => {});
@@ -121,19 +125,34 @@ export function TeachersView({ user }: { user: SessionUser }) {
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {filtered.map((t) => (
-            <TeacherCard key={t.id} t={t} isManager={isManager} centerName={user.center?.name ?? "السنتر"} onPaid={load} />
+            <TeacherCard key={t.id} t={t} isManager={isManager} centerName={user.center?.name ?? "السنتر"} onPaid={load}
+              canEnroll={canEnroll} onEnroll={() => setEnrollFor({ id: t.id, name: t.name })} />
           ))}
         </div>
+      )}
+
+      {/* فورم تسجيل تلاميذ من كارت المدرس — نسخ السنترات بس */}
+      {enrollFor && (
+        <TeacherEnrollDialog
+          open
+          teacher={enrollFor}
+          user={user}
+          onClose={() => setEnrollFor(null)}
+          onDone={load}
+        />
       )}
     </div>
   );
 }
 
-function TeacherCard({ t, isManager, centerName, onPaid }: {
+function TeacherCard({ t, isManager, centerName, onPaid, canEnroll = false, onEnroll }: {
   t: TeacherRow;
   isManager: boolean;
   centerName: string;
   onPaid: () => void;
+  /** نسخة السنتر: زرار تسجيل التلاميذ من الكارت */
+  canEnroll?: boolean;
+  onEnroll?: () => void;
 }) {
   const initials = t.name.split(" ").slice(0, 2).map((w) => w[0]).join("");
   const waMessage = `السلام عليكم أ/ ${t.name}، معاك إدارة ${centerName}.`;
@@ -145,9 +164,18 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
 
   return (
     <div className="nk-card rounded-2xl p-4 space-y-3">
-      {/* الاسم + الحالة */}
+      {/* الاسم + الحالة — الضغط على اسم المدرس بيفتح تسجيل التلاميذ (نسخ السنترات) */}
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={canEnroll ? onEnroll : undefined}
+          disabled={!canEnroll}
+          className={cn(
+            "flex items-center gap-3 min-w-0 text-start rounded-xl",
+            canEnroll && "cursor-pointer hover:bg-muted/40 -mx-1.5 px-1.5 py-1 transition",
+          )}
+          aria-label={canEnroll ? `سجّل تلاميذ مع أ/ ${t.name}` : t.name}
+        >
           <span className="w-11 h-11 rounded-xl nk-brand-grad text-white grid place-items-center font-extrabold text-sm shrink-0">
             {initials}
           </span>
@@ -157,7 +185,7 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
               {t.subjects.length > 0 ? t.subjects.join(" · ") : "لسه ملهوش مجموعات"}
             </p>
           </div>
-        </div>
+        </button>
         {!t.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-600 shrink-0 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">موقوف</Chip>}
       </div>
 
@@ -194,6 +222,17 @@ function TeacherCard({ t, isManager, centerName, onPaid }: {
         <Chip>طلابه: <b className="nk-num">{t.totalStudents}</b></Chip>
         {t.grades.length > 0 && <Chip className="max-w-full truncate">{t.grades.join("، ")}</Chip>}
       </div>
+
+      {/* تسجيل تلاميذ جدد مع المدرس — نسخ السنترات بس (نفس صلاحية الإضافة الفردية) */}
+      {canEnroll && (
+        <button
+          onClick={onEnroll}
+          className="w-full h-11 rounded-xl nk-brand-bg text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow active:scale-[0.99] transition"
+        >
+          <UserPlus className="w-4.5 h-4.5" />
+          سجّل تلاميذ معه
+        </button>
+      )}
 
       {/* المستحقات، للمدير بس */}
       {isManager && t.payable != null && t.payable > 0 && (

@@ -324,7 +324,7 @@ export function App() {
         );
         break;
       case "teachers":
-        content = <TeachersView user={user} />;
+        content = <TeachersView user={user} singleTenant={singleTenant} />;
         break;
       case "schedule":
         content = <ScheduleView user={user} openSession={openSession} />;
