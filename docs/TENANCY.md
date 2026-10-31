@@ -140,7 +140,11 @@ Vercel منفصل (نفس الريبو — أي إصلاح بينزل للكل �
 في إيد المنصة بالكامل.
 
 **الإعداد على مشروع النسخة (Vercel env):**
-- `DATABASE_URL` = connection string بتاع قاعدة العميل (Session pooler :5432)
+- `DATABASE_URL` = connection string بتاع قاعدة العميل (**Transaction pooler :6543** +
+  `?sslmode=require&pgbouncer=true&connection_limit=1` — نفس معيار docs/PRODUCTION-DB.md).
+  ⚠️ ميةش Session pooler :5432 — حد الـ 15 عميل بيُستهلك من النسخ السخنة على Vercel
+  وكل طلبات جديدة بترفض EMAXCONNSESSION («حصل خطأ غير متوقع في السيرفر»). درس حقيقي
+  من نسخة سنتر تيتشرز — الـ DDL بيعدّي على 5432 تلقائيًا من vercel-build.sh وقت البناء.
 - `NK_SINGLE_TENANT=1` — بيقلب فلسفة البوابة: مفيش «هوست منصة» على Vercel خلاص،
   كل هوست (حتى `*.vercel.app`) بيتعامل كمستأجر لازم يتوثّق في `TenantDomain`،
   وأي هوست مجهول بيتحجب 404 (fail-closed زي ما هو).

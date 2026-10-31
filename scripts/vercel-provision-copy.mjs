@@ -30,7 +30,11 @@ function dbUrl() {
     const pass = readFileSync("scripts/.dbpass", "utf8").trim();
     const ref = readFileSync("scripts/.dbref", "utf8").trim();
     const host = readFileSync("scripts/.dbhost", "utf8").trim();
-    return `postgresql://postgres.${ref}:${pass}@${host}:5432/postgres`;
+    // transaction pooler (6543) — الشكل الرسمي للتشغيل على سيرفرلس (docs/PRODUCTION-DB.md §3):
+    // pgbouncer=true يوقف prepared statements + connection_limit=1 لكل instance.
+    // الـ DDL (db push) بيمر تلقائيًا على 5432 من vercel-build.sh — متخليش الرابط 5432 هنا
+    // (session mode بيتقفل عند 15 عميل والنسخ السخنة على Vercel بتستهلكها كلها → EMAXCONNSESSION).
+    return `postgresql://postgres.${ref}:${pass}@${host}:6543/postgres?sslmode=require&pgbouncer=true&connection_limit=1`;
   }
   return "";
 }
