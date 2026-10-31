@@ -110,6 +110,8 @@ export type CenterInfo = {
   primaryColor: string; secondaryColor: string; accentColor: string | null;
   phone: string | null; whatsapp: string | null; address: string | null;
   slogan: string | null; signature: string | null; status: string;
+  /** النسخ المباعة (single-tenant) بس: اعرض لوجو النخبة جنب لوجو السنتر بخط فاصل */
+  coBrand?: boolean;
 };
 
 export type SessionUser = {

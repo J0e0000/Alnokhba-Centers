@@ -3,6 +3,7 @@ import { ok, handler, readJson } from "@/lib/api";
 import { ApiError, rateLimit } from "@/lib/auth";
 import { todayStr } from "@/lib/normalize";
 import { studentBalance } from "@/lib/finance";
+import { isSingleTenantMode } from "@/lib/tenant";
 import QRCode from "qrcode";
 import {
   getPortalStudent, createPortalSession, destroyPortalSession, verifyStudentLogin,
@@ -35,7 +36,7 @@ export const GET = handler(async () => {
     student: {
       id: student.id, name: student.name, code: student.code, qrToken: student.qrToken,
       gradeName: student.gradeName, qrDataUrl,
-      center: student.center,
+      center: { ...student.center, coBrand: isSingleTenantMode() },
     },
     today: todayStr(),
     unread,

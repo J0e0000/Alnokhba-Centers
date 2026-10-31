@@ -52,6 +52,8 @@ type CenterInfo = {
   id: string; name: string; logo: string | null; slug: string;
   primaryColor: string; secondaryColor: string; accentColor: string | null;
   phone: string | null; whatsapp: string | null; slogan: string | null;
+  /** النسخ المباعة: لوجو النخبة جنب لوجو السنتر بخط فاصل */
+  coBrand?: boolean;
 };
 
 type TodaySession = {
@@ -207,15 +209,24 @@ export function TeacherPortalApp() {
       <header className="nk-glass-bar sticky top-0 z-40">
         <div className="mx-auto max-w-lg px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            {t.center.logo ? (
-               
-              <img src={t.center.logo} alt={t.center.name} className="w-9 h-9 rounded-xl object-cover border border-border bg-card" />
-            ) : (
-              <span className="w-9 h-9 rounded-xl bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
-                { }
-                <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
-              </span>
-            )}
+            <span className="flex items-center gap-1.5 shrink-0">
+              {t.center.logo ? (
+
+                <img src={t.center.logo} alt={t.center.name} className="w-9 h-9 rounded-xl object-cover border border-border bg-card" />
+              ) : (
+                <span className="w-9 h-9 rounded-xl bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
+                  { }
+                  <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
+                </span>
+              )}
+              {/* النسخ المباعة: لوجو النخبة جنب لوجو السنتر وبينهم خط فاصل */}
+              {t.center.coBrand && (
+                <>
+                  <span className="w-px h-6 bg-border" aria-hidden />
+                  <img src="/alnokhba-mark.png?v=1" alt="AlNokhba" className="w-8 h-8 rounded-lg object-contain bg-card border border-border p-[5%]" draggable={false} />
+                </>
+              )}
+            </span>
             <div className="min-w-0 leading-tight">
               <h1 className="font-extrabold text-sm truncate">{t.center.name}</h1>
               <p className="text-[10px] text-muted-foreground font-bold">بورتال المدرس</p>

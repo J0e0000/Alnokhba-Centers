@@ -13,7 +13,9 @@ import type { Metadata } from "next";
      حاليًا هو صفحة الهبوط «/».
 ============================================================ */
 
-export const SITE_NAME = "AlNokhba Management";
+/* اسم الموقع الرسمي. النسخ المباعة (single-tenant) بتتجاوز الاسم عبر
+   NK_BRAND_NAME على Vercel — المنصة الأساسية من غير المتغير ده بتفضل هويتها. */
+export const SITE_NAME = process.env.NK_BRAND_NAME || "AlNokhba Management";
 
 /** الوصف الرسمي للمنصة — مطابق لمحتوى صفحة الهبوط فعليًا */
 export const SITE_DESCRIPTION =

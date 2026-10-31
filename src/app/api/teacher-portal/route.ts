@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { ApiError, rateLimit } from "@/lib/auth";
 import { todayStr, dayNameAR } from "@/lib/normalize";
+import { isSingleTenantMode } from "@/lib/tenant";
 import {
   getPortalTeacher, createTeacherSession, destroyTeacherSession, verifyTeacherLogin,
 } from "@/lib/teacher-auth";
@@ -85,7 +86,7 @@ export const GET = handler(async () => {
     teacher: {
       id: teacher.id,
       name: teacher.name,
-      center: teacher.center,
+      center: { ...teacher.center, coBrand: isSingleTenantMode() },
     },
     today,
     todaySessions: todaySessions.map((s) => {

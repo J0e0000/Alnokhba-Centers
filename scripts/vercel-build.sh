@@ -57,6 +57,9 @@ case "$DATABASE_URL" in
     ;;
 esac
 
+echo "── White-label brand assets (single-tenant copies only)"
+node scripts/white-label-build.mjs || echo "   white-label step failed — continuing with default brand"
+
 echo "── Next.js build"
 # Turbopack persistent cache خدعتنا مرة: البناء طلع CSS قديم من كاش Vercel البعيد
 # مع أسماء chunk جديدة — فالنشر شكلته صح ومحتواه قديم. البناء النضيف دايمًا أضمن.

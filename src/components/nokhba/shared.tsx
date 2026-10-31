@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fmt } from "./lib";
+import { useTenantBrand } from "./tenant-brand";
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
@@ -190,8 +191,11 @@ export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 /** Brand-mark: AlNokhba logo (official emblem) + wordmark
- *  اللوجو الرسمي، بيظهر في الدخول والبورتال والهيدر والأدمن */
+ *  اللوجو الرسمي، بيظهر في الدخول والبورتال والهيدر والأدمن.
+ *  النسخ المباعة: لو الهوست تابع لسنتر مشتري، العلامة بتتحول لهوية السنتر
+ *  (لوجو + اسم) تلقائيًا من /api/tenant/branding — المنصة بتفضل هويتها. */
 export function AlNokhbaMark({ size = 36, showText = true, light = false, full = false }: { size?: number; showText?: boolean; light?: boolean; full?: boolean }) {
+  const brand = useTenantBrand();
   return (
     <span className="inline-flex items-center gap-2.5 select-none">
       <span
@@ -201,7 +205,7 @@ export function AlNokhbaMark({ size = 36, showText = true, light = false, full =
       >
         { }
         <img
-          src={full ? "/logo-full.png?v=2" : "/logo.png?v=2"}
+          src={brand?.logo || (full ? "/logo-full.png?v=2" : "/logo.png?v=2")}
           alt=""
           className="w-full h-full object-contain p-[8%]"
           draggable={false}
@@ -209,8 +213,10 @@ export function AlNokhbaMark({ size = 36, showText = true, light = false, full =
       </span>
       {showText && (
         <span className="leading-tight">
-          <span className={cn("block font-extrabold text-[15px]", light ? "text-white" : "text-[var(--c-primary-strong)]")}>AlNokhba Management</span>
-          <span className={cn("block text-[11px] font-bold tracking-normal", light ? "text-white/70" : "text-[var(--gold-deep)]")}>إدارة السنترات التعليمية</span>
+          <span className={cn("block font-extrabold text-[15px]", light ? "text-white" : "text-[var(--c-primary-strong)]")}>{brand?.name ?? "AlNokhba Management"}</span>
+          {!brand && (
+            <span className={cn("block text-[11px] font-bold tracking-normal", light ? "text-white/70" : "text-[var(--gold-deep)]")}>إدارة السنترات التعليمية</span>
+          )}
         </span>
       )}
     </span>
