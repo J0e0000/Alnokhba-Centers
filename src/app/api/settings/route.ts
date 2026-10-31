@@ -19,8 +19,8 @@ export const GET = handler(async () => {
   // القيم الافتراضية القديمة بتتقرا كهوية اللوجو الرسمية — والفورم بيتخزن بالنظيفة فقاعدة الداتا بتتشفى مع أول حفظ
   const b = normalizeCenterBranding(center);
   return ok({
-    // ثيم ألوان الواجهة (نسخ السنترات بس) — فاضي = المداري الافتراضي
-    uiTheme: center?.uiTheme ?? "orbit",
+    // ثيم ألوان الواجهة (نسخ السنترات بس) — فاضي = الرئيسي (البنفسجي في النسخ / المداري في المنصة)
+    uiTheme: center?.uiTheme ?? (isSingleTenantMode() ? "purple" : "orbit"),
     branding: b
       ? {
           name: b.name, logo: b.logo, primaryColor: b.primaryColor,

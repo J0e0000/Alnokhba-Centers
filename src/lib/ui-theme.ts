@@ -11,7 +11,7 @@ import { isSingleTenantMode } from "@/lib/tenant";
      من غير أي لمسة داتابيز (صفر تكلفة، صفر تغيير).
    - نسخة السنتر: مصدر الحقيقة = قاعدة السنتر (Center.uiTheme من
      مبدّل الثيم في الإعدادات)، ولو فاضية → NK_UI_THEME من البيئة،
-     ولو مفيش → المداري.
+     ولو مفيش → البنفسجي (الثيم الرئيسي للنسخ — عايلة لوجو تيتشرز).
    - كاش داخلي 60ث زي tenant.ts — التبديل من الإعدادات بيلغى أثره
      مع أول طلب بعد أقل من دقيقة (والعميل بيطبّق فورًا على جهازه).
 ============================================================ */
@@ -38,13 +38,14 @@ export function invalidateUiThemeCache(): void {
   cache = null;
 }
 
-/** الثيم الفعّال للنشر الحالي — آمنة 100%: أي فشل بيرجع للمداري */
+/** الثيم الفعّال للنشر الحالي — آمنة 100%: أي فشل بيرجع للرئيسي */
 export async function getActiveUiTheme(): Promise<UiTheme> {
   // المنصة الأساسية: هوية ثابتة — مفيش قراءة داتابيز خالص
   if (!isSingleTenantMode()) return "orbit";
   const now = Date.now();
   if (cache && now - cache.at < CACHE_MS) return cache.theme;
-  let theme: UiTheme = "orbit";
+  // الثيم الرئيسي لنسخ السنترات = البنفسجي (عايلة لوجو تيتشرز)
+  let theme: UiTheme = "purple";
   try {
     const center = await db.center.findFirst({
       select: { uiTheme: true },

@@ -515,13 +515,12 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
 
 /* ============================================================
    ثيم ألوان الواجهة — نسخ السنترات بس (NK_SINGLE_TENANT=1)
-   أربع عائلات ألوان فوق نفس تصميم Orbit: المداري (الافتراضي)
-   + بنفسجي/أصفر/أبيض. الاختيار بيطبّق فورًا على الجهاز وبيتحفظ
+   تلات عائلات ألوان فوق نفس تصميم Orbit: بنفسجي (الرئيسي —
+   عائلة لوجو تيتشرز) + أصفر + أبيض. المداري بقى للمنصة الأساسية بس. الاختيار بيطبّق فورًا على الجهاز وبيتحفظ
    في قاعدة السنتر فكل الأجهزة والبوابات تستقبل الثيم من السيرفر.
 ============================================================ */
 const UI_THEME_OPTIONS: { id: UiColorTheme; label: string; hint: string; swatch: [string, string, string] }[] = [
-  { id: "orbit", label: "مداري", hint: "الافتراضي — سيان على فضاء داكن", swatch: ["#22d3ee", "#1d4ed8", "#060a13"] },
-  { id: "purple", label: "بنفسجي", hint: "عائلة بنفسجي وفوشيا", swatch: ["#c084fc", "#6d28d9", "#0b0716"] },
+  { id: "purple", label: "بنفسجي", hint: "الرئيسي — عائلة بنفسجي وفوشيا", swatch: ["#c084fc", "#6d28d9", "#0b0716"] },
   { id: "yellow", label: "أصفر", hint: "عنبر ذهبي على فضاء دافئ", swatch: ["#fbbf24", "#b45309", "#0e0b05"] },
   { id: "white", label: "أبيض", hint: "ورق فاتح بالكامل", swatch: ["#7c3aed", "#ea580c", "#f4f6fb"] },
 ];
@@ -533,7 +532,7 @@ function UiThemeCard({ current, busy, onPick }: {
 }) {
   return (
     <SectionCard title="ثيم الألوان" icon={<Paintbrush className="w-4 h-4" />}>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
         {UI_THEME_OPTIONS.map((opt) => {
           const active = current === opt.id;
           return (
