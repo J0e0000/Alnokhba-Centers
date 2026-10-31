@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import type { CenterSiteData, CenterProfileService, CenterProfileBranch } from "@/lib/center-site";
 import { waLink, telLink, branchMapsUrl } from "@/lib/center-site";
+import { isSingleTenantMode } from "@/lib/tenant";
+import { TeachersEnrollIsland, SiteEnrollCta } from "./center-enroll";
 
 /* ============================================================
    الموقع العام للسنتر (/center-home) — «موقع مستقل» بشكل سنتر هو هو،
@@ -131,6 +133,8 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
   const facebook = profile.facebook || center.facebook || "";
   const topSubjects = [...new Set(profile.stages.flatMap((s) => s.subjects))].slice(0, 8);
   const teacherCount = profile.teachers.reduce((n, t) => n + t.names.length, 0);
+  /* التسجيل من الموقع — فايدة نسخ السنترات المباعة بس (والمدير يقدر يقفلها بعلم site_enroll) */
+  const enrollEnabled = isSingleTenantMode() && flags.enroll && profile.teachers.length > 0;
 
   const contactNumbers: Array<{ label: string; number: string; wa?: boolean }> = [
     ...profile.phones.main.map((n) => ({ label: "للتواصل والاستفسار", number: n })),
@@ -274,6 +278,12 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
                   <MapPin className="w-4 h-4 nk-brand-text" />
                   العناوين الكاملة
                 </a>
+                {enrollEnabled && (
+                  <SiteEnrollCta
+                    label="سجّل عندنا من الموقع"
+                    className="mt-2 h-10 rounded-xl px-4 text-sm font-extrabold flex items-center justify-center gap-1.5 nk-btn-brand hover:shadow-lg transition"
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -313,23 +323,14 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
             <SectionHeading
               icon={<Users className="w-5 h-5 nk-brand-text" />}
               title="نخبة المدرسين"
-              sub="أساتذة معتمدين في كل المواد — بمواعيدهم داخل السنتر"
+              sub="أساتذة معتمدين في كل المواد — دوس على أي مدرس وتقدر تسجّل معاه على طول"
             />
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {profile.teachers.map((t) => (
-                <div key={t.subject} className="nk-card p-4 md:p-5">
-                  <h3 className="font-extrabold text-sm nk-brand-text mb-2.5">{t.subject}</h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {t.names.map((n) => (
-                      <span key={n} className="text-xs font-bold rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-foreground">{n}</span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="text-center text-xs font-bold text-muted-foreground mt-6">
-              مواعيد كل مدرس بتنزل يومياً في جروبات المراحل ومكتبة السنتر — اسأل الاستقبال أو ابعتلنا واتساب
-            </p>
+            <TeachersEnrollIsland
+              centerName={center.name}
+              teachers={profile.teachers}
+              stages={profile.stages.map((s) => s.name)}
+              enrollEnabled={enrollEnabled}
+            />
           </section>
         )}
 

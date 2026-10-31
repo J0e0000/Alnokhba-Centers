@@ -41,6 +41,8 @@ export type CenterSiteFlags = {
   groups: boolean;
   payments: boolean;
   services: boolean;
+  /** التسجيل من الموقع (نسخ السنترات المباعة) — زرار/كروت المدرسين بقت قابلة للضغط */
+  enroll: boolean;
 };
 
 export type CenterSiteData = {
@@ -211,7 +213,7 @@ export function parseProfileJson(raw: string | null): CenterProfile {
 
 /* ---------------- الأعلام (site_* capabilities) ---------------- */
 
-const SITE_CAPABILITY_KEYS = ["site_teachers", "site_groups", "site_payments", "site_services"] as const;
+const SITE_CAPABILITY_KEYS = ["site_teachers", "site_groups", "site_payments", "site_services", "site_enroll"] as const;
 
 /**
  * تحويل قدرات المركز لأعلام أقسام الموقع.
@@ -230,6 +232,7 @@ export async function centerSiteFlags(centerId: string): Promise<CenterSiteFlags
     groups: enabled.get("site_groups") ?? true,
     payments: enabled.get("site_payments") ?? true,
     services: enabled.get("site_services") ?? true,
+    enroll: enabled.get("site_enroll") ?? true,
   };
 }
 

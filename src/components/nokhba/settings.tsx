@@ -487,7 +487,7 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
               <div className="flex gap-2 mt-2 flex-wrap">
                 <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold nk-btn-gold">الحصة 65 ج</span>
                 <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold border" style={{ borderColor: "var(--orb-line-strong)", color: "var(--orb-cyan-soft)" }}>المطلوب اليوم 30 ج</span>
-                <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold" style={{ background: "var(--nk-ok-strong)", color: "#04121c" }}>رصيد 35 ج</span>
+                <span className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold" style={{ background: "var(--nk-ok-strong)", color: "var(--orb-on-accent)" }}>رصيد 35 ج</span>
               </div>
             </div>
 

@@ -205,7 +205,7 @@ export const PAY_METHOD_LABEL: Record<string, string> = {
 export const STUDENT_STATUS: Record<string, { label: string; cls: string }> = {
   ACTIVE: { label: "شغال", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   PAUSED: { label: "متوقف مؤقتاً", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-  ARCHIVED: { label: "مؤرشف", cls: "bg-gray-100 text-gray-600 border-gray-200" },
+  ARCHIVED: { label: "مؤرشف", cls: "bg-muted text-muted-foreground border-border" },
 };
 
 export const TXN_LABEL: Record<string, { label: string; cls: string }> = {

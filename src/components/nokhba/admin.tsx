@@ -402,7 +402,7 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
             ACTIVE: { label: "نشط", cls: "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" },
             GRACE: { label: "فترة سماح", cls: "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" },
             EXPIRED: { label: "منتهي", cls: "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" },
-            CANCELLED: { label: "ملغي", cls: "bg-gray-100 border-gray-200 text-gray-600 dark:bg-white/5" },
+            CANCELLED: { label: "ملغي", cls: "bg-muted border-border text-muted-foreground dark:bg-white/5 dark:border-white/10" },
             NONE: { label: "بدون", cls: "bg-muted border-border text-muted-foreground" },
           };
           const effStyle = EFF_STYLE[eff] ?? EFF_STYLE.NONE;
@@ -1723,7 +1723,7 @@ export function AdminAnalyticsView() {
       <div className="nk-card rounded-2xl p-4">
         <h3 className="font-extrabold text-sm mb-3">حالات الاشتراكات (محسوبة)</h3>
         <div className="grid grid-cols-5 gap-2 text-center">
-          {([["TRIAL", "تجريبي", "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"], ["ACTIVE", "نشط", "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"], ["GRACE", "سماح", "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"], ["EXPIRED", "منتهي", "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"], ["CANCELLED", "ملغي", "bg-gray-100 text-gray-600 dark:bg-gray-900/60 dark:text-gray-400"]] as const).map(([k, label, cls]) => (
+          {([["TRIAL", "تجريبي", "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"], ["ACTIVE", "نشط", "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"], ["GRACE", "سماح", "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"], ["EXPIRED", "منتهي", "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"], ["CANCELLED", "ملغي", "bg-muted text-muted-foreground dark:bg-white/5 dark:text-muted-foreground"]] as const).map(([k, label, cls]) => (
             <div key={k} className={cn("rounded-xl p-3", cls)}>
               <p className="nk-num text-xl font-black">{d.subCounts[k]}</p>
               <p className="text-[10px] font-bold mt-0.5">{label}</p>

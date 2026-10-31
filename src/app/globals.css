@@ -1985,6 +1985,13 @@ html[data-theme="orbit"] {
   --orb-teal-deep: #0e7490;
   --orb-line-strong: #31456f;
   --orb-white: var(--pure);
+  /* توكنز الرسوم البيانية (recharts/ChartContainer) — بتتبع عائلة الثيم كلها:
+     بنفسجي → بنفسجي/فوشيا، أصفر → كهرماني/برتقالي، أبيض → بنفسجي على ورق */
+  --chart-1: var(--orb-cyan);
+  --chart-2: var(--orb-violet);
+  --chart-3: var(--orb-blue);
+  --chart-4: var(--orb-cyan-soft);
+  --chart-5: var(--orb-indigo);
 --radius: 0.8rem;
   --radius-sm: calc(0.8rem - 4px);
   --radius-md: calc(0.8rem - 2px);
@@ -2214,6 +2221,28 @@ html[data-theme="orbit"][data-color="white"] .nv-voyage-stop-label { color: colo
 html[data-theme="orbit"][data-color="white"] .nv-voyage-stop.is-active .nv-voyage-stop-label { color: var(--orb-cyan-soft); }
 html[data-theme="orbit"][data-color="white"] .nv-voyage-pod,
 html[data-theme="orbit"][data-color="white"] .nv-voyage-stop.is-active .nv-voyage-stop-ring { color: #ffffff; }
+
+/* الإحصائيات البراندية على الورق: التدرج الموف الفاتح + حبر داكن (النص الأبيض
+   المضمّن بيبقى غير مقروء على أول 70% من التدرج الفاتح) */
+html[data-theme="orbit"][data-color="white"] .nk2-stat {
+  color: var(--orb-ink);
+  background: linear-gradient(140deg, var(--orb-stat-a), var(--orb-stat-b) 72%, var(--orb-stat-c));
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--orb-indigo-deep) 28%, transparent);
+}
+html[data-theme="orbit"][data-color="white"] .nk2-stat::after {
+  background: var(--orb-cyan);
+}
+html[data-theme="orbit"][data-color="white"] .nk2-stat small {
+  color: color-mix(in srgb, var(--orb-ink) 72%, transparent);
+}
+/* الكارت الداكن على الورق: بيفضل داكن فعلاً (كحلي عميق) عشان النصوص
+   البيضاء المضمّنة جواه (لاندنج المنصة) تفضل مقروءة */
+html[data-theme="orbit"][data-color="white"] .nk-portal-card-dark {
+  background:
+    radial-gradient(34rem 16rem at 88% -12%, color-mix(in srgb, var(--orb-cyan) 16%, transparent), transparent 62%),
+    linear-gradient(145deg, var(--orb-navy-deep), var(--orb-indigo-deep) 130%);
+  border: 1px solid color-mix(in srgb, var(--orb-navy-soft) 70%, transparent);
+}
 
 /* المدرّج البراندي (nk-brand-grad) — توكن --sky-solid مش معرّف في Orbit أصلًا (الخلفية بتفضل فاضية)،
    وبعض مضغّطات CSS بتحذف تعريفاته المكررة فبن override القاعدة مباشرة لكل ثيم */

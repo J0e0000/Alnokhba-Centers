@@ -77,7 +77,7 @@ export function Chip({ children, className }: { children: ReactNode; className?:
 export function BalanceChip({ balance }: { balance: number }) {
   if (balance < 0) return <Chip className="bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300">عليه {fmt(-balance)} ج</Chip>;
   if (balance > 0) return <Chip className="bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300">له رصيد {fmt(balance)} ج</Chip>;
-  return <Chip className="bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">سدّد</Chip>;
+  return <Chip className="bg-muted border-border text-muted-foreground">سدّد</Chip>;
 }
 
 export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; title: string; hint?: string; action?: ReactNode }) {

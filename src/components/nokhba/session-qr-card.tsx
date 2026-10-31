@@ -73,7 +73,7 @@ function QrCanvas({ payload, className }: { payload: string; className?: string 
       {px > 0 ? (
         <canvas ref={canvasRef} width={px} height={px} aria-label="كود حضور الحصة" />
       ) : (
-        <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
       )}
     </div>
   );
@@ -192,7 +192,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
       {payload ? (
         <QrCanvas payload={payload} />
       ) : (
-        <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
       )}
       <div className={cn("absolute inset-0 rounded-2xl transition-opacity pointer-events-none",
         busy && !token ? "opacity-40 bg-white/60" : "opacity-0")} />
@@ -297,7 +297,7 @@ export function SessionQrCard({ sessionId, compact, autoFullscreen, onFullscreen
           <div className="flex flex-col items-center gap-6 max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
             {/* الكود أكبر قدر ممكن ومتوسّط، بيتدوّر أوتوماتيك في الخلفية من غير أي مؤشر */}
             <div className="w-full max-w-[min(80vh,36rem)] aspect-square bg-white rounded-3xl p-4 shadow-xl border border-border overflow-hidden">
-              {payload ? <QrCanvas payload={payload} /> : <Loader2 className="w-10 h-10 animate-spin text-slate-400" />}
+              {payload ? <QrCanvas payload={payload} /> : <Loader2 className="w-10 h-10 animate-spin text-muted-foreground" />}
             </div>
             {/* كود القاعة في العرض بحجم الشاشة، واضح من آخر صف في القاعة */}
             {pinRequired && roomPin && (

@@ -1467,7 +1467,7 @@ function AttendanceTable({ data, printAttendance, showPrint }: {
         showPrint ? (
           <button
             onClick={(e) => { e.stopPropagation(); printAttendance(); }}
-            className="border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,var(--card))] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,#0d1420)] bg-card nk-brand-text font-extrabold rounded-xl px-3 py-1.5 flex items-center gap-1.5 text-xs active:scale-[0.98] shrink-0"
+            className="border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,var(--card))] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,var(--dark-mix-base))] bg-card nk-brand-text font-extrabold rounded-xl px-3 py-1.5 flex items-center gap-1.5 text-xs active:scale-[0.98] shrink-0"
           >
             <Printer className="w-4 h-4" />طباعة
           </button>

@@ -306,10 +306,22 @@ export function ReportsView({ user }: { user: SessionUser }) {
                 <div className="h-56" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={series} margin={{ bottom: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={55} />
-                      <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip formatter={(v: number | string) => `${Number(v).toLocaleString("en-EG")} ج`} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--orb-line)" opacity={0.6} />
+                      <XAxis dataKey="name" tick={{ fontSize: 10, fill: "var(--orb-mut-strong)" }} interval={0} angle={-20} textAnchor="end" height={55} />
+                      <YAxis tick={{ fontSize: 10, fill: "var(--orb-mut-strong)" }} />
+                      <Tooltip
+                        formatter={(v: number | string) => `${Number(v).toLocaleString("en-EG")} ج`}
+                        contentStyle={{
+                          background: "var(--popover)",
+                          border: "1px solid var(--border)",
+                          borderRadius: 12,
+                          color: "var(--foreground)",
+                          boxShadow: "0 12px 28px -14px rgb(0 0 0 / 0.4)",
+                        }}
+                        itemStyle={{ color: "var(--foreground)", fontWeight: 700 }}
+                        labelStyle={{ color: "var(--muted-foreground)", fontWeight: 800, marginBottom: 4 }}
+                        cursor={{ fill: "color-mix(in srgb, var(--c-primary) 10%, transparent)" }}
+                      />
                       <Bar dataKey="value" fill="var(--c-primary)" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
