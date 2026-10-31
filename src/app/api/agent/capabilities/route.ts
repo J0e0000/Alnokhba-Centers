@@ -2,7 +2,7 @@ import { handler, ok } from "@/lib/api";
 import { requireUser, rateLimit, type SessionUser } from "@/lib/auth";
 import { availableToolsFor } from "@/ai/tools";
 import { CONFIRM_POLICY } from "@/ai/tools/types";
-import { getEffectiveModules } from "@/lib/entitlements";
+import { assertZakiAvailable, getEffectiveModules } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 ============================================================ */
 
 export const GET = handler(async () => {
+  assertZakiAvailable(); // نسخة السنتر: زكي شيل تمامًا
   const user = await requireUser();
   rateLimit(`agent-caps:${user.id}`, 30, 60_000);
 

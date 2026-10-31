@@ -1,5 +1,6 @@
 import { handler, ok, readJson } from "@/lib/api";
 import { requireCenterUser, rateLimit } from "@/lib/auth";
+import { assertZakiAvailable } from "@/lib/entitlements";
 import { db } from "@/lib/db";
 import { logAudit, AUDIT } from "@/lib/audit";
 
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 ============================================================ */
 
 export const POST = handler(async (req: Request) => {
+  assertZakiAvailable(); // نسخة السنتر: زكي شيل تمامًا
   const user = await requireCenterUser();
   rateLimit(`agent-fb:${user.id}`, 60, 60_000);
   const body = await readJson<{ messageId?: string; feedback?: string }>(req);

@@ -1,5 +1,6 @@
 import { handler, readJson } from "@/lib/api";
 import { requireCenterUser, rateLimit } from "@/lib/auth";
+import { assertZakiAvailable } from "@/lib/entitlements";
 import { runAgentConfirm } from "@/ai/orchestrator/runner";
 import type { AgentEvent } from "@/ai/orchestrator/runner";
 
@@ -14,6 +15,7 @@ export const maxDuration = 120;
 ============================================================ */
 
 export const POST = handler(async (req: Request) => {
+  assertZakiAvailable(); // نسخة السنتر: زكي شيل تمامًا
   const user = await requireCenterUser();
   rateLimit(`agent-confirm:${user.id}`, 30, 60_000);
   const body = await readJson<{ taskId?: string; decision?: string }>(req);

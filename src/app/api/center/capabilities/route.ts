@@ -7,6 +7,7 @@ import { clearPeekCache } from "@/lib/peek-cache";
 import { CAPABILITY_CATALOG, defaultCapabilityConfig, isCapabilityKey } from "@/lib/capabilities";
 import { getEffectiveModules, getEffectiveModulesForUser, invalidateEntitlements } from "@/lib/entitlements";
 import { isModuleKey, moduleOverrideKey, MODULE_CATALOG } from "@/lib/modules";
+import { isSingleTenantMode } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,9 @@ export const GET = handler(async () => {
     capabilities: caps,
     catalog: CAPABILITY_CATALOG,
     canManage: user.role === "MANAGER",
+    // نسخة السنتر (NK_SINGLE_TENANT=1): أقسام المنتج بيتحكم فيها أدمن المنصة بس —
+    // الواجهة بتخفي تاب «أقسام المنتج» عن المدير (والسيرفر بيرفض تعديلاته برضه)
+    singleTenant: isSingleTenantMode(),
     // أقسام المنتج الفعلية للسنتر (استحقاق الخطة/الاشتراك/السنتر) — Master Prompt §8
     modules: ent.modules,
     // أقسام المنتج الفعلية *للحساب ده* — الواجهة بتتكيف بيها (شيل/hiding على مستوى الموظف)
@@ -49,6 +53,12 @@ export const PATCH = handler(async (req: Request) => {
   const updates = Array.isArray(body.capabilities) ? body.capabilities : [];
   const moduleUpdatesEarly = Array.isArray(body.modules) ? body.modules : [];
   if (!updates.length && !moduleUpdatesEarly.length) throw new ApiError("مفيش تغييرات — حدّد الميزات اللي هتتعدل.");
+  // نسخة السنتر (NK_SINGLE_TENANT=1): أقسام المنتج لأدمن المنصة بس (من لوحة الأدمن
+  // ← الأقسام والميزات) — المدير مش بيتحكم فيها من إعدادات السنتر.
+  // الفحص بدري قبل أي كتابة عشان ميتنفذش تعديل جزئي.
+  if (isSingleTenantMode() && moduleUpdatesEarly.length) {
+    throw new ApiError("أقسام المنتج بيتحكم فيها أدمن المنصة بس في النسخة دي — كلم إدارة AlNokhba Management.", 403);
+  }
 
   const before = await getCenterCapabilities(user.centerId);
   const after: Record<string, { enabled: boolean; config: Record<string, unknown> }> = {};
@@ -107,6 +117,7 @@ export const PATCH = handler(async (req: Request) => {
 
   // أقسام المنتج (modules) — المدير يقدر يقفل قسم مشمول، أو يرجّع override —
   // ميعرفش يفتح قسم مستثنى من الخطة (السقف عند الخطة — التقييم سيرفري)
+  // (في نسخة السنتر الفحص اتعمل بدري فوق — مفيش تعديلات modules هنا أصلًا)
   const moduleUpdates = moduleUpdatesEarly;
   const moduleAfter: Record<string, boolean> = {};
   for (const u of moduleUpdates) {

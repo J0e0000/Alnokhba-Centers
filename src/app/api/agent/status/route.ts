@@ -1,5 +1,6 @@
 import { handler, ok } from "@/lib/api";
 import { requireUser, rateLimit } from "@/lib/auth";
+import { assertZakiAvailable } from "@/lib/entitlements";
 import { getLLMStatus } from "@/ai/providers";
 import { db } from "@/lib/db";
 
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 ============================================================ */
 
 export const GET = handler(async () => {
+  assertZakiAvailable(); // نسخة السنتر: زكي شيل تمامًا
   const user = await requireUser();
   rateLimit(`agent-status:${user.id}`, 30, 60_000);
 

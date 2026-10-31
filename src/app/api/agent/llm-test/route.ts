@@ -1,5 +1,6 @@
 import { handler, readJson, ok } from "@/lib/api";
 import { requireManager, rateLimit } from "@/lib/auth";
+import { assertZakiAvailable } from "@/lib/entitlements";
 import { OpenAICompatibleProvider } from "@/ai/providers/openai-compatible";
 import { resetLLMCache } from "@/ai/providers";
 import { db } from "@/lib/db";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = handler(async (req: Request) => {
   try {
+  assertZakiAvailable(); // نسخة السنتر: زكي شيل تمامًا
   const user = await requireManager();
   rateLimit(`agent-llm-test:${user.id}`, 6, 60_000);
   const body = await readJson<{ baseUrl?: string; model?: string; apiKey?: string }>(req);

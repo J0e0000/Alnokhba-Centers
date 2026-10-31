@@ -98,6 +98,8 @@ export function App() {
   const [caps, setCaps] = useState<CapabilityMap | null>(null);
   // أقسام المنتج الفعلية *للحساب ده*، الشيل بيخفي الشاشات المقفولة (والسيرفر بيفرضها على الـ API)
   const [userModules, setUserModules] = useState<Record<string, { enabled: boolean }> | null>(null);
+  // نسخة السنتر (NK_SINGLE_TENANT=1): أقسام المنتج لأدمن المنصة بس — الإعدادات بتخفي التاب
+  const [singleTenant, setSingleTenant] = useState(false);
 
   useEffect(() => {
     api<{ user: SessionUser | null }>("/api/auth", { silent: true })
@@ -158,8 +160,8 @@ export function App() {
   useEffect(() => {
     if (!user?.centerId) return;
     const load = () => {
-      api<{ capabilities: CapabilityMap; userModules?: Record<string, { enabled: boolean }> }>("/api/center/capabilities", { silent: true })
-        .then((d) => { setCaps(d.capabilities); setUserModules(d.userModules ?? null); })
+      api<{ capabilities: CapabilityMap; userModules?: Record<string, { enabled: boolean }>; singleTenant?: boolean }>("/api/center/capabilities", { silent: true })
+        .then((d) => { setCaps(d.capabilities); setUserModules(d.userModules ?? null); setSingleTenant(d.singleTenant === true); })
         .catch(() => {});
     };
     load();
@@ -346,6 +348,8 @@ export function App() {
         content = (
           <SettingsView
             user={user}
+            userModules={userModules}
+            singleTenant={singleTenant}
             onBrandingChanged={(center) => setUser({ ...user, center })}
           />
         );

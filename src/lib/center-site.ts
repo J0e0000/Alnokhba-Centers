@@ -14,7 +14,7 @@ import { verifiedTenantDomains, normalizeHost } from "@/lib/tenant";
 
 const PROFILE_MAX_CHARS = 80_000;
 
-export type CenterProfileBranch = { label: string; address: string; note?: string };
+export type CenterProfileBranch = { label: string; address: string; note?: string; mapsUrl?: string };
 export type CenterProfileStage = { name: string; note?: string; subjects: string[] };
 export type CenterProfileTeacherGroup = { subject: string; names: string[] };
 export type CenterProfileService = { icon: "book" | "code" | "library" | "workshop" | "users" | "wallet" | "clock" | "star"; title: string; desc?: string };
@@ -85,6 +85,24 @@ function phoneArr(v: unknown, maxItems: number): string[] {
   }
   return out;
 }
+/** رابط https آمن — للينكات الاختيارية زي خرائط جوجل (أي حاجة تانية بتتساقط) */
+function httpsUrl(v: unknown, max = 300): string | undefined {
+  const s = str(v, max);
+  if (!s) return undefined;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/** لينك خرائط جوجل للفرع: الرابط المحفوظ أولًا، وإلا بحث بالاسم + العنوان —
+ *  بيفتح موقع السنتر على خرايط جوجل بدون أي إعداد مسبق */
+export function branchMapsUrl(centerName: string, b: CenterProfileBranch): string {
+  if (b.mapsUrl) return b.mapsUrl;
+  const q = encodeURIComponent([centerName, b.address].filter(Boolean).join(" "));
+  return `https://www.google.com/maps/search/?api=1&query=${q}`;
+}
 
 const SERVICE_ICONS = ["book", "code", "library", "workshop", "users", "wallet", "clock", "star"] as const;
 
@@ -100,7 +118,7 @@ export function normalizeCenterProfile(raw: unknown): CenterProfile {
       const label = str(o.label, 80);
       const address = str(o.address, 240);
       if (!label && !address) continue;
-      branches.push({ label: label || "السنتر", address, note: str(o.note, 160) || undefined });
+      branches.push({ label: label || "السنتر", address, note: str(o.note, 160) || undefined, mapsUrl: httpsUrl(o.mapsUrl) });
     }
   }
 
@@ -308,6 +326,8 @@ export function centerSiteJsonLd(site: CenterSiteData, host: string | null): Rec
       "@type": "Place",
       name: b.label,
       address: { "@type": "PostalAddress", streetAddress: b.address, addressCountry: "EG" },
+      // لينك الخريطة (المحفوظ أو بحث الاسم+العنوان) — بيأكد للجوجل مكان السنتر
+      hasMap: branchMapsUrl(site.center.name, b),
     }));
   }
   if (site.profile.openingHours?.length) {

@@ -53,9 +53,11 @@ const CHEER: Record<string, string> = {
   "5": "مهمة واحدة بس ونكمل الاحتفال 🎉",
 };
 
-export function OnboardingQuest({ user, setView }: {
+export function OnboardingQuest({ user, setView, zakiEnabled = true }: {
   user: SessionUser;
   setView: (v: ViewId) => void;
+  /** نسخة السنتر/الحساب المقفول: رسالة الاحتفال متوعدش بزكي اللي مش موجود */
+  zakiEnabled?: boolean;
 }) {
   const [data, setData] = useState<QuestData | null>(null);
   const [busy, setBusy] = useState(false);
@@ -154,7 +156,7 @@ export function OnboardingQuest({ user, setView }: {
         <h2 className="text-lg font-black mt-2 mb-1">أسطورة النخبة</h2>
         <p className="text-xs font-bold text-muted-foreground m-0">
           خلصت الـ{data.total} مهام كلها، وعندك دلوقتي طلاب ومجموعات وحصص وحضور وتحصيل ومتابعة.
-          <br />النظام كله قدامك دلوقتي، ولو احتجت مساعدة، زكي جنبك في أي وقت.
+          <br />النظام كله قدامك دلوقتي{zakiEnabled ? "، ولو احتجت مساعدة، زكي جنبك في أي وقت" : ""}.
         </p>
         <button
           onClick={() => setCelebrate(false)}

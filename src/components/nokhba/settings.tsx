@@ -267,15 +267,38 @@ const TABS = [
   { id: "audit", label: "سجل العمليات", icon: <ScrollText className="w-4 h-4" /> },
 ] as const;
 
-export function SettingsView({ user, onBrandingChanged }: { user: SessionUser; onBrandingChanged: (c: SessionUser["center"]) => void }) {
+export function SettingsView({ user, userModules, singleTenant = false, onBrandingChanged }: {
+  user: SessionUser;
+  /** حالة أقسام المنتج *للحساب ده* — تاب زكي بيتخفي لو القسم مقفول */
+  userModules?: Record<string, { enabled: boolean }> | null;
+  /** نسخة السنتر (NK_SINGLE_TENANT=1): أقسام المنتج لأدمن المنصة بس — التاب بيتخفي عن المدير */
+  singleTenant?: boolean;
+  onBrandingChanged: (c: SessionUser["center"]) => void;
+}) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("branding");
+  // زكي مقفول للحساب/النسخة → مفيش تاب «زكي، العقل الذكي» (والسيرفر بيرفض الـ API كمان)
+  const zakiOn = userModules?.ai_agent?.enabled !== false;
+  // نسخة السنتر: تاب «أقسام المنتج» مش للمدير — بيتحكم فيه أدمن المنصة من لوحة الأدمن
+  const modulesTabVisible = user.role === "MANAGER" && !singleTenant;
+  // لو التاب الحالي اتخفى بعد تحديث الأقسام/الصلاحيات → نرجّع للـ branding (مفيش منطقة فاضية)
+  useEffect(() => {
+    if (tab !== "agent" && tab !== "modules") return;
+    if ((tab === "agent" && (!zakiOn || user.role !== "MANAGER")) || (tab === "modules" && !modulesTabVisible)) {
+      setTab("branding");
+    }
+  }, [tab, zakiOn, modulesTabVisible, user.role]);
 
   return (
     <div className="space-y-4">
       <PageHeader title="الإعدادات" subtitle="هوية السنتر والقوالب والموظفين والسجل" />
 
       <div className="flex gap-1.5 overflow-x-auto nk-scroll pb-1">
-        {TABS.filter((t) => (t.id !== "agent" && t.id !== "attendance" && t.id !== "modules") || user.role === "MANAGER").map((t) => (
+        {TABS.filter((t) => {
+          if (user.role !== "MANAGER" && (t.id === "agent" || t.id === "attendance" || t.id === "modules")) return false;
+          if (t.id === "modules" && !modulesTabVisible) return false;
+          if (t.id === "agent" && !zakiOn) return false;
+          return true;
+        }).map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={cn(
               "shrink-0 rounded-2xl border px-4 py-2.5 font-extrabold text-sm transition flex items-center gap-2",
@@ -289,10 +312,10 @@ export function SettingsView({ user, onBrandingChanged }: { user: SessionUser; o
       {tab === "branding" && <BrandingTab user={user} onBrandingChanged={onBrandingChanged} />}
       {/* الحضور (قدرات المركز) للمدير بس، السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
       {tab === "attendance" && user.role === "MANAGER" && <AttendanceTab />}
-      {tab === "modules" && user.role === "MANAGER" && <ModulesTab />}
+      {tab === "modules" && modulesTabVisible && <ModulesTab />}
       {tab === "whatsapp" && <WhatsAppTab />}
       {tab === "staff" && <StaffTab />}
-      {tab === "agent" && user.role === "MANAGER" && <AgentBrainTab />}
+      {tab === "agent" && user.role === "MANAGER" && zakiOn && <AgentBrainTab />}
       {tab === "prefs" && <PersonalPrefsTab />}
       {tab === "audit" && <AuditTab />}
 

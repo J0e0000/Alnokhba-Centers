@@ -3,8 +3,8 @@ import {
   QrCode, Library, ClipboardCheck, Wallet, Sparkles, Send, Facebook,
   Building2, LogIn, ExternalLink, ShieldCheck, BadgeCheck,
 } from "lucide-react";
-import type { CenterSiteData, CenterProfileService } from "@/lib/center-site";
-import { waLink, telLink } from "@/lib/center-site";
+import type { CenterSiteData, CenterProfileService, CenterProfileBranch } from "@/lib/center-site";
+import { waLink, telLink, branchMapsUrl } from "@/lib/center-site";
 
 /* ============================================================
    الموقع العام للسنتر (/center-home) — «موقع مستقل» بشكل سنتر هو هو،
@@ -34,6 +34,61 @@ function SectionHeading({ icon, title, sub }: { icon: React.ReactNode; title: st
       <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text">{title}</h2>
       {sub ? <p className="text-muted-foreground text-sm md:text-base mt-2 font-bold">{sub}</p> : null}
     </div>
+  );
+}
+
+/** كارت الفرع — لما تدوس على الموقع بيفتح الفرع على خرايط جوجل
+ *  (اللينك المحفوظ mapsUrl، أو بحث الاسم + العنوان على جوجل مباشرة) */
+function BranchCard({ centerName, branch, compact = false }: { centerName: string; branch: CenterProfileBranch; compact?: boolean }) {
+  const mapsHref = branchMapsUrl(centerName, branch);
+  const inner = (
+    <>
+      <div className="flex items-start gap-3">
+        <span className="w-10 h-10 rounded-xl nk-brand-bg-soft border border-[color:var(--c-primary)]/15 grid place-items-center shrink-0">
+          <MapPin className="w-5 h-5 nk-brand-text" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="font-extrabold text-sm nk-brand-text">{branch.label}</h3>
+          <p className="text-sm font-bold text-muted-foreground leading-relaxed mt-1">{branch.address}</p>
+          {branch.note && <p className="text-xs font-bold text-amber-600 mt-2">{branch.note}</p>}
+        </div>
+      </div>
+      {!compact && (
+        <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold nk-brand-text">
+          <MapPin className="w-3.5 h-3.5" />
+          افتح الموقع على خرايط جوجل
+          <ExternalLink className="w-3 h-3" />
+        </span>
+      )}
+    </>
+  );
+  if (compact) {
+    return (
+      <a
+        href={mapsHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-xl border border-border bg-muted/40 px-4 py-3 hover:border-[color:var(--c-primary)]/40 hover:shadow-sm transition group"
+        aria-label={`موقع ${branch.label} على خرايط جوجل`}
+      >
+        <p className="text-xs font-extrabold nk-brand-text mb-0.5 flex items-center justify-between gap-2">
+          {branch.label}
+          <MapPin className="w-3.5 h-3.5 shrink-0 opacity-70 group-hover:opacity-100" />
+        </p>
+        <p className="text-xs font-bold text-muted-foreground leading-relaxed">{branch.address}</p>
+      </a>
+    );
+  }
+  return (
+    <a
+      href={mapsHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="nk-card p-5 block hover:shadow-md hover:border-[color:var(--c-primary)]/40 transition group"
+      aria-label={`موقع ${branch.label} على خرايط جوجل`}
+    >
+      {inner}
+    </a>
   );
 }
 
@@ -209,10 +264,7 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
                     <PhoneChip key={`${c.label}-${c.number}`} label={c.label} number={c.number} wa={c.wa} />
                   ))}
                   {profile.branches.slice(0, 2).map((b) => (
-                    <div key={b.label + b.address} className="rounded-xl border border-border bg-muted/40 px-4 py-3">
-                      <p className="text-xs font-extrabold nk-brand-text mb-0.5">{b.label}</p>
-                      <p className="text-xs font-bold text-muted-foreground leading-relaxed">{b.address}</p>
-                    </div>
+                    <BranchCard key={b.label + b.address} centerName={center.name} branch={b} compact />
                   ))}
                 </div>
                 <a
@@ -383,22 +435,11 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
             <SectionHeading
               icon={<MapPin className="w-5 h-5 nk-brand-text" />}
               title="فروعنا"
-              sub="قبل ما تروح، اتصل ومتأكد من مواعيد المرحلة بتاعتك"
+              sub="دوس على الفرع يفتحلك على خرايط جوجل — وقبل ما تروح اتصل ومتأكد من مواعيد المرحلة بتاعتك"
             />
             <div className="grid md:grid-cols-2 gap-4 max-w-3xl mx-auto">
               {profile.branches.map((b) => (
-                <div key={b.label + b.address} className="nk-card p-5">
-                  <div className="flex items-start gap-3">
-                    <span className="w-10 h-10 rounded-xl nk-brand-bg-soft border border-[color:var(--c-primary)]/15 grid place-items-center shrink-0">
-                      <MapPin className="w-5 h-5 nk-brand-text" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="font-extrabold text-sm nk-brand-text">{b.label}</h3>
-                      <p className="text-sm font-bold text-muted-foreground leading-relaxed mt-1">{b.address}</p>
-                      {b.note && <p className="text-xs font-bold text-amber-600 mt-2">{b.note}</p>}
-                    </div>
-                  </div>
-                </div>
+                <BranchCard key={b.label + b.address} centerName={center.name} branch={b} />
               ))}
             </div>
           </section>

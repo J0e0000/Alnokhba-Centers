@@ -81,11 +81,15 @@ export function NovaShell({
   const center = user.center!;
 
   // تركيب زكي بعد ما الشل يهدى (idle) — الـ chunk بتاعه بينزل وقت الفراغ مش مع أول رسم
+  // زكي مقفول للحساب/النسخة (ai_agent = false) → مبيتركّبش أصلًا — ولا chunk ولا واجهة.
+  // (userModules = null لسه بتحمل → منستناش، بتركيب عادي بعد الـ idle)
+  const zakiModuleOn = userModules?.ai_agent?.enabled !== false;
   const [agentMounted, setAgentMounted] = useState(false);
   useEffect(() => {
+    if (!zakiModuleOn) return;
     const mount = () => setAgentMounted(true);
     const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
     let idleHandle: number | undefined;
@@ -99,7 +103,7 @@ export function NovaShell({
       if (idleHandle !== undefined) w.cancelIdleCallback?.(idleHandle);
       if (fallbackTimer !== undefined) clearTimeout(fallbackTimer);
     };
-  }, []);
+  }, [zakiModuleOn]);
 
   /* فلترة الشاشات، أدوار + صلاحيات دقيقة + أقسام الحساب */
   const groups = useMemo(() => {
@@ -391,7 +395,7 @@ export function NovaShell({
 
         <main className="flex-1 min-w-0 px-3 md:px-6 py-4 md:py-6 pb-36 lg:pb-8">
         {/* قائمة «ابدأ من هنا»: تقدم حقيقي من داتا السنتر — كانت مبرمجة ومش مربوطة (اتفعّلت) */}
-        {view === "home" ? <OnboardingQuest user={user} setView={(v) => go(v as ViewId)} /> : null}
+        {view === "home" ? <OnboardingQuest user={user} setView={(v) => go(v as ViewId)} zakiEnabled={zakiModuleOn} /> : null}
           <div className="mx-auto max-w-[1200px] w-full">
             {children}
           </div>
@@ -418,8 +422,8 @@ export function NovaShell({
         </button>
       )}
 
-      {/* ===== زكي (بيتركّب بعد ما الشل يهدى) ===== */}
-      {agentMounted ? <AgentDock user={user} view={view} /> : null}
+      {/* ===== زكي (بيتركّب بعد ما الشل يهدى — ومبيتركّبش لو القسم مقفول) ===== */}
+      {agentMounted && zakiModuleOn ? <AgentDock user={user} view={view} /> : null}
 
       {/* ===== ناف الموبايل ===== */}
       <nav

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { ApiError } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
 import { deriveSubStatus, type SubStatus } from "@/lib/subscription";
+import { isSingleTenantMode } from "@/lib/tenant";
 import {
   MODULE_CATALOG,
   MODULE_KEYS,
@@ -177,6 +178,10 @@ export async function getEffectiveModules(centerId: string): Promise<{ modules: 
     else if (!subOk && !readOnlyOnExpiry.includes(key)) state = { enabled: false, lockedBy: "subscription" };
     else if (subscription.planFeatures && !subscription.planFeatures.includes(key)) state = { enabled: false, lockedBy: "plan" };
 
+    // نسخة السنتر (NK_SINGLE_TENANT=1): زكي شيل تمامًا مؤقتًا — قفل منصّي صارم
+    // فوق أي override، ومفيش حد (لا المدير ولا الأدمن) يقدر يفتحه من أي شاشة.
+    if (key === "ai_agent" && isSingleTenantMode()) state = { enabled: false, lockedBy: "platform" };
+
     // override المركز: بيطفي قسم مشمول بس — مبيفتحش قسم مستثنى من الخطة/المنصة
     const ov = overrideRows.get(key);
     if (ov && state.enabled && !ov.enabled) state = { enabled: false, lockedBy: "center" };
@@ -185,6 +190,15 @@ export async function getEffectiveModules(centerId: string): Promise<{ modules: 
   }
 
   return { modules, subscription };
+}
+
+/** بوابه زكي الصريحة — أي راوت من راوتات المساعد بيتناديها أول حاجة.
+ *  نسخة السنتر (NK_SINGLE_TENANT=1): زكي شيل تمامًا مؤقتًا → 404 (مش موجود أصلًا).
+ *  بتنادي قبل requireModule عشان الرسالة تكون أدق من رسالة القفل العامة. */
+export function assertZakiAvailable(): void {
+  if (isSingleTenantMode()) {
+    throw new ApiError("زكي — المساعد الذكي متوقف حاليًا في نسخة السنتر دي.", 404);
+  }
 }
 
 /** بوابة إلزامية — 403 برسالة عربية واضحة لما القسم مقفول.
@@ -196,6 +210,9 @@ export async function requireModule(
   key: ModuleKey,
   user?: { id: string; role: string; modules?: string | null },
 ): Promise<void> {
+  if (key === "ai_agent" && isSingleTenantMode()) {
+    throw new ApiError("زكي — المساعد الذكي متوقف حاليًا في نسخة السنتر دي.", 404);
+  }
   const { modules } = await getEffectiveModules(centerId);
   const st = modules[key];
   if (st && !st.enabled) {

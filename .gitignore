@@ -87,3 +87,6 @@ scripts/rotation/
 scripts/.vercel_device.json
 scripts/.vercel-token
 scripts/.vercel-refresh
+
+# Cloned sibling repos (working copies, never part of this app)
+.ref-qb/

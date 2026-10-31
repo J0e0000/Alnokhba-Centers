@@ -1,4 +1,25 @@
 ---
+Task ID: copy-zaki-off-modules-admin-maps-qr
+Agent: Super Z (main agent)
+Task: من سنتر تيتشرز: شيل زكي تمامًا مؤقتًا + أقسام المنتج لأدمن المنصة مش المدير + لاندينج السنتر يفتح Google Maps — ومولّد QR مدمج في Alnokhba Edu و Alnokhba QB (مش Management).
+
+Work Log:
+- زكي في النسخة (NK_SINGLE_TENANT=1): entitlements يفرض ai_agent مقفول (platform) فوق أي override + requireModule بيرجع 404 برسالة «زكي متوقف حاليًا في نسخة السنتر دي» + assertZakiAvailable() على كل راوتات /api/agent/* (status/tasks/confirm/capabilities/feedback/llm-test — والباقي متغطي بـ requireModule) + /zaki-preview redirect للرئيسية
+- الواجهة: nova-shell مش بيركّب AgentDock لو ai_agent مقفول للحساب (مع تمرير zakiEnabled للـ OnboardingQuest عشان الاحتفال ميوعدش بزكي) + settings.tsx: تاب «زكي» بيتخفي لو القسم مقفول
+- أقسام المنتج في النسخة للأدمن بس: GET capabilities بيرجع singleTenant، تاب «أقسام المنتج» مخفي عن المدير، وPATCH modules من مدير في النسخة = 403 قبل أي كتابة (الأدمن بيتحكم من لوحة الأدمن ← الأقسام والميزات set-center-modules زي ما هو)
+- الموقع العام للسنتر: CenterProfileBranch بقى بياخد mapsUrl (https whitelist) + branchMapsUrl (اللينك المحفوظ أو بحث الاسم+العنوان على جوجل) + BranchCard في لاندينج السنتر: كارت الفروع والشيبس المختصرة كلها لينكات بتفتح خرايط جوجل + hasMap في الـ JSON-LD
+- مولّد QR (تطبيقين منفصلين بنفس المواصفات — مفيش cross-dependencies): QB (src/components/qb/QrGenerator.tsx + تاب في الناف) و Edu (frontend/src/components/QrGeneratorModal.jsx + زرار في الإعدادات ← أدوات التطبيق) — تحقق رابط، معاينة حية debounce، PNG بالحجم المختار مع عنوان اختياري، SVG فيكتور بعنوان، طباعة iframe مخفي، ألوان fg/bg، إعادة تعيين — كله client-side بمكتبة qrcode الموجودة، صفر سيرفر
+- تحقق: tsc نظيف (main src + QB src)، next build نجح، vite build للـ Edu نجح + oxlint نظيف، وscripts/verify-qr-scannable.cjs (jsqr round-trip): 9/9 رموز بترجع للنص الأصلي بالظبط + SVG structure
+- Vercel: teacherscenter بالفعل fra1؛ frontend-alfares (Edu) اتحول iad1→fra1 بـ API — المنصة الأساسية (حساب Vercel تاني) من لوحة التحكم بس
+- Edu repo كان فيه mode-flip noise (279 ملف 644→755) من قبل — الـ commit شمل ملفين الميزة بس بـ --chmod=-x
+
+Stage Summary:
+- النسخة (تيتشرز): زكي مش موجود خالص (UI + API + صفحة المعاينة) ومفيش حد يقدر يرجّعه من واجهة المدير — أقسام المنتج بيد الأدمن — الفروع بتفتح خرايط جوجل
+- المنصة الأساسية: مفيش أي تغيير سلوك (كل القوايم الجديدة متوقفة على NK_SINGLE_TENANT أو حالة القسم)
+- Edu + QB: مولّد QR شغال أوفلاين تقريبًا وبنفس تجربة الاستخدام
+- commits: b228bcc (main) + 91e5bd0 (QB) + 1e3022a (Edu) — مستنيين كلمة «ابعت» للـ push
+
+---
 Task ID: descope-financial-only
 Agent: Super Z (main agent)
 Task: إزالة كل الميزات الأكاديمية من النخبة سنترز — النظام يبقى حضور وغياب + مالي فقط. Teacher portal = جدول + عدد طلاب + رسالة فقط.
