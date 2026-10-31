@@ -33,6 +33,7 @@ const TABS = [
 const JOURNAL_LABEL: Record<string, string> = {
   SESSION_REVENUE: "إيراد حصة",
   BOOK_SALE: "بيع كتاب",
+  CODE_SALE: "بيع كود",
   EXPENSE: "مصروف",
   TEACHER_SHARE: "نصيب مدرس",
   TEACHER_PAYOUT: "صرف مدرس",

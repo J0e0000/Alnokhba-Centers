@@ -72,6 +72,8 @@ model Center {
   agentTasks               AgentTask[]
   agentUsages              AgentUsage[]
   books                    Book[]
+  codes                    CodeType[]
+  codeSales                CodeSale[]
   subscription             Subscription?
   txns                     CenterTransaction[]
   receipts                 Receipt[]
@@ -273,6 +275,7 @@ model Student {
   attendance           Attendance[]
   txns                 StudentTransaction[]
   bookSales            BookSale[]
+  codeSales            CodeSale[]
   receipts             Receipt[]
   notifications        NotificationAttempt[]
   queueItems           MessageQueueItem[]
@@ -608,6 +611,55 @@ model BookSale {
 
   @@index([centerId, date])
   @@index([centerId, bookId])
+}
+
+// ============================= CODES (كودات الحصص) =============================
+// Online lesson access codes sold as physical cards — same money model as books
+// (INTEGER PIASTRES) with price snapshots per sale. No serial tracking by design:
+// we record type + qty + price snapshots only (spec: بسيط وسريع).
+
+model CodeType {
+  id            String     @id @default(cuid())
+  centerId      String
+  name          String // "كود حصة فيزياء"
+  price         Int // سعر البيع (قرش)
+  purchasePrice Int        @default(0) // تكلفة الشراء (قرش) — لحساب الربح
+  isActive      Boolean    @default(true)
+  notes         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  center        Center     @relation(fields: [centerId], references: [id])
+  sales         CodeSale[]
+
+  @@unique([centerId, name])
+  @@index([centerId, isActive])
+}
+
+model CodeSale {
+  id           String    @id @default(cuid())
+  centerId     String
+  codeTypeId   String
+  codeTypeName String // snapshot — تغيير اسم النوع بعدين مبيغيرش سجل البيع
+  qty          Int
+  unitPrice    Int // snapshot سعر البيع (قرش)
+  unitCost     Int // snapshot سعر الشراء (قرش)
+  total        Int // qty × unitPrice
+  totalCost    Int // qty × unitCost
+  grossProfit  Int // total − totalCost — محسوبة ومخزّنة وقت البيع
+  studentId    String?
+  studentRef   String? // مرجع حر: اسم/كود الطالب (اختياري — مش إجباري)
+  method       String? // CASH | VODAFONE | INSTAPAY
+  idemKey      String?   @unique
+  date         String // YYYY-MM-DD
+  note         String?
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  center       Center    @relation(fields: [centerId], references: [id])
+  codeType     CodeType  @relation(fields: [codeTypeId], references: [id])
+  student      Student?  @relation(fields: [studentId], references: [id])
+
+  @@index([centerId, date])
+  @@index([centerId, codeTypeId])
 }
 
 // ============================= RECEIPTS (إيصالات الدفع) =============================

@@ -5,12 +5,14 @@ import { toast } from "sonner";
 import {
   BookOpen, BookPlus, ShoppingCart, PackagePlus, Pencil, Trash2, Search,
   Minus, Plus, Loader2, X, Store, TrendingUp, PackageOpen, AlertTriangle, BarChart3, RefreshCw,
+  KeyRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, PAY_METHOD_LABEL, todayStr, type SessionUser } from "./lib";
 import { PageHeader, MoneyStat, Stat, SectionCard, EmptyState, Loading } from "./shared";
 import { StudentSearchBar } from "./student-search";
 import { useAcademics, Field, inputCls } from "./students";
+import { CodesView } from "./codes";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -73,6 +75,9 @@ export function BooksView({ user }: { user: SessionUser }) {
     );
   }, [data, q]);
 
+  // تابين بنفس الشاشة: الكتب (المخزون) / كودات الحصص (البيع السريع)
+  const [section, setSection] = useState<"books" | "codes">("books");
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -96,6 +101,30 @@ export function BooksView({ user }: { user: SessionUser }) {
         ) : undefined}
       />
 
+      {/* ===== تابين: الكتب / كودات الحصص ===== */}
+      <div className="flex gap-2 p-1.5 rounded-2xl border border-border bg-card w-fit max-w-full overflow-x-auto nk-scroll">
+        {([
+          { id: "books" as const, label: "الكتب والمخزون", icon: <BookOpen className="w-4 h-4" aria-hidden="true" /> },
+          { id: "codes" as const, label: "كودات الحصص", icon: <KeyRound className="w-4 h-4" aria-hidden="true" /> },
+        ]).map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setSection(c.id)}
+            className={cn(
+              "rounded-xl px-4 py-2.5 text-sm font-extrabold whitespace-nowrap transition active:scale-[0.98]",
+              section === c.id ? "nk-brand-bg text-white shadow" : "text-muted-foreground hover:bg-muted",
+            )}
+          >
+            <span className="me-1 inline-flex">{c.icon}</span>
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {section === "codes" ? (
+        <CodesView user={user} />
+      ) : (
+      <>
       {/* ===== Stats ===== */}
       {data && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -308,6 +337,8 @@ export function BooksView({ user }: { user: SessionUser }) {
         onClose={() => setConfirmDelete(null)}
         onDone={() => { setConfirmDelete(null); setReloadKey((k) => k + 1); }}
       />
+      </>
+      )}
     </div>
   );
 }

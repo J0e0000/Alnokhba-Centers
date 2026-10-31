@@ -1323,3 +1323,19 @@ Work Log:
 
 Stage Summary:
 - الطابور بقى ذكي: تعديل حر للنصوص قبل الإرسال + حماية إيقاعية من الحظر (تبريد متدرج + jitter + سقف يومي) بإنفاذ سيرفر وعرض واضح للموظف.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: code-sales-1
+Agent: Super Z (main agent)
+Task: «طبق دي و نظام الرسايل علي كل السناتر» — ميزة بيع كودات الحصص (spec كامل من المالك) + نشر نظام الرسايل الذكي على كل السناتر (تجاوز صريح لسياسة الأساسي-فقط بناءً على تعليمات المالك).
+
+Work Log:
+- **السكيما**: CodeType (اسم/سعر بيع/سعر شراء/isActive، unique centerId+name) + CodeSale (snapshots: codeTypeName/unitPrice/unitCost + total/totalCost/grossProfit محسوبة ومخزنة + studentRef حر اختياري + idemKey unique + date) — نفس موديل القرش الصحيح بتاع الكتب. إصلاح أثناء الكتابة: علاقة CodeSale.center كانت ناقصة (P1012). schema.postgres.prisma اتولّدت بالمولّد الرسمي.
+- **API /api/codes** (نفس أنماط /api/books حرفيًا): GET (أنواع + آخر مبيعات + إحصائيات النهاردة + ?report=today) · POST أنواع (مدير) · PATCH تعديل/تفعيل (مدير) · DELETE (مدير — أرشفة لو له مبيعات) · PUT بيع (أي موظف — كمية افتراضي 1، idempotency، قيد CenterTransaction type=CODE_SALE). الموديول: نفس "books" entitlement — مفيش موديول جديد.
+- **audit**: CODE_TYPE_CREATED/UPDATED/DELETED + CODE_SOLD.
+- **UI**: codes.tsx جديد — بيع سريع بدون أي نوافذ (نوع → كمية stepper افتراضي 1 → مرجع اختياري → دفع → تأكيد) + إدارة أنواع للمدير + تقرير النهاردة (كودات مقابل كتب) — وbooks.tsx بقى تابين شيبس «الكتب والمخزون / كودات الحصص» (نمط MessagesView). accounting.tsx: JOURNAL_LABEL CODE_SALE = "بيع كود".
+- **اختبارات**: spec جديد `codes-sales.mts` — **25/25** (صلاحيات/بيع/idempotency/snapshots/تقارير/قيد/أرشفة/audit). إصلاحان في الاختبار نفسه (بيع الكتب بيطلب مشتري — والقيود لكل بيعة). Regression: finance-integrity **27/27** · single-tenant-copy **13/13** · tsc/eslint/build نضيفين.
+- **النشر لكل السناتر** (تعليمات المالك): push → الأساسي يتحدث تلقائيًا + إعادة نشر نسخة تيتشرز CLI (الجداول الجديدة تنزل على قاعدتها عبر db push في vercel-build.sh).
+
+Stage Summary:
+- بيع كودات الحصص عايش جنب الكتب: بيع في ثواني بدون تسعير يدوي، snapshots تحمي التقارير التاريخية، الربح محسوب ومخزن لكل بيعة، والكودات مميزة عن الكتب في التقارير والمحاسبة.
