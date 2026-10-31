@@ -79,7 +79,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   students: "الطلاب",
   schedule: "الجداول",
   groups: "المجموعات",
-  books: "الكتب",
+  books: "الأكواد والكتب",
   messages: "الرسائل",
   accounting: "الحسابات",
   reports: "التقارير",

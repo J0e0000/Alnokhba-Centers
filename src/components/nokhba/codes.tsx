@@ -400,7 +400,7 @@ function TodayReportCard({ report }: { report: TodayReport }) {
             <BookOpen className="w-3.5 h-3.5 shrink-0" />
             <span>
               للمراجعة — الكتب النهاردة: {report.books.qty} نسخة · {fmt(report.books.revenue)} ج (ربح {fmt(report.books.grossProfit)} ج) —
-              تقريرها الكامل في تاب «الكتب».
+              تقريرها الكامل في تاب «الكتب والمخزون».
             </span>
           </div>
         </div>

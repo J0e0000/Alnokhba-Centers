@@ -18,7 +18,7 @@ export type ModuleKey =
   | "students"        // الطلاب والمجموعات
   | "sessions"        // الحصص والجدول
   | "finance"         // المالية: دفعات/مصروفات/يومية/تسويات
-  | "books"           // مبيعات الكتب والمخزون
+  | "books"           // الأكواد والكتب (كودات الحصص + مخزون الكتب)
   | "reports"         // التقارير والتصدير
   | "ai_agent"        // زكي — المساعد الذكي (محادثة/صوت/تحليل)
   | "communications"  // إشعارات أولياء الأمور (واتساب/بنر)
@@ -59,8 +59,8 @@ export const MODULE_CATALOG: Record<ModuleKey, ModuleMeta> = {
     defaultEnabled: true,
   },
   books: {
-    label: "مبيعات الكتب",
-    desc: "مخزون الكتب، البيع للطلاب على الحساب، وتسويات المخزون.",
+    label: "الأكواد والكتب",
+    desc: "كودات الحصص (أكواد الدروس)، مخزون الكتب وبيعها للطلاب على الحساب، وتسويات المخزون.",
     group: "commercial",
     defaultEnabled: true,
   },

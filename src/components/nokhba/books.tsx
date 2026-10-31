@@ -81,8 +81,8 @@ export function BooksView({ user }: { user: SessionUser }) {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="الكتب"
-        subtitle="المخزون والمبيعات، كل عملية بيع بتتسجل وبتدخل في حسابات السنتر"
+        title="الأكواد والكتب"
+        subtitle="كودات الحصص والكتب — المخزون والمبيعات، كل عملية بيع بتتسجل وبتدخل في حسابات السنتر"
         action={isManager ? (
           <div className="flex items-center gap-2">
             <button

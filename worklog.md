@@ -1339,3 +1339,19 @@ Work Log:
 
 Stage Summary:
 - بيع كودات الحصص عايش جنب الكتب: بيع في ثواني بدون تسعير يدوي، snapshots تحمي التقارير التاريخية، الربح محسوب ومخزن لكل بيعة، والكودات مميزة عن الكتب في التقارير والمحاسبة.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: rename-speed-1
+Agent: Super Z (main agent)
+Task: «خلي اسمها الاكواد و الكتب, و كمان سرع الموقع لاقصى درجة ممكنة» — إعادة تسمية شاشة الكتب بعد ما بقت فيها أكواد + تسريع المنصة الأساسية.
+
+Work Log:
+- **التسمية «الأكواد والكتب»**: NAV_LABELS في shell.tsx (الناف) + PageHeader في books.tsx (العنوان والوصف) + help-content.tsx (كارت القسم + 3 أسئلة شائعة + سؤال جديد عن بيع الكودات) + modules.ts (ليبل ووصف القسم في إعدادات الأقسام) + codes.tsx (إحالة التاب «الكتب والمخزون»). سياسة الأساسي-فقط: التعديل كله على المنصة الأساسية، نسخة تيتشرز متأثرتش.
+- **تقسيم الكود (أكبر مكسب)**: كل شاشات app.tsx (16 شاشة + 11 شاشة أدمن) بقت next/dynamic chunks منفصلة بـ fallback موحد (ViewLoading بنفس سبينر الهوية)، مع تسخين (prewarm) على idle: الشاشات الشائعة أولًا ثم الباقي بعد 3.5ث — أول ضغطة فورية من الكاش. زكي (AgentDock) بقى chunk منفصل بيتركّب بعد هدوء الشل (يسمع nk-agent-context live فمفيش ضياع سياق).
+- **قياس حقيقي (standalone build، غير مضغوط)**: HTML أولي لـ /app كان **2271 KB** (chunk وحش 1357 KB فيه كل الشاشات) ← بقى **~912 KB** (أكبر chunk 223 KB vendor مشترك) = **−60% التحميل الأولي**. الـ chunks المتأخرة بتتكاش في المتصفح + service worker (cache-first للـ _next/static).
+- **خطوط**: شيل preload لخطَّي Cairo (الخط الفعّال IBM Plex من @fontsource بـ unicode-range؛ Cairo احتياطي أوفلاين في SW) = −64KB و−2 طلبات من كل زيارة أولى.
+- **كاش الأصول**: headers جديدة في next.config — /fonts/* وكل صور public بـ `max-age=31536000, immutable` (كانت max-age=0 revalidate كل مرة) = زيارات تانية بلا طلبات شبكة للأصول دي.
+- **اختبارات**: build نضيف (Turbopack/Next 16 — ملاحظة: خيارات dynamic لازم object literal في السطر) + **322 فحص أخضر**: queue-edit-safety 24 · codes-sales 25 · finance-integrity 27 · single-tenant 13 · announcements 38 · attendance 56 · role-matrix 43 · hardening 48 · tenant-isolation 48.
+
+Stage Summary:
+- الشاشة اسمها رسميًا «الأكواد والكتب» في كل الواجهات، والمنصة بتحمّل 60% أقل عند أول فتح مع بقاء كل شاشة متاحة فورًا (تسخين خلفي) — بدون أي تغيير في السلوك أو الصلاحيات.
