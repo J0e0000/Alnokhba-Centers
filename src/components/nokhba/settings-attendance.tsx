@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Fingerprint, QrCode, ScanLine, UserRound, Users, MonitorSmartphone,
   RefreshCcw, Plus, Copy, CheckCircle2, Clock, Loader2, ExternalLink, Trash2, Timer, ShieldCheck, Smartphone,
-  GraduationCap, MessageCircle, Wallet, BookOpen,
+  GraduationCap, MessageCircle, Wallet, BookOpen, Globe, UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -43,10 +43,13 @@ export function AttendanceTab() {
   const [revokeFor, setRevokeFor] = useState<TrustedDevice | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
   const [revoking, setRevoking] = useState(false);
+  // نسخة السنتر المفردة؟ — بتحدد ظهور مفتاح «الحجز والتسجيل أونلاين»
+  // (فلو التسجيل من الموقع فايدة النسخ المباعة بس — المنصة الأساسية بتخفي المفتاح)
+  const [singleTenant, setSingleTenant] = useState(false);
 
   const load = useCallback(() => {
-    api<{ capabilities: CapabilityMap }>("/api/center/capabilities", { silent: true })
-      .then((d) => setCaps(d.capabilities))
+    api<{ capabilities: CapabilityMap; singleTenant?: boolean }>("/api/center/capabilities", { silent: true })
+      .then((d) => { setCaps(d.capabilities); setSingleTenant(!!d.singleTenant); })
       .catch(() => {});
     api<{ devices: Device[] }>("/api/attendance/staff-qr/device", { silent: true })
       .then((d) => setDevices(d.devices))
@@ -114,6 +117,10 @@ export function AttendanceTab() {
 
   const studentCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "students");
   const staffCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "staff");
+  // مفاتيح الموقع العام — site_enroll يظهر في نسخ السنترات المباعة بس
+  const siteCaps = CAPABILITY_KEYS.filter(
+    (k) => CAPABILITY_CATALOG[k].group === "site" && (k !== "site_enroll" || singleTenant),
+  );
 
   return (
     <div className="space-y-4">
@@ -130,6 +137,19 @@ export function AttendanceTab() {
       <SectionCard title="حضور الموظفين والمدرسين" icon={<UserRound className="w-4 h-4 nk-brand-text" />}>
         <div className="space-y-2">
           {staffCaps.map((k) => (
+            <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
+          ))}
+        </div>
+      </SectionCard>
+
+      {/* ============ ميزات موقع السنتر على النت ============ */}
+      <SectionCard
+        title="موقع السنتر على النت — الصفحة العامة"
+        icon={<Globe className="w-4 h-4 nk-brand-text" />}
+        action={<InfoIcon text="الميزات اللي بتظهر للزوار في موقع السنتر على دومينك. اقفل أي ميزة تختفي من الموقع فورًا. والتسجيل الأونلاين: أول ما حد يبعت طلب حجز بيوصلك إشعار لحظي إنت والاستقبال." />}
+      >
+        <div className="space-y-2">
+          {siteCaps.map((k) => (
             <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
           ))}
         </div>
@@ -404,6 +424,7 @@ const CAP_ICONS: Record<CapabilityKey, React.ReactNode> = {
   site_groups: <MessageCircle className="w-4 h-4" />,
   site_payments: <Wallet className="w-4 h-4" />,
   site_services: <BookOpen className="w-4 h-4" />,
+  site_enroll: <UserPlus className="w-4 h-4" />,
 };
 
 /** حقل رقمي بحفظ عند التغيير */

@@ -48,10 +48,16 @@ async function main() {
     data: { domain: "tc-local.test", verified: true, verifiedAt: new Date(), centerId: "ctest-local" },
   });
 
+  // scrypt hash حقيقي لكلمة السر "test1234" — نفس صيغة hashPassword في lib/auth
+  const { randomBytes, scryptSync } = await import("node:crypto");
+  const salt = randomBytes(16).toString("hex");
+  const hash = scryptSync("test1234", salt, 64).toString("hex");
+  const passwordHash = `scrypt:${salt}:${hash}`;
+
   await p.user.createMany({
     data: [
-      { id: "utest-mgr", centerId: "ctest-local", username: "mgr-local", passwordHash: "x", name: "المدير", role: "MANAGER", isActive: true },
-      { id: "utest-cash", centerId: "ctest-local", username: "cash-local", passwordHash: "x", name: "الكاشير", role: "RECEPTIONIST", isActive: true },
+      { id: "utest-mgr", centerId: "ctest-local", username: "mgr-local", passwordHash, name: "المدير", role: "MANAGER", isActive: true },
+      { id: "utest-cash", centerId: "ctest-local", username: "cash-local", passwordHash, name: "الكاشير", role: "RECEPTIONIST", isActive: true },
     ],
   });
 

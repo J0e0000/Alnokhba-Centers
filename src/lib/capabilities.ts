@@ -23,7 +23,8 @@ export type CapabilityKey =
   | "site_teachers"
   | "site_groups"
   | "site_payments"
-  | "site_services";
+  | "site_services"
+  | "site_enroll";
 
 export type CapabilityGroup = "students" | "staff" | "site";
 
@@ -121,6 +122,12 @@ export const CAPABILITY_CATALOG: Record<CapabilityKey, CapabilityMeta> = {
   site_services: {
     label: "الموقع: الخدمات والمكتبة",
     desc: "قسم الخدمات (كتب، أكواد، مكتبة، ورش) ومواعيدها في الموقع العام.",
+    group: "site",
+    defaultEnabled: true,
+  },
+  site_enroll: {
+    label: "الموقع: الحجز والتسجيل أونلاين",
+    desc: "الزائر يدوس على أي مدرس في موقع السنتر ويحجز — فورم بيانات سريع، الطالب بيتسجل في النظام فورًا، والاستقبال (الكاشير) والمدير بيوصله إشعار لحظي. لو الطالب مسجل بالفعل مبيتكررش — الطلب بيوصل برضه لتثبيت مجموعاته.",
     group: "site",
     defaultEnabled: true,
   },
