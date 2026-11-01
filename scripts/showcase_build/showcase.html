@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>ALNOKHBA SYSTEM — دليل المنتج</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+
+/* ===== الصفحة A4 ===== */
+@page { size: 210mm 297mm; margin: 0; }
+html, body { margin:0; padding:0; width:210mm; background:#ffffff; }
+* { box-sizing:border-box; }
+body {
+  font-family:'IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif;
+  color:#3d4a5c; line-height:1.7; overflow-wrap:break-word; word-break:normal;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+}
+.page { width:210mm; height:297mm; position:relative; background:#ffffff; page-break-after:always; break-after:page; padding:16mm 17mm 14mm; display:flex; flex-direction:column; }
+.page:last-child { page-break-after:auto; break-after:auto; }
+
+/* ===== ألوان — عائلة الأزرق المؤسسي الواحدة ===== */
+:root {
+  --navy:#1a365d; --blue:#2a5298; --blue-l:#4a7ac7;
+  --blue-bg:#dce6f5; --bg:#f5f8fc; --grey:#5a6a7e; --border:#e2e9f4;
+}
+
+/* ===== عناصر عامة ===== */
+.kicker { font-size:10.5px; font-weight:700; letter-spacing:2.5px; color:var(--blue); opacity:.85; }
+h2.ft { font-size:25px; font-weight:700; color:var(--navy); line-height:1.35; margin:4px 0 8px; }
+.lead { font-size:13.5px; color:var(--grey); line-height:1.85; margin:0 0 10mm; max-width:170mm; }
+.shot { background:#fff; border:1px solid var(--border); border-radius:10px; padding:7px; box-shadow:0 12px 32px rgba(26,54,93,.10); }
+.shot img { width:100%; height:auto; display:block; border-radius:6px; }
+.cap { font-size:10.5px; color:var(--grey); margin-top:5px; text-align:center; }
+.bens { display:grid; grid-template-columns:1fr 1fr; gap:6mm 6mm; }
+.bens.b3 { grid-template-columns:1fr 1fr 1fr; }
+.ben { background:var(--bg); border-right:3px solid var(--blue); border-radius:8px; padding:9px 12px; }
+.ben b { display:block; font-size:12.5px; font-weight:700; color:var(--navy); margin-bottom:2px; }
+.ben span { font-size:11.5px; color:var(--grey); line-height:1.65; display:block; }
+.pfoot { margin-top:auto; border-top:1px solid var(--border); padding-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:10px; color:var(--grey); letter-spacing:1px; }
+.pfoot .bn { font-weight:700; color:var(--blue); }
+.chips { display:flex; flex-wrap:wrap; gap:7px; max-width:100%; }
+.chip { background:var(--blue-bg); color:var(--navy); font-size:11px; font-weight:700; border-radius:999px; padding:5px 13px; }
+.hairline { height:2px; width:34mm; background:var(--blue); border-radius:2px; margin:10px 0 0; }
+.num-badge { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:8px; background:var(--blue); color:#fff; font-size:12px; font-weight:700; margin-bottom:6px; }
+
+/* ===== الغلاف ===== */
+.cover { justify-content:flex-start; }
+.cover .geo { position:absolute; top:22mm; left:17mm; width:120px; height:120px; opacity:.9; }
+.cover .brandline { position:absolute; top:0; right:0; left:0; height:4mm; background:linear-gradient(270deg, var(--navy), var(--blue-l)); }
+.c-kicker { margin-top:30mm; font-size:13px; font-weight:700; letter-spacing:5px; color:var(--blue); }
+.c-hero { font-size:57px; font-weight:700; color:var(--navy); line-height:1.14; letter-spacing:.5px; margin:9mm 0 0; direction:ltr; text-align:right; }
+.c-hero2 { color:var(--blue-l); margin-top:0; }
+.c-sub { font-size:24px; font-weight:700; color:var(--blue); margin-top:7mm; line-height:1.4; }
+.c-hair { height:2px; width:52mm; background:var(--blue); border-radius:2px; margin:12mm 0; }
+.c-sum { font-size:15.5px; color:var(--grey); line-height:2.0; max-width:158mm; }
+.c-meta { margin-top:auto; display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid var(--border); padding-top:9mm; }
+.c-meta .m1 { font-size:13px; font-weight:700; color:var(--navy); }
+.c-meta .m2 { font-size:11px; color:var(--grey); letter-spacing:2px; }
+
+/* ===== نظرة عامة ===== */
+.ov-row { display:flex; gap:8mm; align-items:stretch; }
+.ov-row .shot { flex:0 0 45%; }
+.ov-row .bens { flex:1; display:flex; flex-direction:column; gap:5mm; }
+
+/* ===== صفحات الميزات ===== */
+.two-col { display:flex; gap:8mm; align-items:flex-start; }
+.two-col .main { flex:1.65; }
+.two-col .side { flex:1; }
+.mini-bens { display:flex; flex-direction:column; gap:5mm; }
+</style>
+</head>
+<body>
+
+<!-- ============ 1 · الغلاف ============ -->
+<div class="page cover">
+  <div class="brandline"></div>
+  <svg class="geo" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+    <circle cx="50" cy="50" r="38" stroke="#2a5298" stroke-width="0.7" opacity="0.16"/>
+    <circle cx="62" cy="58" r="38" stroke="#2a5298" stroke-width="0.7" opacity="0.26"/>
+    <circle cx="74" cy="66" r="38" stroke="#2a5298" stroke-width="0.7" opacity="0.40"/>
+    <circle cx="104" cy="26" r="4" fill="#2a5298" opacity="0.5"/>
+  </svg>
+
+  <div class="c-kicker">PRODUCT SHOWCASE · دليل المنتج</div>
+  <h1 class="c-hero">ALNOKHBA</h1>
+  <div class="c-hero c-hero2">SYSTEM</div>
+  <div class="c-sub">نظام كامل لإدارة السنتر التعليمي — بسيط وعملي وبتشتغل عليه في دقايق</div>
+  <div class="c-hair"></div>
+  <p class="c-sum">من ظبط الجروبات ومواعيد الحصص، لمتابعة حضور الطلاب بالـQR، لحساب أرصدة الطلاب في C Wallet، لحد ما الطالب يتابع حسابه بنفسه من بورتاله — وكل ده في مكان واحد. الصفحات الجاية بتوريك الشاشات الحقيقية للسيستم وإزاي بتشتغل.</p>
+
+  <div class="c-meta">
+    <div class="m1">ALNOKHBA MANAGEMENT — منظومة إدارة سنترات التعليم</div>
+    <div class="m2">2026</div>
+  </div>
+</div>
+
+<!-- ============ 2 · نظرة عامة ============ -->
+<div class="page">
+  <div class="kicker">نظرة عامة</div>
+  <h2 class="ft">كل اللي سنترك محتاجه في مكان واحد</h2>
+  <p class="lead">بدل الدفاتر وشيتات الإكسل والرسايل اللي بتتضيع بين المدرسين والاستقبال — النخبة بتجمع شغل السنتر كله في مكان واحد: تسجيل الطلاب، الجروبات والمواعيد، الحضور، الأرصدة في C Wallet، وكل طالب ليه بورتال خاص بيه. الصفحات الجاية بتعرضلك الشاشات الحقيقية وإزاي بتشتغل منها.</p>
+  <div class="chips" style="margin-bottom:9mm">
+    <span class="chip">تسجيل وإدارة الطلاب</span>
+    <span class="chip">جروبات ومواعيد وقاعات</span>
+    <span class="chip">حضور بالـQR والكود</span>
+    <span class="chip">محفظة C Wallet</span>
+    <span class="chip">بورتال الطالب</span>
+    <span class="chip">موقع السنتر والتسجيل أونلاين</span>
+  </div>
+  <div class="ov-row">
+    <div class="shot">
+      <img src="images/login.png" alt="شاشة الدخول">
+      <div class="cap">شاشة الدخول — كل واحد في السنتر بيشتغل بحسابه الخاص</div>
+    </div>
+    <div class="bens">
+      <div class="ben"><b>حساب لكل واحد</b><span>المدير والكاشير كل واحد ليه صلاحياته وحسابه، والعمليات كلها مسجلة باسم اللي عملها.</span></div>
+      <div class="ben"><b>بيانات محمية بسجل تدقيق</b><span>أي تعديل أو عملية مالية ليها سجل — ترجع لأي حاجة حصلت في أي وقت.</span></div>
+      <div class="ben"><b>شغال أونلاين من المتصفح</b><span>مفيش تثبيت ولا سيرفر عندك — تفتح السيستم من اللاب وتشتغل على طول.</span></div>
+    </div>
+  </div>
+  <div class="pfoot"><span class="bn">ALNOKHBA SYSTEM</span><span>02</span></div>
+</div>
+
+<!-- ============ 3 · بورتال الطالب ============ -->
+<div class="page">
+  <div class="kicker">بورتال الطالب · STUDENT PORTAL</div>
+  <h2 class="ft">الطالب بيتابع حسابه بنفسه — من غير ما يسأل الاستقبال</h2>
+  <p class="lead">كل طالب ليه بورتال خاص بيه بيفتحه بكود خاص أو بمسح الـQR بتاعه. أول ما يفتح يلاقي يومه الدراسي قدامه: حصص النهاردة ومعادها وقاعتها، وإعلانات السنتر، وحسابه في C Wallet — كل ده من موبايله.</p>
+  <div class="shot" style="width:92%; margin:0 auto 7mm">
+    <img src="images/portal.png" alt="بورتال الطالب — مسار الحصص">
+    <div class="cap">مسار الحصص — حصص اليوم بالقاعات وعدد الطلاب، والطالب بيدخل حصته من هنا</div>
+  </div>
+  <div class="two-col">
+    <div class="main bens b3" style="display:grid; grid-template-columns:1fr 1fr;">
+      <div class="ben"><b>يومه الدراسي قدامه</b><span>الحصص والمواعيد والقاعات — من غير مكالمات ولا «النهاردة عند مين؟».</span></div>
+      <div class="ben"><b>إشعارات وإعلانات السنتر</b><span>ميعاد الحصة، الملاحظات، والغياب — بيوصل الطالب إشعار في بورتاله.</span></div>
+      <div class="ben"><b>C Wallet في جيبه</b><span>يشوف رصيده وتفاصيل حسابه بنفسه في أي وقت.</span></div>
+      <div class="ben"><b>بطاقة رقمية بكود</b><span>البطاقة التعليمية الرقمية معاه في موبايله — كودها بيفتح بورتاله.</span></div>
+    </div>
+    <div class="side shot" style="flex:0 0 34%">
+      <img src="images/qr.png" alt="كود الطالب — QR">
+      <div class="cap">كود الطالب — امسحه من أي كاميرا يفتح بورتاله على طول</div>
+    </div>
+  </div>
+  <div class="pfoot"><span class="bn">ALNOKHBA SYSTEM</span><span>03</span></div>
+</div>
+
+<!-- ============ 4 · C Wallet ============ -->
+<div class="page">
+  <div class="kicker">المحفظة · C WALLET</div>
+  <h2 class="ft">C Wallet — حساب الطالب بالمللي</h2>
+  <p class="lead">كل جنيه ليه مكان: اللي دفعه الطالب، واللي استحق من الشهر، وحقك من كل مجموعة بتتظهر بأرقام واضحة جروب جروب. مفيش «افتكرنا» ولا «احنا قلنا» — كل حصة ليها حسابها والأرقام قدام الكل.</p>
+  <div class="shot" style="width:96%; margin:0 auto 6mm">
+    <img src="images/wallet.png" alt="محفظة الطالب C Wallet">
+    <div class="cap">محفظة الطالب — الرصيد والمستحقات، وتفصيل حقك من كل مجموعة حصة بحصة</div>
+  </div>
+  <div class="chips" style="margin-bottom:6mm">
+    <span class="chip">الرصيد الحالي</span><span class="chip">المستحق لك</span>
+    <span class="chip">إجمالي المدفوع</span><span class="chip">تفصيل كل مجموعة</span>
+  </div>
+  <div class="bens">
+    <div class="ben"><b>رصيد واضح في شاشة واحدة</b><span>اللي دفعه الطالب واللي استحقه والمتبقي — كل واحد في مكانه قدامك.</span></div>
+    <div class="ben"><b>تفصيل بالجروب حصة بحصة</b><span>حقك من كل مجموعة بيتحسب تلقائي على سعر الحصة ونسبتك منها.</span></div>
+    <div class="ben"><b>الطالب شايف حسابه بنفسه</b><span>من بورتاله — فمفيش حد بيسأل الاستقبال «حسابي كام؟».</span></div>
+    <div class="ben"><b>خلافات أقل</b><span>لما الأرقام تبقى واضحة ومسجلة — الحسابات بتظهر لحظة بلحظة.</span></div>
+  </div>
+  <div class="pfoot"><span class="bn">ALNOKHBA SYSTEM</span><span>04</span></div>
+</div>
+
+<!-- ============ 5 · الجروبات والمواعيد ============ -->
+<div class="page">
+  <div class="num-badge">05</div>
+  <div class="kicker">الجروبات · المواعيد · القاعات</div>
+  <h2 class="ft">كل جروب على وش كارت واحد</h2>
+  <p class="lead">الجروبات متظبطة بمواعيدها وقاعاتها ومدرسيها وعدد طلابها في كارت واحد. بدل ما تدور في ورق أو تسأل «الرياضيات النهاردة فين وميعادها إيه؟» — الكارت قدامك بيقولك كل حاجة.</p>
+  <div class="shot" style="margin:0 auto 6mm">
+    <img src="images/groups.png" alt="كارت الجروب">
+    <div class="cap">كارت الجروب — المدرس والمادة والمعاد والقاعة وعدد الطلاب</div>
+  </div>
+  <div class="chips" style="margin-bottom:6mm">
+    <span class="chip">المدرس</span><span class="chip">المادة</span><span class="chip">المعاد</span>
+    <span class="chip">القاعة</span><span class="chip">عدد الطلاب</span>
+  </div>
+  <div class="bens">
+    <div class="ben"><b>كل التفاصيل في الكارت</b><span>المدرس والمادة والمعاد والقاعة وعدد الطلاب — من غير ورق ولا شيتات.</span></div>
+    <div class="ben"><b>جروبات النهاردة قدامك</b><span>بتفتح السيستم تلاقي يومك كامل مرتب حصة حصة.</span></div>
+    <div class="ben"><b>تعديل مرن</b><span>تغير معاد أو قاعة أو مدرس من نفس الكارت — من غير لخبطة.</span></div>
+    <div class="ben"><b>القاعة جزء من البيانات</b><span>كل جروب بيتسجل بقاعته ومعاده — فمفيش حد بيسأل «فين الحصة؟».</span></div>
+  </div>
+  <div class="pfoot"><span class="bn">ALNOKHBA SYSTEM</span><span>05</span></div>
+</div>
+
+<!-- ============ 6 · الحضور ============ -->
+<div class="page">
+  <div class="num-badge">06</div>
+  <div class="kicker">متابعة الحضور</div>
+  <h2 class="ft">الحضور في ثواني — كود أو QR</h2>
+  <p class="lead">تسجل حضور الحصة بأكتر من طريقة: تمسح QR الطالب بكاميرا الجهاز، أو تكتب كوده، أو تدور باسمه. وشيت الحضور بيتحدث لحظة بلحظة — والغايب باين على طول.</p>
+  <div class="shot" style="margin:0 auto 6mm">
+    <img src="images/attendance.png" alt="شاشة الحضور">
+    <div class="cap">شاشة الحضور — حصص النهاردة بالفلاتر، والامسح بالكاميرا أو بالكود</div>
+  </div>
+  <div class="chips" style="margin-bottom:6mm">
+    <span class="chip">امسح QR الطالب</span><span class="chip">اكتب الكود</span>
+    <span class="chip">دوّر بالاسم</span><span class="chip">كشك ذاتي في الاستقبال</span>
+  </div>
+  <div class="bens">
+    <div class="ben"><b>أكتر من طريقة للتسجيل</b><span>امسح QR أو اكتب الكود أو دوّر بالاسم — اللي يريحك.</span></div>
+    <div class="ben"><b>شيت لكل حصة</b><span>حضور كل مجموعة مسجل لوحده بتاريخه.</span></div>
+    <div class="ben"><b>الغياب باين على طول</b><span>تعرف مين حضر ومين غاب من أول نظرة.</span></div>
+    <div class="ben"><b>كشك ذاتي في الاستقبال</b><span>تجهز تابلت للطلاب يسجلوا حضورهم بنفسهم لما يدخلوا.</span></div>
+  </div>
+  <div class="pfoot"><span class="bn">ALNOKHBA SYSTEM</span><span>06</span></div>
+</div>
+
+<!-- ============ 7 · تسجيل وإدارة الطلاب ============ -->
+<div class="page">
+  <div class="num-badge">07</div>
+  <div class="kicker">تسجيل وإدارة الطلاب</div>
+  <h2 class="ft">طالب جديد جاهز في دقيقة</h2>
+  <p class="lead">من شاشة الطلاب بتضيف الطالب ببياناته: الاسم، موبايل ولي الأمر، المرحلة الدراسية، والمدرسة. والسيستم بيديله كود خاص بيه — والكود ده بيبقى مفتاح دخوله للبورتال ومتابعة حسابه.</p>
+  <div class="shot" style="margin:0 auto 6mm">
+    <img src="images/students.png" alt="إضافة طالب جديد">
+    <div class="cap">شاشة الطلاب — إضافة طالب ببياناته الأساسية وإسناده للجروبات</div>
+  </div>
+  <div class="chips" style="margin-bottom:6mm">
+    <span class="chip">اسم الطالب</span><span class="chip">موبايل ولي الأمر</span><span class="chip">المرحلة الدراسية</span>
+    <span class="chip">المدرسة</span><span class="chip">كود خاص للطالب</span>
+  </div>
+  <div class="bens b3" style="margin-bottom:6mm">
+    <div class="ben"><b>ملف كامل لكل طالب</b><span>بياناته ومرحلته ومدرسته ومجموعاته في مكان واحد.</span></div>
+    <div class="ben"><b>كود خاص لكل طالب</b><span>بيه يفتح بورتاله ويتابع حسابه وحصصه من موبايله.</span></div>
+    <div class="ben"><b>إسناد للجروبات من نفس الشاشة</b><span>تحدد مجموعاته ومواده وأنت بتسجله من غير خطوة إضافية.</span></div>
+    <div class="ben"><b>تعديل في أي وقت</b><span>أي بيانة بتتغير من ملف الطالب مباشرة — والسجل بيفضل محفوظ.</span></div>
+  </div>
+  <div class="pfoot"><span class="bn">ALNOKHBA SYSTEM</span><span>07</span></div>
+</div>
+
+<!-- ============ 8 · الموقع والتسجيل أونلاين ============ -->
+<div class="page">
+  <div class="num-badge">08</div>
+  <div class="kicker">موقع السنتر · التسجيل أونلاين</div>
+  <h2 class="ft">سنترك على النت — والطالب بيسجل نفسه</h2>
+  <p class="lead">السيستم بيطلعلك موقع جاهز باسم سنترك وهويته: مدرسينك وجداولك وعناوينك ووسائل تواصلك. والطالب اللي عايز يحضر يسجل أونلاين ويختار مدرسينه من الموقع — وأنت بتوصلك إشعار فوري بكل طالب جديد.</p>
+  <div class="shot" style="margin:0 auto 7mm">
+    <img src="images/site.png" alt="موقع السنتر — نخبة المدرسين">
+    <div class="cap">موقع السنتر — صفحة المدرسين مقسومة بالمواد، وهوية السنتر وألوانه</div>
+  </div>
+  <div class="two-col">
+    <div class="main bens" style="display:grid; grid-template-columns:1fr 1fr;">
+      <div class="ben"><b>موقع جاهز باسمك</b><span>هويتك وألوانك ومدرسينك — من غير ولا سطر برمجة.</span></div>
+      <div class="ben"><b>لينك تسجيل تبعته في الجروبات</b><span>أي ولي أمر يفتح اللينك من موبايله ويسجل ولده في دقيقة.</span></div>
+      <div class="ben"><b>الطالب يختار مدرسينه</b><span>بيختار المواد والمدرسين اللي عايز يحضر معاهم بنفسه.</span></div>
+      <div class="ben"><b>إشعار فوري بكل تسجيل</b><span>كل طالب جديد بيوصل لك وللفريق إشعار على طول.</span></div>
+    </div>
+    <div class="side shot" style="flex:0 0 33%">
+      <img src="images/enroll.png" alt="فورم التسجيل أونلاين">
+      <div class="cap">فورم التسجيل أونلاين — اختيار المادة والمدرس ثم البيانات</div>
+    </div>
+  </div>
+  <div class="pfoot"><span class="bn">ALNOKHBA SYSTEM</span><span>08</span></div>
+</div>
+
+<!-- ============ 9 · الأسئلة الشائعة ============ -->
+<div class="page">
+  <div class="kicker">قبل ما تقرر</div>
+  <h2 class="ft">أسئلة ممكن تكون بتفكر فيها؟</h2>
+  <p class="lead" style="margin-bottom:8mm">إجابات صريحة على الأسئلة اللي بيسألها كل صاحب سنتر قبل ما يبدأ.</p>
+  <div class="bens" style="gap:6mm">
+    <div class="ben"><b>هل أقدر أنقل بيانات الطلاب من السيستم القديم؟</b><span>أيوه، نقدر ننقل البيانات المتاحة، مع الاحتفاظ بأسماء الطلاب وأكوادهم القديمة المكونة من 4 أرقام، ويقدروا يستخدموا النظام بشكل طبيعي.</span></div>
+    <div class="ben"><b>هل لازم أبدأ من الصفر؟</b><span>مش بالضرورة. نقدر نساعدك في نقل البيانات القديمة وتجهيز النظام.</span></div>
+    <div class="ben"><b>هحتاج وقت قد إيه عشان أتعلم السيستم؟</b><span>الوظائف الأساسية تقدر تتعلمها في حوالي 10 دقايق، لأن النظام مصمم ليكون بسيط وسهل الاستخدام.</span></div>
+    <div class="ben"><b>هل الطالب يقدر يتابع حسابه بنفسه؟</b><span>أيوه، من خلال Student Portal يقدر يوصل للمعلومات والخدمات المتاحة له، ومنها C Wallet والجدول.</span></div>
+    <div class="ben"><b>هل لازم أكون خبير كمبيوتر؟</b><span>لأ، التعامل مع النظام مش محتاج خبرة تقنية متقدمة.</span></div>
+    <div class="ben"><b>طب لو مش عارف أوصل لميزة معينة؟</b><span>تقدر ترجع لدليل الاستخدام أو تتواصل مع فريق الدعم للمساعدة.</span></div>
+  </div>
+
+  <div style="margin-top:auto; background:linear-gradient(270deg, var(--navy), var(--blue-l)); border-radius:12px; padding:10mm 12mm; color:#fff;">
+    <div style="font-size:16px; font-weight:700; margin-bottom:4px;">ALNOKHBA SYSTEM</div>
+    <div style="font-size:12.5px; opacity:.92; line-height:1.9;">نظام عملي وبسيط لإدارة السنتر — من أول تسجيل الطالب، لحضوره، لحسابه في C Wallet، لحد ما يتابع بنفسه من بورتاله. الخطوة الجاية: نجهزلك حسابك وننقل بياناتك القديمة وتشتغل من أول يوم.</div>
+  </div>
+  <div class="pfoot" style="margin-top:8mm"><span class="bn">ALNOKHBA SYSTEM</span><span>09</span></div>
+</div>
+
+<!-- معاينة الشاشة: تصغير تلقائي -->
+<style>
+@media screen {
+  html { height:auto; display:flex; justify-content:center; background:#ffffff; }
+  body { transform-origin:top center; scale:min(1, calc(100vw / 794)); margin:0 auto; box-shadow:0 0 60px rgba(0,0,0,.25); }
+}
+</style>
+</body>
+</html>
