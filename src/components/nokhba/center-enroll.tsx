@@ -170,7 +170,7 @@ export function TeachersEnrollIsland({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mb-5">
           <p className="text-xs font-bold text-muted-foreground inline-flex items-center gap-1.5 text-center sm:text-start">
             <MousePointerClick className="w-4 h-4 nk-brand-text shrink-0" aria-hidden />
-            دوس على أي مدرس عشان تسجّل معاه على طول — وتقدر تختار أكتر من مدرس في الفورم
+            دوس على أي مدرس تحجز معاه على طول — وتقدر تختار مدرس أو أكتر في الفورم
           </p>
           <SiteEnrollCta
             label="تسجيل في السنتر"
@@ -192,7 +192,7 @@ export function TeachersEnrollIsland({
                     type="button"
                     onClick={() => openDialog(n)}
                     className="text-xs font-bold rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-foreground hover:border-[color:var(--c-primary)]/60 hover:bg-[color:var(--c-primary)]/10 hover:shadow-sm transition active:scale-[0.97]"
-                    aria-label={`سجّل مع المدرس ${n}`}
+                    aria-label={`احجز مع المدرس ${n}`}
                   >
                     {n}
                   </button>

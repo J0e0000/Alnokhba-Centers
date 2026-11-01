@@ -279,10 +279,18 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
                   العناوين الكاملة
                 </a>
                 {enrollEnabled && (
-                  <SiteEnrollCta
-                    label="سجّل عندنا من الموقع"
-                    className="mt-2 h-10 rounded-xl px-4 text-sm font-extrabold flex items-center justify-center gap-1.5 nk-btn-brand hover:shadow-lg transition"
-                  />
+                  <div className="mt-2 flex flex-col items-stretch gap-1">
+                    <SiteEnrollCta
+                      label="اشترك معانا"
+                      className="h-10 rounded-xl px-4 text-sm font-extrabold flex items-center justify-center gap-1.5 nk-btn-brand hover:shadow-lg transition"
+                    />
+                    <a
+                      href="/portal"
+                      className="text-[11px] font-bold text-muted-foreground hover:text-foreground transition flex items-center justify-center gap-1"
+                    >
+                      مشترك بالفعل؟ ادخل بورتال الطالب من هنا
+                    </a>
+                  </div>
                 )}
               </div>
             </div>
@@ -323,7 +331,9 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
             <SectionHeading
               icon={<Users className="w-5 h-5 nk-brand-text" />}
               title="نخبة المدرسين"
-              sub="أساتذة معتمدين في كل المواد — دوس على أي مدرس وتقدر تسجّل معاه على طول"
+              sub={enrollEnabled
+                ? "أساتذة معتمدين في كل المواد — دوس على أي مدرس تحجز معاه وتسجّل على طول"
+                : "أساتذة معتمدين في كل المواد — بمواعيدهم داخل السنتر"}
             />
             <TeachersEnrollIsland
               centerName={center.name}
