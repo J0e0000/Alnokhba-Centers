@@ -7,6 +7,7 @@ import {
   GraduationCap, MessageCircle, Wallet, BookOpen, Globe, UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SiteEnrollShare } from "./site-enroll-share";
 import { cn } from "@/lib/utils";
 import { api } from "./lib";
 import { SectionCard, Loading, Chip } from "./shared";
@@ -153,6 +154,12 @@ export function AttendanceTab() {
             <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
           ))}
         </div>
+        {/* لينك التسجيل المباشر + QR — نسخ السنترات لما الحجز الأونلاين مفعّل */}
+        {singleTenant && caps.site_enroll?.enabled && (
+          <div className="pt-1">
+            <SiteEnrollShare />
+          </div>
+        )}
       </SectionCard>
 
       {/* ============ أجهزة الحضور (شاشة QR) ============ */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { UserPlus, X, Check, Loader2, MousePointerClick } from "lucide-react";
+import { UserPlus, X, Check, Loader2, MousePointerClick, RefreshCcw } from "lucide-react";
 import type { CenterProfileTeacherGroup } from "@/lib/center-site";
 
 /* ============================================================
@@ -11,6 +11,9 @@ import type { CenterProfileTeacherGroup } from "@/lib/center-site";
      أزرار: تدوس على مدرس → فورم التسجيل يفتح ومعاه مختار.
    - الفورم بيدعم مدرس واحد أو أكتر، وبعته بيوصل الكاشير
      (الاستقبال) والمدير كإشعار لحظي + طالب جديد في الداتابيز.
+   - اختيار المدرسين جوه الفورم بقى كروت مريحة مقسومة حسب المادة
+     (بدل رصّة الشيبس الصغيرة) — وصفحة /enroll المستقلة بتستخدم
+     نفس الفورم بالظبط من غير المودال.
    - كل الألوان من توكنز الثيم (--card/--border/--c-primary/…)
      عشان الكروت تتبع هوية السنتر (بنفسجي/أصفر/أبيض) أوتوماتيك.
 ============================================================ */
@@ -51,19 +54,118 @@ export function SiteEnrollCta({ className = "", label = "سجّل عندنا م�
   );
 }
 
-export function TeachersEnrollIsland({
+/* ============================================================
+   منتقي المدرسين — كروت مريحة مقسومة حسب المادة
+   (دي كانت رصّة شيبس صغيرة — دلوقتي كروت واسعة بمسافة مريحة)
+============================================================ */
+function TeacherPicker({
+  teachers,
+  picked,
+  onToggle,
+  onClear,
+  cols = 2,
+}: {
+  teachers: CenterProfileTeacherGroup[];
+  picked: string[];
+  onToggle: (n: string) => void;
+  onClear: () => void;
+  cols?: 2 | 3;
+}) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span className="text-xs font-extrabold text-muted-foreground">
+          المدرسين <span className="nk-brand-text">({picked.length} مختار)</span> — اختار مدرس أو أكتر *
+        </span>
+        {picked.length > 0 && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="shrink-0 text-[11px] font-bold text-muted-foreground hover:text-rose-500 transition inline-flex items-center gap-1"
+          >
+            <RefreshCcw className="w-3 h-3" aria-hidden />
+            مسح الاختيار
+          </button>
+        )}
+      </div>
+      <div className="rounded-2xl border border-border bg-muted/30 p-2.5 sm:p-3 max-h-72 overflow-y-auto nk-scroll space-y-3.5">
+        {teachers.map((g) => (
+          <div key={g.subject}>
+            <p className="text-[11px] font-extrabold text-muted-foreground/90 mb-1.5 inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full nk-brand-bg" aria-hidden />
+              {g.subject}
+              <span className="opacity-60">({g.names.length})</span>
+            </p>
+            <div className={`grid gap-2 ${cols === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
+              {g.names.map((n) => {
+                const active = picked.includes(n);
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => onToggle(n)}
+                    aria-pressed={active}
+                    title={n}
+                    className={
+                      active
+                        ? "flex items-center gap-2 min-w-0 rounded-xl border border-transparent nk-brand-bg-soft ring-2 ring-[color:var(--c-primary)]/60 px-2.5 py-2.5 text-start shadow-sm transition active:scale-[0.98]"
+                        : "flex items-center gap-2 min-w-0 rounded-xl border border-border bg-background px-2.5 py-2.5 text-start hover:border-[color:var(--c-primary)]/50 hover:bg-[color:var(--c-primary)]/5 hover:shadow-sm transition active:scale-[0.98]"
+                    }
+                  >
+                    <span
+                      aria-hidden
+                      className={
+                        active
+                          ? "w-8 h-8 shrink-0 rounded-lg nk-brand-grad text-white grid place-items-center text-xs font-black"
+                          : "w-8 h-8 shrink-0 rounded-lg bg-muted text-muted-foreground grid place-items-center text-xs font-black"
+                      }
+                    >
+                      {n.trim().charAt(0)}
+                    </span>
+                    <span className="min-w-0 flex-1 text-[13px] font-extrabold text-foreground leading-snug">
+                      <span className="block truncate">{n}</span>
+                    </span>
+                    <span
+                      aria-hidden
+                      className={
+                        active
+                          ? "w-5 h-5 shrink-0 rounded-full nk-brand-grad text-white grid place-items-center"
+                          : "w-5 h-5 shrink-0 rounded-full border border-dashed border-border grid place-items-center text-transparent"
+                      }
+                    >
+                      <Check className="w-3 h-3" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   فورم التسجيل المشترك — بيشتغل جوه المودال وفي صفحة /enroll
+============================================================ */
+export function EnrollForm({
   centerName,
   teachers,
   stages,
-  enrollEnabled,
+  initialPicked = [],
+  variant = "modal",
+  onClose,
 }: {
   centerName: string;
   teachers: CenterProfileTeacherGroup[];
   stages: string[];
-  enrollEnabled: boolean;
+  initialPicked?: string[];
+  /** modal = جوه المودال (زرار تمام يقفل) — page = صفحة /enroll المستقلة */
+  variant?: "modal" | "page";
+  onClose?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(initialPicked);
   const [name, setName] = useState("");
   const [studentPhone, setStudentPhone] = useState("");
   const [parentName, setParentName] = useState("");
@@ -76,40 +178,21 @@ export function TeachersEnrollIsland({
   const [error, setError] = useState("");
   const [result, setResult] = useState<EnrollResponse | null>(null);
 
-  const openDialog = useCallback((pre?: string) => {
-    setPicked(pre ? [pre] : []);
-    setError("");
-    setResult(null);
-    setOpen(true);
-  }, []);
-
-  /* فتح الفورم من زرار CTA في الهيرو أو أي مكان تاني */
-  useEffect(() => {
-    if (!enrollEnabled) return;
-    const onOpen = (e: Event) => {
-      const pre = (e as CustomEvent<string | undefined>).detail;
-      openDialog(typeof pre === "string" && pre.trim() ? pre.trim() : undefined);
-    };
-    window.addEventListener(SITE_ENROLL_EVENT, onOpen);
-    return () => window.removeEventListener(SITE_ENROLL_EVENT, onOpen);
-  }, [enrollEnabled, openDialog]);
-
-  /* Escape يقفل + سكرول الصفحة يتقفل والفورم مفتوح */
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open]);
-
   function toggleTeacher(n: string) {
     setPicked((prev) => (prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n]));
+  }
+
+  function resetAll() {
+    setPicked([]);
+    setName("");
+    setStudentPhone("");
+    setParentName("");
+    setParentPhone("");
+    setStage("");
+    setSchool("");
+    setNote("");
+    setError("");
+    setResult(null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -163,6 +246,248 @@ export function TeachersEnrollIsland({
     }
   }
 
+  if (result) {
+    /* ---------- شاشة النجاح ---------- */
+    return (
+      <div className="px-1 py-4 text-center">
+        <div className="w-16 h-16 rounded-2xl mx-auto bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 grid place-items-center mb-4">
+          <Check className="w-8 h-8" aria-hidden />
+        </div>
+        <h4 className="font-extrabold text-lg nk-brand-text">
+          {result.status === "created" ? "تم استلام طلب التسجيل 🎉" : "الطالب مسجل عندنا بالفعل ✅"}
+        </h4>
+        {result.status === "created" ? (
+          <>
+            <p className="text-sm font-bold text-muted-foreground mt-2 leading-relaxed">
+              سجّلنا {result.name ?? "الطالب"} في السنتر ووصل إشعار الكاشير لحظةً بطلبك مع
+              {" "}{picked.length > 1 ? `الـ ${picked.length} مدرسين` : "المدرس"} اللي اخترتهم.
+            </p>
+            {result.code && (
+              <div className="mt-4 rounded-xl border border-border bg-muted/50 p-3.5">
+                <p className="text-xs font-extrabold text-muted-foreground">كود الطالب — استخدمه مع الموبايل للدخول على بورتال الطالب:</p>
+                <p className="nk-num text-3xl font-black nk-brand-text mt-1 tracking-widest" dir="ltr">{result.code}</p>
+              </div>
+            )}
+            <p className="text-xs font-bold text-muted-foreground mt-4 leading-relaxed">
+              الكاشير هيكلمك قريب لتثبيت المجموعة والمواعيد وتحصيل أول حصة — معلش الكارت بيتبعت بعد التأكيد.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm font-bold text-muted-foreground mt-2 leading-relaxed">
+            وصل طلب انضمامه مع المدرسين اللي اخترتهم للكاشير — وهيكلمكم على رقم ولي الأمر
+            لتثبيت المجموعات والمواعيد. لو عايز تكمل حاجة تانية دلوقتي كلمنا واتساب.
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={variant === "modal" ? onClose : resetAll}
+          className="mt-6 h-11 px-8 rounded-xl nk-btn-brand text-sm font-extrabold inline-flex items-center gap-2"
+        >
+          {variant === "modal" ? "تمام، شكرًا" : "سجّل طالب تاني"}
+        </button>
+      </div>
+    );
+  }
+
+  /* ---------- الفورم ---------- */
+  return (
+    <form onSubmit={submit} className={variant === "page" ? "space-y-4" : "px-5 py-5 space-y-4"}>
+      {/* honeypot ضد البوتات — مخفي تمامًا */}
+      <input
+        type="text"
+        name="website"
+        value={hp}
+        onChange={(e) => setHp(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+      />
+
+      {/* المدرسين — كروت مقسومة حسب المادة */}
+      <TeacherPicker
+        teachers={teachers}
+        picked={picked}
+        onToggle={toggleTeacher}
+        onClear={() => setPicked([])}
+        cols={variant === "page" ? 3 : 2}
+      />
+
+      <div>
+        <label htmlFor={variant === "page" ? "nk-ep-name" : "nk-en-name"} className={LABEL_CLS}>اسم الطالب *</label>
+        <input
+          id={variant === "page" ? "nk-ep-name" : "nk-en-name"}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="أحمد محمد علي"
+          className={INPUT_CLS}
+          autoComplete="name"
+          required
+        />
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label htmlFor={variant === "page" ? "nk-ep-pp" : "nk-en-pp"} className={LABEL_CLS}>موبايل ولي الأمر *</label>
+          <input
+            id={variant === "page" ? "nk-ep-pp" : "nk-en-pp"}
+            value={parentPhone}
+            onChange={(e) => setParentPhone(e.target.value)}
+            placeholder="01xxxxxxxxx"
+            inputMode="tel"
+            dir="ltr"
+            className={`${INPUT_CLS} text-start`}
+            autoComplete="tel"
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor={variant === "page" ? "nk-ep-sp" : "nk-en-sp"} className={LABEL_CLS}>موبايل الطالب (اختياري)</label>
+          <input
+            id={variant === "page" ? "nk-ep-sp" : "nk-en-sp"}
+            value={studentPhone}
+            onChange={(e) => setStudentPhone(e.target.value)}
+            placeholder="01xxxxxxxxx"
+            inputMode="tel"
+            dir="ltr"
+            className={`${INPUT_CLS} text-start`}
+            autoComplete="tel"
+          />
+        </div>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label htmlFor={variant === "page" ? "nk-ep-pn" : "nk-en-pn"} className={LABEL_CLS}>اسم ولي الأمر (اختياري)</label>
+          <input
+            id={variant === "page" ? "nk-ep-pn" : "nk-en-pn"}
+            value={parentName}
+            onChange={(e) => setParentName(e.target.value)}
+            placeholder="لو فاضي هنستنتجه من الاسم"
+            className={INPUT_CLS}
+            autoComplete="off"
+          />
+        </div>
+        <div>
+          <label htmlFor={variant === "page" ? "nk-ep-stage" : "nk-en-stage"} className={LABEL_CLS}>الصف الدراسي (اختياري)</label>
+          <select
+            id={variant === "page" ? "nk-ep-stage" : "nk-en-stage"}
+            value={stage}
+            onChange={(e) => setStage(e.target.value)}
+            className={INPUT_CLS}
+          >
+            <option value="">مش محدد</option>
+            {stages.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor={variant === "page" ? "nk-ep-school" : "nk-en-school"} className={LABEL_CLS}>المدرسة (اختياري)</label>
+        <input
+          id={variant === "page" ? "nk-ep-school" : "nk-en-school"}
+          value={school}
+          onChange={(e) => setSchool(e.target.value)}
+          placeholder="اسم مدرسة الطالب"
+          className={INPUT_CLS}
+          autoComplete="off"
+        />
+      </div>
+
+      <div>
+        <label htmlFor={variant === "page" ? "nk-ep-note" : "nk-en-note"} className={LABEL_CLS}>ملاحظات (اختياري)</label>
+        <textarea
+          id={variant === "page" ? "nk-ep-note" : "nk-en-note"}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+          placeholder="حاجة عايز تقولها للسنتر؟"
+          className={`${INPUT_CLS} h-auto py-2.5 resize-none`}
+        />
+      </div>
+
+      {error && (
+        <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 px-3.5 py-2.5 text-xs font-bold leading-relaxed">
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full h-12 rounded-xl nk-btn-brand text-sm font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed transition"
+      >
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <UserPlus className="w-4 h-4" aria-hidden />}
+        {busy ? "جاري الإرسال..." : "ابعت طلب التسجيل"}
+      </button>
+      <p className="text-[11px] font-bold text-muted-foreground text-center leading-relaxed">
+        بياناتك بتستخدم لإتمام التسجيل في السنتر بس — ووصول إشعار للموظف المسؤول فورًا.
+      </p>
+    </form>
+  );
+}
+
+/* ============================================================
+   نسخة صفحة /enroll المستقلة — نفس الفورم من غير مودال
+============================================================ */
+export function EnrollPageIsland({
+  centerName,
+  teachers,
+  stages,
+}: {
+  centerName: string;
+  teachers: CenterProfileTeacherGroup[];
+  stages: string[];
+}) {
+  return <EnrollForm centerName={centerName} teachers={teachers} stages={stages} variant="page" />;
+}
+
+export function TeachersEnrollIsland({
+  centerName,
+  teachers,
+  stages,
+  enrollEnabled,
+}: {
+  centerName: string;
+  teachers: CenterProfileTeacherGroup[];
+  stages: string[];
+  enrollEnabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+
+  const openDialog = useCallback((pre?: string) => {
+    setPicked(pre ? [pre] : []);
+    setOpen(true);
+  }, []);
+
+  /* فتح الفورم من زرار CTA في الهيرو أو أي مكان تاني */
+  useEffect(() => {
+    if (!enrollEnabled) return;
+    const onOpen = (e: Event) => {
+      const pre = (e as CustomEvent<string | undefined>).detail;
+      openDialog(typeof pre === "string" && pre.trim() ? pre.trim() : undefined);
+    };
+    window.addEventListener(SITE_ENROLL_EVENT, onOpen);
+    return () => window.removeEventListener(SITE_ENROLL_EVENT, onOpen);
+  }, [enrollEnabled, openDialog]);
+
+  /* Escape يقفل + سكرول الصفحة يتقفل والفورم مفتوح */
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
   return (
     <>
       {/* شريط التسجيل — أول حاجة فوق كروت المدرسين */}
@@ -183,21 +508,21 @@ export function TeachersEnrollIsland({
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {teachers.map((t) => (
           <div key={t.subject} className="nk-card p-4 md:p-5">
-            <h3 className="font-extrabold text-sm nk-brand-text mb-2.5">{t.subject}</h3>
-            <div className="flex flex-wrap gap-1.5">
+            <h3 className="font-extrabold text-sm nk-brand-text mb-3">{t.subject}</h3>
+            <div className="flex flex-wrap gap-2">
               {t.names.map((n) =>
                 enrollEnabled ? (
                   <button
                     key={n}
                     type="button"
                     onClick={() => openDialog(n)}
-                    className="text-xs font-bold rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-foreground hover:border-[color:var(--c-primary)]/60 hover:bg-[color:var(--c-primary)]/10 hover:shadow-sm transition active:scale-[0.97]"
+                    className="text-[13px] font-bold rounded-xl border border-border bg-muted/50 px-3 py-2 text-foreground hover:border-[color:var(--c-primary)]/60 hover:bg-[color:var(--c-primary)]/10 hover:shadow-sm transition active:scale-[0.97]"
                     aria-label={`احجز مع المدرس ${n}`}
                   >
                     {n}
                   </button>
                 ) : (
-                  <span key={n} className="text-xs font-bold rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-foreground">{n}</span>
+                  <span key={n} className="text-[13px] font-bold rounded-xl border border-border bg-muted/50 px-3 py-2 text-foreground">{n}</span>
                 ),
               )}
             </div>
@@ -211,7 +536,7 @@ export function TeachersEnrollIsland({
           : "مواعيد كل مدرس بتنزل يومياً في جروبات المراحل ومكتبة السنتر — اسأل الاستقبال أو ابعتلنا واتساب"}
       </p>
 
-      {/* ================= فورم التسجيل ================= */}
+      {/* ================= فورم التسجيل (مودال) ================= */}
       {open && (
         <div
           className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-6"
@@ -243,205 +568,14 @@ export function TeachersEnrollIsland({
               </button>
             </div>
 
-            {result ? (
-              /* ---------- شاشة النجاح ---------- */
-              <div className="px-5 py-7 text-center">
-                <div className="w-16 h-16 rounded-2xl mx-auto bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 grid place-items-center mb-4">
-                  <Check className="w-8 h-8" aria-hidden />
-                </div>
-                <h4 className="font-extrabold text-lg nk-brand-text">
-                  {result.status === "created" ? "تم استلام طلب التسجيل 🎉" : "الطالب مسجل عندنا بالفعل ✅"}
-                </h4>
-                {result.status === "created" ? (
-                  <>
-                    <p className="text-sm font-bold text-muted-foreground mt-2 leading-relaxed">
-                      سجّلنا {result.name ?? "الطالب"} في السنتر ووصل إشعار الكاشير لحظةً بطلبك مع
-                      {" "}{picked.length > 1 ? `الـ ${picked.length} مدرسين` : "المدرس"} اللي اخترتهم.
-                    </p>
-                    {result.code && (
-                      <div className="mt-4 rounded-xl border border-border bg-muted/50 p-3.5">
-                        <p className="text-xs font-extrabold text-muted-foreground">كود الطالب — استخدمه مع الموبايل للدخول على بورتال الطالب:</p>
-                        <p className="nk-num text-3xl font-black nk-brand-text mt-1 tracking-widest" dir="ltr">{result.code}</p>
-                      </div>
-                    )}
-                    <p className="text-xs font-bold text-muted-foreground mt-4 leading-relaxed">
-                      الكاشير هيكلمك قريب لتثبيت المجموعة والمواعيد وتحصيل أول حصة — معلش الكارت بيتبعت بعد التأكيد.
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm font-bold text-muted-foreground mt-2 leading-relaxed">
-                    وصل طلب انضمامه مع المدرسين اللي اخترتهم للكاشير — وهيكلمكم على رقم ولي الأمر
-                    لتثبيت المجموعات والمواعيد. لو عايز تكمل حاجة تانية دلوقتي كلمنا واتساب.
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="mt-6 h-11 px-8 rounded-xl nk-btn-brand text-sm font-extrabold inline-flex items-center gap-2"
-                >
-                  تمام، شكرًا
-                </button>
-              </div>
-            ) : (
-              /* ---------- الفورم ---------- */
-              <form onSubmit={submit} className="px-5 py-5 space-y-4">
-                {/* honeypot ضد البوتات — مخفي تمامًا */}
-                <input
-                  type="text"
-                  name="website"
-                  value={hp}
-                  onChange={(e) => setHp(e.target.value)}
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="hidden"
-                />
-
-                {/* المدرسين */}
-                <div>
-                  <span className={LABEL_CLS}>
-                    المدرسين <span className="nk-brand-text">({picked.length} مختار)</span> — اختار مدرس أو أكتر *
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {teachers.flatMap((g) =>
-                      g.names.map((n) => {
-                        const active = picked.includes(n);
-                        return (
-                          <button
-                            key={`${g.subject}-${n}`}
-                            type="button"
-                            onClick={() => toggleTeacher(n)}
-                            aria-pressed={active}
-                            className={
-                              active
-                                ? "text-xs font-extrabold rounded-lg px-2.5 py-1.5 border border-transparent nk-brand-grad text-[color:var(--pure)] shadow-sm transition active:scale-[0.97]"
-                                : "text-xs font-bold rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-foreground hover:border-[color:var(--c-primary)]/60 transition active:scale-[0.97]"
-                            }
-                          >
-                            {active && <Check className="w-3 h-3 inline-block ms-0.5" aria-hidden />}
-                            {n}
-                            <span className="opacity-60"> · {g.subject}</span>
-                          </button>
-                        );
-                      }),
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="nk-en-name" className={LABEL_CLS}>اسم الطالب *</label>
-                  <input
-                    id="nk-en-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="أحمد محمد علي"
-                    className={INPUT_CLS}
-                    autoComplete="name"
-                    required
-                  />
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="nk-en-pp" className={LABEL_CLS}>موبايل ولي الأمر *</label>
-                    <input
-                      id="nk-en-pp"
-                      value={parentPhone}
-                      onChange={(e) => setParentPhone(e.target.value)}
-                      placeholder="01xxxxxxxxx"
-                      inputMode="tel"
-                      dir="ltr"
-                      className={`${INPUT_CLS} text-start`}
-                      autoComplete="tel"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="nk-en-sp" className={LABEL_CLS}>موبايل الطالب (اختياري)</label>
-                    <input
-                      id="nk-en-sp"
-                      value={studentPhone}
-                      onChange={(e) => setStudentPhone(e.target.value)}
-                      placeholder="01xxxxxxxxx"
-                      inputMode="tel"
-                      dir="ltr"
-                      className={`${INPUT_CLS} text-start`}
-                      autoComplete="tel"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="nk-en-pn" className={LABEL_CLS}>اسم ولي الأمر (اختياري)</label>
-                    <input
-                      id="nk-en-pn"
-                      value={parentName}
-                      onChange={(e) => setParentName(e.target.value)}
-                      placeholder="لو فاضي هنستنتجه من الاسم"
-                      className={INPUT_CLS}
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="nk-en-stage" className={LABEL_CLS}>الصف الدراسي (اختياري)</label>
-                    <select
-                      id="nk-en-stage"
-                      value={stage}
-                      onChange={(e) => setStage(e.target.value)}
-                      className={INPUT_CLS}
-                    >
-                      <option value="">مش محدد</option>
-                      {stages.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="nk-en-school" className={LABEL_CLS}>المدرسة (اختياري)</label>
-                  <input
-                    id="nk-en-school"
-                    value={school}
-                    onChange={(e) => setSchool(e.target.value)}
-                    placeholder="اسم مدرسة الطالب"
-                    className={INPUT_CLS}
-                    autoComplete="off"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="nk-en-note" className={LABEL_CLS}>ملاحظات (اختياري)</label>
-                  <textarea
-                    id="nk-en-note"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    rows={2}
-                    placeholder="حاجة عايز تقولها للسنتر؟"
-                    className={`${INPUT_CLS} h-auto py-2.5 resize-none`}
-                  />
-                </div>
-
-                {error && (
-                  <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 px-3.5 py-2.5 text-xs font-bold leading-relaxed">
-                    {error}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full h-12 rounded-xl nk-btn-brand text-sm font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed transition"
-                >
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <UserPlus className="w-4 h-4" aria-hidden />}
-                  {busy ? "جاري الإرسال..." : "ابعت طلب التسجيل"}
-                </button>
-                <p className="text-[11px] font-bold text-muted-foreground text-center leading-relaxed">
-                  بياناتك بتستخدم لإتمام التسجيل في السنتر بس — ووصول إشعار للموظف المسؤول فورًا.
-                </p>
-              </form>
-            )}
+            <EnrollForm
+              centerName={centerName}
+              teachers={teachers}
+              stages={stages}
+              initialPicked={picked}
+              variant="modal"
+              onClose={() => setOpen(false)}
+            />
           </div>
         </div>
       )}
