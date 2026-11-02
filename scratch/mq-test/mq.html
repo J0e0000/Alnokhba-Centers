@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><meta charset="UTF-8">
+<style>
+body{margin:0;font-family:system-ui;background:#fff}
+.trust{border-block:1px solid #ddd;background:linear-gradient(135deg,#f0f6ff,#fffbe6);overflow:hidden;padding:.8rem 0}
+.mq{display:flex;width:max-content;animation:mq 26s linear infinite}
+@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.mq-set{display:flex;align-items:center;flex:none}
+.mq-item{display:inline-flex;align-items:center;gap:.55rem;padding-inline:1.4rem;font-weight:900;font-size:.85rem;color:#123;white-space:nowrap}
+.mq-dot{width:.35rem;height:.35rem;border-radius:99px;background:#f59e0b;flex:none}
+</style></head>
+<body>
+<div class="trust">
+  <div class="mq" id="track">
+    <div class="mq-set">
+      <span class="mq-item">8,328 طالب</span><span class="mq-dot"></span>
+      <span class="mq-item">12 مدرس متخصص</span><span class="mq-dot"></span>
+      <span class="mq-item">3 مراحل تعليمية</span><span class="mq-dot"></span>
+      <span class="mq-item">مكتبة وطباعة داخل السنتر</span><span class="mq-dot"></span>
+      <span class="mq-item">مجموعات صغيرة ومراجعات</span><span class="mq-dot"></span>
+    </div>
+    <div class="mq-set" aria-hidden="true">
+      <span class="mq-item">8,328 طالب</span><span class="mq-dot"></span>
+      <span class="mq-item">12 مدرس متخصص</span><span class="mq-dot"></span>
+      <span class="mq-item">3 مراحل تعليمية</span><span class="mq-dot"></span>
+      <span class="mq-item">مكتبة وطباعة داخل السنتر</span><span class="mq-dot"></span>
+      <span class="mq-item">مجموعات صغيرة ومراجعات</span><span class="mq-dot"></span>
+    </div>
+  </div>
+</div>
+</body></html>
