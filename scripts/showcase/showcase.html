@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>النخبة — دليل مميزات النظام</title>
+<link rel="stylesheet" href="assets/fonts/cairo.css">
+<style>
+
+/* ---------- Page geometry ---------- */
+@page { size: 794px 1123px; margin: 0; }
+:root {
+  --navy: #0B1B4F;        /* brand navy — headings + dark pages */
+  --blue: #2563EB;        /* brand blue — accent */
+  --blue-soft: #7EA6FF;   /* light accent for dark pages */
+  --teal: #10B981;        /* brand teal — tiny highlights */
+  --bg: #F7F9FD;          /* light page background */
+  --surface: #EDF2FA;     /* light blue surface */
+  --ink: #1B2A4A;         /* primary text on light */
+  --muted: #5B6B88;       /* secondary text */
+  --border: #D8E1EF;      /* hairlines */
+}
+html, body {
+  margin: 0; padding: 0; width: 794px;
+  background: #0B1B4F; /* darkest page color — fills sub-pixel gaps */
+  font-family: 'Cairo', sans-serif;
+  color: var(--ink);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+@media screen {
+  html { height: auto; display: flex; justify-content: center; background: #0B1B4F; }
+  body { transform-origin: top center; scale: min(1, calc(100vw / 794)); margin: 0 auto; box-shadow: 0 0 60px rgba(0,0,0,.45); }
+}
+.page {
+  width: 794px; height: 1123px; position: relative;
+  box-sizing: border-box; break-after: page; page-break-after: always;
+  background: var(--bg);
+}
+.page:last-child { break-after: auto; page-break-after: auto; }
+.page.dark { background: var(--navy); color: #EAF0FB; }
+
+/* ---------- Shared light-page scaffolding ---------- */
+.pad { position: absolute; inset: 0; padding: 66px 80px 56px; box-sizing: border-box; display: flex; flex-direction: column; }
+.kicker { display: flex; align-items: center; gap: 12px; }
+.kicker .num {
+  font-size: 13px; font-weight: 800; color: var(--blue);
+  border: 1.5px solid rgba(37,99,235,.35); border-radius: 8px; padding: 2px 12px;
+  letter-spacing: 1px; background: rgba(37,99,235,.06);
+}
+.kicker .lbl { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 3px; }
+h1 { margin: 14px 0 0; font-size: 37px; line-height: 1.28; font-weight: 800; color: var(--navy); }
+.lead { margin-top: 12px; font-size: 16.5px; line-height: 1.85; color: #44536f; max-width: 96%; }
+.lead b { color: var(--navy); }
+
+/* Screenshot card */
+.shot { margin-top: 24px; }
+.shot .frame {
+  border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(11,27,79,.13);
+  background: #fff; padding: 7px; box-sizing: border-box;
+}
+.shot img { display: block; width: 100%; border-radius: 9px; }
+.shot .cap { margin-top: 10px; font-size: 12.5px; color: var(--muted); text-align: center; }
+
+/* Benefits */
+.bsec { margin-top: 26px; }
+.bsec .bt { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 800; color: var(--navy); }
+.bsec .bt::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.bgrid { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.bitem {
+  background: #fff; border: 1px solid var(--border); border-radius: 12px;
+  padding: 13px 16px 12px; box-sizing: border-box;
+}
+.bitem .bt1 { display: flex; align-items: baseline; gap: 8px; }
+.bitem .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); flex-shrink: 0; position: relative; top: -2px; }
+.bitem .btt { font-size: 14.5px; font-weight: 800; color: var(--navy); line-height: 1.5; }
+.bitem .btx { margin-top: 3px; font-size: 13.5px; line-height: 1.7; color: var(--muted); }
+
+/* Footer */
+.pfoot {
+  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.pfoot .br { font-size: 11px; color: #8291ab; letter-spacing: .5px; font-weight: 600; }
+.pfoot .pn { font-size: 12px; color: #8291ab; font-weight: 700; letter-spacing: 1px; }
+
+/* ---------- Cover ---------- */
+.cover-frame { position: absolute; top: 80px; bottom: 80px; left: 60px; right: 60px; border: 2px solid rgba(37,99,235,.55); border-radius: 4px; }
+.cover-glow { position: absolute; inset: 0; overflow: hidden;
+  background:
+    radial-gradient(420px 420px at 85% 12%, rgba(37,99,235,.16), rgba(37,99,235,0) 70%),
+    radial-gradient(520px 520px at 10% 92%, rgba(16,185,129,.10), rgba(16,185,129,0) 70%);
+}
+.cover-content { position: absolute; inset: 0; padding: 0 110px; box-sizing: border-box; }
+.cv-kicker { position: absolute; top: 168px; right: 110px; font-size: 12.5px; font-weight: 600; color: var(--blue-soft); letter-spacing: 6px; }
+.cv-hero { position: absolute; top: 236px; right: 110px; left: 110px; }
+.cv-hero .ar { font-size: 88px; font-weight: 900; line-height: 1.12; color: #F2F6FF; }
+.cv-hero .en { margin-top: 10px; font-size: 27px; font-weight: 700; letter-spacing: 10px; color: var(--blue-soft); }
+.cv-sum { position: absolute; top: 520px; right: 110px; max-width: 500px; font-size: 16.5px; line-height: 1.95; color: #B9C8E8; }
+.cv-meta { position: absolute; top: 700px; right: 110px; }
+.cv-meta .tx { font-size: 15.5px; color: #DFE8FB; font-weight: 600; line-height: 1.8; }
+.cv-foot { position: absolute; bottom: 116px; right: 110px; left: 110px; display: flex; justify-content: space-between; align-items: center; }
+.cv-foot img { height: 46px; display: block; }
+.cv-foot .yr { font-size: 12px; color: #7A9BB8; letter-spacing: 4px; font-weight: 600; }
+
+/* ---------- Overview ---------- */
+.idx { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.idx .it { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 12px; box-sizing: border-box; display: flex; gap: 12px; }
+.idx .n { font-size: 15px; font-weight: 900; color: var(--blue); min-width: 30px; line-height: 1.9; }
+.idx .t { font-size: 14.5px; font-weight: 800; color: var(--navy); line-height: 1.5; }
+.idx .d { margin-top: 2px; font-size: 13px; line-height: 1.65; color: var(--muted); }
+
+/* ---------- Split layout (mobile portal page) ---------- */
+.split { margin-top: 24px; display: flex; gap: 26px; align-items: flex-start; }
+.split .phone {
+  flex: 0 0 268px; border: 1px solid var(--border); border-radius: 26px;
+  box-shadow: 0 16px 36px rgba(11,27,79,.16); background: #fff; padding: 8px; box-sizing: border-box;
+}
+.split .phone img { display: block; width: 100%; border-radius: 19px; }
+.split .cap { margin-top: 12px; font-size: 12.5px; color: var(--muted); text-align: center; max-width: 268px; }
+.split .col { flex: 1; min-width: 0; }
+.split .stack { display: flex; flex-direction: column; gap: 14px; margin-top: 0; }
+.split .bitem { width: 100%; padding: 15px 17px 14px; }
+
+/* ---------- FAQ ---------- */
+.faq { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fcard { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px 19px 16px; box-sizing: border-box; }
+.fcard .q { display: flex; gap: 9px; font-size: 14.5px; font-weight: 800; color: var(--navy); line-height: 1.55; }
+.fcard .qm { color: var(--blue); font-weight: 900; flex-shrink: 0; }
+.fcard .a { margin-top: 8px; font-size: 13.5px; line-height: 1.78; color: #44536f; }
+.fnote { margin-top: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px; font-size: 13.5px; line-height: 1.8; color: #44536f; }
+.fnote b { color: var(--navy); }
+
+/* ---------- Back cover ---------- */
+.bc-content { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 110px; }
+.bc-content img { height: 84px; }
+.bc-t { margin-top: 34px; font-size: 30px; font-weight: 800; color: #F2F6FF; line-height: 1.4; }
+.bc-s { margin-top: 14px; font-size: 16px; line-height: 1.9; color: #B9C8E8; max-width: 460px; }
+.bc-wm { margin-top: 44px; font-size: 12px; letter-spacing: 7px; color: #7A9BB8; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- ================= PAGE 1 — COVER ================= -->
+<div class="page dark">
+  <div class="cover-glow"></div>
+  <div class="cover-frame"></div>
+  <div class="cover-content">
+    <div class="cv-kicker">PRODUCT SHOWCASE · 2026</div>
+    <div class="cv-hero">
+      <div class="ar">النخبة</div>
+      <div class="en">ALNOKHBA SYSTEM</div>
+    </div>
+    <div class="cv-sum">نظام متكامل لتشغيل السنترات التعليمية — الحصص والحضور والمالية والطلاب في مكان واحد، بواجهة بسيطة أي حد في السنتر يقدر يتعلمها في دقايق.</div>
+    <div class="cv-meta">
+      <div class="tx">دليل تعريفي بمميزات النظام<br>لأصحاب السنترات التعليمية</div>
+    </div>
+    <div class="cv-foot">
+      <img src="assets/shots/logo_white.png" alt="AlNokhba Management">
+      <div class="yr">2026</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= PAGE 2 — OVERVIEW ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="lbl">نظرة عامة</span></div>
+    <h1>كل شغل سنترك في مكان واحد</h1>
+    <p class="lead">بدل ما تكون شغال بين ورقة وكشوف وملاحظات على الواتساب، النخبة بتجمع تشغيل سنترك كله في نظام واحد: <b>حصصك، حضور طلابك، ماليّتك، وبوابة لطلابك</b> — وكل واحد في السنتر ليه دخول مناسب لشغله: المدير والمدرس والطالب.</p>
+    <div class="shot">
+      <div class="frame"><img src="assets/shots/login.png" alt="واجهة الدخول"></div>
+      <div class="cap">واجهة الدخول — حساب منفصل لكل من المدير والمدرس والطالب</div>
+    </div>
+    <div class="bsec">
+      <div class="bt">إيه اللي جوه النظام؟</div>
+      <div class="idx">
+        <div class="it"><div class="n">01</div><div><div class="t">لوحة التحكم</div><div class="d">يومك الدراسي كامل قدامك من أول ما تفتح النظام.</div></div></div>
+        <div class="it"><div class="n">02</div><div><div class="t">المجموعات والحصص</div><div class="d">كل جروب بحصصه وقاعدته وسجل حضوره.</div></div></div>
+        <div class="it"><div class="n">03</div><div><div class="t">المتابعة المالية</div><div class="d">مستحقات ومدفوعات محسوبة أوتوماتيك.</div></div></div>
+        <div class="it"><div class="n">04</div><div><div class="t">بوابة الطالب</div><div class="d">الطالب يشوف جدوله وإعلانات سنترك بنفسه.</div></div></div>
+        <div class="it"><div class="n">05</div><div><div class="t">تسجيل وإدارة الطلاب</div><div class="d">تسجيل سريع وأكواد وبيانات مرتبة.</div></div></div>
+        <div class="it"><div class="n">06</div><div><div class="t">الأمان والاستمرارية</div><div class="d">حفظ تلقائي ونسخ احتياطي وشغل من غير نت.</div></div></div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">1</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 3 — DASHBOARD ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="num">01</span><span class="lbl">لوحة التحكم</span></div>
+    <h1>يومك الدراسي في مسار واحد</h1>
+    <p class="lead">أول ما تفتح النظام تلاقي يومك مترتب قدامك: حصص النهاردة بالترتيب، الحصة اللي شغالة دلوقتي، وملخص اليوم بالأرقام — <b>من غير ما تتنقل بين شاشات أو تسأل حد</b>.</p>
+    <div class="shot">
+      <div class="frame"><img src="assets/shots/dashboard.png" alt="لوحة التحكم"></div>
+      <div class="cap">لوحة التحكم الرئيسية: حصص اليوم وملخصه وكل حصة بقاعتها ومدرسها</div>
+    </div>
+    <div class="bsec">
+      <div class="bt">تقدر من هنا:</div>
+      <div class="bgrid">
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تتابع حصص اليوم لحظة بلحظة</span></div><div class="btx">حصة شغالة، حصة لسه ما بدأت، أو حصة اتأخرت — وكل حالة لونها واضح.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تشوف ملخص اليوم في أرقام</span></div><div class="btx">حصص اليوم وطلابه وإيراداته قدامك من غير أي حسابات يدوية.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تعرف مين فين بإيمك</span></div><div class="btx">كل حصة ظاهرة بالمجموعة بتاعتها والمدرس والقاعة اللي فيها.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تدخل على أي حصة فورًا</span></div><div class="btx">من اللوحة تفتح الحصة وتسجل حضورها وتتابع شغلها على طول.</div></div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">2</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 4 — GROUPS ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="num">02</span><span class="lbl">المجموعات والحصص</span></div>
+    <h1>كل جروب وشغله قدامك</h1>
+    <p class="lead">كل مجموعة ليها صفها الخاص: مواعيدها وقاعتها ومدرسها، وحصصها بتشتغل بخطوات واضحة — <b>فتحت الحصة، سجلت الحضور، راجعت، قفلت</b> — فمش هتنسى حصة ولا خطوة.</p>
+    <div class="shot">
+      <div class="frame"><img src="assets/shots/groups.png" alt="صف المجموعة"></div>
+      <div class="cap">صف المجموعة: الحصة الحالية وحالتها وإحصائياتها وأزرار التشغيل السريع</div>
+    </div>
+    <div class="bsec">
+      <div class="bt">تقدر من هنا:</div>
+      <div class="bgrid">
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تعرف حالة كل حصة في ثانية</span></div><div class="btx">شريط تقدم بيوضح الخطوات: الفتح والحضور والمراجعة والاعتماد.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تسجل حضور الجروب بطرق متعددة</span></div><div class="btx">كارت الطالب، أو كود QR الحصة، أو الماسح المباشر — زي ما يريحك.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تفضل منظم بالمواعيد والقاعات</span></div><div class="btx">كل جروب بموعده وقاعدته ومدرسه على نفس الشاشة.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تشوف إحصائيات الجروب</span></div><div class="btx">حضور وغياب وتأخير وسعر الجلسة، محدثة لوحدها من غير شغل يدوي.</div></div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">3</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 5 — FINANCE ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="num">03</span><span class="lbl">المتابعة المالية</span></div>
+    <h1>الفلوس محسوبة ومكتوبة</h1>
+    <p class="lead">النظام بيحسب مستحقات كل مدرس من مجموعاته بالنسب المتفق عليها، ويسجل كل دفعة وصرف في سجل واضح — <b>لا حسبة على ورق ولا خلافات في آخر الشهر</b>.</p>
+    <div class="shot">
+      <div class="frame"><img src="assets/shots/wallet.png" alt="محفظة المدرس"></div>
+      <div class="cap">محفظة المدرس: المستحق وإجمالي المكاسب ونصيبه من كل مجموعة وسجل المدفوعات</div>
+    </div>
+    <div class="bsec">
+      <div class="bt">تقدر من هنا:</div>
+      <div class="bgrid">
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">مستحقات كل مدرس تتحسب لوحدها</span></div><div class="btx">بالنسبة المتفق عليها من كل مجموعة، من غير شغل يدوي ولا نسيان.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">سجل واضح لكل حركة</span></div><div class="btx">كل دفعة أو صرف بتاريخه وقيمته، ترجع له في أي وقت.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تعرف وضع المالية في أي لحظة</span></div><div class="btx">المستحق والمكاسب والمدفوع، كلهم في بطاقات واضحة قدامك.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">مرجعك في أي حساب هو السجل</span></div><div class="btx">المبالغ كلها مسجلة في النظام — الرقم المكتوب هو الرقم المعتمد.</div></div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">4</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 6 — STUDENT PORTAL ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="num">04</span><span class="lbl">بوابة الطالب</span></div>
+    <h1>الطالب بيشوف سنترك بنفسه</h1>
+    <p class="lead">صفحة تعريفية لسنترك على النت: موادك ومدرسينك معروضين بشكل مرتب، والطالب أو ولي الأمر يختار المادة والمدرس ويسجل نفسه — <b>والتواصل جاهز من نفس الصفحة</b>.</p>
+    <div class="shot">
+      <div class="frame"><img src="assets/shots/teachers.png" alt="بوابة السنتر — المدرسين"></div>
+      <div class="cap">بوابة السنتر على النت: المواد مقسمة وكل مدرس ظاهر بمادته</div>
+    </div>
+    <div class="bsec">
+      <div class="bt">تقدر من هنا:</div>
+      <div class="bgrid">
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">سنترك له واجهة محترمة على النت</span></div><div class="btx">موادك ومدرسينك بيتعرضوا بشكل مرتب قدام الطلاب وأولياء الأمور.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">الطالب يسجل نفسه</span></div><div class="btx">يختار المادة والمدرس اللي عايزهم، والنظام ياخد الباقي.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تواصل مباشر من الصفحة</span></div><div class="btx">زرار واتساب وزرار اتصال جاهزين للطالب أو ولي الأمر.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">بوابتك بتميز سنترك</span></div><div class="btx">شكل وهوية السنتر بتاعك قدام الناس، من غير أي مجهود تقني منك.</div></div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">5</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 7 — MOBILE PORTAL ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="num">05</span><span class="lbl">البوابة من الموبايل</span></div>
+    <h1>الطالب وجدوله في جيبه</h1>
+    <p class="lead">البوابة بتشتغل من موبايل الطالب عادي من غير تحميل برامج: بيشوف إعلانات سنترك ورسايله وجدوله — <b>وبيفضل على تواصل دايم مع السنتر</b>.</p>
+    <div class="split">
+      <div class="phone"><img src="assets/shots/mobile.png" alt="بوابة الطالب من الموبايل">
+      <div class="cap">بوابة الطالب من الموبايل — إعلانات ورسايل وجدول في شاشة واحدة</div></div>
+      <div class="col">
+        <div class="bsec" style="margin-top:0">
+          <div class="bt">تقدر من هنا:</div>
+          <div class="stack" style="margin-top:14px">
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">الإعلانات توصل للكل</span></div><div class="btx">إعلان واحد من الإدارة يوصل لكل الطلاب — معاد حصص أو إعلان مهم.</div></div>
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">جدول الحصص قدامه</span></div><div class="btx">الطالب يعرف مواعيده من موبايله في أي وقت.</div></div>
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">متابعة حسابه بنفسه</span></div><div class="btx">من خلال البوابة الطالب بيوصل لخدماته ومعلوماته، ومنها محفظة C Wallet والجدول.</div></div>
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">من غير تطبيقات ولا تعقيد</span></div><div class="btx">بتشتغل من المتصفح على أي موبايل، بواجهة بسيطة وواضحة.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">6</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 8 — REGISTRATION ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="num">06</span><span class="lbl">تسجيل وإدارة الطلاب</span></div>
+    <h1>تسجيل طالب في دقيقة</h1>
+    <p class="lead">تفتح فورم التسجيل، تملي البيانات الأساسية، تختار مجموعاته — <b>والنظام يدي الطالب كود ثابت وQR خاص بيه أول ما الحفظ يتم</b>. وأي بيانات بعد كده تتعدل بنفس السهولة.</p>
+    <div class="split">
+      <div class="phone" style="flex-basis:300px"><img src="assets/shots/register.png" alt="فورم إضافة طالب">
+      <div class="cap" style="max-width:300px">فورم إضافة طالب — البيانات والمجموعات والملاحظات في مكان واحد</div></div>
+      <div class="col">
+        <div class="bsec" style="margin-top:0">
+          <div class="bt">تقدر من هنا:</div>
+          <div class="stack" style="margin-top:14px">
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">بيانات كاملة ومرتبة</span></div><div class="btx">اسم ومرحلة دراسية ومجموعات وملاحظات&nbsp;— كل حاجة ليها مكانها في الفورم.</div></div>
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">كود وQR أوتوماتيك</span></div><div class="btx">كل طالب بياخد كود من 5 أرقام، وQR بيتولد لوحده بعد الحفظ.</div></div>
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">ربط فوري بالمجموعات</span></div><div class="btx">بتختار مجموعات الطالب من نفس الفورم، كل مجموعة بمحتواها ومدرسها وسعرها.</div></div>
+            <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">بحث وتصفية سريع</span></div><div class="btx">تلاقي أي طالب بالبحث السريع، وتصفي الطلاب حسب حالتهم.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">7</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 9 — SAFETY ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="num">07</span><span class="lbl">الأمان والاستمرارية</span></div>
+    <h1>بياناتك محفوظة وشغالة دايمًا</h1>
+    <p class="lead">النظام بيحفظ شغلك أوتوماتيك أثناء التشغيل، ولو النت قع مش هتقف: <b>فيه وضع طوارئ بيشتغل أوفلاين، وأدوات نقل واستيراد ترجع بياناتك في أي وقت</b>.</p>
+    <div class="shot">
+      <div class="frame"><img src="assets/shots/backup.png" alt="مركز الطوارئ"></div>
+      <div class="cap">مركز الطوارئ: وضع أوفلاين وملفات استرداد وأدوات فحص البيانات</div>
+    </div>
+    <div class="bsec">
+      <div class="bt">تقدر من هنا:</div>
+      <div class="bgrid">
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">حفظ تلقائي مظبوط</span></div><div class="btx">شغلك بيتحفظ لوحده وأنت بتشتغل — من غير ما تفكر في الموضوع.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">تقدر تشتغل من غير نت</span></div><div class="btx">وضع طوارئ بملف واحد شغال يخليك تكمل حصصك أوفلاين.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">نسخة من بياناتك بإيدك</span></div><div class="btx">تقدر تنزل نسخة كاملة من بيانات سنترك وتفتحها في Excel.</div></div>
+        <div class="bitem"><div class="bt1"><span class="dot"></span><span class="btt">نقل البيانات القديمة سهل</span></div><div class="btx">بيانات سنترك الحالية تنقل للنظام مع أكواد الطلاب القديمة.</div></div>
+      </div>
+    </div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">8</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 10 — FAQ ================= -->
+<div class="page">
+  <div class="pad">
+    <div class="kicker"><span class="lbl">أسئلة شائعة</span></div>
+    <h1>أسئلة ممكن تكون بتفكر فيها؟</h1>
+    <p class="lead">إجابات مباشرة على الأسئلة اللي بنسمعها من أصحاب السنترات قبل ما يبدأوا.</p>
+    <div class="faq">
+      <div class="fcard">
+        <div class="q"><span class="qm">؟</span><span>هل أقدر أنقل بيانات الطلاب من السيستم القديم؟</span></div>
+        <div class="a">أيوه، نقدر ننقل البيانات المتاحة، مع الاحتفاظ بأسماء الطلاب وأكوادهم القديمة المكونة من 4 أرقام، ويقدروا يستخدموا النظام بشكل طبيعي.</div>
+      </div>
+      <div class="fcard">
+        <div class="q"><span class="qm">؟</span><span>هل لازم أبدأ من الصفر؟</span></div>
+        <div class="a">مش بالضرورة. نقدر نساعدك في نقل البيانات القديمة وتجهيز النظام.</div>
+      </div>
+      <div class="fcard">
+        <div class="q"><span class="qm">؟</span><span>هحتاج وقت قد إيه عشان أتعلم السيستم؟</span></div>
+        <div class="a">الوظائف الأساسية تقدر تتعلمها في حوالي 10 دقايق، لأن النظام مصمم ليكون بسيط وسهل الاستخدام.</div>
+      </div>
+      <div class="fcard">
+        <div class="q"><span class="qm">؟</span><span>هل الطالب يقدر يتابع حسابه بنفسه؟</span></div>
+        <div class="a">أيوه، من خلال Student Portal يقدر يوصل للمعلومات والخدمات المتاحة له، ومنها C Wallet والجدول.</div>
+      </div>
+      <div class="fcard">
+        <div class="q"><span class="qm">؟</span><span>هل لازم أكون خبير كمبيوتر؟</span></div>
+        <div class="a">لأ، التعامل مع النظام مش محتاج خبرة تقنية متقدمة.</div>
+      </div>
+      <div class="fcard">
+        <div class="q"><span class="qm">؟</span><span>طب لو مش عارف أوصل لميزة معينة؟</span></div>
+        <div class="a">تقدر ترجع لدليل الاستخدام أو تتواصل مع فريق الدعم للمساعدة.</div>
+      </div>
+    </div>
+    <div class="fnote"><b>فكرت في سؤال تاني؟</b> سيبك من القلق — أغلب شغل السنتر اليومي بيبقى قدامك في الشاشة الأولى، والباقي قريب منك بنفس السهولة.</div>
+    <div class="pfoot"><span class="br">النخبة — نظام تشغيل السنترات التعليمية</span><span class="pn">9</span></div>
+  </div>
+</div>
+
+<!-- ================= PAGE 11 — BACK COVER ================= -->
+<div class="page dark">
+  <div class="cover-glow"></div>
+  <div class="cover-frame"></div>
+  <div class="bc-content">
+    <img src="assets/shots/logo_white.png" alt="AlNokhba Management" style="height:100px">
+    <div class="bc-t">نظام تشغيل السنترات التعليمية</div>
+    <div class="bc-s">الحصص والحضور والمالية والطلاب في مكان واحد وبشاشة سهلة&nbsp;— نظام عملي مصمم لشغل السنتر اليومي.</div>
+    <div class="bc-wm">ALNOKHBA SYSTEM</div>
+  </div>
+</div>
+
+</body>
+</html>

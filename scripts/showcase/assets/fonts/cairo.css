@@ -1,0 +1,7 @@
+@font-face {
+  font-family: 'Cairo';
+  src: url('Cairo-VF.ttf') format('truetype-variations');
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
