@@ -7,6 +7,7 @@ import type { CenterSiteData, CenterProfileService, CenterProfileBranch } from "
 import { waLink, telLink, branchMapsUrl } from "@/lib/center-site";
 import { isSingleTenantMode } from "@/lib/tenant";
 import { TeachersEnrollIsland, SiteEnrollCta } from "./center-enroll";
+import { TrustMarquee } from "./trust-marquee";
 
 /* ============================================================
    الموقع العام للسنتر (/center-home) — «موقع مستقل» بشكل سنتر هو هو،
@@ -144,6 +145,23 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
   const paymentNumbers = [
     ...profile.phones.payments.map((n) => ({ label: "فودافون كاش و انستا باي", number: n })),
     ...profile.phones.online.map((n) => ({ label: "طلبات الأونلاين", number: n })),
+  ];
+
+  /* شريط الثقة المتحرك — نفس بار الصفحات المستقلة، والعناصر من داتا السنتر
+     الحقيقية بس (عدد المدرسين، المراحل، المواد، المكتبة، الفروع) من غير أي إضافات */
+  const marqueeItems = [
+    ...(teacherCount > 0 ? [{ icon: Users, label: `${teacherCount} مدرس متخصص` }] : []),
+    ...profile.stages.map((s) => ({ icon: GraduationCap, label: s.name })),
+    ...topSubjects.slice(0, 4).map((s) => ({ icon: BookOpen, label: s })),
+    { icon: BadgeCheck, label: "قبول طلاب جدد طول العام" },
+    ...(profile.libraryHours ? [{ icon: Library, label: profile.libraryHours }] : []),
+    ...(flags.groups && profile.groups.length > 0 && waPhone
+      ? [{ icon: MessageCircle, label: "جروبات واتساب لكل المراحل" }]
+      : []),
+    ...(flags.payments && paymentNumbers.length > 0
+      ? [{ icon: Wallet, label: "فودافون كاش و انستا باي" }]
+      : []),
+    ...profile.branches.map((b) => ({ icon: MapPin, label: b.label })),
   ];
 
   return (
@@ -296,7 +314,12 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
             </div>
           </div>
         </section>
+      </div>
 
+      {/* ====== شريط الثقة المتحرك — نفس بار الصفحات المستقلة، full-bleed ====== */}
+      <TrustMarquee items={marqueeItems} />
+
+      <div className="relative z-10 max-w-6xl mx-auto px-4 md:px-6">
         {/* ================= المراحل ================= */}
         {profile.stages.length > 0 && (
           <section id="stages" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">

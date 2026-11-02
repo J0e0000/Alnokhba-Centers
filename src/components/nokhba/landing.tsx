@@ -13,6 +13,7 @@ import {
 import { api, type SessionUser } from "./lib";
 import { AlNokhbaMark } from "./shared";
 import { Voyage } from "./voyage";
+import { TrustMarquee } from "./trust-marquee";
 
 /* ============================================================
    صفحة الهبوط (Landing)، البوابة العامة لمنظومة AlNokhba Management.
@@ -118,6 +119,20 @@ const ECOSYSTEM = [
     desc: "طبقة الإدارة بتتوسع مع كل منتج جديد في المنظومة، نفس البيانات، نفس الحساب، نفس التجربة.",
     tone: "future" as const,
   },
+];
+
+/* شريط الثقة المتحرك، نفس بار الصفحات المستقلة — قدرات المنظومة في لوب */
+const MARQUEE_ITEMS = [
+  { icon: QrCode, label: "حضور بالـ QR في ثواني" },
+  { icon: Calculator, label: "حسابات بالقرش، مية المية" },
+  { icon: Receipt, label: "دفعات بإيصالات مرقّمة" },
+  { icon: Wallet, label: "محفظة للطالب والباقي بيتحسب لوحده" },
+  { icon: TrendingUp, label: "مستحقات المدرسين بالحصة" },
+  { icon: CalendarDays, label: "جداول من غير تداخل" },
+  { icon: MessageCircle, label: "إشعارات بورتال وواتساب" },
+  { icon: FileSpreadsheet, label: "تقارير و CSV بضغطة" },
+  { icon: WifiOff, label: "وضع طوارئ أوفلاين ٧ أيام" },
+  { icon: ShieldCheck, label: "عزل كامل لبيانات كل سنتر" },
 ];
 
 const NAV_LINKS = [
@@ -333,7 +348,12 @@ export function LandingPage() {
             <PortalCard href="/teacher" icon={<Briefcase className="w-5.5 h-5.5" />} tone="accent" title="بورتال المدرس" sub="بالموبايل والكود، جدولك ومستحقاتك" />
           </div>
         </section>
+      </div>
 
+      {/* ====== شريط الثقة المتحرك — نفس بار الصفحات المستقلة، full-bleed ====== */}
+      <TrustMarquee items={MARQUEE_ITEMS} />
+
+      <div className="relative z-10 max-w-6xl mx-auto px-4 md:px-6">
         {/* ================= THE PROBLEM ================= */}
         <section id="problem" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
           <div className="text-center mb-9">

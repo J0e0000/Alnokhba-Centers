@@ -658,6 +658,36 @@ body.nk-lightbox-open .nk-help-fab {
 .nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 14%, var(--pure)); }
 .nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 38%, var(--pure)); }
 
+/* ===== شريط الثقة المتحرك (marquee loop) — نفس بار الصفحات المستقلة =====
+   لوب لانهائي: المجموعة متكررة مرتين والتراك بيتحرك ‑50% فبترجع لنفس النقطة
+   بالظبط (متفحص على RTL — مفيش فجوة). بتقف hover، وبتحترم reduced-motion،
+   وكل الألوان من التوكنز فكل سنتر بياخد هويته تلقائي. */
+.nk-mq-wrap {
+  border-block: 1px solid color-mix(in srgb, var(--c-primary) 18%, transparent);
+  /* سطح الشريط من توكن --card عشان يمشي مع وضع الصفحة (فاتح/غامق) وهوية كل سنتر */
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--c-primary) 8%, var(--card)),
+    color-mix(in srgb, var(--c-accent) 10%, var(--card)));
+  overflow: hidden;
+}
+.nk-mq { display: flex; width: max-content; animation: nk-mq-loop 28s linear infinite; }
+.nk-mq:hover { animation-play-state: paused; }
+@keyframes nk-mq-loop {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nk-mq { animation: none; }
+}
+.nk-mq-set { display: flex; align-items: center; flex: none; padding-block: 0.8rem; }
+.nk-mq-item {
+  display: inline-flex; align-items: center; gap: 0.55rem;
+  padding-inline: 1.4rem; font-weight: 800; font-size: 0.85rem;
+  color: var(--c-primary-strong); white-space: nowrap;
+}
+.nk-mq-item svg { color: var(--c-accent-strong); }
+.nk-mq-dot { width: 0.35rem; height: 0.35rem; border-radius: 99px; background: var(--c-accent-strong); flex: none; }
+
 /* ===== N-portal geometry — هندسة بوابة اللوجو (شبه منحرف مقلوب) =====
    صدى خافت لشكل المدخل الذهبي في الشعار — بنستخدمه بجرعة محسوبة:
    مؤشر التب النشط، لمسات العناوين، حالات الفرغ. */
