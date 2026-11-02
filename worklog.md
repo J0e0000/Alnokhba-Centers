@@ -1376,3 +1376,17 @@ Work Log:
 
 Stage Summary:
 - الشاشة اسمها رسميًا «الأكواد والكتب» في كل الواجهات، والمنصة بتحمّل 60% أقل عند أول فتح مع بقاء كل شاشة متاحة فورًا (تسخين خلفي) — بدون أي تغيير في السلوك أو الصلاحيات.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: showcase-links-resend-1
+Agent: Super Z (main agent)
+Task: «ابعت اللينك تاني، و خلي بقي بعدين ان انت تقدر تستخدمه علطول» — إعادة رفع روابط باكدج الشوكياس + تخليدها عشان الاسترجاع الفوري.
+
+Work Log:
+- ملفات الباكدج كانت اختفت من download/ (بيئة اتجددت) — المصادر سليمة في scripts/showcase/ → إعادة بناء الحزمة كاملة في download/Alnokhba_System_Showcase_Package/ (ZIP 13.4MB + PDF + MP4 + storyboard + HTML_Source).
+- gofile: API الفحص بقى يرجع error-notPremium حتى بـ guest جديد (مش معناه إن اللينك ميت) → الأضمن إعادة رفع: ZIP gofile.io/d/Eiz3jTPE · PDF gofile.io/d/BacprK3b · MP4 gofile.io/d/4EuFObpg (guest token جديد محفوظ).
+- تخليد: SHOWCASE_LINKS.md في جذر المشروع (روابط قديمة+جديدة + token + خطوات إعادة الرفع) — النسخ المحلية دائمة فإعادة الرفع دقيقة.
+- فحص لايف لبار الثقة (marquee): teacherscenter-xi نازل فعلًا (120 nk-mq في HTML + keyframes في CSS + عناصر السنتر الحقيقية ×2) ✅ — لكن alnokhba-centers-nine واقفة على f2fdabc (31 أكتوبر): Vercel مش بينشر أي push من 1 نوفمبر رغم إن نفس الكود بنى ونزل على teachers. push فاضي (81d45ca) + مراقبة 6 دقايق = لا حركة → Git integration بتاع nine واقف/مفصول. المطلوب من المالك: dashboard Vercel أو device-flow login لنشر CLI يدوي.
+
+Stage Summary:
+- الروابط بقت دائمة ومسترجعة في ثواني (ملف + نسخ محلية)، والبار شغال على teachers — نشر nine محتاج تدخل المالك (Vercel dashboard أو login).
