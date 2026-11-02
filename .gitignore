@@ -90,3 +90,7 @@ scripts/.vercel-refresh
 
 # Cloned sibling repos (working copies, never part of this app)
 .ref-qb/
+
+# Vercel OAuth tokens (device flow) — أعسر ما تتنشر أبدًا
+.vercel_tokens*
+.vercel_device*
