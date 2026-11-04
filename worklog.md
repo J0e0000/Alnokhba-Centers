@@ -1419,3 +1419,41 @@ Work Log:
 - **جودة**: cover_validate على الغلاف المعزول PASS، pdf_qa WARN فقط (خطأ إيجابي ترقيم RTL)، فحص بصري لكل الصفحات — إصلاحات أثناء الفحص: bidi لعناصر $ داخل RTL، إعادة هيكلة FAQ لكروت مستقلة (إزالة فراغ 58%)، توسيع كارت القناة (إزالة فراغ 45%)، إصلاح أخطاء إملائية.
 - **الرابط الدائم**: gofile.io/d/TKz3odrJ + النسخ المحلية في download/WhatsApp_Bulk_Messaging_Report/ (PDF + HTML) — سجل في SHOWCASE_LINKS.md.
 - **حدود التقرير**: بحثي بحت — لم يُعدَّل أي كود في النظام ولا تُضيف أي ميزة؛ أي تبنٍّ لمسار ينفذ بأمر المالك لاحقًا. تقديرات الحظر نوعية (واتساب لا تنشر معادلات الكشف).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: images-cleanup-1
+Agent: Super Z (main agent)
+Task: «امسح كل الصور اللي عندك لكن مش قبل ما ترفعهم علي gofile اللي انت بترفع عليه الملفات»
+
+Work Log:
+- جرد كامل: 1200 صورة / 169.9MB في 8 مجلدات (scripts/image_inventory.py → image_inventory.json).
+- حساب gofile القديم (KEm2…) مات (404) → حساب guest جديد: token xEz43iQXep7vrhXL45MUdUCMDFpdHF6I / account e00b6d22-0d7f-43f9-ad0a-486efcf4a0d4 / root ca33b05d-20c1-4e2f-997f-4d0d16fc0df7.
+- الشبكة لـ gofile مترجّشة (HTTP 000 متكرر) → كل الـ curl بـ --retry + حلقات إعادة محاولة.
+- createfolder برفض error-parentFolderId/error-token لحسابات guest → الحل: رفع مباشر على الروت.
+- رفع 5 حزم zip (store mode) نجحت كلها: 01_qae 458ص/66.5MB → gofile.io/d/UNvqiizC · 02_scratch 390ص/58.6MB → /d/eQy7f12Z · 03_scripts 198ص/20.1MB → /d/cXR6yeSv · 04_user_uploads 31ص/11.9MB → /d/cK7amBvo · 05_download 87ص/10.5MB → /d/FcfCJtze.
+- حذف محلي: 1164 صورة / فراغ 167.6MB — محتفظ بـ public/ (15) + branding/ (9) + .ref-alnokhba/ (12) لأنها أصول تشغيل الموقع (مسحها يكسر الموقع).
+- التوثيق: SHOWCASE_LINKS.md قسم جديد للباك أب + سكريبتات العملية (images_prep_lists.py / images_backup_gofile.sh / images_delete_local.py).
+- Commit منفصل: b4f3e63 «chore: purge 1164 local images (167.6MB) — backed up on gofile» (الصور المحذوفة المتتبعة في git فضلت في التاريخ).
+
+Stage Summary:
+- كل الصور المؤقتة/الشغل اتفضحت من المشروع (167.6MB) بعد رفعها gofile، وصور النظام الأساسية سليمة، والحذف موثّق في git + SHOWCASE_LINKS.md.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: nk-plus-extras-1
+Agent: Super Z (main agent)
+Task: «قولي اضافات تتحط فالسيستم عشان يتطور، فاجئني فالاضافات دي و حطها و لكن اقدر اشيلها لو معجبنيش»
+
+Work Log:
+- استكشاف: command-palette وpwa وzaki موجودين بالفعل → المفاجآت اتجنبت التكرار.
+- حزمة «النخبة+» (4 إضافات، كلها client-safe بدون تغيير سكيما):
+  1) يومية النخبة (daily-brief.tsx): هجري (أم القرى) + حكمة اليوم (18 قيمة) + مواقيت الصلاة من AlAdhan مجاني بدون مفتاح (كاش يوم localStorage، فشل = اختفاء صامت) + عدّاد أقرب حصة من /api/today — شريط تحت الترحيب لكل الأدوار.
+  2) نجم الأسبوع (weekly-star.tsx + /api/extras/star): أعلى ٣ طلاب حضورًا آخر ٧ أيام (groupBy واحد + كاش 60ث، مدير فقط 403 لغيره) — كارت كونفيتي مرة/يوم + مشاركة (navigator.share/نسخ) + زرار شهادة.
+  3) شهادات التفوق (certificate.tsx): دايولوج 4 أنواع + سبب قابل للتعديل + موقّع → A4 مطبوع بمحرك الطباعة المركزي بهوية السنتر (لوجو/ألوان/ختم/رقم شهادة/تاريخ ميلادي+هجري) — زرار في صفحة الطالب + من كارت النجم.
+  4) لمسات النخبة (delight.tsx + confetti.ts + fanfare.ts): كونفيتي canvas بدون مكتبات (burst/rain، بيحترم prefers-reduced-motion) + نغمة أربيجيو WebAudio (بتحترم إعدادات صوت feedback) + أحداث nk-celebrate في: فتح حصة، تحضير جماعي ≥5، ظهور النجم + إيستر إيغ (اكتب «النخبة»/«nokhba» خارج حقول الإدخال، cooldown 30ث).
+- الإزالة بطبقتين: (أ) سويتشات فورية على الجهاز في الإعدادات←تفضيلاتي←«حزمة النخبة+ ✨» (localStorage nk_extras_flags_v1، نفس نمط feedback) (ب) قفل رئيسي src/config/extras.ts (true→false يخفيها من كل الأجهزة). كل الملفات في src/components/nokhba/extras/ وسطور التركيب معلّمة /* NK+ */.
+- تحقق: npm run build ✅ (راوت جديد /api/extras/star ظهر)، tsc نظيف من ملفاتنا (الأخطاء المتبقية pre-existing في examples/ وseed)، سموك-تست prod محلي: /api/extras/star → 401 «لازم تسجل دخول» + / → 200.
+- الالتزامات: المنصة الرئيسية فقط (مفيش push — التوكنات اتنضفت بين الجلسات والنشر محتاج device-flow من المالك أو «ابعت»)، commit محلي: 28d6139.
+- ملاحظة تشخيصية: SQLite المحلي db/custom.db «malformed» (pre-existing، محلي فقط — الإنتاج Postgres).
+
+Stage Summary:
+- النخبة+ كاملة في الكود ملتزمة محليًا وجاهزة للنشر: 4 مفاجآت قابلة للإيقاف من الإعدادات فورًا أو من القفل الرئيسي، وبدون أي حاجة خارجية مدفوعة أو مفتاح API.
