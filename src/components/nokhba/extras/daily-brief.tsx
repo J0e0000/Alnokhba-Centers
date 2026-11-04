@@ -161,7 +161,7 @@ export function DailyBrief({ nextSession }: { nextSession?: NextSessionHint }) {
   const sessionInMin = useMemoForSession(nextSession, tick);
 
   return (
-    <div className="nk-card rounded-2xl px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] font-bold text-muted-foreground">
+    <div data-tour="daily-brief" className="nk-card rounded-2xl px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] font-bold text-muted-foreground">
       <span className="flex items-center gap-1.5 text-foreground">
         <CalendarDays className="w-4 h-4 nk-brand-text" />
         {gregorianAr()}

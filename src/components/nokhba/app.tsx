@@ -15,6 +15,7 @@ import { NovaShell } from "./nova/nova-shell";
 import { NovaDashboard } from "./nova/nova-dashboard";
 import { CommandPalette } from "./command-palette";
 import { DelightLayer } from "./extras/delight"; /* NK+ */
+import { WhatsNewLayer } from "./extras/whats-new"; /* NK+ */
 import type { CapabilityMap } from "@/lib/capabilities";
 import type { AdminData } from "./admin";
 
@@ -389,6 +390,8 @@ export function App() {
         />
         {/* NK+ لمسات النخبة: كونفيتي + إيستر إيغ — بتختفي كلها من قفل الإعدادات */}
         <DelightLayer />
+        {/* NK+ إشعارات التحديثات: كارت «وصل تحديث جديد» لكل إصدار — بيختفي من قفل الإعدادات */}
+        <WhatsNewLayer />
       </PrintProvider>
     </CapsProvider>
   );

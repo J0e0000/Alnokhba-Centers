@@ -9,8 +9,12 @@ import { readExtras } from "./flags";
 /* ============================================================
    لمسات النخبة (NK+ delight) — طبقة عالمية بتتنصّب مرة واحدة
    - أي مكان في السيستم يقدر يستدعي celebrate() في لحظة نجاح كبيرة
-   - إيستر إيغ: اكتب «النخبة» (أو nk+nokhba بالإنجليزي) بسرعة في أي
-     شاشة → مطر كونفيتي + رسالة. لطيفة للموظفين ومفيش أي تأثير وظيفي.
+   - إيستر إيغ (طريقتين):
+     ١) كيبورد: اكتب «النخبة» (أو nokhba) بسرعة في أي مكان فاضي
+        (خارج حقول الإدخال) → مطر كونفيتي + رسالة
+     ٢) موبايل/تابلت: دوس على لوجو السنتر فوق (العنصر اللي عليه
+        data-nk-secret) ٥ دسات في أقل من ٢.٥ ثانية → نفس الاحتفال
+   لطيفة للموظفين ومفيش أي تأثير وظيفي.
 ============================================================ */
 
 export type CelebrateDetail = { /** مطر بدل انفجار */ rain?: boolean; /** نقطة الانفجار */ x?: number; y?: number };
@@ -23,6 +27,13 @@ export function celebrate(detail: CelebrateDetail = {}) {
     if (typeof window === "undefined" || !readExtras().delight) return;
     window.dispatchEvent(new CustomEvent<CelebrateDetail>(NK_CELEBRATE_EVENT, { detail }));
   } catch { /* إضافي — مايكسرش حاجة */ }
+}
+
+/** الإشعار الموحد للإيستر إيغ — كونفيتي + نغمة + توست */
+function fireEasterEgg() {
+  confettiRain(2200);
+  playFanfare();
+  toast("🔥 إنت النخبة!", { description: "لقيت الإيستر إيغ السري — عقبال ما سنترك كله يبقى نجم" });
 }
 
 /** إيستر إيغ: بافر آخر حروف مكتوبة — «النخبة» أو «nokhba» */
@@ -44,9 +55,7 @@ function useEasterEgg(enabled: boolean) {
           if (now - lastFire < 30_000) { buffer = ""; return; }
           lastFire = now;
           buffer = "";
-          confettiRain(2200);
-          playFanfare();
-          toast("🔥 إنت النخبة!", { description: "لقيت الإيستر إيغ السري — عقبال ما سنترك كله يبقى نجم" });
+          fireEasterEgg();
           break;
         }
       }
@@ -56,10 +65,37 @@ function useEasterEgg(enabled: boolean) {
   }, [enabled]);
 }
 
+/** إيستر إيغ الموبايل: ٥ دسات على العنصر اللي عليه data-nk-secret (اللوجو) في أقل من ٢.٥ ثانية */
+function useSecretTaps(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return;
+    let taps = 0;
+    let windowUntil = 0;
+    let lastFire = 0;
+    const onClick = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || !el.closest("[data-nk-secret]")) return;
+      const now = Date.now();
+      if (now > windowUntil) taps = 0;
+      taps += 1;
+      windowUntil = now + 2_500;
+      if (taps >= 5) {
+        taps = 0;
+        if (now - lastFire < 30_000) return;
+        lastFire = now;
+        fireEasterEgg();
+      }
+    };
+    window.addEventListener("click", onClick);
+    return () => window.removeEventListener("click", onClick);
+  }, [enabled]);
+}
+
 /** الوِيدجت العالمي — بيتنصّب مرة واحدة في جذر التطبيق */
 export function DelightLayer() {
   const enabled = useEasterEggEnabled();
   useEasterEgg(enabled);
+  useSecretTaps(enabled);
 
   useEffect(() => {
     if (!enabled) return;

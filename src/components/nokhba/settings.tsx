@@ -22,6 +22,7 @@ import {
 import { PermissionsEditorDialog, StaffModulesEditorDialog, type EditorStaff } from "./user-editors";
 import { EXTRAS_META, EXTRAS_KEYS } from "@/config/extras"; /* NK+ */
 import { useExtras } from "./extras/flags"; /* NK+ */
+import { openWhatsNew } from "./extras/whats-new"; /* NK+ */
 
 /* ============================================================
    تنبيهات الواتساب (opt-in)، المدير بيفعّل نوع التنبيه وحد الرصيد
@@ -1104,7 +1105,7 @@ function PersonalPrefsTab() {
 }
 
 /* ============================================================
-   NK+ حزمة النخبة+ — 4 إضافات تجريبية بطلب المالك (2026-11-04)
+   NK+ حزمة النخبة+ — 5 إضافات بطلب المالك (2026-11-04)
    كل واحدة سويتش مستقل محفوظ على الجهاز، وبيشتغل فورًا.
    الإزالة النهائية من الكود: src/config/extras.ts
 ============================================================ */
@@ -1128,8 +1129,22 @@ function ExtrasCard() {
             </label>
           </div>
         ))}
+        {/* تلميح الإيستر إيغ — كان مخفي زيادة عن اللزوم */}
+        <div className="rounded-xl border-2 border-dashed nk-brand-border bg-muted/20 p-3">
+          <p className="text-[11.5px] font-extrabold nk-brand-text">🔥 جرّب بنفسك — الإيستر إيغ السري:</p>
+          <ul className="mt-1.5 space-y-1 text-[11px] font-semibold text-muted-foreground list-disc ps-4">
+            <li>من الكمبيوتر (كيبورد): اكتب بأي مكان فاضي في الشاشة (خارج خانات الكتابة) حروف كلمة <b>النخبة</b> متصلة بسرعة</li>
+            <li>من الموبايل أو التابلت: <b>دوس على لوجو السنتر فوق خمس دسات متتالية</b> بسرعة</li>
+          </ul>
+        </div>
+        <button
+          onClick={openWhatsNew}
+          className="w-full rounded-xl border-2 border-border bg-card font-extrabold text-xs py-2.5 hover:bg-muted/60 active:scale-[0.99] transition"
+        >
+          🔔 شوف آخر التحديثات
+        </button>
         <p className="text-[11px] font-bold text-muted-foreground">
-          دي إضافات تجريبية اتنصّبت بطلب المالك — بتحبها؟ سيبها شغالة. مش عاجباك؟ اقفلها من هنا وهيختفى فورًا على الجهاز ده، ولو عايز شيلها من كل الأجهزة قول لفريق التطوير يشيلها من الكود.
+          دي إضافات اتنصّبت بطلب المالك — بتحبها؟ سيبها شغالة. مش عاجباك؟ اقفلها من هنا وهيختفى فورًا على الجهاز ده، ولو عايز شيلها من كل الأجهزة قول لفريق التطوير يشيلها من الكود.
         </p>
       </div>
     </SectionCard>

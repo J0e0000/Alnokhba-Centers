@@ -312,7 +312,7 @@ export function NovaShell({
       {/* ===== الشريط العلوي ===== */}
       <header className="nk-glass-bar sticky top-0 z-40 print:hidden nk-safe-top">
         <div className="w-full px-3 md:px-5 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0" data-nk-secret>
             {center.logo ? (
               <img src={center.logo} alt={center.name} className="w-9 h-9 rounded-lg object-cover border border-border bg-card shrink-0" />
             ) : (

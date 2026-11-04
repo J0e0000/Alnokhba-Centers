@@ -12,17 +12,19 @@ import type { CenterInfo } from "../lib";
 /* ============================================================
    📜 استوديو شهادات التفوق (NK+ certificates)
    - دايولوج اختيار نوع الشهادة + سبب + اسم الموقّع
-   - PrintableCertificate بيتطبع بمحرك الطباعة المركزي (A4 بهوية السنتر)
+   - PrintableCertificate بيتطبع بمحرك الطباعة المركزي
+     (A4 عرضية Landscape بتصميم احترافي بهوية السنتر):
+     إطار مزدوج + زوايا مزخرفة + علامة مائية + ختم + لمسة ذهبية
    - بيتنصّب من صفحة الطالب + من كارت نجم الأسبوع
 ============================================================ */
 
 export type CertStudent = { id: string; name: string; code: string; grade?: string | null };
 
 const CERT_TYPES = [
-  { id: "EXCELLENCE", label: "تفوق دراسي", reason: "على تفوقه المتميز واجتهاده المثالي في دراسته" },
-  { id: "ATTENDANCE", label: "حضور مثالي", reason: "على انتظامه المثالي وحضوره الدائم بلا غياب" },
-  { id: "ACHIEVEMENT", label: "إنجاز مميز", reason: "على إنجازه المتميز وتفانيه في العمل والمشاركة" },
-  { id: "THANKS", label: "شكر وتقدير", reason: "تقديرًا لسلويه القيمي وحُسن أخلاقه ومساهمته في تطوير مجموعته" },
+  { id: "EXCELLENCE", label: "تفوق دراسي", en: "CERTIFICATE OF EXCELLENCE", reason: "على تفوقه المتميز واجتهاده المثالي في دراسته" },
+  { id: "ATTENDANCE", label: "حضور مثالي", en: "CERTIFICATE OF PERFECT ATTENDANCE", reason: "على انتظامه المثالي وحضوره الدائم بلا غياب" },
+  { id: "ACHIEVEMENT", label: "إنجاز مميز", en: "CERTIFICATE OF ACHIEVEMENT", reason: "على إنجازه المتميز وتفانيه في العمل والمشاركة" },
+  { id: "THANKS", label: "شكر وتقدير", en: "CERTIFICATE OF APPRECIATION", reason: "تقديرًا لسلويه القيمي وحُسن أخلاقه ومساهمته في تطوير مجموعته" },
 ] as const;
 
 type CertTypeId = (typeof CERT_TYPES)[number]["id"];
@@ -80,7 +82,7 @@ export function CertificateDialog({ open, onOpenChange, student, center, presetR
             <Award className="w-5 h-5 nk-brand-text" /> شهادة تفوق — {student.name}
           </DialogTitle>
           <DialogDescription>
-            شهادة A4 بهوية السنتر، جاهزة للطباعة أو الحفظ PDF من نافذة الطباعة.
+            شهادة A4 عرضية (Landscape) بتصميم احترافي بهوية السنتر، جاهزة للطباعة أو الحفظ PDF من نافذة الطباعة.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
@@ -125,7 +127,7 @@ export function CertificateDialog({ open, onOpenChange, student, center, presetR
 
 export type CertificateData = {
   student: CertStudent;
-  type: { id: string; label: string; reason: string };
+  type: { id: string; label: string; reason: string; en?: string };
   reason: string;
   signedBy: string | null;
   date: string;
@@ -139,6 +141,28 @@ function hijriDate(dateStr: string): string | null {
   } catch { return null; }
 }
 
+/* زاوية مزخرفة — خطّان بزاوية قائمة + ماسة صغيرة (بتلف حسب مكانها) */
+function Corner({ pos, color }: { pos: "tl" | "tr" | "bl" | "br"; color: string }) {
+  const rot = pos === "tl" ? 0 : pos === "tr" ? 90 : pos === "br" ? 180 : 270;
+  return (
+    <div aria-hidden style={{
+      position: "absolute", width: "13mm", height: "13mm", transform: `rotate(${rot}deg)`,
+      top: pos.startsWith("t") ? 0 : undefined, bottom: pos.startsWith("b") ? 0 : undefined,
+      left: pos.endsWith("l") ? 0 : undefined, right: pos.endsWith("r") ? 0 : undefined,
+    }}>
+      <div style={{
+        position: "absolute", top: 0, right: 0, width: "13mm", height: "13mm",
+        borderTop: `1.1mm solid ${color}`,
+        borderRight: `1.1mm solid ${color}`,
+      }} />
+      <div style={{
+        position: "absolute", top: "2.6mm", right: "2.6mm", width: "3.4mm", height: "3.4mm",
+        background: color, transform: "rotate(45deg)",
+      }} />
+    </div>
+  );
+}
+
 export function PrintableCertificate({ data, center }: { data: CertificateData; center: CenterInfo | null }) {
   const c = normalizeCenterBranding(center);
   const primary = c?.primaryColor ?? BRAND_DEFAULTS.primary;
@@ -147,103 +171,128 @@ export function PrintableCertificate({ data, center }: { data: CertificateData; 
   const ink = brandInk(primary, secondary);
   const onLight = brandOnLight(primary);
   const hj = hijriDate(data.date);
+  const gold = "#C9A227"; // لمسة ذهبية ثابتة زي شهادات النت الاحترافية
 
   return (
     <div style={{ all: "unset", display: "block", width: "100%", colorScheme: "light" }}>
-      <style>{`@page{size:A4 portrait;margin:0}`}</style>
+      <style>{`@page{size:A4 landscape;margin:0}`}</style>
       <div dir="rtl" style={{
-        width: "210mm", minHeight: "296mm", boxSizing: "border-box", padding: "10mm",
+        width: "297mm", height: "209mm", boxSizing: "border-box", padding: "7mm",
         background: "#ffffff", fontFamily: "inherit", printColorAdjust: "exact", WebkitPrintColorAdjust: "exact",
       }}>
-        {/* الإطار المزدوج */}
+        {/* الإطار الخارجي السميك */}
         <div style={{
-          position: "relative", height: "100%", minHeight: "280mm", borderRadius: "8mm",
-          border: `2.5mm solid ${primary}`, padding: "4mm",
-          boxSizing: "border-box",
+          position: "relative", height: "100%", borderRadius: "5mm",
+          border: `1.9mm solid ${primary}`, padding: "2.6mm", boxSizing: "border-box",
         }}>
+          {/* الإطار الداخلي الرفيع */}
           <div style={{
-            height: "100%", minHeight: "272mm", borderRadius: "6mm",
-            border: `0.8mm solid ${accent}`, padding: "10mm 12mm",
+            position: "relative", height: "100%", borderRadius: "3.6mm",
+            border: `0.55mm solid ${gold}`, padding: "8mm 11mm 7mm",
             display: "flex", flexDirection: "column", alignItems: "center",
-            background: `linear-gradient(160deg, ${primary}08, transparent 35%, ${accent}10)`,
-            position: "relative", overflow: "hidden", boxSizing: "border-box",
+            background: `linear-gradient(155deg, ${primary}07, transparent 38%, ${accent}0D)`,
+            overflow: "hidden", boxSizing: "border-box",
           }}>
-            {/* شريط علوي */}
-            <div style={{
-              position: "absolute", top: 0, right: 0, left: 0, height: "7mm",
-              background: `linear-gradient(90deg, ${primary}, ${secondary}, ${accent})`,
-            }} />
+            {/* شريطان علوي وسفلي متدرجان (تناظر) */}
+            <div aria-hidden style={{ position: "absolute", top: 0, right: 0, left: 0, height: "3.2mm", background: `linear-gradient(90deg, ${primary}, ${secondary}, ${accent}, ${secondary}, ${primary})` }} />
+            <div aria-hidden style={{ position: "absolute", bottom: 0, right: 0, left: 0, height: "3.2mm", background: `linear-gradient(90deg, ${primary}, ${secondary}, ${accent}, ${secondary}, ${primary})` }} />
 
-            {/* رأس: لوجو + اسم السنتر */}
-            <div style={{ display: "flex", alignItems: "center", gap: "6mm", marginTop: "6mm" }}>
-              <img src={c?.logo || "/logo.png?v=2"} alt="" style={{ width: "22mm", height: "22mm", objectFit: "contain" }} />
+            {/* زوايا مزخرفة ذهبية */}
+            <Corner pos="tl" color={gold} /><Corner pos="tr" color={gold} /><Corner pos="bl" color={gold} /><Corner pos="br" color={gold} />
+
+            {/* علامة مائية: اللوجو في المنتصف بشفافية خفيفة */}
+            <img src={c?.logo || "/logo.png?v=2"} alt="" aria-hidden
+              style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: "88mm", height: "88mm", objectFit: "contain", opacity: 0.05 }} />
+
+            {/* الرأس: لوجو + اسم السنتر */}
+            <div style={{ display: "flex", alignItems: "center", gap: "5mm", marginTop: "1mm" }}>
+              <img src={c?.logo || "/logo.png?v=2"} alt="" style={{ width: "15mm", height: "15mm", objectFit: "contain" }} />
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "22pt", fontWeight: 900, color: primary, lineHeight: 1.25 }}>
+                <div style={{ fontSize: "17pt", fontWeight: 900, color: primary, lineHeight: 1.25 }}>
                   {c?.name || "النخبة"}
                 </div>
-                {c?.slogan ? <div style={{ fontSize: "11pt", fontWeight: 700, color: "#475569" }}>{c.slogan}</div> : null}
+                {c?.slogan ? <div style={{ fontSize: "9pt", fontWeight: 700, color: "#475569" }}>{c.slogan}</div> : null}
               </div>
             </div>
 
-            {/* العنوان */}
-            <div style={{
-              marginTop: "10mm", background: `linear-gradient(120deg, ${primary}, ${secondary})`,
-              color: ink, borderRadius: "99mm", padding: "4mm 16mm",
-              fontSize: "20pt", fontWeight: 900, letterSpacing: "0.02em",
-              boxShadow: "0 2mm 4mm rgba(0,0,0,.18)",
-            }}>
-              شهادة {data.type.label}
+            {/* العنوان: شارة متدرجة + سطر إنجليزي أنيق */}
+            <div style={{ marginTop: "5mm", display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <div style={{
+                background: `linear-gradient(120deg, ${primary}, ${secondary})`,
+                color: ink, borderRadius: "99mm", padding: "3mm 15mm",
+                fontSize: "16.5pt", fontWeight: 900, letterSpacing: "0.02em",
+                boxShadow: "0 1.6mm 3.2mm rgba(0,0,0,.16)",
+              }}>
+                شهادة {data.type.label}
+              </div>
+              <div dir="ltr" style={{
+                marginTop: "2.2mm", fontSize: "7pt", fontWeight: 800, color: gold,
+                letterSpacing: "0.34em", textTransform: "uppercase",
+              }}>
+                {data.type.en || "CERTIFICATE"}
+              </div>
             </div>
 
-            {/* النص */}
-            <p style={{ marginTop: "12mm", fontSize: "13pt", fontWeight: 700, color: "#334155" }}>
-              تشهد إدارة السنتر بأن الطالب / الطالبة
+            {/* النص الرئيسي */}
+            <p style={{ marginTop: "5.5mm", fontSize: "11.5pt", fontWeight: 700, color: "#475569" }}>
+              تُمنح هذه الشهادة إلى
             </p>
             <div style={{
-              marginTop: "6mm", fontSize: "30pt", fontWeight: 900, color: onLight,
-              borderBottom: `0.6mm solid ${accent}`, paddingBottom: "3mm", paddingLeft: "8mm", paddingRight: "8mm",
-              textAlign: "center", lineHeight: 1.3,
+              marginTop: "3.5mm", fontSize: "27pt", fontWeight: 900, color: onLight,
+              textAlign: "center", lineHeight: 1.25, maxWidth: "235mm",
             }}>
               {data.student.name}
             </div>
-            <p style={{ marginTop: "8mm", fontSize: "13.5pt", fontWeight: 700, color: "#334155", textAlign: "center", lineHeight: 2, maxWidth: "150mm" }}>
+            {/* فلوريش ذهبي تحت الاسم */}
+            <div aria-hidden style={{ marginTop: "2.6mm", display: "flex", alignItems: "center", gap: "2.6mm" }}>
+              <div style={{ width: "26mm", height: "0.5mm", background: `linear-gradient(90deg, transparent, ${gold})` }} />
+              <div style={{ width: "2.8mm", height: "2.8mm", background: gold, transform: "rotate(45deg)" }} />
+              <div style={{ width: "26mm", height: "0.5mm", background: `linear-gradient(90deg, ${gold}, transparent)` }} />
+            </div>
+            <p style={{ marginTop: "4mm", fontSize: "11.5pt", fontWeight: 700, color: "#334155", textAlign: "center", lineHeight: 1.9, maxWidth: "210mm" }}>
               {data.reason}
             </p>
-            <p style={{ marginTop: "4mm", fontSize: "12pt", fontWeight: 700, color: "#64748b" }}>
-              ونأمل له مستقبلًا باهرًا مليئًا بالنجاح والتميز ✨
+            <p style={{ marginTop: "2.6mm", fontSize: "10pt", fontWeight: 700, color: "#64748b" }}>
+              ونأمل له مستقبلًا باهرًا مليئًا بالنجاح والتميز
             </p>
 
-            {/* الختم */}
-            <div style={{
-              marginTop: "10mm", width: "30mm", height: "30mm", borderRadius: "50%",
-              border: `0.8mm dashed ${primary}`, display: "grid", placeItems: "center",
-              color: primary, fontSize: "10pt", fontWeight: 900, textAlign: "center", lineHeight: 1.5,
-              transform: "rotate(-8deg)", opacity: 0.85,
-            }}>
-              النخبة<br />⭐
-            </div>
-
-            {/* التوقيعات والتواريخ */}
-            <div style={{ marginTop: "auto", width: "100%", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8mm", paddingTop: "8mm" }}>
+            {/* الصف السفلي: توقيع · ختم · تاريخ */}
+            <div style={{ marginTop: "auto", width: "100%", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "6mm", paddingTop: "4mm" }}>
               <div style={{ textAlign: "center", flex: 1 }}>
-                <div style={{ fontSize: "11pt", fontWeight: 800, color: "#334155" }}>{data.signedBy || "توقيع المدير"}</div>
-                <div style={{ borderTop: "0.4mm solid #94a3b8", marginTop: "2mm", width: "42mm", marginInline: "auto" }} />
-                <div style={{ fontSize: "9pt", fontWeight: 700, color: "#94a3b8", marginTop: "1.5mm" }}>التوقيع</div>
+                <div style={{ fontSize: "10.5pt", fontWeight: 800, color: "#334155" }}>{data.signedBy || "توقيع المدير"}</div>
+                <div style={{ borderTop: `0.35mm solid ${gold}`, marginTop: "1.6mm", width: "44mm", marginInline: "auto" }} />
+                <div style={{ fontSize: "8.5pt", fontWeight: 700, color: "#94a3b8", marginTop: "1.2mm" }}>التوقيع</div>
               </div>
-              <div style={{ textAlign: "center", flex: 1.2 }}>
-                <div style={{ fontSize: "11pt", fontWeight: 800, color: "#334155" }} dir="ltr" className="nk-num">
-                  {data.number}
+              {/* الختم: حلقة مزدوجة + نجمة ذهبية */}
+              <div style={{
+                width: "24mm", height: "24mm", borderRadius: "50%", flexShrink: 0,
+                border: `0.55mm solid ${primary}`, padding: "1.4mm", boxSizing: "border-box",
+                display: "grid", placeItems: "center", transform: "rotate(-7deg)", opacity: 0.9,
+                marginBottom: "2mm",
+              }}>
+                <div style={{
+                  width: "100%", height: "100%", borderRadius: "50%",
+                  border: `0.4mm dashed ${gold}`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                  color: primary, fontSize: "8pt", fontWeight: 900, lineHeight: 1.5, textAlign: "center",
+                }}>
+                  <span style={{ color: gold, fontSize: "10pt", lineHeight: 1 }}>★</span>
+                  <span>النخبة</span>
                 </div>
-                <div style={{ borderTop: "0.4mm solid #94a3b8", marginTop: "2mm", width: "46mm", marginInline: "auto" }} />
-                <div style={{ fontSize: "9pt", fontWeight: 700, color: "#94a3b8", marginTop: "1.5mm" }}>رقم الشهادة</div>
               </div>
               <div style={{ textAlign: "center", flex: 1 }}>
-                <div style={{ fontSize: "11pt", fontWeight: 800, color: "#334155" }}>{formatDateAR(data.date)}</div>
-                <div style={{ borderTop: "0.4mm solid #94a3b8", marginTop: "2mm", width: "42mm", marginInline: "auto" }} />
-                <div style={{ fontSize: "9pt", fontWeight: 700, color: "#94a3b8", marginTop: "1.5mm" }}>
+                <div style={{ fontSize: "10.5pt", fontWeight: 800, color: "#334155" }}>{formatDateAR(data.date)}</div>
+                <div style={{ borderTop: `0.35mm solid ${gold}`, marginTop: "1.6mm", width: "44mm", marginInline: "auto" }} />
+                <div style={{ fontSize: "8.5pt", fontWeight: 700, color: "#94a3b8", marginTop: "1.2mm" }}>
                   {hj ? `الموافق ${hj}` : "التاريخ"}
                 </div>
               </div>
+            </div>
+
+            {/* رقم الشهادة — شريط سفلي صغير */}
+            <div dir="ltr" className="nk-num" style={{
+              marginTop: "2.6mm", fontSize: "7.5pt", fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em",
+            }}>
+              {data.number}
             </div>
           </div>
         </div>

@@ -72,7 +72,7 @@ export function WeeklyStarCard() {
 
   return (
     <>
-      <div className="relative overflow-hidden rounded-3xl border-2 p-5 md:p-6
+      <div data-tour="weekly-star" className="relative overflow-hidden rounded-3xl border-2 p-5 md:p-6
         border-[color-mix(in_srgb,var(--c-primary)_35%,white)]
         bg-[linear-gradient(135deg,color-mix(in_srgb,var(--c-primary)_7%,transparent),color-mix(in_srgb,var(--c-accent,#10B981)_9%,transparent))]">
         <div className="absolute inset-y-0 start-0 w-1.5 nk-brand-grad" aria-hidden />
