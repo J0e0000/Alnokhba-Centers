@@ -12,6 +12,7 @@ import { api, fmt, fmtE, formatTime12, ATTENDANCE_LABEL, userCan, userCanRequest
 import { Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { usePrint, PrintableAttendanceSheet } from "./print";
 import { feedback } from "./feedback";
+import { celebrate } from "./extras/delight"; /* NK+ */
 import { showSuccess } from "./success-bar";
 import { ScanView } from "./scan";
 import { QrCameraScanner } from "./qr-scanner";
@@ -290,6 +291,7 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
       } else {
         feedback("success");
         toast.success(`تم تعليم ${res.marked} طالب حاضر، إجمالي قيمة الحصص ${fmt(res.totalCharge)} ج.`);
+        if (res.marked >= 5) celebrate(); /* NK+ — نجاح كبير يستاهل احتفال */
       }
       setBulkOpen(false);
       load();

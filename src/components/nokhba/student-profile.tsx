@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronRight, Phone, User, Printer, School, StickyNote, BookOpen, Clock, QrCode,
-  Wallet, TrendingDown, TrendingUp, MessageCircle, Pencil, Loader2, Scale, Undo2, ClipboardCheck,
+  Wallet, TrendingDown, TrendingUp, MessageCircle, Pencil, Loader2, Scale, Undo2, ClipboardCheck, Award,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
@@ -20,6 +20,8 @@ import { PaymentPanel } from "./scan";
 import { TransactionPrintButton } from "./receipt-actions";
 import { StudentFormDialog } from "./students";
 import { StudentCardPrint } from "./cards";
+import { CertificateDialog } from "./extras/certificate"; /* NK+ */
+import { useExtras } from "./extras/flags"; /* NK+ */
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
@@ -51,6 +53,8 @@ export function StudentProfileView({ user, studentId, onBack }: {
   const [editOpen, setEditOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false); /* NK+ */
+  const { flags: extras } = useExtras(); /* NK+ */
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -81,6 +85,13 @@ export function StudentProfileView({ user, studentId, onBack }: {
             <button onClick={() => setCardOpen(true)} className="border border-border bg-card font-extrabold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm active:scale-[0.98]">
               <Printer className="w-4 h-4" /> الكارت
             </button>
+            {/* NK+ شهادة تفوق — بتختفي من قفل الإضافات */}
+            {extras.certificates && (
+              <button onClick={() => setCertOpen(true)} title="شهادة A4 بهوية السنتر جاهزة للطباعة"
+                className="border border-border bg-card font-extrabold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm active:scale-[0.98] nk-brand-text">
+                <Award className="w-4 h-4" /> شهادة
+              </button>
+            )}
             <button onClick={() => setEditOpen(true)} className="border border-border bg-card font-bold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm">
               <Pencil className="w-4 h-4" /> تعديل
             </button>
@@ -250,6 +261,13 @@ export function StudentProfileView({ user, studentId, onBack }: {
       />
 
       <StudentCardPrint open={cardOpen} onClose={() => setCardOpen(false)} studentIds={[s.id]} center={user.center} />
+      {/* NK+ استوديو شهادات التفوق */}
+      <CertificateDialog
+        open={certOpen}
+        onOpenChange={setCertOpen}
+        student={{ id: s.id, name: s.name, code: s.code, grade: s.grade }}
+        center={user.center}
+      />
 
       <StudentEditDialog open={editOpen} onClose={() => setEditOpen(false)} profile={data} onSaved={() => { setEditOpen(false); setReload((k) => k + 1); }} />
 

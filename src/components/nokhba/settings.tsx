@@ -20,6 +20,8 @@ import {
   PERMISSION_IDS, buildGrantsFromResolved,
 } from "@/lib/permission-catalog";
 import { PermissionsEditorDialog, StaffModulesEditorDialog, type EditorStaff } from "./user-editors";
+import { EXTRAS_META, EXTRAS_KEYS } from "@/config/extras"; /* NK+ */
+import { useExtras } from "./extras/flags"; /* NK+ */
 
 /* ============================================================
    تنبيهات الواتساب (opt-in)، المدير بيفعّل نوع التنبيه وحد الرصيد
@@ -1094,6 +1096,42 @@ function PersonalPrefsTab() {
           </p>
         </div>
       </SectionCard>
+
+      {/* NK+ حزمة إضافات النخبة — تشغيل/إيقاف فوري على الجهاز ده */}
+      <ExtrasCard />
     </div>
+  );
+}
+
+/* ============================================================
+   NK+ حزمة النخبة+ — 4 إضافات تجريبية بطلب المالك (2026-11-04)
+   كل واحدة سويتش مستقل محفوظ على الجهاز، وبيشتغل فورًا.
+   الإزالة النهائية من الكود: src/config/extras.ts
+============================================================ */
+function ExtrasCard() {
+  const { flags, setExtra } = useExtras();
+  return (
+    <SectionCard title="حزمة النخبة+ ✨" icon={<Sparkles className="w-4 h-4 nk-brand-text" />}>
+      <div className="space-y-3">
+        {EXTRAS_KEYS.map((k) => (
+          <div key={k} className="rounded-xl border border-border bg-muted/30 p-3">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <span className="min-w-0">
+                <span className="block text-sm font-extrabold">{EXTRAS_META[k].emoji} {EXTRAS_META[k].label}</span>
+                <span className="block text-[11px] text-muted-foreground font-semibold mt-0.5">{EXTRAS_META[k].desc}</span>
+              </span>
+              <Switch
+                checked={flags[k]}
+                onCheckedChange={(v) => setExtra(k, v)}
+                aria-label={`تشغيل ${EXTRAS_META[k].label}`}
+              />
+            </label>
+          </div>
+        ))}
+        <p className="text-[11px] font-bold text-muted-foreground">
+          دي إضافات تجريبية اتنصّبت بطلب المالك — بتحبها؟ سيبها شغالة. مش عاجباك؟ اقفلها من هنا وهيختفى فورًا على الجهاز ده، ولو عايز شيلها من كل الأجهزة قول لفريق التطوير يشيلها من الكود.
+        </p>
+      </div>
+    </SectionCard>
   );
 }

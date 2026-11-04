@@ -11,6 +11,10 @@ import { cn } from "@/lib/utils";
 import { api, fmt, formatTime12, type SessionUser } from "./lib";
 import { PageHeader, MoneyStat, Stat, SectionCard, Loading, EmptyState } from "./shared";
 import { InstallCard } from "./pwa";
+import { DailyBrief } from "./extras/daily-brief"; /* NK+ */
+import { WeeklyStarCard } from "./extras/weekly-star"; /* NK+ */
+import { useExtras } from "./extras/flags"; /* NK+ */
+import { celebrate } from "./extras/delight"; /* NK+ */
 import { AlertTriangle, CheckCircle2, Wallet } from "lucide-react";
 import type { ViewId } from "./shell";
 
@@ -54,6 +58,7 @@ export function TabsDashboardView({ user, setView, openSession, goScanForSession
   const [opening, setOpening] = useState<string | null>(null);
   // بيانات المدير التشغيلية (محتاج انتباه + insight + أرقام) — من كاش الداشبورد 15 ثانية
   const [legacy, setLegacy] = useState<LegacyDash | null>(null);
+  const { flags: extras } = useExtras(); /* NK+ */
   const roleIsManager = user.role === "MANAGER";
 
   useEffect(() => {
@@ -85,6 +90,7 @@ export function TabsDashboardView({ user, setView, openSession, goScanForSession
     try {
       const res = await api<{ session: { id: string } }>("/api/sessions", { method: "POST", body: { scheduleId } });
       toast.success("الحصة فتحت خلاص 🟢 — جاهز للمسح");
+      celebrate(); /* NK+ */
       window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
       openSession(res.session.id);
     } catch { /* toast */ } finally { setOpening(null); }
@@ -99,6 +105,13 @@ export function TabsDashboardView({ user, setView, openSession, goScanForSession
         title={`${greeting()} ${user.name.split(" ")[0]} 👋`}
         subtitle={`النهاردة ${formatTime12(data.now)} — عندك ${k.sessions.total} حصة`}
       />
+
+      {/* NK+ يومية النخبة: هجري + حكمة + مواقيت الصلاة + عدّاد أقرب حصة */}
+      {extras.dailyBrief && (
+        <DailyBrief
+          nextSession={next ? { subject: sessionTitle(next), startTime: next.startTime } : null}
+        />
+      )}
 
       <InstallCard />
 
@@ -174,6 +187,9 @@ export function TabsDashboardView({ user, setView, openSession, goScanForSession
           <p className="text-xs font-bold text-muted-foreground mt-1">شوف الجدول الأسبوعي لو عايز تفتح حصة يدوي.</p>
         </div>
       )}
+
+      {/* NK+ نجم الأسبوع — للمدير بس، وبيختفي لو مفيش حضور كافي */}
+      {isManager && extras.weeklyStar && <WeeklyStarCard />}
 
       {/* ===== NEEDS ATTENTION — أعلى من كل حاجة بعد الحصة الجاية (§25) ===== */}
       {isManager && attention && <OpsSummaryStrip summary={attention} openSession={openSession} setView={setView} />}

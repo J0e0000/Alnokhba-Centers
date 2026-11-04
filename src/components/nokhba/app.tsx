@@ -14,6 +14,7 @@ import { applySkinTheme } from "./skin";
 import { NovaShell } from "./nova/nova-shell";
 import { NovaDashboard } from "./nova/nova-dashboard";
 import { CommandPalette } from "./command-palette";
+import { DelightLayer } from "./extras/delight"; /* NK+ */
 import type { CapabilityMap } from "@/lib/capabilities";
 import type { AdminData } from "./admin";
 
@@ -386,6 +387,8 @@ export function App() {
           setView={(v) => { setView(v); setStudentId(null); setSessionId(null); }}
           onOpenStudent={(id) => setStudentId(id)}
         />
+        {/* NK+ لمسات النخبة: كونفيتي + إيستر إيغ — بتختفي كلها من قفل الإعدادات */}
+        <DelightLayer />
       </PrintProvider>
     </CapsProvider>
   );
