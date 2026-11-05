@@ -219,6 +219,17 @@ export function formatTime12(t: string): string {
   return `${h}:${m ?? "00"} ${suffix}`;
 }
 
+/** نطاق وقت مضغوط: «8:00-10:00 ص» لو نفس الفترة، أو «11:00 ص-1:00 م» لو مختلفة.
+    بيقلل التبعثر البصري في الشبكات والقايم، وبيمنع كسر الـ bidi وسط السلسلة. */
+export function formatTimeRange12(a: string, b: string): string {
+  const ta = formatTime12(a);
+  const tb = formatTime12(b);
+  if (!/[صم]$/.test(ta) || !/[صم]$/.test(tb)) return `${a}-${b}`;
+  const sa = ta.slice(-1), sb = tb.slice(-1);
+  if (sa === sb) return `${ta.slice(0, -2)}-${tb.slice(0, -2)} ${sb}`;
+  return `${ta.slice(0, -2)} ${sa}-${tb.slice(0, -2)} ${sb}`;
+}
+
 export function formatDateAR(dateStr: string): string {
   // "2026-08-25" → "25 أغسطس 2026"
   const [y, m, d] = (dateStr ?? "").split("-").map(Number);

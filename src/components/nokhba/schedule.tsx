@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  api, fmt, formatTime12, DAY_TABS, sessionPhase, todayStr, dayNameAR,
+  api, fmt, formatTime12, formatTimeRange12, DAY_TABS, sessionPhase, todayStr, dayNameAR,
   userCan, type SessionUser,
 } from "./lib";
 import { PageHeader, Loading, SectionCard, EmptyState } from "./shared";
@@ -92,12 +92,6 @@ function dateForDow(dow: number): string {
   const d = new Date(`${date}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + ((dow - td + 7) % 7));
   return d.toISOString().slice(0, 10);
-}
-function nowMinCairo(): number {
-  const hm = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false,
-  }).format(new Date());
-  return toMin(hm);
 }
 
 // ============================= محرك التعارض (زي السيرفر حرفيًا) =============================
@@ -403,7 +397,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                     {slots.map((s) => (
                       <button key={s.id} onClick={() => setDetailsSlot(s)}
                         className="w-full flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-start hover:bg-muted/40 transition">
-                        <span className="nk-num text-xs font-extrabold shrink-0 w-[110px]">{formatTime12(s.startTime)}-{formatTime12(s.endTime)}</span>
+                        <span className="nk-num text-xs font-extrabold shrink-0 w-[110px]">{formatTimeRange12(s.startTime, s.endTime)}</span>
                         <span className="flex-1 min-w-0 font-bold text-[13px] truncate">{s.subject}، {s.grade} {s.groupName}</span>
                         <span className="text-[11px] font-semibold text-muted-foreground shrink-0">{s.teacher}</span>
                         {blockingFlags(weekFlags.get(s.id)).length > 0 && (
@@ -457,9 +451,9 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                     </div>
                     <div className="flex-1 grid grid-cols-7">
                       {BLOCKS.map((b, i) => (
-                        <div key={i} className="px-2 py-2.5 text-center text-[11px] font-extrabold text-muted-foreground border-s border-border/60 nk-num"
+                        <div key={i} className="px-2 py-2.5 text-center text-[11px] font-extrabold text-muted-foreground border-s border-border/60 first:border-s-0 nk-num"
                           title={`بلوك ${i + 1} من 7`}>
-                          {formatTime12(b.start)}<span className="mx-0.5">-</span>{formatTime12(b.end)}
+                          {formatTimeRange12(b.start, b.end)}
                         </div>
                       ))}
                     </div>
@@ -469,8 +463,6 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                   {roomRows.map(({ name, room, slots: roomSlots }) => {
                     const { placed, lanes } = layoutRoom(roomSlots);
                     const display = name || "بدون قاعة";
-                    const showNow = day === cairoNow.dow;
-                    const nowFrac = ((nowMinCairo() - DAY_START_MIN) / DAY_SPAN_MIN) * 100;
                     return (
                       <div key={name || "__none"} className="flex border-b border-border/50 last:border-0">
                         {/* اسم القاعة، لازق جنب البداية أثناء السكرول الأفقي */}
@@ -502,12 +494,6 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                               );
                             })}
                           </div>
-                          {/* خط الساعة الحالية */}
-                          {showNow && nowFrac >= 0 && nowFrac <= 100 && (
-                            <div className="absolute top-0 bottom-0 z-10 pointer-events-none w-0.5 bg-rose-400/70" style={{ insetInlineStart: `${nowFrac}%` }} aria-hidden="true">
-                              <span className="absolute -top-0.5 w-2 h-2 rounded-full bg-rose-400" style={{ insetInlineStart: -3 }} />
-                            </div>
-                          )}
                           {/* الحصص */}
                           {placed.map(({ slot, lane, lanes: ln, s0, e0 }) => (
                             <SlotChip key={slot.id} slot={slot} lane={lane} lanes={ln}
@@ -562,7 +548,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                                 blocked ? "border-amber-300 bg-amber-50/70 dark:bg-amber-500/10" : "border-emerald-200 bg-emerald-50/50 dark:bg-emerald-500/5 dark:border-emerald-500/30")}>
                               <div className="flex items-center gap-2">
                                 <span className="nk-num text-[11px] font-extrabold shrink-0 rounded-lg bg-background border border-border px-2 py-1">
-                                  {formatTime12(s.startTime)}-{formatTime12(s.endTime)}
+                                  {formatTimeRange12(s.startTime, s.endTime)}
                                 </span>
                                 <span className="flex-1 min-w-0 font-extrabold text-[13px] truncate">{s.subject}، {s.grade} {s.groupName}</span>
                                 {blocked ? <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" aria-label="تعارض" />
@@ -590,7 +576,7 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                     <p className="font-extrabold text-sm flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-500" /> حصص خارج الشبكة (قبل 8 ص أو بعد 10 م)</p>
                     {offGrid.map((s) => (
                       <button key={s.id} onClick={() => setDetailsSlot(s)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-start font-bold text-[13px]">
-                        {s.subject}، {s.groupName} ({formatTime12(s.startTime)}-{formatTime12(s.endTime)})
+                        {s.subject}، {s.groupName} ({formatTimeRange12(s.startTime, s.endTime)})
                       </button>
                     ))}
                   </div>
@@ -777,7 +763,7 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
         height: `calc(${laneH}% - 8px)`,
       }}
       className={cn(
-        "absolute z-10 rounded-xl border-2 px-2 py-1 text-start overflow-hidden transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-grab active:cursor-grabbing",
+        "@container absolute z-10 rounded-lg border-2 px-2 py-1 flex flex-col justify-center text-start overflow-hidden transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-grab active:cursor-grabbing",
         blocked.length > 0
           ? "border-amber-400 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:border-amber-500/60"
           : "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/40",
@@ -794,14 +780,19 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
         <span className="font-extrabold text-[12px] truncate">{slot.subject}</span>
       </span>
       {/* سطر 2: الصف والمجموعة + المدرس */}
-      <span className="block text-[10px] font-bold text-muted-foreground truncate">
+      <span className="hidden @min-[92px]:block text-[10px] font-bold text-muted-foreground truncate">
         {[slot.grade, slot.groupName].filter((x) => x && x.trim() && x.trim() !== "—").join(" · ")}
         {slot.teacher ? ` · ${slot.teacher}` : ""}
       </span>
       {/* سطر 3: الوقت، والتعارض بيتقرأ من الـ tooltip والشارة، مش سطر كامل بيقطع */}
-      <span className="block text-[9.5px] font-extrabold text-muted-foreground/80 truncate nk-num">
-        {formatTime12(slot.startTime)}-{formatTime12(slot.endTime)}
-        {blocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · ⚠ تعارض</span>}
+      {/* الحصص الضيقة: وقت البداية بس عشان ميتقطعش؛ العريضة: النطاق كامل */}
+      <span className="inline-block @min-[92px]:hidden text-[9.5px] font-extrabold text-muted-foreground/80 truncate nk-num">
+        {formatTime12(slot.startTime)}
+        {blocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · تعارض</span>}
+      </span>
+      <span className="hidden @min-[92px]:inline-block text-[9.5px] font-extrabold text-muted-foreground/80 truncate nk-num">
+        {formatTimeRange12(slot.startTime, slot.endTime)}
+        {blocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · تعارض</span>}
       </span>
     </button>
   );
