@@ -1,7 +1,10 @@
 import { db } from "@/lib/db";
 import { ok, handler } from "@/lib/api";
+import { rateLimit } from "@/lib/auth";
 import { todayStr, dayNameAR } from "@/lib/normalize";
+import { clientIpOf } from "@/lib/req-origin";
 import { getPortalStudent } from "@/lib/portal-auth";
+import { getCenterSlotsIndex } from "@/lib/schedule-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -48,10 +51,9 @@ export async function computeNextLesson(studentId: string): Promise<NextLesson |
   }
 
   // 2) الجدول الأسبوعي — أقرب خانة جاية خلال 7 أيام
-  const slots = await db.scheduleSlot.findMany({
-    where: { groupId: { in: groupIds }, isActive: true },
-    orderBy: { startTime: "asc" },
-  });
+  //    (من كاش السلوتات المشترك بدل استعلام scheduleSlot لكل طالب — ذروة 67 ألف)
+  const index = await getCenterSlotsIndex(centerId);
+  const slots = index.slots.filter((s) => groupIds.includes(s.groupId));
   if (slots.length === 0) return null;
 
   const DAY_MS = 86400000;
@@ -68,14 +70,13 @@ export async function computeNextLesson(studentId: string): Promise<NextLesson |
     if (best) break; // أول يوم فيه حصة كفاية
   }
   if (!best) return null;
-  const g = groupById.get(best.slot.groupId);
-  if (!g) return null;
+  const s = best.slot;
   return {
     date: best.date,
     dayName: best.date === today ? "النهاردة" : dayNameAR(new Date(`${best.date}T12:00:00Z`).getUTCDay()),
-    startTime: best.slot.startTime, endTime: best.slot.endTime,
-    subject: g.subject.name, groupName: g.name, gradeName: g.grade.name,
-    teacher: g.teacher?.name ?? null, room: best.slot.room ?? g.room ?? null,
+    startTime: s.startTime, endTime: s.endTime,
+    subject: s.subject, groupName: s.groupName, gradeName: s.gradeName,
+    teacher: s.teacherName, room: s.room ?? s.groupRoom,
     isToday: best.date === today, isNow: false,
   };
 }
@@ -113,9 +114,12 @@ export async function latestAnnouncementsFor(
 
 // ============================= GET — جدولي الأسبوعي =============================
 
-export const GET = handler(async () => {
+export const GET = handler(async (req: Request) => {
   const student = await getPortalStudent();
   if (!student) return ok({ student: null });
+
+  // حماية ذروة التسجيل — 120 قراءة/دقيقة لكل طالب: أكثر من كفاية لأي استخدام
+  rateLimit(`portal-schedule:${student.id}:${clientIpOf(req)}`, 120, 60_000);
 
   const regs = await db.studentGroup.findMany({
     where: { studentId: student.id, status: "ACTIVE" },
@@ -123,14 +127,12 @@ export const GET = handler(async () => {
   });
 
   const groupIds = regs.map((r) => r.group.id);
+  // الجدول من الكاش المشترك لكل السنتر — فلترة مجموعات الطالب في الذاكرة
+  const centerId = regs[0]?.group.centerId ?? student.centerId;
   const slots = groupIds.length
-    ? await db.scheduleSlot.findMany({
-        where: { groupId: { in: groupIds }, isActive: true },
-        orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
-      })
+    ? (await getCenterSlotsIndex(centerId)).slots.filter((s) => groupIds.includes(s.groupId))
     : [];
 
-  const groupById = new Map(regs.map((r) => [r.group.id, r.group]));
   const today = todayStr();
   const todayDow = new Date(`${today}T12:00:00Z`).getUTCDay();
   const nowHM = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
@@ -143,20 +145,17 @@ export const GET = handler(async () => {
       dow,
       dayName: dayNameAR(dow),
       isToday: dow === todayDow,
-      lessons: daySlots.map((s) => {
-        const g = groupById.get(s.groupId);
-        return {
-          subject: g?.subject.name ?? "",
-          groupName: g?.name ?? "",
-          gradeName: g?.grade.name ?? "",
-          teacher: g?.teacher?.name ?? null,
-          room: s.room ?? g?.room ?? null,
-          startTime: s.startTime,
-          endTime: s.endTime,
-          isPast: dow === todayDow && s.endTime < nowHM,
-          isNow: dow === todayDow && s.startTime <= nowHM && s.endTime > nowHM,
-        };
-      }),
+      lessons: daySlots.map((s) => ({
+        subject: s.subject,
+        groupName: s.groupName,
+        gradeName: s.gradeName,
+        teacher: s.teacherName,
+        room: s.room ?? s.groupRoom,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        isPast: dow === todayDow && s.endTime < nowHM,
+        isNow: dow === todayDow && s.startTime <= nowHM && s.endTime > nowHM,
+      })),
     };
   });
 

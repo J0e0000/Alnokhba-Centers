@@ -17,3 +17,10 @@ export function studentPortalQrUrl(req: Request, qrToken: string): string {
   const origin = requestOrigin(req);
   return origin ? `${origin}/portal?qr=${qrToken}` : qrToken;
 }
+
+/** IP الطالب/المدرس من هيدرز Vercel — لمفاتيح rate-limit (أول قيمة في x-forwarded-for) */
+export function clientIpOf(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for") ?? "";
+  const first = fwd.split(",")[0]?.trim();
+  return first || req.headers.get("x-real-ip") || "unknown";
+}

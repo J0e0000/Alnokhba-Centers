@@ -5,6 +5,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { notifyStaff, notifyUser } from "@/lib/staff-notify";
 import { notifyGroupStudents } from "@/lib/notify";
 import { conflictsForSlot, loadDaySlots, splitBlocking } from "@/lib/schedule-conflicts";
+import { bumpScheduleCache } from "@/lib/schedule-cache";
 import { dayNameAR, formatTime12 } from "@/lib/normalize";
 
 /* ============================================================
@@ -620,6 +621,9 @@ export async function decideRequest(actor: TRActor, id: string, input: DecideInp
       }
     }
   });
+
+  // الاعتماد غيّر سلوتات الجدول (وقت/قاعة/عدد/إضافة/إلغاء) → إبطال كاش الجداول فورًا
+  if (decision === "APPROVED") bumpScheduleCache(centerId);
 
   // ==================== التدقيق + الإشعارات (بعد نجاح المعاملة) ====================
   // حفظ الأثر الفعلي على سجل الطلب نفسه (للعرض في صندوق الموظف — التدقيق append-only محفوظ مسبقًا)

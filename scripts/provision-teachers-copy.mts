@@ -13,6 +13,12 @@
  *   اختياري: --admin-user <username>   (افتراضي: alnokhba.admin)
  *   اختياري: --extra-domain <domain>   (دومين إضافي، يتكرر — مثلاً دومين حقيقي بعدين)
  *   اختياري: --skip-schema --skip-seed (لإعادة تشغيل خطوة الدومينات بس)
+ *   اختياري (نسخ بتوحات تانية — نفس النموذج):
+ *     --slug <slug>                    (افتراضي: teachers-express — slug السنتر اللي البذر بيعمله)
+ *     --seed-script <path>             (افتراضي: scripts/seed-teachers-center.mts)
+ *     --brand <اسم للعرض>              (افتراضي: سنتر تيتشرز)
+ *   مثال iLearn: npx tsx scripts/provision-teachers-copy.mts --domain "x.vercel.app" \
+ *                --slug ilearn --seed-script scripts/seed-ilearn-center.mts --brand "iLearn"
  *
  * ملاحظة: الباسورد مبيتطبعش في أي رسالة خطأ — بيتقنّع بـ ***.
  */
@@ -49,7 +55,7 @@ function mask(s: string, secret?: string): string {
 }
 
 const sslFor = (url: string) =>
-  /supabase|pooler|sslmode=require/i.test(url) ? { rejectUnauthorized: false } : undefined;
+  /supabase|neon|pooler|sslmode=require/i.test(url) ? { rejectUnauthorized: false } : undefined;
 
 const cuid = () => "c" + randomBytes(12).toString("hex");
 const hashPassword = (password: string): string => {
@@ -57,7 +63,10 @@ const hashPassword = (password: string): string => {
   return `scrypt:${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
 };
 
-const SLUG = "teachers-express";
+// النسخة المبيعة الافتراضية: سنتر تيتشرز — نسخة تانية بتمرر --slug/--seed-script/--brand
+const SLUG = argValue("--slug")?.trim() || "teachers-express";
+const SEED_SCRIPT = argValue("--seed-script")?.trim() || "scripts/seed-teachers-center.mts";
+const BRAND = argValue("--brand")?.trim() || "سنتر تيتشرز";
 
 async function main(): Promise<void> {
   const url = resolveUrl();
@@ -79,7 +88,7 @@ async function main(): Promise<void> {
   }
 
   console.log("═".repeat(60));
-  console.log(`🚀 تجهيز نسخة سنتر تيتشرز على قاعدة جديدة`);
+  console.log(`🚀 تجهيز نسخة ${BRAND} على قاعدة جديدة`);
   console.log(`   الهدف: ${mask(url.replace(/\/\/([^:]+):[^@]+@/, "//$1:***@"), secret)}`);
   console.log(`   دومين النشر: ${domain}${extraDomains.length ? " + " + extraDomains.join(", ") : ""}`);
   console.log("═".repeat(60));
@@ -99,11 +108,11 @@ async function main(): Promise<void> {
     }
   } else console.log("\n[1/4] ⏭️  schema اتخطى (--skip-schema)");
 
-  // ─── 2) بذر السنتر (نفس سكريبت البذر الرسمي) ───
+  // ─── 2) بذر السنتر (نفس سكريبت البذر الرسمي — حسب --seed-script) ───
   if (!hasFlag("--skip-seed")) {
-    console.log("\n[2/4] 🌱 بذر سنتر تيتشرز + حساب المدير…");
+    console.log(`\n[2/4] 🌱 بذر ${BRAND} + حساب المدير…`);
     try {
-      const out = execSync("npx tsx scripts/seed-teachers-center.mts", {
+      const out = execSync(`npx tsx ${SEED_SCRIPT}`, {
         env: { ...process.env, DATABASE_URL: url },
         encoding: "utf8",
         timeout: 180_000,

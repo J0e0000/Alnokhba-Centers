@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { ApiError, rateLimit } from "@/lib/auth";
 import { todayStr } from "@/lib/normalize";
-import { studentPortalQrUrl } from "@/lib/req-origin";
+import { studentPortalQrUrl, clientIpOf } from "@/lib/req-origin";
 import { studentBalance } from "@/lib/finance";
 import { isSingleTenantMode } from "@/lib/tenant";
 import QRCode from "qrcode";
@@ -19,6 +19,9 @@ export const dynamic = "force-dynamic";
 export const GET = handler(async (req: Request) => {
   const student = await getPortalStudent();
   if (!student) return ok({ student: null });
+
+  // حماية ذروة التسجيل — الرئيسية فيها QR + إشعارات: 60 قراءة/دقيقة لكل طالب
+  rateLimit(`portal-home:${student.id}:${clientIpOf(req)}`, 60, 60_000);
 
   const [unread, nextLesson, lastAnnouncement, qrDataUrl, balance, progress, capabilities] = await Promise.all([
     db.studentNotification.count({ where: { studentId: student.id, readAt: null } }),

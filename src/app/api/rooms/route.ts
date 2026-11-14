@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, requireManager, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
+import { bumpScheduleCache } from "@/lib/schedule-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,7 @@ export const PATCH = handler(async (req: Request) => {
       db.group.updateMany({ where: { centerId: user.centerId, room: room.name }, data: { room: name } }),
       db.sessionInstance.updateMany({ where: { centerId: user.centerId, room: room.name, status: "OPEN" }, data: { room: name } }),
     ]);
+    bumpScheduleCache(user.centerId); // القاعة بتظهر في خلايا الجدول — إبطال فوري
     await logAudit({ user, action: AUDIT.ROOM_UPDATED, entity: "ROOM", entityId: room.id, before: { name: room.name, capacity: room.capacity, note: room.note }, after: { name, capacity, note } });
     return ok({ ok: true });
   }
@@ -111,6 +113,7 @@ export const DELETE = handler(async (req: Request) => {
     db.group.updateMany({ where: { centerId: user.centerId, room: room.name }, data: { room: null } }),
     db.room.delete({ where: { id: room.id } }),
   ]);
+  bumpScheduleCache(user.centerId); // القاعة شالت من خلايا الجدول — إبطال فوري
   await logAudit({ user, action: AUDIT.ROOM_DELETED, entity: "ROOM", entityId: room.id, after: { name: room.name } });
   return ok({ ok: true });
 });

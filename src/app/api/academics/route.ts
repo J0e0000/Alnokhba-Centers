@@ -4,6 +4,7 @@ import { requireCenterUser, requireManager, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { toPiastres, cleanRaw } from "@/lib/normalize";
 import { generateTeacherCode } from "@/lib/teacher-auth";
+import { bumpScheduleCache } from "@/lib/schedule-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -141,6 +142,7 @@ export const POST = handler(async (req: Request) => {
       user, action: AUDIT.GROUP_CREATED, entity: "GROUP", entityId: group.id,
       after: { name, subject: subject.name, grade: grade.name, price, teacherPercent: pct },
     });
+    bumpScheduleCache(user.centerId); // المجموعة الجديدة ممكن تاخد سلوتات — إبطال فوري
     return ok({ group: { id: group.id } }, { status: 201 });
   }
 
@@ -195,6 +197,7 @@ export const PATCH = handler(async (req: Request) => {
       before: { name: group.name, sessionPrice: group.sessionPrice, teacherPercent: group.teacherPercent },
       after: data,
     });
+    bumpScheduleCache(user.centerId); // اسم/مدرس/قاعة المجموعة داخل الكاش — إبطال فوري
     return ok({ ok: true });
   }
 
@@ -244,6 +247,7 @@ export const DELETE = handler(async (req: Request) => {
     if (!group) throw new ApiError("المجموعة مش موجودة.", 404);
     if (group._count.students > 0) throw new ApiError("المجموعة دي فيها طلاب مسجلين — مينفعش تتمسح. انقل الطلاب الأول.");
     await db.group.update({ where: { id }, data: { isActive: false } });
+    bumpScheduleCache(user.centerId); // المجموعة طلعت من الجدول — إبطال فوري
     await logAudit({ user, action: AUDIT.GROUP_UPDATED, entity: "GROUP", entityId: id, after: { isActive: false } });
     return ok({ ok: true });
   }
