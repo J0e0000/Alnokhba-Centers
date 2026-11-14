@@ -6,6 +6,7 @@ import { toPiastres, dayNameAR, formatTime12, todayStr } from "@/lib/normalize";
 import { recordUndo } from "@/lib/undo";
 import { notifyGroupStudents } from "@/lib/notify";
 import { conflictsForSlot, loadDaySlots, overlaps, splitBlocking, type SlotConflict } from "@/lib/schedule-conflicts";
+import { bumpScheduleCache } from "@/lib/schedule-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -192,6 +193,8 @@ export const POST = handler(async (req: Request) => {
     },
   });
 
+  // جدول الطلاب/المدرسين اتغير → إبطال كاش الجداول فورًا (بورتالات القراءة)
+  bumpScheduleCache(user.centerId);
   await logAudit({
     user, action: AUDIT.SCHEDULE_ADDED, entity: "SCHEDULE", entityId: slot.id,
     after: { day, startTime: start, group: group.name },
@@ -307,6 +310,7 @@ export const PATCH = handler(async (req: Request) => {
     return ok({ stale: true, error: "حد تاني عدّل الحصة دي قبلك — هات نسخة fresh وقيد تاني." }, { status: 409 });
   }
 
+  bumpScheduleCache(user.centerId);
   await logAudit({
     user, action: AUDIT.SCHEDULE_UPDATED, entity: "SCHEDULE", entityId: slot.id,
     before: { day: slot.dayOfWeek, startTime: slot.startTime }, after: data,
@@ -358,6 +362,7 @@ export const DELETE = handler(async (req: Request) => {
   if (!slot) throw new ApiError("الحصة دي مش موجودة في الجدول.", 404);
 
   await db.scheduleSlot.update({ where: { id }, data: { isActive: false } });
+  bumpScheduleCache(user.centerId);
   await logAudit({ user, action: AUDIT.SCHEDULE_DELETED, entity: "SCHEDULE", entityId: id, after: { day: slot.dayOfWeek, time: slot.startTime, group: slot.group.subject.name } });
 
   // إشعار تلقائي: الحصة اتشالت من جدولهم

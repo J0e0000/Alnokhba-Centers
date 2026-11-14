@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { ApiError } from "@/lib/auth";
 import type { SessionUser } from "@/lib/auth";
+import { bumpScheduleCache } from "@/lib/schedule-cache";
 
 /* ============================================================
    تراجع / إعادة (spec §13) — عمليات مختارة قابلة للعكس بأمان:
@@ -94,6 +95,8 @@ export async function executeUndo(user: UndoUser, entryId?: string): Promise<{ l
           data: inverse as never,
         });
       }
+      // التراجع غيّر الجدول → إبطال كاش الجداول (بورتالات الطلاب/المدرسين)
+      bumpScheduleCache(user.centerId);
       break;
     case "STUDENT":
       if (entry.action === "CREATE") {
