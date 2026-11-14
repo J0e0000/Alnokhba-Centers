@@ -122,10 +122,13 @@ export const GET = handler(async () => {
   // ===== ملخص تشغيلي للمدير: إيه اللي محتاج انتباه دلوقتي =====
   // (استعلامين groupBy بس — مش N استعلام لكل حصة)
   const todayIds = todaySessions.map((s) => s.id);
-  const [chargedAgg, paidAgg, pendingApprovals] = await Promise.all([
+  const [chargedAgg, paidAgg, pendingApprovals, pendingTeacherRequests, urgentTeacherRequests] = await Promise.all([
     db.attendance.groupBy({ by: ["sessionId"], _sum: { charged: true }, where: { sessionId: { in: todayIds } } }),
     db.studentTransaction.groupBy({ by: ["sessionId"], _sum: { amount: true }, where: { sessionId: { in: todayIds }, type: "PAYMENT" } }),
     db.approvalRequest.count({ where: { centerId, status: "PENDING" } }),
+    // طلبات المدرسين المعلقة — ملخص تشغيلي للداشبورد
+    db.teacherRequest.count({ where: { centerId, status: "PENDING" } }),
+    db.teacherRequest.count({ where: { centerId, status: "PENDING", urgent: true } }),
   ]);
   const chargedMap = new Map(chargedAgg.map((a) => [a.sessionId, a._sum.charged ?? 0]));
   const paidMap = new Map(paidAgg.map((a) => [a.sessionId, a._sum.amount ?? 0]));
@@ -149,6 +152,8 @@ export const GET = handler(async () => {
     attention,
     pendingApprovals,
     paymentIssues,
+    pendingTeacherRequests,
+    urgentTeacherRequests,
   };
 
   // ===== Manager analytics =====

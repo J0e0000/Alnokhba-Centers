@@ -94,6 +94,7 @@ model Center {
   emergencyRecoveryImports EmergencyRecoveryImport[]
   approvalRequests         ApprovalRequest[]
   staffNotifications       StaffNotification[]
+  teacherRequests          TeacherRequest[]
   sessionQrTokens          SessionQRToken[]
   capabilities             CenterCapability[]
   attendanceEvents         AttendanceEvent[]
@@ -252,6 +253,8 @@ model Room {
   centerId  String
   name      String // "قاعة 1"
   capacity  Int? // optional seats
+  // ملاحظة اختيارية عن القاعة (مثلاً: «مكيف + بروجيكتور») — استقبال/إدارة يعدّلوها
+  note      String?
   order     Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -259,6 +262,43 @@ model Room {
 
   @@unique([centerId, name])
   @@index([centerId])
+}
+
+// ============================= TEACHER REQUESTS (طلبات المدرسين) =============================
+// نظام طلبات مبني على الجدول الحقيقي — مش شات. مفيش FK للسلوت عمدًا (audit-safe):
+// السلوت ممكن يتشال/يتعدل والسجل التاريخي لازم يعيش.
+model TeacherRequest {
+  id               String    @id @default(cuid())
+  centerId         String
+  seq              Int // تسلسل لكل سنتر — بيتولد جوه معاملة
+  number           String    // TR-000001 للعرض
+  type             String    // TIME_CHANGE | ROOM_CHANGE | COUNT_CHANGE | DELAY | EXTRA_CLASS | CANCEL
+  status           String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  urgent           Boolean   @default(false)
+  teacherId        String    // كيان المدرس في الجدول (Teacher)
+  teacherUserId    String?   // حساب الموظف المربوط اللي بعت الطلب (audit)
+  teacherName      String    // denormalized للعرض
+  slotId           String?   // الحصة المعنية (null في EXTRA_CLASS)
+  groupId          String?   // للمجموعة (EXTRA_CLASS — أو مستنتجة من السلوت وقت الإرسال)
+  payload          String    // JSON: التعديلات المقترحة
+  snapshot         String    // JSON: قيم الجدول وقت الإرسال
+  reason           String?   // سبب المدرس (إلزامي للإلغاء)
+  message          String?   // رسالة إضافية
+  reviewedById     String?
+  reviewedByName   String?
+  reviewedAt       DateTime?
+  reviewNote       String?   // رد الموظف/سبب الرفض
+  capacityOverride Boolean   @default(false)
+  conflictOverride Boolean   @default(false)
+  applied          String?   // JSON: التغييرات الفعلية اللي اطبقت بعد الاعتماد
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  center           Center    @relation(fields: [centerId], references: [id])
+
+  @@index([centerId, status, createdAt])
+  @@index([centerId, teacherId, status])
+  // ضد سباق الترقيم: محاولتين seq متكرر في نفس اللحظة بتترفض والعميل يعيد المحاولة
+  @@unique([centerId, seq])
 }
 
 // ============================= STUDENTS =============================
@@ -350,6 +390,8 @@ model ScheduleSlot {
   endTime        String // "18:30"
   groupId        String
   room           String?
+  // العدد المتوقع للحضور لهذه الحصة تحديدًا — null = عدد المسجلين في المجموعة (يُحدّث بموافقة طلب COUNT_CHANGE)
+  expectedCount  Int?
   isActive       Boolean   @default(true)
   createdAt      DateTime  @default(now())
   // قفل التزامن (optimistic locking) — PATCH بيتفشل بـ 409 لو حد تاني عدّل السلوت من بعد ما المستخدم فتحه

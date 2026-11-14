@@ -49,7 +49,7 @@ type Slot = {
   updatedAt: string; lastOverrideAt: string | null;
 };
 
-type Room = { id: string; name: string; capacity: number | null };
+type Room = { id: string; name: string; capacity: number | null; note?: string | null };
 
 type ScheduleData = {
   days: { dayOfWeek: number; slots: Slot[] }[];
@@ -1357,8 +1357,10 @@ function RoomsDialog({ open, rooms, allSlots, onClose, onChanged }: {
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  // السعة + الملاحظة — استقبال/مدير (السعة الفاضية = غير محددة والقاعة تفضل مستخدمة)
+  const [capEdit, setCapEdit] = useState<{ id: string; capacity: string; note: string; name: string } | null>(null);
 
-  useEffect(() => { if (open) { setRenaming(null); setNewName(""); } }, [open]);
+  useEffect(() => { if (open) { setRenaming(null); setNewName(""); setCapEdit(null); } }, [open]);
 
   const slotCount = (name: string) => allSlots.filter((s) => s.room === name).length;
 
@@ -1383,6 +1385,23 @@ function RoomsDialog({ open, rooms, allSlots, onClose, onChanged }: {
       await api("/api/rooms", { method: "PATCH", body: { id: renaming.id, name } });
       toast.success("تم تعديل اسم القاعة في كل الجدول.");
       setRenaming(null);
+      onChanged();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  async function saveCapacity() {
+    if (!capEdit) return;
+    const cap = capEdit.capacity.trim();
+    const capacity = cap === "" ? null : Number(cap);
+    if (cap !== "" && (!Number.isInteger(capacity) || (capacity as number) < 1 || (capacity as number) > 999)) {
+      toast.error("السعة لازم رقم من 1 لـ 999 — أو فاضية = غير محددة.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await api("/api/rooms", { method: "PATCH", body: { id: capEdit.id, capacity, note: capEdit.note.trim() || null } });
+      toast.success(cap === "" ? "السعة بقت غير محددة — القاعة مستخدمة عادي." : "تم حفظ السعة والملاحظة.");
+      setCapEdit(null);
       onChanged();
     } catch { /* toast */ } finally { setBusy(false); }
   }
@@ -1449,12 +1468,53 @@ function RoomsDialog({ open, rooms, allSlots, onClose, onChanged }: {
                         <X className="w-4 h-4" />
                       </button>
                     </>
+                  ) : capEdit?.id === r.id ? (
+                    <div className="flex-1 space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number" min={1} max={999}
+                          placeholder="سعة القاعة (اختياري)"
+                          className="h-9 w-24 rounded-lg border-2 border-input bg-card px-2 text-sm nk-num"
+                          value={capEdit.capacity}
+                          onChange={(e) => setCapEdit({ ...capEdit, capacity: e.target.value })}
+                          disabled={busy}
+                        />
+                        <input
+                          placeholder="ملاحظة — مثلاً: مكيف + بروجيكتور"
+                          className="h-9 flex-1 rounded-lg border-2 border-input bg-card px-2 text-sm"
+                          value={capEdit.note}
+                          onChange={(e) => setCapEdit({ ...capEdit, note: e.target.value })}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveCapacity(); } }}
+                          disabled={busy}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-muted-foreground">سيبة فاضية = سعة غير محددة (القاعة تفضل مستخدمة عادي).</span>
+                        <div className="flex gap-1">
+                          <button onClick={saveCapacity} disabled={busy} className="h-8 w-8 rounded-lg nk-brand-bg text-white grid place-items-center" aria-label="حفظ السعة">
+                            <Check className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => setCapEdit(null)} disabled={busy} className="h-8 w-8 rounded-lg border border-border grid place-items-center text-muted-foreground" aria-label="إلغاء">
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     <>
-                      <span className="flex-1 font-extrabold text-sm">{r.name}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-extrabold text-sm truncate">{r.name}</div>
+                        <div className="text-[10px] text-muted-foreground nk-num">
+                          {r.capacity != null ? `سعة ${r.capacity}` : "سعة غير محددة"}{r.note ? ` · ${r.note}` : ""}
+                        </div>
+                      </div>
                       <span className={cn("text-[10px] font-bold rounded-full px-2 py-0.5 nk-num", count > 0 ? "bg-muted" : "bg-muted/50 text-muted-foreground")}>
                         {count} حصة/أسبوع
                       </span>
+                      <button onClick={() => setCapEdit({ id: r.id, capacity: r.capacity != null ? String(r.capacity) : "", note: r.note ?? "", name: r.name })} disabled={busy}
+                        className="w-9 h-9 rounded-lg hover:bg-muted grid place-items-center text-muted-foreground" aria-label="تعديل السعة والملاحظة">
+                        <Users className="w-4 h-4" />
+                      </button>
                       <button onClick={() => setRenaming({ id: r.id, name: r.name })} disabled={busy}
                         className="w-9 h-9 rounded-lg hover:bg-muted grid place-items-center text-muted-foreground" aria-label="تعديل الاسم">
                         <Pencil className="w-4 h-4" />
@@ -1472,7 +1532,7 @@ function RoomsDialog({ open, rooms, allSlots, onClose, onChanged }: {
 
           <p className="text-[11px] text-muted-foreground font-semibold flex items-start gap-1.5">
             <Ban className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-            القاعة اللي فيها حصص مجدولة لازم تتنقل حصصها لقاعة تانية قبل ما تتحذف. تعديل الاسم بيتحدث في الجدول كله تلقائياً.
+            القاعة اللي فيها حصص مجدولة لازم تتنقل حصصها لقاعة تانية قبل ما تتحذف. تعديل الاسم (للمدير) بيتحدث في الجدول كله تلقائيًا. السعة اختيارية — لو حددتها، طلبات المدرسين هتتجابلها تحذير لما العدد المتوقع يتجاوزها.
           </p>
         </div>
       </DialogContent>

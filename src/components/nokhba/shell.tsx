@@ -6,7 +6,7 @@ import {
   Calculator, BarChart3, Settings, LogOut, MoreHorizontal, ChevronLeft,
   Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
-  CalendarClock, Grid3x3, Presentation, Wallet,
+  CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,9 @@ const VIEW_PREFETCH: Record<string, string> = {
   approvals: "/api/approvals",
   teachers: "/api/teachers",
   accounting: "/api/accounting",
+  teachersched: "/api/teacher-schedule",
+  teachrequests: "/api/teacher-requests?status=PENDING",
+  myschedule: "/api/teacher-requests",
 };
 
 /* ============================================================
@@ -49,7 +52,8 @@ const VIEW_PREFETCH: Record<string, string> = {
 export type ViewId =
   | "home" | "today" | "scan" | "payments" | "students" | "schedule"
   | "groups" | "books" | "messages" | "accounting" | "reports" | "settings"
-  | "emergency" | "approvals" | "teachers";
+  | "emergency" | "approvals" | "teachers"
+  | "teachersched" | "teachrequests" | "myschedule";
 
 export type TabId = "dashboard" | "today" | "classes" | "people" | "finance" | "teachers" | "settings";
 
@@ -69,6 +73,9 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   emergency: <ShieldAlert className="w-5 h-5" />,
   approvals: <ClipboardCheck className="w-5 h-5" />,
   teachers: <Presentation className="w-5 h-5" />,
+  teachersched: <CalendarRange className="w-5 h-5" />,
+  teachrequests: <Inbox className="w-5 h-5" />,
+  myschedule: <CalendarCheck2 className="w-5 h-5" />,
 };
 
 export const NAV_LABELS: Record<ViewId, string> = {
@@ -87,6 +94,9 @@ export const NAV_LABELS: Record<ViewId, string> = {
   emergency: "الطوارئ",
   approvals: "الموافقات",
   teachers: "المدرسين",
+  teachersched: "جدول المدرسين",
+  teachrequests: "طلبات المدرسين",
+  myschedule: "جدولي",
 };
 
 type TabDef = { id: TabId; label: string; icon: ReactNode; subs: ViewId[] };
@@ -122,8 +132,8 @@ const TABS: TabDef[] = [
   { id: "today", label: "اليوم", icon: <CalendarClock className="w-5 h-5" />, subs: ["today", "scan", "approvals", "emergency"] },
   { id: "people", label: "الطلاب", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
   { id: "finance", label: "المالية", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "books", "reports"] },
-  { id: "teachers", label: "المدرسين", icon: <Presentation className="w-5 h-5" />, subs: ["teachers"] },
-  { id: "classes", label: "الحصص", icon: <Layers className="w-5 h-5" />, subs: ["schedule", "groups"] },
+  { id: "teachers", label: "المدرسين", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachersched", "teachrequests"] },
+  { id: "classes", label: "الحصص", icon: <Layers className="w-5 h-5" />, subs: ["schedule", "myschedule", "groups"] },
   { id: "settings", label: "الإعدادات", icon: <Settings className="w-5 h-5" />, subs: ["settings"] },
 ];
 
@@ -132,9 +142,9 @@ const TABS: TabDef[] = [
  *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد */
 const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
   MANAGER: TABS.flatMap((t) => t.subs),
-  RECEPTIONIST: ["home", "today", "scan", "students", "payments", "books", "messages", "schedule", "teachers", "reports"],
-  // المدرس: home + جدوله + الإعلانات (لمجموعاته هو بس، السيرفر بيفرض، وواتساب مخفي عنه)
-  TEACHER: ["home", "schedule", "messages"],
+  RECEPTIONIST: ["home", "today", "scan", "students", "payments", "books", "messages", "schedule", "teachers", "teachersched", "teachrequests", "reports"],
+  // المدرس: home + جدوله + جدولي + طلباته (السيرفر بيفرض ملكية كل حاجة)
+  TEACHER: ["home", "schedule", "messages", "myschedule"],
 };
 
 /** مُصدّرة كمان لواجهة Nova، نفس قواعد الأدوار بالظبط بدون تكرار المنطق */

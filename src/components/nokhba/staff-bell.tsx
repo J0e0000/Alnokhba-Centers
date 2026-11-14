@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap } from "lucide-react";
+import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap, Inbox, CalendarCheck2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "./lib";
 import {
@@ -36,6 +36,8 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   ATTENDANCE: <UserCheck className="w-4 h-4" />,
   PUBLISH: <Send className="w-4 h-4" />,
   ENROLLMENT: <GraduationCap className="w-4 h-4" />,
+  TEACHER_REQUEST: <Inbox className="w-4 h-4" />,
+  TEACHER_REQUEST_DECIDED: <CalendarCheck2 className="w-4 h-4" />,
   SYSTEM: <Bell className="w-4 h-4" />,
 };
 

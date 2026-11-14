@@ -52,8 +52,8 @@ const VIEW_PREFETCH: Record<string, string> = {
 
 /** IA الجديدة، تقسيم تعليمي/إداري بدل التابات المسطحة */
 const NOVA_GROUPS: { label: string; views: ViewId[] }[] = [
-  { label: "التشغيل", views: ["home", "today", "scan", "schedule", "emergency"] },
-  { label: "الأشخاص", views: ["students", "teachers", "groups"] },
+  { label: "التشغيل", views: ["home", "today", "scan", "schedule", "myschedule", "emergency"] },
+  { label: "الأشخاص", views: ["teachers", "teachersched", "teachrequests", "students", "groups"] },
   { label: "المالية", views: ["payments", "accounting", "books", "reports"] },
   { label: "التواصل", views: ["messages", "approvals"] },
   { label: "النظام", views: ["settings"] },

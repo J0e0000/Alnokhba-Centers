@@ -16,8 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ScanLine, CalendarClock, Loader2, Users, UserPlus, Wallet, Megaphone,
   BarChart3, AlertTriangle, ClipboardCheck, CheckCircle2, BookOpen,
-  ChevronDown, PlayCircle, Presentation,
-} from "lucide-react";
+  ChevronDown, PlayCircle, Presentation, Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, fmt, type SessionUser } from "../lib";
@@ -48,6 +47,8 @@ type LegacyDash = {
     attention: { id: string; subject: string; groupName: string; endTime: string }[];
     pendingApprovals: number;
     paymentIssues: { id: string }[];
+    pendingTeacherRequests?: number;
+    urgentTeacherRequests?: number;
   };
   stats?: { attendanceToday: number; collectedToday: number; monthRevenue: number; monthTeacherShare: number; monthCenterShare: number; monthExpenses: number; monthNet: number; totalOwed: number; totalCredit: number; activeStudents: number };
   alerts?: { level: string; text: string }[];
@@ -196,6 +197,15 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         text: `${ops.pendingApprovals} موافقات معلقة`,
         sub: "طلبات الصلاحيات والموافقات",
         action: () => setView("approvals"),
+      });
+    }
+    if (ops?.pendingTeacherRequests) {
+      items.push({
+        key: "teachreq", tone: ops.urgentTeacherRequests ? "danger" : "warn",
+        icon: <Inbox className="w-4 h-4" />,
+        text: `${ops.pendingTeacherRequests} طلبات مدرسين معلقة${ops.urgentTeacherRequests ? ` (${ops.urgentTeacherRequests} عاجل)` : ""}`,
+        sub: "تغييرات مقترحة على الجدول من المدرسين",
+        action: () => setView("teachrequests"),
       });
     }
     if (ops?.paymentIssues?.length) {

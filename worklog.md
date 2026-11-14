@@ -1526,3 +1526,25 @@ Work Log:
 Stage Summary:
 - شكاوى الجدول الثلاثة اتحلت: لا خط أحمر، النص في منتصف الخلية، والأوقات مضغوطة غير قابلة للقطع + إشعار داخلي لكل المستخدمين. نشر مؤكد بالأدلة على المنصة الأساسية فقط.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: teacher-requests-module-1
+Agent: Super Z (main agent)
+Task: Implement Teacher Schedules, Room Management & Teacher Requests Module (spec كامل بالإنجليزي — أقسام 1-13)
+
+Work Log:
+- فحص معماري كامل: النظام الفعلي = nokhba app (nova-shell) + /api/schedule — موديول academia القديم معزول ومكسور (db.acaNotification مش موجود في السكيما، ignoreBuildErrors بيغطيه) — ما اتبنيش عليه.
+- Reuse كامل بدل التكرار: قواعد التعارض اتنزلت من route.ts لـ src/lib/schedule-conflicts.ts (المسار الوحيد) · StaffNotification + notifyStaff للإشعارات · logAudit/AUDIT للتدقيق · Room.capacity الموجودة · نمط ApprovalRequest للترقيم TR-000001.
+- سكيما (sqlite + postgres متزامنين): TeacherRequest (seq/number/type/status/urgent/teacherId/slotId/groupId/payload/snapshot/reason/message/reviewed*/capacityOverride/conflictOverride/applied + @@unique(centerId,seq)) · ScheduleSlot.expectedCount (null = عدد المسجلين) · Room.note.
+- src/lib/teacher-requests.ts: submitRequest (هوية المدرس من الجلسة فقط + منع التكرار + حدود معدل + سبب إلزامي للإلغاء) · listRequests/getRequestDetail (عزل TEACHER/MANAGER/RECEPTIONIST + كشف stale في التفاصيل + audit trail) · decideRequest (استحواذ ذري updateMany(status=PENDING) داخل $transaction + فحص تعارض المكتبة المشتركة + تحذير سعة غير حاجز مسجل + stale للاعتماد بس — الرفض دايمًا مسموح + تطبيق فعلي: TIME/ROOM/COUNT/EXTRA/CANCEL + إشعارات الطلاب بنفس أنماط PATCH).
+- APIs: /api/teacher-schedule (قائمة مدرسين + أسبوع كامل بالسعة والمتوقع + إشغال قاعات يوم من الجدول الفعلي) · /api/teacher-requests (+[id] +[id]/decide) · PATCH /api/rooms توسّع: السعة/الملاحظة للاستقبال والإدارة، الاسم للمدير بس.
+- UI: teacher-schedules.tsx (جدول المدرسين: بحث/فلتر صف/تنقل أسابيع/عرض شبكي+قائمة/تحذير سعة) · teacher-requests.tsx (صندوق: فلاتر حالة/نوع/بحث + ديتيل بالأصل-مقابل-المقترح + stale banner + تعارضات مع تأكيد وسبب + سجل تدقيق + اعتماد/رفض برسالة) · teacher-my-schedule.tsx (جدولي + ديالوج طلب منظم بحقول حسب النوع + طلباتي بردود الموظفين) · جرس بأيقونات جديدة · كارت معلق في داشبورد المدير · محرر سعة/ملاحظة في القاعات · whats-new 2026-11-14-teacher-requests.
+- غلطة اتصححت أثناء الاختبار: db.room.findFirst جوه $transaction = deadlock (درس موثق في auth.ts) → tx.room + درس ثاني: stale كان بيمنع الرفض — اتصلح (الرفض مبيعملش تعديل).
+- اختبار تكاملي HTTP حقيقي scripts/test_teacher_requests.mjs (مستخدمين/قاعات/حصص مزروعة scripts/seed_teacher_module.py): 55/55 ✅ — صلاحيات الأدوار، عزل المدرسين، منع التكرار، اعتماد يطبق على الجدول الفعلي، تعارض قاعة→needsConfirm→تأكيد+تجاوز مسجل، تحذير سعة 50>40 مع capacityOverride، قاعة بلا سعة بدون تحذير، stale→تأكيد مراجعة، إلغاء يقفل الحصة، حصة إضافية تنشأ، تأخير بدون تغيير، رفض بسبب يوصل للطلبه، سباق متزامن واحد يكسب، تدقيق كامل.
+- E2E بالمتصفح: مدرس بعت TIME_CHANGE من «جدولي» → الاستقبال شافه فورًا (عاجل؟) → اعتماد برد من الديالوج → الحصة اتغيرت في الجدول الرسمي (الأحد→الثلاثاء) → المدرس استلم إشعار الرد. + لقطات /tmp/render/tsched_mgr.png, req_detail.png.
+- بناء إنتاجي ✅ (heap 2048 — 3072 كان OOM مع الـ dev شغال) + eslint نظيف على كل الملفات المتغيرة (نمط setTimeout(load,0) لقاعدة set-state-in-effect).
+- تعديل شل: NOVA_GROUPS + TABS(المدرسين+=جدول المدرسين/طلبات المدرسين، الحصص+=جدولي) + ROLE_ALLOWED (استقبال+=الشاشتين، مدرس+=myschedule) — myschedule لازم تكون في TAB عشان tabsForRole يسمحلها.
+
+Stage Summary:
+- موديول طلبات المدرسين كامل ومتكامل مع الجدول الحقيقي: 55 اختبار تكاملي + E2E متصفح + بناء نظيف. النشر مؤجل لتفويض المالك (device flow أو ربط GitHub).
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

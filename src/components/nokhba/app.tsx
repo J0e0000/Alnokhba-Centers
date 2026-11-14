@@ -55,6 +55,9 @@ const SettingsView = dynamic(() => import("./settings").then((m) => m.SettingsVi
 const SessionLiveView = dynamic(() => import("./session-live").then((m) => m.SessionLiveView), { loading: () => <ViewLoading /> });
 const EmergencyView = dynamic(() => import("./emergency").then((m) => m.EmergencyView), { loading: () => <ViewLoading /> });
 const ApprovalsView = dynamic(() => import("./approvals").then((m) => m.ApprovalsView), { loading: () => <ViewLoading /> });
+const TeacherSchedulesView = dynamic(() => import("./teacher-schedules").then((m) => m.TeacherSchedulesView), { loading: () => <ViewLoading /> });
+const TeacherRequestsView = dynamic(() => import("./teacher-requests").then((m) => m.TeacherRequestsView), { loading: () => <ViewLoading /> });
+const TeacherMyScheduleView = dynamic(() => import("./teacher-my-schedule").then((m) => m.TeacherMyScheduleView), { loading: () => <ViewLoading /> });
 
 // شاشات الأدمن كلها chunk واحد مشترك — بتتحمل بس للبورتال الإداري
 const AdminCentersView = dynamic(() => import("./admin").then((m) => m.AdminCentersView), { loading: () => <ViewLoading /> });
@@ -124,6 +127,7 @@ export function App() {
       import("./teachers"); import("./groups"); import("./accounting");
       import("./reports"); import("./emergency"); import("./approvals");
       import("./student-profile"); import("./admin");
+      import("./teacher-schedules"); import("./teacher-requests"); import("./teacher-my-schedule");
     };
     let restTimer: ReturnType<typeof setTimeout> | undefined;
     const warm = () => {
@@ -361,6 +365,15 @@ export function App() {
         break;
       case "approvals":
         content = <ApprovalsView user={user} />;
+        break;
+      case "teachersched":
+        content = <TeacherSchedulesView user={user} />;
+        break;
+      case "teachrequests":
+        content = <TeacherRequestsView user={user} />;
+        break;
+      case "myschedule":
+        content = <TeacherMyScheduleView user={user} />;
         break;
       default:
         content = <NovaDashboard user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;

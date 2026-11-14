@@ -177,4 +177,9 @@ export const AUDIT = {
   IMPORT_EXECUTED: "تنفيذ استيراد بيانات",
   IMPORT_DENIED: "رفض محاولة استيراد بيانات",
   HEALTH_ALERT_RAISED: "رفع تنبيه تشغيلي",
+  // طلبات المدرسين
+  TR_SUBMITTED: "إرسال طلب مدرس",
+  TR_APPROVED: "اعتماد طلب مدرس",
+  TR_REJECTED: "رفض طلب مدرس",
+  TR_OVERRIDE: "تجاوز تحذير في اعتماد طلب مدرس",
 } as const;

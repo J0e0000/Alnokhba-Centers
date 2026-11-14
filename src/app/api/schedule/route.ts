@@ -5,6 +5,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { toPiastres, dayNameAR, formatTime12, todayStr } from "@/lib/normalize";
 import { recordUndo } from "@/lib/undo";
 import { notifyGroupStudents } from "@/lib/notify";
+import { conflictsForSlot, loadDaySlots, overlaps, splitBlocking, type SlotConflict } from "@/lib/schedule-conflicts";
 
 export const dynamic = "force-dynamic";
 
@@ -17,93 +18,8 @@ const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5]; // Saturday-first Egyptian week
 //   التجاوز بيتسجل في سجل التدقيق (الممثل + الوقت + الحصص المتأثرة + السبب).
 // - الأخطاء الحاجزة بس: بيانات ناقصة/غير صحيحة، وقت معكوس، أو عملية غير مصرّح بها.
 // - قفل التزامن: PATCH لازم يبعت updatedAt اللي شافه — لو اتغير قبله → 409 stale.
+// - قواعد التعارض نفسها في src/lib/schedule-conflicts.ts (مشتركة مع اعتماد طلبات المدرسين).
 // ============================================================
-
-type SlotConflict = {
-  type: "TEACHER" | "ROOM" | "DUPLICATE";
-  label: string;
-  detail: string;
-  withSlotId?: string;
-};
-
-/** تداخل فترات حقيقي (مش مجرد مطابقة أوقات البداية) — a.start < b.end && b.start < a.end */
-function overlaps(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
-  return aStart < bEnd && bStart < aEnd;
-}
-
-type DaySlotRow = {
-  id: string;
-  startTime: string;
-  endTime: string;
-  room: string | null;
-  groupId: string;
-  teacherId: string | null;
-  subject: string;
-  groupName: string;
-  teacherName: string | null;
-};
-
-/** بيجيب حصص يوم معين (مع كل اللي محتاجينه لكشف التعارض) */
-async function loadDaySlots(centerId: string, dayOfWeek: number, excludeId?: string): Promise<DaySlotRow[]> {
-  const rows = await db.scheduleSlot.findMany({
-    where: { centerId, dayOfWeek, isActive: true, ...(excludeId ? { id: { not: excludeId } } : {}) },
-    include: { group: { include: { subject: { select: { name: true } }, teacher: { select: { name: true } } } } },
-    orderBy: { startTime: "asc" },
-  });
-  return rows.map((s) => ({
-    id: s.id, startTime: s.startTime, endTime: s.endTime, room: s.room,
-    groupId: s.groupId, teacherId: s.group.teacherId,
-    subject: s.group.subject.name, groupName: s.group.name, teacherName: s.group.teacher?.name ?? null,
-  }));
-}
-
-/**
- * كشف تعارض سلوت واحد ضد حصص يومه — تداخل فتري حقيقي.
- * - TEACHER / ROOM: تعارض موارد (غير حاجز بتأكيد) — بيتفحص كل البلوكات المشغولة،
- *   فحصة 4 ساعات بتتعارض مع أي حصة بتلامس أي بلوك منها.
- * - DUPLICATE: تلميح غير حاجز لمجموعة نفسها متكررة في نفس الوقت (مش بيمنع الحفظ أبدًا).
- * - مطابقة الصف/القسم/المادة لوحدها مش تعارض أبدًا — الحصص المتوازية للمجموعات المختلفة حرة.
- */
-function conflictsForSlot(candidate: {
-  startTime: string; endTime: string; room: string | null; groupId: string; teacherId: string | null;
-}, daySlots: DaySlotRow[]): SlotConflict[] {
-  const out: SlotConflict[] = [];
-  for (const s of daySlots) {
-    if (!overlaps(candidate.startTime, candidate.endTime, s.startTime, s.endTime)) continue;
-    if (candidate.teacherId && s.teacherId === candidate.teacherId) {
-      out.push({
-        type: "TEACHER",
-        label: `تعارض مدرس — ${s.teacherName ?? "—"}`,
-        detail: `${s.subject} (${s.groupName}) من ${formatTime12(s.startTime)} لـ ${formatTime12(s.endTime)} لنفس المدرس`,
-        withSlotId: s.id,
-      });
-    }
-    if (candidate.room && s.room && candidate.room === s.room) {
-      out.push({
-        type: "ROOM",
-        label: `تعارض قاعة — ${candidate.room}`,
-        detail: `${s.subject} (${s.groupName}) محجوزة في القاعة دي من ${formatTime12(s.startTime)} لـ ${formatTime12(s.endTime)}`,
-        withSlotId: s.id,
-      });
-    }
-    if (candidate.groupId === s.groupId) {
-      out.push({
-        type: "DUPLICATE",
-        label: `تكرار محتمل — ${s.subject} (${s.groupName})`,
-        detail: `نفس المجموعة ليها حصة متقاطعة من ${formatTime12(s.startTime)} لـ ${formatTime12(s.endTime)} — لو مقصودة كمّل عادي`,
-        withSlotId: s.id,
-      });
-    }
-  }
-  return out;
-}
-
-function splitBlocking(all: SlotConflict[]): { blocking: SlotConflict[]; hints: SlotConflict[] } {
-  return {
-    blocking: all.filter((c) => c.type === "TEACHER" || c.type === "ROOM"),
-    hints: all.filter((c) => c.type === "DUPLICATE"),
-  };
-}
 
 /** GET /api/schedule — weekly schedule grouped by day */
 export const GET = handler(async () => {
@@ -144,6 +60,8 @@ export const GET = handler(async () => {
         teacher: s.group.teacher?.name ?? "—", teacherId: s.group.teacherId,
         price: s.group.sessionPrice, teacherPercent: s.group.teacherPercent,
         students: s.group._count.students,
+        // العدد المتوقع لهذه الحصة (طلب COUNT_CHANGE المعتمد) — null = عدد المسجلين
+        expectedCount: s.expectedCount,
         // للعرض الشبكي + قفل التزامن
         updatedAt: s.updatedAt.toISOString(),
         lastOverrideAt: s.lastOverrideAt ? s.lastOverrideAt.toISOString() : null,
@@ -213,7 +131,7 @@ export const GET = handler(async () => {
   }
 
   return ok({
-    days, conflicts, rooms: rooms.map((r) => ({ id: r.id, name: r.name, capacity: r.capacity })),
+    days, conflicts, rooms: rooms.map((r) => ({ id: r.id, name: r.name, capacity: r.capacity, note: r.note })),
     groups: groups.map((g) => ({
     id: g.id, name: g.name, subject: g.subject.name, subjectId: g.subjectId,
     grade: g.grade.name, gradeId: g.gradeId,
@@ -221,17 +139,6 @@ export const GET = handler(async () => {
     price: g.sessionPrice, teacherPercent: g.teacherPercent, room: g.room,
   })) });
 });
-
-type SlotBody = {
-  id?: string;
-  dayOfWeek?: number; startTime?: string; endTime?: string;
-  groupId?: string; room?: string;
-  // جدول v2: تجاوز التعارض بعد التأكيد الصريح + سبب مكتوب
-  confirmConflict?: boolean;
-  conflictReason?: string;
-  // قفل التزامن: ISO updatedAt اللي العميل شافه — لو اتغيّر قبله → 409
-  updatedAt?: string;
-};
 
 async function resolveGroup(centerId: string, groupId?: string) {
   if (!groupId) throw new ApiError("اختار المجموعة.");
