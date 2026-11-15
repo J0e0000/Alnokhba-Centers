@@ -228,6 +228,9 @@ model Group {
   room           String?
   whatsappUrl    String? // https://chat.whatsapp.com/<invite> — جروب واتساب أولياء الأمور للمجموعة
   isActive       Boolean           @default(true)
+  // ترتيب العرض اليدوي للمجموعات (سحب وإفلات بيتحفظ في القاعدة — نقل الصف المرئي
+  // مستقل تمامًا عن الجدول الزمني. نفس نمط Room.order)
+  order          Int               @default(0)
   createdAt      DateTime          @default(now())
   center         Center            @relation(fields: [centerId], references: [id])
   grade          Grade             @relation(fields: [gradeId], references: [id])
@@ -463,6 +466,12 @@ model Attendance {
   charged           Int? // actual charge in piastres (null = not charged) — دايمًا null للحضور المفتوح/غير المسجل
   note              String?
   recordedBy        String?
+  // خروج الطالب من الحصة (Check-out — المواصفة: وقت الخروج الفعلي + مسؤول العملية + منع التكرار):
+  // checkoutAt null = لسه جوه؛ بتتلعب مرة واحدة (السجل التاني بيرجع 409)، والخروج بعد القفل
+  // بيتسجل بتدقيق زي حضور الـPATCH. المطلوب مسبقًا: الدخول موجود (الحضور نفسه).
+  checkoutAt        DateTime?
+  checkedOutBy      String?
+  checkoutSource    String? // MANUAL | QR_SCAN | SESSION_QR | PUBLIC — نفس قيم الـmethod
   // قفل الجهاز لكل حصة (device-locked attendance — spec "ONE DEVICE = ONE ATTENDANCE PER SESSION"):
   // device_id معرّف عشوائي من المتصفح (UUID من كوكي/LocalStorage — مش PII ومش معرّف هاردوير)،
   // unique(sessionId, deviceId) على مستوى الداتابيز هي آخر خط دفاع ضد السباق (قاعدة العمل الأساسية).

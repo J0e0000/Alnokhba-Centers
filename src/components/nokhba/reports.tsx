@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BarChart3, FileSpreadsheet, Printer, Loader2, CalendarRange, Filter, Search, X,
+  BarChart3, FileSpreadsheet, FileDown, Printer, Loader2, CalendarRange, Filter, Search, X,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from "recharts";
 import { cn } from "@/lib/utils";
@@ -125,11 +125,18 @@ export function ReportsView({ user }: { user: SessionUser }) {
         subtitle="تقارير مالية شاملة، بالفلاتر والتصدير"
         action={
           <div className="flex gap-2">
+            {/* التصدير للإدارة العامة بس (حارس سيرفر-سايد requireExportAdmin) — CSV و Excel (.xlsx) بنفس الشروط */}
             {user.role === "ADMIN" && (
-              <a href={`/api/reports?${query}&export=csv&centerId=${user.centerId ?? ""}`}
-                className="border border-border bg-card font-bold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm hover:bg-muted/60">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Excel/CSV
-              </a>
+              <>
+                <a href={`/api/reports?${query}&export=csv&centerId=${user.centerId ?? ""}`}
+                  className="border border-border bg-card font-bold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm hover:bg-muted/60">
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Excel/CSV
+                </a>
+                <a href={`/api/reports?${query}&export=xlsx&centerId=${user.centerId ?? ""}`}
+                  className="border border-border bg-card font-bold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm hover:bg-muted/60">
+                  <FileDown className="w-4 h-4 text-emerald-600" /> إكسل
+                </a>
+              </>
             )}
             <button
               onClick={() => data && print(
@@ -382,7 +389,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
           </div>
           <p className="text-[11px] text-muted-foreground font-semibold print:hidden flex items-center gap-1.5">
             <CalendarRange className="w-3.5 h-3.5" />
-            الفترة: من {formatDateAR(data.from)} لـ {formatDateAR(data.to)} · التصدير CSV بيفتح في Excel مباشرة بالعربي.
+            الفترة: من {formatDateAR(data.from)} لـ {formatDateAR(data.to)} · التصدير CSV أو إكسل (.xlsx) بيفتح في Excel مباشرة بالعربي.
           </p>
         </div>
       )}

@@ -83,6 +83,9 @@ type RosterRow = {
   studentId: string; name: string; code: string;
   status: "PRESENT" | "LATE" | "EXCUSED" | null;
   attId: string | null; charged: number | null;
+  // خروج الطالب (check-out): ISO من السيرفر — null = لسه جوه
+  checkoutAt: string | null;
+  checkedOutByName: string | null; // مين سجّل الخروج (للعرض)
 };
 
 /** إيصال الطابور، كل تسجيل بيركب هنا (حتى المسجل بالسكان) بزر تراجع */
@@ -180,6 +183,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const qrCap = caps.static_qr.enabled;         // سكان كارت الطالب = STATIC_QR
   const lateCap = caps.late_checkin.enabled;
   const canRegisterStudents = user.role === "MANAGER" || !!user.canAddStudents; // نفس منطق سيرفر scan/mark
+  const isManager = user.role === "MANAGER"; // التراجع عن الخروج للمدير بس (زي undo سيرفر checkout)
 
   // ===== «تسجيل فوري»، محفوظ لكل جهاز (افتراضي: شغال) =====
   useEffect(() => {
@@ -301,7 +305,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       if (rc.sessionId) {
         setRosters((rs) => {
           if (!rs[rc.sessionId!]) return rs;
-          return { ...rs, [rc.sessionId!]: (rs[rc.sessionId!] ?? []).map((r) => (r.studentId === rc.studentId ? { ...r, status: null, attId: null, charged: null } : r)) };
+          return { ...rs, [rc.sessionId!]: (rs[rc.sessionId!] ?? []).map((r) => (r.studentId === rc.studentId ? { ...r, status: null, attId: null, charged: null, checkoutAt: null, checkedOutByName: null } : r)) };
         });
       }
       feedback("orange");
@@ -375,7 +379,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       setRosters((rs) => ({
         ...rs,
         [opts.rosterSessionId!]: (rs[opts.rosterSessionId!] ?? []).map((r) =>
-          r.studentId === opts.studentId ? { ...r, status: nextStatus } : r,
+          r.studentId === opts.studentId ? { ...r, status: nextStatus, checkoutAt: null, checkedOutByName: null } : r,
         ),
       }));
     }
@@ -437,7 +441,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         setRosters((rs) => {
           const rows = rs[opts.rosterSessionId!];
           if (!rows) return rs;
-          return { ...rs, [opts.rosterSessionId!]: rows.map((r2) => r2.studentId === opts.studentId ? { ...r2, status: nextStatus, charged: m.charged } : r2) };
+          return { ...rs, [opts.rosterSessionId!]: rows.map((r2) => r2.studentId === opts.studentId ? { ...r2, status: nextStatus, charged: m.charged, checkoutAt: null, checkedOutByName: null } : r2) };
         });
       }
       loadSessions(); // العدادات تتحدث
@@ -448,7 +452,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         setRosters((rs) => ({
           ...rs,
           [opts.rosterSessionId!]: (rs[opts.rosterSessionId!] ?? []).map((r2) =>
-            r2.studentId === opts.studentId ? { ...r2, status: prevRow.status, attId: prevRow.attId, charged: prevRow.charged } : r2,
+            r2.studentId === opts.studentId ? { ...r2, status: prevRow.status, attId: prevRow.attId, charged: prevRow.charged, checkoutAt: prevRow.checkoutAt, checkedOutByName: prevRow.checkedOutByName } : r2,
           ),
         }));
       }
@@ -506,27 +510,98 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const deleteMark = useCallback(async (s: PanelSess, r: RosterRow) => {
     const snapshot = r;
     // OPTIMISTIC: العلامة تختفي فورًا، لو فشل السيرفر بترجع زي ما كانت
-    setRosters((rs) => ({ ...rs, [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === r.studentId ? { ...x, status: null, attId: null, charged: null } : x)) }));
+    setRosters((rs) => ({ ...rs, [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === r.studentId ? { ...x, status: null, attId: null, charged: null, checkoutAt: null, checkedOutByName: null } : x)) }));
     try {
       await api(`/api/attendance/mark?attendanceId=${r.attId}`, { method: "DELETE" });
       loadSessions();
     } catch (e) {
-      setRosters((rs) => ({ ...rs, [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === snapshot.studentId ? { ...x, status: snapshot.status, attId: snapshot.attId, charged: snapshot.charged } : x)) }));
+      setRosters((rs) => ({ ...rs, [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === snapshot.studentId ? { ...x, status: snapshot.status, attId: snapshot.attId, charged: snapshot.charged, checkoutAt: snapshot.checkoutAt, checkedOutByName: snapshot.checkedOutByName } : x)) }));
       toast.error(e instanceof Error ? e.message : "مش كده.");
     }
   }, [loadSessions]);
 
+  // ===== خروج الطالب من الحصة (check-out) — OPTIMISTIC زي باقي العمليات:
+  // شارة «خرج HH:MM» تظهر لحظيًا بوقت الجهاز، والسيرفر هو الفيصل (الوقت الرسمي من ردّه)،
+  // ولو رفض (مسجل خروج بالفعل/حصة مقفولة) الصف بيرجع زي ما كان + رسالة غلط. =====
+  const doCheckout = useCallback(async (s: PanelSess, r: RosterRow) => {
+    const mKey = `${s.id}:${r.studentId}`;
+    if (!r.attId || marking[mKey]) return;
+    setMarking((m) => ({ ...m, [mKey]: true }));
+    const snapshot = r;
+    const optimisticAt = new Date().toISOString();
+    setRosters((rs) => ({
+      ...rs,
+      [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === r.studentId ? { ...x, checkoutAt: optimisticAt, checkedOutByName: user.name } : x)),
+    }));
+    try {
+      const d = await api<{ checkoutAt: string; checkedOutByName?: string | null }>("/api/attendance/checkout", {
+        method: "POST",
+        body: { sessionId: s.id, attendanceId: r.attId, action: "check-out" },
+      });
+      // تثبيت بالوقت الرسمي من السيرفر (JSON بيبعت ISO)
+      const officialAt = fmtClock(d.checkoutAt) ? d.checkoutAt : optimisticAt;
+      setRosters((rs) => ({
+        ...rs,
+        [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === r.studentId ? { ...x, checkoutAt: officialAt, checkedOutByName: d.checkedOutByName ?? user.name } : x)),
+      }));
+      pushReceipt({
+        kind: "OK", name: r.name, code: r.code,
+        line: `خرج ${fmtClock(officialAt)} · ${s.subject} ${s.groupName}`,
+        studentId: r.studentId, sessionId: s.id, undoable: false,
+      });
+      feedback("success");
+    } catch (e) {
+      setRosters((rs) => ({
+        ...rs,
+        [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === snapshot.studentId ? { ...x, checkoutAt: snapshot.checkoutAt, checkedOutByName: snapshot.checkedOutByName } : x)),
+      }));
+      toast.error(e instanceof Error ? e.message : "الخروج ماتسجلش، جرب تاني.");
+      feedback("red");
+    } finally {
+      setMarking((m) => { const n = { ...m }; delete n[mKey]; return n; });
+    }
+  }, [marking, user.name, pushReceipt]);
+
+  // ===== تراجع عن الخروج (للمدير بس) — بيصفّي وقت الخروج ومين سجّله من نفس سجل الحضور =====
+  const undoCheckout = useCallback(async (s: PanelSess, r: RosterRow) => {
+    const mKey = `${s.id}:${r.studentId}`;
+    if (!r.attId || marking[mKey]) return;
+    setMarking((m) => ({ ...m, [mKey]: true }));
+    const snapshot = r;
+    try {
+      await api("/api/attendance/checkout", { method: "POST", body: { sessionId: s.id, attendanceId: r.attId, action: "undo" } });
+      setRosters((rs) => ({
+        ...rs,
+        [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === r.studentId ? { ...x, checkoutAt: null, checkedOutByName: null } : x)),
+      }));
+      pushReceipt({
+        kind: "INFO", name: r.name, code: r.code,
+        line: `اترجع تسجيل الخروج · ${s.subject} ${s.groupName}`,
+        studentId: r.studentId, sessionId: s.id, undoable: false,
+      });
+      feedback("success");
+    } catch (e) {
+      setRosters((rs) => ({
+        ...rs,
+        [s.id]: (rs[s.id] ?? []).map((x) => (x.studentId === snapshot.studentId ? { ...x, checkoutAt: snapshot.checkoutAt, checkedOutByName: snapshot.checkedOutByName } : x)),
+      }));
+      toast.error(e instanceof Error ? e.message : "التراجع ماعملش، جرب تاني.");
+      feedback("red");
+    } finally {
+      setMarking((m) => { const n = { ...m }; delete n[mKey]; return n; });
+    }
+  }, [marking, pushReceipt]);
   // ===== كشف الحصة (تحميل كسول + كاش في الميموري) =====
   const loadRoster = useCallback(async (sid: string) => {
     if (rosters[sid] || rosterLoading[sid]) return;
     setRosterLoading((s) => ({ ...s, [sid]: true }));
     try {
-      const d = await api<{ attendance: { id: string; studentId: string | null; name: string; code: string; status: string | null; charged: number | null }[]; absent: { studentId: string; name: string; code: string }[] }>(`/api/sessions/${sid}`);
+      const d = await api<{ attendance: { id: string; studentId: string | null; name: string; code: string; status: string | null; charged: number | null; checkoutAt: string | null; checkedOutByName: string | null }[]; absent: { studentId: string; name: string; code: string }[] }>(`/api/sessions/${sid}`);
       const rows: RosterRow[] = [
         ...d.attendance
           .filter((a) => a.studentId)
-          .map((a) => ({ studentId: a.studentId!, name: a.name, code: a.code, status: (a.status as RosterRow["status"]) ?? "PRESENT", attId: a.id, charged: a.charged })),
-        ...d.absent.map((a) => ({ studentId: a.studentId, name: a.name, code: a.code, status: null, attId: null, charged: null })),
+          .map((a) => ({ studentId: a.studentId!, name: a.name, code: a.code, status: (a.status as RosterRow["status"]) ?? "PRESENT", attId: a.id, charged: a.charged, checkoutAt: a.checkoutAt ?? null, checkedOutByName: a.checkedOutByName ?? null })),
+        ...d.absent.map((a) => ({ studentId: a.studentId, name: a.name, code: a.code, status: null, attId: null, charged: null, checkoutAt: null, checkedOutByName: null })),
       ];
       setRosters((rs) => ({ ...rs, [sid]: rows }));
     } catch { /* ignore */ }
@@ -915,7 +990,8 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
                   {openSessions.filter((s) => !unpinned.has(s.id)).map((s) => (
                     <RosterCard key={s.id} s={s} rows={rosters[s.id]} loading={!!rosterLoading[s.id]}
                       marking={marking} lateCap={lateCap} onMark={markFromRoster} onDelete={deleteMark}
-                      onMove={(sess, row) => setMoveTarget({ sess, row })} />
+                      onMove={(sess, row) => setMoveTarget({ sess, row })}
+                      onCheckout={doCheckout} onUndoCheckout={undoCheckout} canUndoCheckout={isManager} />
                   ))}
                 </div>
               </div>
@@ -1378,12 +1454,15 @@ function MoveDialog({ target, openSessions, onClose, onConfirm }: {
 }
 
 /* ==================== كشف مجموعة داخل المساحة ==================== */
-function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMove }: {
+function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMove, onCheckout, onUndoCheckout, canUndoCheckout }: {
   s: PanelSess; rows?: RosterRow[]; loading: boolean;
   marking: Record<string, boolean>; lateCap: boolean;
   onMark: (s: PanelSess, r: RosterRow, status: "PRESENT" | "LATE") => void;
   onDelete: (s: PanelSess, r: RosterRow) => void;
   onMove: (s: PanelSess, r: RosterRow) => void;
+  onCheckout: (s: PanelSess, r: RosterRow) => void;
+  onUndoCheckout: (s: PanelSess, r: RosterRow) => void;
+  canUndoCheckout: boolean;
 }) {
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
@@ -1432,11 +1511,35 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
               <div key={r.studentId} className={cn("nk-att-row !py-2", r.status && r.status !== "EXCUSED" && "nk-att-row--present")}>
                 <span className="nk-att-row__name">
                   <b className="truncate">{r.name}</b>
-                  <small><span className="nk-num" dir="ltr">{r.code}</span>{r.charged ? ` · ${fmt(r.charged)} ج` : ""}{r.status ? ` · ${ATTENDANCE_LABEL[r.status] ?? r.status}` : ""}</small>
+                  <small><span className="nk-num" dir="ltr">{r.code}</span>{r.charged ? ` · ${fmt(r.charged)} ج` : ""}{r.status ? ` · ${ATTENDANCE_LABEL[r.status] ?? r.status}` : ""}{r.checkoutAt && r.checkedOutByName ? ` · سجّل الخروج: ${r.checkedOutByName}` : ""}</small>
                 </span>
                 {r.status ? (
                   <span className="flex items-center gap-1.5 shrink-0">
                     <span className={cn("nk-pill", r.status === "LATE" ? "nk-pill-pending" : "nk-pill-live")}>{ATTENDANCE_LABEL[r.status] ?? r.status}</span>
+                    {/* خروج الطالب (check-out): شارة «خرج HH:MM» لو سجل، وزرار «خروج» لو لسه جوه */}
+                    {r.checkoutAt ? (
+                      <span className="nk-pill nk-pill-muted shrink-0"
+                        title={r.checkedOutByName ? `خرج ${fmtClock(r.checkoutAt)} — سجّل الخروج: ${r.checkedOutByName}` : `خرج ${fmtClock(r.checkoutAt)}`}>
+                        خرج <span className="nk-num">{fmtClock(r.checkoutAt)}</span>
+                      </span>
+                    ) : r.status !== "EXCUSED" ? (
+                      isMarking
+                        ? <Loader2 className="w-4 h-4 animate-spin text-muted-foreground shrink-0" />
+                        : (
+                          <button type="button" title="تسجيل خروج الطالب من الحصة" data-testid={`ua-checkout-${r.code}`}
+                            onClick={() => onCheckout(s, r)}
+                            className="rounded-lg px-2 py-1.5 text-[11px] font-extrabold border border-border text-muted-foreground hover:text-foreground transition active:scale-95 min-h-[38px] shrink-0">
+                            خروج
+                          </button>
+                        )
+                    ) : null}
+                    {r.checkoutAt && canUndoCheckout && (
+                      <button type="button" title="تراجع عن الخروج (المدير)" data-testid={`ua-undo-checkout-${r.code}`}
+                        disabled={isMarking} onClick={() => onUndoCheckout(s, r)}
+                        className="rounded-lg border border-border p-1.5 text-muted-foreground hover:text-foreground transition disabled:opacity-50 shrink-0">
+                        <Undo2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     {r.attId && (
                       <button type="button" title="مسح الرصد" disabled={isMarking} onClick={() => onDelete(s, r)}
                         className="rounded-lg border border-border p-1.5 text-muted-foreground hover:text-foreground transition disabled:opacity-50">
@@ -1727,6 +1830,12 @@ function SyncBadge() {
 }
 
 /* ==================== أدوات ==================== */
+/** تنسيق وقت الخروج «خرج HH:MM» — بنفس نمط أوقات إيصالات الطابور (وقت الجهاز، ساعة 12) */
+function fmtClock(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+}
 function ymdCairo(offsetDays = 0): string {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);

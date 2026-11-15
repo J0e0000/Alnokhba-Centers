@@ -141,6 +141,8 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
   // وضع تعديل حصة قديمة اتشال، الحضور القديم بيتعدل بإعادة فتح الحصة (عشان الحسابات)
   const [autoFullQr, setAutoFullQr] = useState<boolean>(qrFullscreen === true);
   const [closeOpen, setCloseOpen] = useState(false);
+  // تأكيد القفل الصريح: السيرفر بيرجع 409 لو في طلاب مش متسجلين — العدد هنا بيفتح دايلوج التأكيد
+  const [pendingClose, setPendingClose] = useState<number | null>(null);
   const [reopenOpen, setReopenOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -332,11 +334,11 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
     } catch { /* toast */ } finally { setCancelBusy(false); }
   }
 
-  async function closeSession() {
+  async function closeSession(confirm = false) {
     setBusy(true);
     try {
       const res = await api<{ economics: SessionDetail["economics"]; mode?: string }>(`/api/sessions/${sessionId}`, {
-        method: "POST", body: { action: "close" },
+        method: "POST", body: confirm ? { action: "close", confirm: true } : { action: "close" },
       });
       window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
       setCloseOpen(false);
@@ -365,7 +367,11 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
           },
         });
       }
-    } catch { /* toast */ } finally { setBusy(false); }
+    } catch (e) {
+      // 409 — السيرفر بيقول الحصة فيها طلاب مش متسجلين وعايز تأكيد صريح قبل القفل
+      const pending = (e as Error & { data?: { pendingCount?: number } }).data?.pendingCount ?? 0;
+      if (pending > 0 && !confirm) setPendingClose(pending);
+    } finally { setBusy(false); }
   }
 
   async function reopen() {
@@ -662,12 +668,37 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
               </>
             )}
             <div className="flex gap-2">
-              <button onClick={closeSession} disabled={busy}
+              <button onClick={() => closeSession()} disabled={busy}
                 className="flex-1 bg-rose-600 text-white font-extrabold rounded-xl py-3.5 shadow active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2">
                 {busy ? <Loader2 className="w-4.5 h-4.5 animate-spin" /> : <Lock className="w-5 h-5" />}
                 تأكيد إنهاء الحصة
               </button>
               <button onClick={() => setCloseOpen(false)} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ===== تأكيد القفل وفيه طلاب مش متسجلين (409 من السيرفر) ===== */}
+      <Dialog open={pendingClose !== null} onOpenChange={(v) => { if (!v) setPendingClose(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" /> طلاب مش متسجلين</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm font-bold leading-relaxed">
+              فيه {pendingClose} طالب مش متسجلين — ترفضهم وتقفل الحصة؟
+            </p>
+            <p className="text-[11px] text-muted-foreground font-semibold leading-relaxed">
+              لو قفلت، غير المسجلين بيتحوّلوا غايب تلقائي زي المنصة الأساسية. لو عايز تسجّل حد، اضغط إلغاء وسجّله الأول من تاب الحضور.
+            </p>
+            <div className="flex gap-2">
+              <button onClick={() => { setPendingClose(null); closeSession(true); }} disabled={busy}
+                className="flex-1 bg-rose-600 text-white font-extrabold rounded-xl py-3.5 shadow active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2">
+                {busy ? <Loader2 className="w-4.5 h-4.5 animate-spin" /> : <Lock className="w-5 h-5" />}
+                أيوة، اقفل الحصة
+              </button>
+              <button onClick={() => setPendingClose(null)} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
             </div>
           </div>
         </DialogContent>

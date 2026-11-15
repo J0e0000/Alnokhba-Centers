@@ -44,6 +44,11 @@ jobs:
       - name: Install
         run: npm ci
 
+      # ─── فحص أمني استشاري: ثغرات عالية وما فوق في الحزم — تنبيه بس، مش حاجز دمج ───
+      - name: Security audit (npm audit — تنبيهات مش حاجز دمج)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
       - name: Prisma generate (SQLite dev client)
         run: npx prisma generate
 

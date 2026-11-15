@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Layers, Plus, Pencil, BookOpen, GraduationCap, Users, Loader2, Trash2, Banknote, KeyRound, MessageCircle,
+  Layers, Plus, Pencil, BookOpen, GraduationCap, Users, Loader2, Trash2, Banknote, KeyRound, MessageCircle, Search, GripVertical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toWaNumber } from "@/lib/wa-number";
@@ -22,6 +22,7 @@ type Academics = {
     id: string; name: string; subject: string; subjectId: string; grade: string; gradeId: string;
     teacher: string | null; teacherId: string | null; price: number; teacherPercent: number;
     room: string | null; whatsapp: string | null; students: number; schedules: number;
+    order: number; studentsCount: number; isActive: boolean;
   }[];
 };
 
@@ -32,13 +33,85 @@ const TABS = [
   { id: "teachers", label: "المدرسين", icon: <Users className="w-4 h-4" /> },
 ] as const;
 
+// فلاتر تاب المجموعات — الشغالة هي الافتراضي (نفس سلوك القايمة القديمة)
+const GROUP_STATUS_TABS = [
+  { id: "all", label: "الكل" },
+  { id: "active", label: "شغالة" },
+  { id: "inactive", label: "موقوفة" },
+] as const;
+
+const GROUP_SORT_OPTIONS = [
+  { id: "order", label: "الترتيب المحفوظ" },
+  { id: "name", label: "الاسم" },
+  { id: "price", label: "السعر" },
+  { id: "students", label: "عدد الطلاب" },
+] as const;
+
 export function GroupsView() {
   const [data, setData] = useState<Academics | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("groups");
   const [dialog, setDialog] = useState<{ mode: "group" | "subject" | "grade" | "teacher"; editId?: string } | null>(null);
 
+  // فلاتر تاب المجموعات — بتأثر على قايمة المجموعات المعروضة بس،
+  // باقي التابات (المدرسين) والحوار بيفضلوا على اللستة الكاملة غير مفلترة
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<(typeof GROUP_STATUS_TABS)[number]["id"]>("active");
+  const [sort, setSort] = useState<(typeof GROUP_SORT_OPTIONS)[number]["id"]>("order");
+  const [groups, setGroups] = useState<Academics["groups"]>([]);
+  const [savedTick, setSavedTick] = useState(0); // بيزيد بعد أي حفظ عشان يعيد تحميل اللستتين
+
+  // السحب والإفلات — نفس نمط الجدول (HTML5 نايتف: dragId + dropTarget)
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+
+  // بارامترات القايمة المفلترة — الافتراضي مش بيتبعت عشان الرابط يفضل زي الأول
+  const qs = useMemo(() => {
+    const p = new URLSearchParams();
+    if (q.trim()) p.set("q", q.trim());
+    if (status !== "active") p.set("status", status);
+    if (sort !== "order") p.set("sort", sort);
+    const s = p.toString();
+    return s ? `?${s}` : "";
+  }, [q, status, sort]);
+
   const load = () => api<Academics>("/api/academics").then(setData).catch(() => {});
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [savedTick]);
+
+  // القايمة المعروضة: افتراضيًا نفس التحميل الأصلي (شغالة + الترتيب المحفوظ) من غير نداء إضافي،
+  // ومع أي فلتر — بحث متأخر 300ms زي بحث الطلاب بالظبط
+  const seqRef = useRef(0);
+  useEffect(() => {
+    if (!data) return;
+    if (!qs) { setGroups(data.groups); return; }
+    const t = setTimeout(() => {
+      const seq = ++seqRef.current;
+      api<Academics>(`/api/academics${qs}`, { silent: true })
+        .then((d) => { if (seqRef.current === seq) setGroups(d.groups); }) // آخر نتيجة بس بتعدي
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(t);
+  }, [qs, data, savedTick]);
+
+  /** إسقاط كارت مجموعة على كارت تاني: إعادة ترتيب متفائلة + حفظ في القاعدة + تراجع عند الفشل */
+  function handleDrop(targetId: string) {
+    setDropTarget(null);
+    if (!dragId || dragId === targetId) return;
+    const from = groups.findIndex((g) => g.id === dragId);
+    const to = groups.findIndex((g) => g.id === targetId);
+    setDragId(null);
+    if (from < 0 || to < 0) return;
+    const next = groups.slice();
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    const prev = groups;
+    setGroups(next);
+    api("/api/academics", { method: "POST", body: { type: "reorder", orderedIds: next.map((g) => g.id) } })
+      .then(() => {
+        load(); // تحديث اللستة الكاملة كمان عشان رجوع الفلتر للافتراضي ميترجعش للترتيب القديم
+        toast.success("اتحفظ الترتيب.");
+      })
+      .catch(() => setGroups(prev)); // رسالة الخطأ بتظهر من api() لوحدها — بنرجّع الترتيب القديم بس
+  }
 
   if (!data) return <Loading />;
 
@@ -64,24 +137,82 @@ export function GroupsView() {
             className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]">
             <Plus className="w-4.5 h-4.5" /> مجموعة جديدة
           </button>
-          {data.groups.length === 0 ? (
-            <div className="nk-card rounded-2xl"><EmptyState title="مفيش مجموعات" hint="اعمل أول مجموعة، مثلاً: فيزياء للأول الثانوي مجموعة A." /></div>
+
+          {/* بحث + فلاتر الحالة + الترتيب */}
+          <div className="nk-card rounded-2xl p-3 space-y-3">
+            <div className="relative">
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-muted-foreground pointer-events-none" aria-hidden />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="ابحث بالمجموعة / المادة / المدرس / الصف"
+                aria-label="البحث في المجموعات"
+                className={cn(inputCls(false), "ps-10")}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {GROUP_STATUS_TABS.map((s) => (
+                  <button key={s.id} onClick={() => setStatus(s.id)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-xs font-extrabold transition active:scale-[0.98]",
+                      status === s.id ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:text-foreground"
+                    )}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <div className="w-40 sm:w-44 ms-auto">
+                <select aria-label="ترتيب المجموعات" className={cn(inputCls(false), "text-xs font-extrabold")}
+                  value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                  {GROUP_SORT_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </div>
+            </div>
+            {sort === "order" && groups.length > 1 && (
+              <p className="text-[11px] font-bold text-muted-foreground flex items-center gap-1.5">
+                <GripVertical className="w-3.5 h-3.5" aria-hidden /> اسحب المجموعات لترتيبها
+              </p>
+            )}
+          </div>
+
+          {groups.length === 0 ? (
+            data.groups.length === 0 ? (
+              <div className="nk-card rounded-2xl"><EmptyState title="مفيش مجموعات" hint="اعمل أول مجموعة، مثلاً: فيزياء للأول الثانوي مجموعة A." /></div>
+            ) : (
+              <div className="nk-card rounded-2xl"><EmptyState icon={<Search className="w-8 h-8" />} title="مفيش نتايج مطابقة" hint="جرب كلمة تانية، أو بدّل فلتر الحالة من «شغالة» لـ «الكل»." /></div>
+            )
           ) : (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {data.groups.map((g) => (
-                <div key={g.id} className="nk-card rounded-2xl p-4">
+              {groups.map((g) => (
+                <div key={g.id}
+                  draggable={sort === "order"}
+                  onDragStart={(e) => { e.dataTransfer.setData("text/plain", g.id); e.dataTransfer.effectAllowed = "move"; setDragId(g.id); }}
+                  onDragEnd={() => { setDragId(null); setDropTarget(null); }}
+                  onDragOver={(e) => { if (dragId && dragId !== g.id) { e.preventDefault(); setDropTarget(g.id); } }}
+                  onDragLeave={() => setDropTarget((cur) => (cur === g.id ? null : cur))}
+                  onDrop={(e) => { e.preventDefault(); handleDrop(g.id); }}
+                  className={cn(
+                    "nk-card rounded-2xl p-4 transition",
+                    sort === "order" && groups.length > 1 && "cursor-grab active:cursor-grabbing select-none",
+                    dragId === g.id && "opacity-40 scale-[0.98]",
+                    dropTarget === g.id && "ring-2 ring-inset ring-amber-400 bg-amber-50/60 dark:bg-amber-500/10",
+                  )}>
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-extrabold">{g.subject}، {g.grade}</h3>
                       <p className="text-xs text-muted-foreground font-semibold mt-0.5">مجموعة {g.name}{g.teacher ? ` · ${g.teacher}` : " · بدون مدرس"}</p>
                     </div>
                     <Chip className="bg-muted border-border shrink-0"><Banknote className="w-3 h-3" /> {fmt(g.price)} ج</Chip>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-2.5">
-                    <Chip className="bg-card border-border">{g.students} طالب</Chip>
+                    <Chip className="bg-card border-border"><Users className="w-3 h-3" /> {g.studentsCount} طالب</Chip>
                     <Chip className="bg-card border-border">{g.schedules} حصة/أسبوع</Chip>
                     <Chip className="bg-card border-border">للمدرس {g.teacherPercent}% · للسنتر {100 - g.teacherPercent}%</Chip>
                     {g.room && <Chip className="bg-card border-border">{g.room}</Chip>}
+                    {status === "all" && !g.isActive && (
+                      <Chip className="bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300">موقوفة</Chip>
+                    )}
                     {g.whatsapp && (
                       <a href={g.whatsapp} target="_blank" rel="noreferrer"
                         className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-bold text-emerald-600 hover:bg-emerald-500/10 transition">
@@ -206,21 +337,23 @@ export function GroupsView() {
           mode={dialog.mode}
           editId={dialog.editId}
           data={data}
+          groupsList={groups}
           onClose={() => setDialog(null)}
-          onSaved={() => { setDialog(null); load(); toast.success("تم الحفظ."); }}
+          onSaved={() => { setDialog(null); setSavedTick((t) => t + 1); toast.success("تم الحفظ."); }}
         />
       )}
     </div>
   );
 }
 
-function AcademicDialog({ mode, editId, data, onClose, onSaved }: {
+function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
   mode: "group" | "subject" | "grade" | "teacher"; editId?: string; data: Academics;
+  groupsList: Academics["groups"]; // القايمة المعروضة (ممكن تكون مفلترة/بتشمل موقوفة) — للتعديل منها
   onClose: () => void; onSaved: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [regenBusy, setRegenBusy] = useState(false);
-  const existing = useMemoExisting(mode, editId, data);
+  const existing = useMemoExisting(mode, editId, data, groupsList);
   // initial state computed once on mount، dialog is conditionally rendered so it remounts
   const [form, setForm] = useState(() => {
     const base = {
@@ -372,9 +505,9 @@ function AcademicDialog({ mode, editId, data, onClose, onSaved }: {
   );
 }
 
-function useMemoExisting(mode: string, editId: string | undefined, data: Academics) {
+function useMemoExisting(mode: string, editId: string | undefined, data: Academics, groupsList: Academics["groups"]) {
   if (!editId) return null;
-  if (mode === "group") return data.groups.find((g) => g.id === editId) ?? null;
+  if (mode === "group") return groupsList.find((g) => g.id === editId) ?? data.groups.find((g) => g.id === editId) ?? null;
   if (mode === "teacher") return data.teachers.find((t) => t.id === editId) ?? null;
   if (mode === "subject") return data.subjects.find((s) => s.id === editId) ?? null;
   if (mode === "grade") return data.grades.find((g) => g.id === editId) ?? null;

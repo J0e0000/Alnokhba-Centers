@@ -17,6 +17,107 @@ function csvEscape(v: unknown): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/* ============================================================
+   تصدير Excel حقيقي (.xlsx) — exceljs
+   نفس بيانات مسار الـ CSV بالظبط (نفس الفلاتر/الصفوف/الإجماليات،
+   مفيش أي إعادة حساب)، بس شيت منسّق: بلوك عنوان + صف عناوين
+   بلون السنتر + RTL + تثبيت صف العناوين + الفلوس أرقام بجنيه.
+============================================================ */
+const XLSX_ACCENT = "FF1B6B7A"; // أخضر السنتر الأساسي — تعبئة صف العناوين
+const XLSX_SOFT = "FFE8F5F1";   // أخضر نخبة فاتح — صف الإجمالي
+
+async function buildReportsXlsx(opts: {
+  title: string;
+  centerName: string;
+  from: string;
+  to: string;
+  generatedAt: string; // توقيت القاهرة منسّق جاهز
+  userName: string;
+  columns: Col[];
+  rows: Row[];
+  totals: Record<string, number>;
+}): Promise<ArrayBuffer> {
+  const { title, centerName, from, to, generatedAt, userName, columns, rows, totals } = opts;
+  const ExcelJS = await import("exceljs");
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "AlNokhba Management";
+  wb.created = new Date();
+
+  const HEADER_ROW = 7; // بلوك العنوان (1-5) + سطر فاضي (6) + صف العناوين (7) — التثبيت لحد هنا
+  const ws = wb.addWorksheet("التقرير", {
+    views: [{ rightToLeft: true, state: "frozen", ySplit: HEADER_ROW }],
+  });
+
+  // ===== بلوك العنوان: اسم التقرير / السنتر / الفترة / التوليد / الموظف =====
+  ws.getRow(1).getCell(1).value = title;
+  ws.getRow(1).getCell(1).font = { bold: true, size: 16, color: { argb: XLSX_ACCENT } };
+  ws.getRow(2).getCell(1).value = `السنتر: ${centerName}`;
+  ws.getRow(2).getCell(1).font = { bold: true, size: 12 };
+  ws.getRow(3).getCell(1).value = `الفترة: من ${from} إلى ${to}`;
+  ws.getRow(3).getCell(1).font = { bold: true, size: 12 };
+  ws.getRow(4).getCell(1).value = `تاريخ التوليد: ${generatedAt} (توقيت القاهرة)`;
+  ws.getRow(4).getCell(1).font = { size: 11, color: { argb: "FF6B7280" } };
+  ws.getRow(5).getCell(1).value = `اسم الموظف: ${userName}`;
+  ws.getRow(5).getCell(1).font = { size: 11, color: { argb: "FF6B7280" } };
+
+  // ===== صف العناوين — تعبئة بلون السنتر ونص أبيض عريض =====
+  const header = ws.getRow(HEADER_ROW);
+  header.height = 24;
+  columns.forEach((c, i) => {
+    const cell = header.getCell(i + 1);
+    cell.value = c.label;
+    cell.font = { bold: true, size: 11, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: XLSX_ACCENT } };
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+  });
+
+  // ===== عرض الأعمدة (التنسيق بيتبطّ على الخلايا نفسها تحت) =====
+  columns.forEach((c, i) => {
+    ws.getColumn(i + 1).width =
+      c.type === "money" ? 16 : c.type === "date" ? 13 : c.type === "number" ? 11
+      : Math.min(Math.max(c.label.length + 6, 14), 36);
+  });
+
+  // ===== صفوف البيانات — نفس صفوف الـ CSV بالظبط، الفلوس بقروش → جنيه =====
+  let rn = HEADER_ROW + 1;
+  for (const r of rows) {
+    const row = ws.getRow(rn++);
+    columns.forEach((c, i) => {
+      const v = r[c.key];
+      const cell = row.getCell(i + 1);
+      if (c.type === "money") {
+        cell.value = v == null || v === "" ? null : Number(v) / 100;
+        cell.numFmt = "#,##0.00;[Red]-#,##0.00";
+      } else if (c.type === "number") {
+        cell.value = v == null || v === "" ? null : Number(v);
+        cell.numFmt = "#,##0";
+      } else {
+        cell.value = v == null ? "" : String(v);
+      }
+    });
+  }
+
+  // ===== صف الإجمالي — من نفس كائن إجماليات التقرير (تحت عموده الصح) =====
+  if (Object.keys(totals).length > 0) {
+    const trow = ws.getRow(rn + 1); // سطر فاضي قبل الإجمالي
+    trow.height = 22;
+    columns.forEach((c, i) => {
+      const cell = trow.getCell(i + 1);
+      if (i === 0) cell.value = "الإجمالي";
+      const t = totals[c.key];
+      if (t !== undefined) {
+        cell.value = c.type === "money" ? Number(t) / 100 : Number(t);
+        if (c.type === "money") cell.numFmt = "#,##0.00;[Red]-#,##0.00";
+        else if (c.type === "number") cell.numFmt = "#,##0";
+      }
+      cell.font = { bold: true };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: XLSX_SOFT } };
+    });
+  }
+
+  return (await wb.xlsx.writeBuffer()) as unknown as ArrayBuffer;
+}
+
 /** حدود أيام القاهرة بالظبط — تقارير "النهاردة" بتجيب معاملات بعد نص الليل في يومها الصح */
 function cairoRange(from: string, to: string) {
   return {
@@ -29,17 +130,23 @@ function inCairoRange(d: Date, from: string, to: string): boolean {
   return c >= from && c <= to;
 }
 
-/** GET /api/reports?type=&from=&to=&groupId=&subjectId=&teacherId=&studentId=&export=csv */
+/** GET /api/reports?type=&from=&to=&groupId=&subjectId=&teacherId=&studentId=&export=csv|xlsx */
 export const GET = handler(async (req: Request) => {
   const url = new URL(req.url);
-  const isExport = url.searchParams.get("export") === "csv";
+  // قيمة export: "csv" أو "xlsx" — أي قيمة تانية بتفشل فشل نظيف (400)
+  const exportParam = url.searchParams.get("export");
+  if (exportParam && exportParam !== "csv" && exportParam !== "xlsx") {
+    throw new ApiError("قيمة التصدير مش معروفة — القيم المتاحة: export=csv أو export=xlsx.", 400);
+  }
+  const exportFormat: "csv" | "xlsx" | null = exportParam as "csv" | "xlsx" | null;
 
-  // فك التشابك: التصدير (ملف CSV بالجملة) = أدمن المنصة بس (spec المرحلة 1)
+  // فك التشابك: التصدير (ملف CSV/Excel بالجملة) = أدمن المنصة بس (spec المرحلة 1)
   // والمشاهدة على الشاشة (JSON للواجهة) بتفضل لطاقم السنتر بصلاحية VIEW_REPORTS.
+  // الصيغتين بيمروا بنفس الحارس (requireExportAdmin): غير الأدمن = 403 + تدقيق EXPORT_DENIED.
   let user: SessionUser;
   let centerId: string;
-  if (isExport) {
-    const grant = await requireExportAdmin({ what: "reports-csv", centerId: centerParam(url) });
+  if (exportFormat) {
+    const grant = await requireExportAdmin({ what: `reports-${exportFormat}`, centerId: centerParam(url) });
     if (!grant.centerId) throw new ApiError("حدد السنتر المطلوب تصدير تقريره — أضف ?centerId=<معرف السنتر>.", 400);
     user = grant.user;
     centerId = grant.centerId;
@@ -470,7 +577,7 @@ export const GET = handler(async (req: Request) => {
     }
   }
 
-  if (isExport) {
+  if (exportFormat === "csv") {
     // CSV with BOM so Excel reads Arabic correctly
     const head = columns.map((c) => csvEscape(c.label)).join(",");
     const body = rows.map((r) => columns.map((c) => csvEscape(c.type === "money" ? (Number(r[c.key]) / 100).toFixed(2) : r[c.key])).join(",")).join("\n");
@@ -488,6 +595,34 @@ export const GET = handler(async (req: Request) => {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="nokhba-${type}-${from}-to-${to}.csv"`,
+      },
+    });
+  }
+
+  if (exportFormat === "xlsx") {
+    // Excel حقيقي (.xlsx) — نفس بيانات الـ CSV بالظبط، بس شيت منسّق RTL بلوك عنوان
+    const center = await db.center.findUnique({ where: { id: centerId }, select: { name: true } });
+    const generatedAt = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hour12: false,
+    }).format(new Date());
+    const buffer = await buildReportsXlsx({
+      title, centerName: center?.name ?? "—", from, to, generatedAt, userName: user.name,
+      columns, rows, totals,
+    });
+    await logAudit({
+      user: { ...user, centerId },
+      action: AUDIT.REPORTS_EXPORTED_XLSX,
+      entity: "REPORT",
+      entityId: type,
+      reason: `تصدير تقرير ${type} Excel (${from} → ${to}) — ${rows.length} صف`,
+    }).catch(() => {});
+    const fileName = `نوكهبا-تقرير-${type}-${from}-إلى-${to}.xlsx`;
+    return new Response(buffer, {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="nokhba-${type}-${from}-to-${to}.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        "Cache-Control": "no-store",
       },
     });
   }

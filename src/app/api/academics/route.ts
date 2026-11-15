@@ -5,6 +5,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { toPiastres, cleanRaw } from "@/lib/normalize";
 import { generateTeacherCode } from "@/lib/teacher-auth";
 import { bumpScheduleCache } from "@/lib/schedule-cache";
+import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -31,20 +32,57 @@ export function normalizeWhatsapp(raw: string | undefined | null): string | null
   return m[0];
 }
 
-/** GET /api/academics — all academic references for the center */
-export const GET = handler(async () => {
+/** GET /api/academics — all academic references for the center
+ *
+ * فلاتر اختيارية بتأثر على قايمة المجموعات بس (الباقي زي ما هو):
+ * - q: بحث حر في اسم المجموعة + المادة + المرحلة + المدرس
+ *   (SQLite بيتعامل مع contains كـ LIKE — ASCII صغير/كبير تلقائي، والعربي أصلاً ملوش حالة)
+ * - status: all (شغالة + موقوفة) | active | inactive — الافتراضي active زي ما كان
+ *   عشان بقية المستهلكين (الطلاب/التسجيل السريع/اليوم) تفضل تشوف الشغال بس
+ * - sort: order (الافتراضي، الترتيب المحفوظ) | name | price | students
+ */
+export const GET = handler(async (req: Request) => {
   const user = await requireCenterUser();
+  const url = new URL(req.url);
+  const q = (url.searchParams.get("q") ?? "").trim();
+  const status = url.searchParams.get("status") ?? "";
+  const sort = url.searchParams.get("sort") ?? "order";
+
+  const where: Prisma.GroupWhereInput = { centerId: user.centerId };
+  if (status === "all") {
+    // الكل — شغالة وموقوفة (لإدارة المجموعات بس)
+  } else if (status === "inactive") {
+    where.isActive = false;
+  } else {
+    where.isActive = true; // الافتراضي — نفس سلوك القايمة القديمة بالظبط
+  }
+  if (q) {
+    where.OR = [
+      { name: { contains: q } },
+      { subject: { name: { contains: q } } },
+      { grade: { name: { contains: q } } },
+      { teacher: { name: { contains: q } } },
+    ];
+  }
+
+  // كل الترتيبات بتتكسر بالاسم عشان الصف يبقى ثابت لو القيم متطابقة
+  const orderBy: Prisma.GroupOrderByWithRelationInput[] =
+    sort === "name" ? [{ name: "asc" }, { id: "asc" }]
+    : sort === "price" ? [{ sessionPrice: "asc" }, { name: "asc" }]
+    : sort === "students" ? [{ students: { _count: "asc" } }, { name: "asc" }]
+    : [{ order: "asc" }, { name: "asc" }]; // الترتيب المحفوظ (سحب وإفلات بيتحفظ في القاعدة)
+
   const [grades, subjects, teachers, groups] = await Promise.all([
     db.grade.findMany({ where: { centerId: user.centerId }, orderBy: { order: "asc" } }),
     db.subject.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
     db.teacher.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
     db.group.findMany({
-      where: { centerId: user.centerId, isActive: true },
+      where,
       include: {
         subject: true, grade: true, teacher: true,
         _count: { select: { students: true, schedules: true } },
       },
-      orderBy: { createdAt: "asc" },
+      orderBy,
     }),
   ]);
 
@@ -64,12 +102,14 @@ export const GET = handler(async () => {
       price: g.sessionPrice, teacherPercent: g.teacherPercent, room: g.room,
       whatsapp: g.whatsappUrl,
       students: g._count.students, schedules: g._count.schedules,
+      // الحقول الجديدة: ترتيب العرض المحفوظ + عدد الطلاب (نفس القيمة) + الحالة
+      order: g.order, studentsCount: g._count.students, isActive: g.isActive,
     })),
   });
 });
 
 type CreateBody = {
-  type?: "group" | "subject" | "grade" | "teacher";
+  type?: "group" | "subject" | "grade" | "teacher" | "reorder";
   name?: string;
   // group
   gradeId?: string; subjectId?: string; teacherId?: string;
@@ -78,12 +118,50 @@ type CreateBody = {
   // teacher
   phone?: string;
   regenCode?: boolean; // توليد كود جديد لبورتال المدرس
+  // reorder — إعادة ترتيب المجموعات (سحب وإفلات)
+  action?: "reorder";
+  orderedIds?: string[];
 };
 
-/** POST /api/academics — create {group|subject|grade|teacher} (manager) */
+/** POST /api/academics — create {group|subject|grade|teacher} (manager) + action reorder */
 export const POST = handler(async (req: Request) => {
   const user = await requireManager();
   const body = await readJson<CreateBody>(req);
+
+  // ===== إعادة ترتيب المجموعات — نفس صلاحية إنشاء/تعديل المجموعات (مدير بس) =====
+  // لازم قبل فحص الاسم لأنها مش عنصر جديد. body: { type|action: "reorder", orderedIds: [...] }
+  if (body.type === "reorder" || body.action === "reorder") {
+    const ids = Array.isArray(body.orderedIds)
+      ? body.orderedIds.map((v) => String(v).trim()).filter(Boolean)
+      : [];
+    const orderedIds = [...new Set(ids)]; // مفيش تكرار — كل id بياخد بندكس واحد
+    if (orderedIds.length === 0) throw new ApiError("مفيش ترتيب جديد يتسجل.");
+    if (orderedIds.length > 500) throw new ApiError("عدد المجموعات المتبعت كبير بشكل غير منطقي.");
+
+    // كل الـ ids لازم تكون ملك السنتر ده — أي id غريب = رفض (منع العبث بسنترات تانية)
+    const owned = await db.group.findMany({
+      where: { centerId: user.centerId, id: { in: orderedIds } },
+      select: { id: true },
+    });
+    if (owned.length !== orderedIds.length) {
+      throw new ApiError("فيه مجموعة من الترتيب المتبعت مش موجودة في السنتر.");
+    }
+
+    // معاملة واحدة: order = بندكس الصف الجديد، بـ updateMany محصور بالسنتر
+    const results = await db.$transaction(
+      orderedIds.map((id, i) =>
+        db.group.updateMany({ where: { id, centerId: user.centerId }, data: { order: i } }),
+      ),
+    );
+    const updated = results.reduce((sum, r) => sum + r.count, 0);
+
+    await logAudit({
+      user, action: AUDIT.GROUP_UPDATED, entity: "GROUP",
+      after: { reordered: orderedIds.length, order: orderedIds },
+    });
+    return ok({ ok: true, updated });
+  }
+
   const name = String(body.name ?? "").trim();
   if (!name) throw new ApiError("الاسم مطلوب.");
 

@@ -12,7 +12,7 @@
  *   npx tsx scripts/backup/postgres-backup.mts --url .env.vercel   # يقرأ DATABASE_URL من الملف
  *   npx tsx scripts/backup/postgres-backup.mts                     # يجرب env ثم .env.vercel ثم .env
  */
-import { readFileSync, writeFileSync, mkdirSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, statSync, readdirSync, rmSync, existsSync } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { Client } from "pg";
@@ -211,6 +211,24 @@ async function main() {
   await client.end();
 
   const size = statSync(file).size;
+
+  // الاحتفاظ بالنسخ (retention): حذف الدامبات الأقدم من ٣٠ يوم (env: NK_BACKUP_RETENTION_DAYS)
+  // — بتمسح ملف الـ .sql وملف الـ .sha256 المرافق ليه، ومن غير ما تلمس النسخة الجديدة ولا latest-status.json
+  const retentionDays = (() => {
+    const n = Number.parseInt(process.env.NK_BACKUP_RETENTION_DAYS ?? "", 10);
+    return Number.isInteger(n) && n > 0 ? n : 30;
+  })();
+  const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  let retentionDeleted = 0;
+  for (const f of readdirSync(outDir)) {
+    if (!/^nokhba-pg-.+\.sql$/.test(f)) continue; // الدامب بس — الـ .sha256 بيتمسح مع ناظمه
+    const dump = path.join(outDir, f);
+    if (statSync(dump).mtimeMs >= cutoff) continue;
+    rmSync(dump, { force: true });
+    if (existsSync(`${dump}.sha256`)) { rmSync(`${dump}.sha256`, { force: true }); retentionDeleted++; }
+    retentionDeleted++;
+  }
+
   const status = {
     file: path.basename(file),
     createdAt: new Date().toISOString(),
@@ -220,6 +238,7 @@ async function main() {
     tables: counts,
     totalRows: Object.values(counts).reduce((a, b) => a + b, 0),
     validated: null as boolean | null, // يتحدث بعد اختبار الاسترجاع
+    retentionDeleted, // عدد الملفات اللي اتمسحت في تنظيف الاحتفاظ (دامبات + sha256)
   };
   writeFileSync(path.join(outDir, "latest-status.json"), JSON.stringify(status, null, 2), { mode: 0o600 });
 
@@ -227,6 +246,7 @@ async function main() {
   console.log(`   الحجم: ${(size / 1024).toFixed(1)} KB | الصفوف: ${status.totalRows} | sha256: ${sha.slice(0, 16)}…`);
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8);
   console.log(`   أكبر الجداول: ${top.map(([t, n]) => `${t}=${n}`).join(" | ")}`);
+  console.log(`🧹 الاحتفاظ بالنسخ (${retentionDays} يوم): اتحذف ${retentionDeleted} ملف قديم من backup/pg/`);
 }
 
 main().catch((e) => {

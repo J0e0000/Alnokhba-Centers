@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
+import { NextResponse } from "next/server";
 import { requireCenterUser, requireManager, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { sessionEconomics } from "@/lib/finance";
@@ -28,6 +29,13 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
 
   const open = session.studentSource === "OPEN"; // حضور مفتوح — مفيش كشف ولا غياب (spec §15)
   const econ = await sessionEconomics(session.id);
+
+  // أسماء اللي سجّلوا الخروج — بتتعرض جنب وقت الخروج في الكشوف («سجّل الخروج: فلان»)
+  const checkerIds = [...new Set(session.attendance.map((a) => a.checkedOutBy).filter((x): x is string => !!x))];
+  const checkerNames = checkerIds.length > 0
+    ? await db.user.findMany({ where: { id: { in: checkerIds } }, select: { id: true, name: true } })
+    : [];
+  const checkerNameById = new Map(checkerNames.map((u) => [u.id, u.name]));
 
   // Registered students not yet attended (للكشف بس — الغياب مُشتق من المجموعة، مش بيتخزن ولا ليه زرار)
   let absent: { studentId: string; name: string; code: string; phone: string | null; parentPhone: string | null }[] = [];
@@ -65,6 +73,10 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
       unregistered: a.studentId === null,
       status: a.status, charged: a.charged, at: a.createdAt,
       method: a.method,
+      // الخروج (check-out): وقت الخروج الفعلي + مين سجّله + المصدر — null = لسه جوه
+      checkoutAt: a.checkoutAt,
+      checkedOutByName: a.checkedOutBy ? checkerNameById.get(a.checkedOutBy) ?? null : null,
+      checkoutSource: a.checkoutSource,
       phone: a.student?.phone ?? null, parentPhone: a.student?.parentPhone ?? null,
       riskScore: a.riskScore,
       riskFlags: a.riskFlags ? ((): string[] => { try { return JSON.parse(a.riskFlags) as string[]; } catch { return []; } })() : [],
@@ -76,7 +88,7 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
 /** POST /api/sessions/[id] — actions: close | cancel | reopen (manager) */
 export const POST = handler(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
-  const body = await readJson<{ action?: string; reason?: string }>(req);
+  const body = await readJson<{ action?: string; reason?: string; confirm?: boolean }>(req);
 
   if (body.action === "close") {
     // Close can be done by manager OR receptionist (spec: "authorized user presses قفل الحصة")
@@ -87,12 +99,31 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
     }
     const session = await db.sessionInstance.findFirst({
       where: { id, centerId: user.centerId },
-      include: { group: { include: { subject: true, teacher: true } } },
+      include: {
+        group: { include: { subject: true, teacher: true } },
+        attendance: { select: { studentId: true } },
+      },
     });
     if (!session) throw new ApiError("الحصة دي مش موجودة.", 404);
     if (session.status !== "OPEN") throw new ApiError("الحصة دي مش مفتوحة أصلاً.");
 
     const open = session.studentSource === "OPEN";
+
+    // الطلاب المسجلين في المجموعة النشطين اللي لسه متسجلش لهم حضور — نفس اشتقاق الكشف في detail (GET)
+    let pendingCount = 0;
+    if (!open && session.groupId) {
+      const attendedIds = new Set(session.attendance.map((a) => a.studentId).filter(Boolean) as string[]);
+      const registered = await db.studentGroup.findMany({
+        where: { groupId: session.groupId, status: "ACTIVE", student: { status: "ACTIVE" } },
+        select: { studentId: true },
+      });
+      pendingCount = registered.filter((r) => !attendedIds.has(r.studentId)).length;
+    }
+    // طلب تأكيد صريح لو في طلاب مش متسجلين — القفل من غير confirm بيرجع 409 الأول (409 = القرار لسه محتاج تأكيد)
+    if (pendingCount > 0 && body.confirm !== true) {
+      return NextResponse.json({ error: "الحصة فيها طلاب مش متسجلين", pendingCount }, { status: 409 });
+    }
+
     const econ = await sessionEconomics(session.id);
 
     await db.$transaction(async (tx) => {
@@ -135,7 +166,7 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
       entityId: session.id,
       after: open
         ? { mode: "OPEN", recorded: econ.presentCount }
-        : { ...econ },
+        : { ...econ, pendingCount }, // كام طالب كان مش متسجلين وقت القفل (قرار القفل بيصير بعد تأكيد صريح لو العدد > 0)
     });
 
     return ok({ closed: true, economics: econ, mode: open ? "OPEN" : "ROSTER" });

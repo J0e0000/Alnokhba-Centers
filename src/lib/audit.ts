@@ -48,6 +48,8 @@ export const AUDIT = {
   ATTENDANCE_RECORDED: "تسجيل حضور",
   ATTENDANCE_EXPORTED: "تصدير كشف حضور CSV",
   ATTENDANCE_UPDATED: "تعديل حضور",
+  ATTENDANCE_CHECKOUT: "تسجيل خروج طالب",
+  ATTENDANCE_CHECKOUT_UNDO: "تراجع عن تسجيل خروج",
   PAYMENT_RECORDED: "تسجيل دفعة",
   REFUND_ISSUED: "عملية استرداد",
   ADJUSTMENT_MADE: "تسوية رصيد",
@@ -169,6 +171,7 @@ export const AUDIT = {
   // أمن التصدير + السجل العام (الموجة الجديدة — spec المراحل 1-9)
   EXPORT_DENIED: "رفض محاولة تصدير بيانات",
   REPORTS_EXPORTED: "تصدير تقرير CSV",
+  REPORTS_EXPORTED_XLSX: "تصدير تقرير Excel",
   CARD_PRINTED: "طباعة/عرض كارت طالب",
   PERMISSIONS_CHANGED: "تغيير صلاحيات مستخدم",
   RECORD_ARCHIVED: "أرشفة سجل (حذف ناعم)",

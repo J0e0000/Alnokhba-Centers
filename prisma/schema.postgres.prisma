@@ -234,6 +234,9 @@ model Group {
   room           String?
   whatsappUrl    String? // https://chat.whatsapp.com/<invite> — جروب واتساب أولياء الأمور للمجموعة
   isActive       Boolean           @default(true)
+  // ترتيب العرض اليدوي للمجموعات (سحب وإفلات بيتحفظ في القاعدة — نقل الصف المرئي
+  // مستقل تمامًا عن الجدول الزمني. نفس نمط Room.order)
+  order          Int               @default(0)
   createdAt      DateTime          @default(now())
   center         Center            @relation(fields: [centerId], references: [id])
   grade          Grade             @relation(fields: [gradeId], references: [id])
@@ -265,8 +268,10 @@ model Room {
 }
 
 // ============================= TEACHER REQUESTS (طلبات المدرسين) =============================
-// نظام طلبات مبني على الجدول الحقيقي — مش شات. مفيش FK للسلوت عمدًا (audit-safe):
-// السلوت ممكن يتشال/يتعدل والسجل التاريخي لازم يعيش.
+// نظام طلبات مبني على الجدول الحقيقي — مش شات. المدرس بيبعت طلب منظم على حصته
+// (توقيت/قاعة/عدد متوقع/تأخير/حصة إضافية/إلغاء)، والاستقبال/المدير بيراجعه ويعتمده
+// بعد فحص التعارض والسعة. الطلب نفسه هو سجل التواصل — مفيش محادثات.
+// مفيش FK للسلوت عمدًا: السلوت ممكن يتشال/يتعدل والسجل التاريخي لازم يعيش (audit-safe).
 model TeacherRequest {
   id               String    @id @default(cuid())
   centerId         String
@@ -280,17 +285,17 @@ model TeacherRequest {
   teacherName      String    // denormalized للعرض
   slotId           String?   // الحصة المعنية (null في EXTRA_CLASS)
   groupId          String?   // للمجموعة (EXTRA_CLASS — أو مستنتجة من السلوت وقت الإرسال)
-  payload          String    // JSON: التعديلات المقترحة
-  snapshot         String    // JSON: قيم الجدول وقت الإرسال
+  payload          String    // JSON: التعديلات المقترحة { dayOfWeek, startTime, endTime, roomId, expectedCount, delayMinutes }
+  snapshot         String    // JSON: قيم الجدول وقت الإرسال { day, start, end, room, group, subject, grade, expectedStudents, roomCapacity, slotUpdatedAt }
   reason           String?   // سبب المدرس (إلزامي للإلغاء)
   message          String?   // رسالة إضافية
   reviewedById     String?
   reviewedByName   String?
   reviewedAt       DateTime?
-  reviewNote       String?   // رد الموظف/سبب الرفض
-  capacityOverride Boolean   @default(false)
-  conflictOverride Boolean   @default(false)
-  applied          String?   // JSON: التغييرات الفعلية اللي اطبقت بعد الاعتماد
+  reviewNote       String?   // رد الموظف/سبب الرفض — بيوصله للمدرس مع الإشعار
+  capacityOverride Boolean   @default(false) // اعتُمد رغم تجاوز سعة القاعة (مقرر إداري مسجل)
+  conflictOverride Boolean   @default(false) // اعتُمد رغم تعارض مدرس/قاعة بتأكيد صريح
+  applied          String?   // JSON: التغييرات الفعلية اللي اطبقت على الجدول بعد الاعتماد
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   center           Center    @relation(fields: [centerId], references: [id])
@@ -390,7 +395,8 @@ model ScheduleSlot {
   endTime        String // "18:30"
   groupId        String
   room           String?
-  // العدد المتوقع للحضور لهذه الحصة تحديدًا — null = عدد المسجلين في المجموعة (يُحدّث بموافقة طلب COUNT_CHANGE)
+  // العدد المتوقع للحضور لهذه الحصة تحديدًا — null = نستخدم عدد المسجلين في المجموعة
+  // (يُحدّث بموافقة طلب COUNT_CHANGE من المدرس)
   expectedCount  Int?
   isActive       Boolean   @default(true)
   createdAt      DateTime  @default(now())
@@ -466,6 +472,12 @@ model Attendance {
   charged           Int? // actual charge in piastres (null = not charged) — دايمًا null للحضور المفتوح/غير المسجل
   note              String?
   recordedBy        String?
+  // خروج الطالب من الحصة (Check-out — المواصفة: وقت الخروج الفعلي + مسؤول العملية + منع التكرار):
+  // checkoutAt null = لسه جوه؛ بتتلعب مرة واحدة (السجل التاني بيرجع 409)، والخروج بعد القفل
+  // بيتسجل بتدقيق زي حضور الـPATCH. المطلوب مسبقًا: الدخول موجود (الحضور نفسه).
+  checkoutAt        DateTime?
+  checkedOutBy      String?
+  checkoutSource    String? // MANUAL | QR_SCAN | SESSION_QR | PUBLIC — نفس قيم الـmethod
   // قفل الجهاز لكل حصة (device-locked attendance — spec "ONE DEVICE = ONE ATTENDANCE PER SESSION"):
   // device_id معرّف عشوائي من المتصفح (UUID من كوكي/LocalStorage — مش PII ومش معرّف هاردوير)،
   // unique(sessionId, deviceId) على مستوى الداتابيز هي آخر خط دفاع ضد السباق (قاعدة العمل الأساسية).
