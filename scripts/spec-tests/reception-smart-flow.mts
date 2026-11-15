@@ -148,8 +148,12 @@ async function main(): Promise<void> {
   const all1 = await call(`/api/reception/sessions?date=${today}`, { as: "rec" });
   const slotNowCard = all1.json.cards?.find((c: any) => c.kind === "SLOT" && c.scheduleSlotId === slotNow.id);
   check("S04 حصة الجدول بتظهر لوحدها داخل النافذة (بدون فتح يدوي)", !!slotNowCard && slotNowCard.phase === "AVAILABLE");
+  // قرب منتصف الليل: nowMin+120 يمر نص الليل → الحصة بتتحول GONE صح (مخفية)
+  const wrapsFar = nowMin + 120 >= 1440;
   const farCard = all1.json.cards?.find((c: any) => c.kind === "SLOT" && c.scheduleSlotId === slotFar.id);
-  check("S05 الحصة البعيدة بتظهر كقادمة (upcomingVisible)", !!farCard && farCard.phase === "UPCOMING");
+  check("S05 الحصة البعيدة: قادمة ظاهرة أو مخفية صح لو عدّت النافذة (قرب نص الليل)",
+    wrapsFar ? !farCard : (!!farCard && farCard.phase === "UPCOMING"),
+    `wrapsFar=${wrapsFar} farCard=${!!farCard} phase=${farCard?.phase}`);
   check("S05b الميزات واصلة للواجهة", all1.json.features?.autoDetect === true && all1.json.features?.walkin === false && all1.json.features?.windows?.earlyMin === 30);
 
   const rs = await call(`/api/reception/search?q=11001&date=${today}`);

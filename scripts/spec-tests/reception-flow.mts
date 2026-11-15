@@ -300,8 +300,12 @@ async function main(): Promise<void> {
   check("T22 كروت الحصص المفتوحة ≥ 4 (ديناميكية مش 4 جامدة)", sessCards.length >= 4, `عددها ${sessCards.length}`);
   const cardIds = new Set(all1.json.cards?.map((c: any) => c.id) ?? []);
   check("T22b الحصة الملغاة مش كارت", !cardIds.has(sessionZ.id));
+  // قرب منتصف الليل: وقت slotZ الديناميكي (nowMin+120) ممكن يمر نص الليل →
+  // الحصة بتتحول GONE صح والمقترح بيختفي — التوقع بيمشي مع السلوك الصحيح في الحالتين
+  const wrapsZ = nowMinRF + 120 >= 1440;
   const sugg = all1.json.cards?.find((c: any) => c.kind === "SLOT" && c.scheduleSlotId === slotZ.id);
-  check("T22c الـslot الملغاة بترجع اقتراح قابل للإحياء", !!sugg);
+  check("T22c الـslot الملغاة: اقتراح قابل للإحياء (أو مخفي صح لو عدّت النافذة قرب نص الليل)",
+    wrapsZ ? !sugg : !!sugg, `wrapsZ=${wrapsZ} sugg=${!!sugg}`);
   const cardC = all1.json.cards?.find((c: any) => c.sessionId === sessionC.id);
   check("T23 كارت 104 طلاب: rosterTotal صحيح + صفحة 80 + hasMore", cardC?.rosterTotal === gCRosterTotal && cardC?.roster?.length === 80 && cardC?.hasMore === true, JSON.stringify({ t: cardC?.rosterTotal, l: cardC?.roster?.length }));
   const cardC2 = await call(`/api/reception/sessions?sessionId=${sessionC.id}&date=${today}&rosterPage=2`);

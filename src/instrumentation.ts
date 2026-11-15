@@ -12,6 +12,27 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  // ── حرس ترحيل الإنتاج الذاتي (postgres بس — idempotent) ──
+  // قبل أي حاجة تانية: الكود الجديد على مخطط قديم بيرمي «column does not exist»
+  // في كل شاشات الحصص (عطل إنتاج 2026-11-15). الحرس بيفحص ويضيف الناقص
+  // (عمود + فهرس فريد بعد لقط أي ازدواج تاريخي) وأي فشل لوج صريح بمفتاح اليدوي.
+  try {
+    const { ensureProductionSchema } = await import("@/lib/db-guard");
+    const ok = await Promise.race([
+      ensureProductionSchema(),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 20_000)),
+    ]);
+    if (ok) console.log("[db-guard] مخطط الإنتاج جاهز ✅");
+    else if (process.env.DATABASE_URL?.startsWith("postgres")) {
+      console.error("[db-guard] فشل تجهيز المخطط خلال المهلة — شغّل يدويًا: npx prisma db push --schema prisma/schema.postgres.prisma");
+    }
+  } catch (e) {
+    console.error(
+      "[db-guard] فشل حرس المخطط (التطبيق هيشتغل والاستعلامات الناقصة هتفشل) — شغّل يدويًا: npx prisma db push --schema prisma/schema.postgres.prisma",
+      e instanceof Error ? e.message : e,
+    );
+  }
+
   // حارس البيئة: النسخ الاحتياطي المحلي (سكليت + إكسل على قرص السيرفر) مالوش معنى
   // على السيرفرلس — الإنتاج postgres (DATABASE_URL) مفيهوش ملف SQLite يتنسخ أصلًا،
   // وقرص الفانكشن مؤقت فالنسخ بيفقد مع نفسه، وsetInterval بيموت مع الأنستنس.
