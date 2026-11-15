@@ -1566,3 +1566,19 @@ Work Log:
 Stage Summary:
 - كل خطوات خطة iLearn اللي مش محتاجة صلاحيات المالك خلصت **ومختبرة على Postgres حقيقي وباندل إنتاجي فعلي** — النشر كامل محتاج حاجتين بس: باسورد Supabase (scripts/.dbpass) وتفويض Vercel (ربط GitHub أو device flow). الوقت المتوقع من وصول الـkey للإنتاج: أقل من ١٠ دقايق.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: master-prompt-audit-1
+Agent: Super Z (main agent)
+Task: «هل طبقت نداء الحضور وباقي مميزات البرومبت؟ اتأكد إن كله متطبق واتأكد من الأمان» — تدقيق كامل للبرومبت الرئيسي (19 جزء) بالتنفيذ الفعلي مش الأسماء
+
+Work Log:
+- تدقيق بالأدلة على السكيما والكود: قيود فريدة رباعية للحضور (sessionId+studentId / deviceId / deviceFingerprint / attendanceCode) + idemKey للحضور والمالية + عزل tenant في كل query + ليدجر مالي بعكس مرتبط (الأصل عمره ما يتعدل) + CashDay + AuditLog شامل. نداء الحضور = نظام QR كامل موجود (session-qr كود لكل نداء + staff-qr rotation + بصمة + trusted devices).
+- ثغرات npm audit اتصلحت فورًا: next 16.1.1→16.4.6 (Critical RCE في Image Optimization + DoS في Server Actions + RCE في use cache)، zod 4.6.5→4.6.7 (memory exhaustion)، source-map-js→1.2.2 (event-loop DoS) — **صفر critical/high متبقين** وبناء إنتاجي exit=0 بعد الترقية.
+- فجوة حقيقية انكشفت وسدت بالكامل: **الإعفاءات والخصومات (spec §8.5)** — موديل Exemption (نطاق ALL/GROUP/SUBJECT + نسبة/قيمة ثابتة + نافذة سريان + سبب إجباري + إلغاء ناعم) في السكيمتين عبر build_postgres_schema.py + منطق نقي src/lib/finance-exemption.ts (23/23 unit) + API /api/exemptions (MANAGER/ADMIN بس مع تدقيق كامل) + دمج في 3 نقاط خصم (رصد فردي/جماعي/بصمة — المعفى بيقرا جوه الـtx) + UI كارت الإعفاءات في شاشة الدفع + عزل سنترات + سبب إلغاء مدقق.
+- فجوة صغيرة تانية اتصلحت: قفل الصندوق (§9) بيرفض فرق بين المعدود والمتوقع من غير سبب — السبب بيتدقق في after.
+- اختبار تكاملي كامل scripts/spec-tests/exemptions-flow.mts على السيرفر المعزول: **26/26 ✓** (صلاحيات/تحقق/خصم فعلي 25ج بدل 50ج/جماعي/نطاقات/نوافذ/إلغاء يرجع السعر كامل/تدقيق/عزل/صندوق). غلطتين اتصححوا أثناءه: علاقات Group/Subject ناقصة في include (كانت هتكسر GET) + توقيع ok(…,{status:201}).
+- ملاحظات صادقة موثقة: SessionInstance بيستخدم OPEN/CLOSED/CANCELLED (مفيش SCHEDULED/COMPLETED — الحصة بتتفتح لحظة التنفيذ) + مفيش أعمدة previousBalance/newBalance (الرصيد محسوب SUM من الليدجر — divergence مقصود) + الـoffline sync idempotent بالـidemKey بدون موديل offline منفصل.
+
+Stage Summary:
+- تدقيق البرومبت الرئيسي 19 جزء أثبت تطابق عالي بأدلة ملف-بسطر، والأمان اتقوى (صفر critical/high + كوكيز آمنة + scrypt + rate-limit + تدقيق شامل)، والفجوتين الوحيدين (إعفاءات §8.5 + سبب فرق الصندوق §9) اتنفذوا ومتقاسوا 26/26 + 23/23. التقرير الكامل للمالك في download/.

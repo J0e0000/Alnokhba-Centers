@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { cairoDayBounds } from "@/lib/normalize";
+import { pickExemption, type ExemptionLike } from "@/lib/finance-exemption";
 
 /**
  * Student balance from the ledger (never stored).
@@ -159,3 +160,21 @@ function endOf(date: string): Date { return cairoDayBounds(date).end; }
 
 // Prisma type re-export for route convenience
 export type Tx = Prisma.TransactionClient;
+
+// ============================= EXEMPTIONS (Master Prompt §8.5) =============================
+
+/**
+ * أعلى إعفاء ساري لطالب في سياق حصة معينة — يتصل بأي client (db أو tx جوه $transaction).
+ * الرجوع مرتب createdAt desc فـ pickExemption يفصل التعادل صح.
+ */
+export async function activeExemptionFor(
+  client: Tx | typeof db,
+  args: { centerId: string; studentId: string; groupId?: string | null; subjectId?: string | null; date?: string | null },
+): Promise<ExemptionLike | null> {
+  const rows = await client.exemption.findMany({
+    where: { centerId: args.centerId, studentId: args.studentId, status: "ACTIVE" },
+    orderBy: { createdAt: "desc" },
+    take: 25, // كفاية عمليًا — الاختيار بيتعمل في الذاكرة بالأولوية
+  });
+  return pickExemption(rows, { groupId: args.groupId, subjectId: args.subjectId, date: args.date });
+}

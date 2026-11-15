@@ -53,6 +53,8 @@ export const AUDIT = {
   PAYMENT_RECORDED: "تسجيل دفعة",
   REFUND_ISSUED: "عملية استرداد",
   ADJUSTMENT_MADE: "تسوية رصيد",
+  EXEMPTION_CREATED: "إنشاء إعفاء",
+  EXEMPTION_REVOKED: "إلغاء إعفاء",
   SESSION_OPENED: "فتح حصة",
   SESSION_CLOSED: "قفل حصة",
   SESSION_REOPENED: "إعادة فتح حصة",

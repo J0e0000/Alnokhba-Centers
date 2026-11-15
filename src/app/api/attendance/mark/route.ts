@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, canRegisterStudents, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { studentBalance, effectivePrice } from "@/lib/finance";
+import { studentBalance, effectivePrice, activeExemptionFor } from "@/lib/finance";
+import { applyExemption, chargeReasonWithExemption } from "@/lib/finance-exemption";
 import { hasPermission } from "@/lib/permissions";
 import { notifyStudentsAttendance } from "@/lib/notify";
 import { assertAttendanceMethodAllowed, assertAttendanceStatusAllowed, recordAttendanceEvent, unifiedMethodFromTableMethod } from "@/lib/attendance-core";
@@ -84,7 +85,12 @@ export const POST = handler(async (req: Request) => {
       let sum = 0;
       for (const r of toMark) {
         const price = effectivePrice(r.priceOverride, null, session.price);
-        const charge = price; // PRESENT — الخصم بسعر الحصة
+        // المعفى (§8.5): بيقرا جوه الـ tx — الإعفاء الساري لحظة التنفيذ هو اللي بيحسم
+        const ex = await activeExemptionFor(tx, {
+          centerId: user.centerId, studentId: r.student.id,
+          groupId: session.groupId, subjectId: session.group?.subjectId ?? null, date: session.date,
+        });
+        const charge = applyExemption(price, ex); // PRESENT — الخصم بعد المعفى
         await tx.attendance.create({
           data: {
             centerId: user.centerId, sessionId, studentId: r.student.id,
@@ -96,7 +102,7 @@ export const POST = handler(async (req: Request) => {
             data: {
               centerId: user.centerId, studentId: r.student.id, sessionId,
               type: "CHARGE", amount: -charge,
-              reason: `حصة ${session.group?.subject.name ?? ""} (تحضير جماعي)`,
+              reason: chargeReasonWithExemption(`حصة ${session.group?.subject.name ?? ""} (تحضير جماعي)`, ex),
               createdBy: user.id,
             },
           });
@@ -200,7 +206,11 @@ export const POST = handler(async (req: Request) => {
   }
 
   const price = effectivePrice(registration.priceOverride, null, session.price);
-  const charge = status === "EXCUSED" ? 0 : price; // excused attendance is not charged
+  const exemption = status === "EXCUSED" ? null : await activeExemptionFor(db, {
+    centerId: user.centerId, studentId,
+    groupId: session.groupId, subjectId: session.group?.subjectId ?? null, date: session.date,
+  });
+  const charge = status === "EXCUSED" ? 0 : applyExemption(price, exemption); // excused attendance is not charged
 
   // C Wallet: الخصم الصريح — بيتقص على (الرصيد المتاح) و(سعر الحصة) جوه الـ tx نفسه
   const walletWanted = Math.max(0, Math.floor(Number(body.walletAmount ?? 0)));
@@ -241,7 +251,7 @@ export const POST = handler(async (req: Request) => {
       await tx.studentTransaction.create({
         data: {
           centerId: user.centerId, studentId, sessionId, type: "CHARGE",
-          amount: -charge, reason: `حصة ${session.group?.subject.name ?? ""}`, createdBy: user.id,
+          amount: -charge, reason: chargeReasonWithExemption(`حصة ${session.group?.subject.name ?? ""}`, exemption), createdBy: user.id,
         },
       });
     }

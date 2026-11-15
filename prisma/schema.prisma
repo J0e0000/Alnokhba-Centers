@@ -101,6 +101,7 @@ model Center {
   undoEntries              UndoEntry[]
   checkInAttempts          CheckInAttempt[]
   domains                  TenantDomain[]
+  exemptions               Exemption[]
 }
 
 model User {
@@ -175,12 +176,13 @@ model Grade {
 }
 
 model Subject {
-  id       String  @id @default(cuid())
-  centerId String
-  name     String // "فيزياء"
-  center   Center  @relation(fields: [centerId], references: [id])
-  groups   Group[]
-  books    Book[]
+  id         String      @id @default(cuid())
+  centerId   String
+  name       String // "فيزياء"
+  center     Center      @relation(fields: [centerId], references: [id])
+  groups     Group[]
+  books      Book[]
+  exemptions Exemption[]
 
   @@unique([centerId, name])
 }
@@ -239,6 +241,7 @@ model Group {
   students       StudentGroup[]
   sessions       SessionInstance[]
   schedules      ScheduleSlot[]
+  exemptions     Exemption[]
 
   @@index([centerId])
 }
@@ -331,6 +334,7 @@ model Student {
   studentNotifications StudentNotification[]
   pushSubs             PushSubscription[]
   trustedDevice        TrustedDeviceBinding?
+  exemptions           Exemption[]
 
   @@unique([centerId, code])
   @@index([centerId, name])
@@ -538,6 +542,39 @@ model StudentTransaction {
   @@index([centerId, type])
   @@index([sessionId])
   @@index([refTxnId])
+}
+
+// ============================= EXEMPTIONS (Master Prompt §8.5) =============================
+// إعفاء/خصم دائم أو مؤقت على مستوى الطالب — بيطبّق لحظة الخصم (رصد الحضور) قبل إنشاء قيد CHARGE.
+// مفيش تعديل رصيد مباشر ولا حذف سجلات: المعفى بيقلل قيمة الخصم الفعلي، والإلغاء soft (REVOKED)
+// والسجل كله بيتدقق (spec: reason + approving manager + history محفوظة).
+model Exemption {
+  id        String    @id @default(cuid())
+  centerId  String
+  studentId String
+  // نطاق السريان: ALL (كل المجموعات) | GROUP (مجموعة محددة) | SUBJECT (مادة محددة)
+  scope     String    @default("ALL") // ALL | GROUP | SUBJECT
+  groupId   String?   // مطلوب لو scope=GROUP
+  subjectId String?   // مطلوب لو scope=SUBJECT
+  // نوع التخفيض: PERCENT (نسبة من سعر الحصة 1..100) | FIXED (قيمة ثابتة بالقرش)
+  kind      String    // PERCENT | FIXED
+  value     Int       // قرش — FIXED: قيمة الخصم · PERCENT: نسبة الإعفاء
+  // نافذة سريان (إعفاء مؤقت) — null = ساري للدوام لحد الإلغاء
+  startsOn  String?   // YYYY-MM-DD (شامل)
+  endsOn    String?   // YYYY-MM-DD (شامل)
+  reason    String    // السبب إجباري (spec 8.5) — بيظهر في قيد الخصم والتقارير
+  status    String    @default("ACTIVE") // ACTIVE | REVOKED
+  createdBy String    // المدير المعتمد — الإنشاء/الإلغاء MANAGER/ADMIN فقط على مستوى الـ API
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+  revokedBy String?
+  center    Center    @relation(fields: [centerId], references: [id])
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  group     Group?    @relation(fields: [groupId], references: [id])
+  subject   Subject?  @relation(fields: [subjectId], references: [id])
+
+  @@index([centerId, studentId])
+  @@index([centerId, status])
 }
 
 model Expense {

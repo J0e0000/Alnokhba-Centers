@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreditCard, ChevronLeft, MessageSquareText, Loader2, ClipboardCheck, Clock, XCircle } from "lucide-react";
+import { CreditCard, ChevronLeft, MessageSquareText, Loader2, ClipboardCheck, Clock, XCircle, BadgePercent, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, balanceLabel, PAY_METHOD_LABEL, type SessionUser } from "./lib";
@@ -36,6 +36,205 @@ const REQ_STATUS: Record<string, { label: string; cls: string }> = {
   REJECTED: { label: "اترفض", cls: "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300" },
   CANCELLED: { label: "اتلغى", cls: "bg-muted border-border text-muted-foreground" },
 };
+
+// ============================= الإعفاءات والخصومات (spec §8.5) =============================
+type ExemptionRow = {
+  id: string; scope: string; groupName: string | null; subjectName: string | null;
+  kind: string; value: number; startsOn: string | null; endsOn: string | null;
+  reason: string; status: string; createdAt: string; revokedAt: string | null;
+  student: { id: string; name: string; code: string };
+};
+
+const SCOPE_LABEL: Record<string, string> = { ALL: "كل المجموعات", GROUP: "مجموعة محددة", SUBJECT: "مادة محددة" };
+
+function exemptionValueLabel(ex: ExemptionRow): string {
+  return ex.kind === "PERCENT" ? `${ex.value}%` : `${Math.round(ex.value / 100)} ج`;
+}
+
+function ExemptionsCard({ user, student }: { user: SessionUser; student?: StudentHit | null }) {
+  const isMgr = user.role === "MANAGER" || user.role === "ADMIN";
+  const [rows, setRows] = useState<ExemptionRow[] | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState("ALL");
+  const [kind, setKind] = useState("PERCENT");
+  const [value, setValue] = useState("");
+  const [startsOn, setStartsOn] = useState("");
+  const [endsOn, setEndsOn] = useState("");
+  const [reason, setReason] = useState("");
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
+  const [subjects, setSubjects] = useState<{ id: string; name: string }[]>([]);
+  const [groupId, setGroupId] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+
+  function load() {
+    api<{ exemptions: ExemptionRow[] }>(`/api/exemptions${student ? `?studentId=${student.id}` : ""}`, { silent: true })
+      .then((d) => setRows(d.exemptions))
+      .catch(() => setRows([]));
+  }
+  useEffect(load, [student?.id]);
+
+  function openForm() {
+    setFormOpen(true);
+    if (scope !== "ALL") return;
+    // الاختيارات التابعة (المجموعات/المواد) لما النطاق يحتاجها
+    api<{ groups: { id: string; name: string }[]; subjects: { id: string; name: string }[] }>("/api/academics", { silent: true })
+      .then((d) => { setGroups(d.groups); setSubjects(d.subjects); })
+      .catch(() => {});
+  }
+
+  async function create() {
+    if (!student || busy) return;
+    const v = Number(value);
+    if (!Number.isFinite(v) || v <= 0) { toast.error("اكتب قيمة الإعفاء (أكبر من صفر)."); return; }
+    if (!reason.trim()) { toast.error("سبب الإعفاء إجباري."); return; }
+    if (scope === "GROUP" && !groupId) { toast.error("اختار المجموعة الأول."); return; }
+    if (scope === "SUBJECT" && !subjectId) { toast.error("اختار المادة الأول."); return; }
+    setBusy(true);
+    try {
+      await api("/api/exemptions", {
+        method: "POST",
+        body: {
+          studentId: student.id, scope, groupId: scope === "GROUP" ? groupId : undefined,
+          subjectId: scope === "SUBJECT" ? subjectId : undefined, kind,
+          value: kind === "PERCENT" ? v : Math.round(v * 100),
+          startsOn: startsOn || undefined, endsOn: endsOn || undefined, reason: reason.trim(),
+        },
+      });
+      toast.success("الإعفاء بقى شغال — الخصم الجاي بيحسبه تلقائي.");
+      setFormOpen(false); setValue(""); setReason(""); setStartsOn(""); setEndsOn("");
+      load();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  async function revoke(ex: ExemptionRow) {
+    const why = prompt(`سبب إلغاء إعفاء ${ex.student.name}؟ (إجباري — بيتدقق)`);
+    if (!why || !why.trim()) return;
+    setBusy(true);
+    try {
+      await api("/api/exemptions", { method: "PATCH", body: { id: ex.id, action: "revoke", reason: why.trim() } });
+      toast.success("اتلغى الإعفاء — السجل محفوظ في التاريخ.");
+      load();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  if (!isMgr) return null;
+  const shown = student ? rows : (rows ?? []).filter((r) => r.status === "ACTIVE");
+
+  return (
+    <SectionCard title="الإعفاءات والخصومات" icon={<BadgePercent className="w-4 h-4" />}>
+      {student && !formOpen && (
+        <button onClick={openForm} disabled={busy}
+          className="mb-2 w-full border-2 border-dashed border-border rounded-xl px-3 py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 hover:nk-brand-bg-soft transition">
+          <Plus className="w-4 h-4" /> إعفاء جديد لـ {student.name}
+        </button>
+      )}
+      {student && formOpen && (
+        <div className="mb-3 rounded-xl border border-border p-3 space-y-2.5 bg-muted/40">
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-[11px] font-bold text-muted-foreground">
+              النطاق
+              <select value={scope} onChange={(e) => setScope(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold">
+                <option value="ALL">كل المجموعات</option>
+                <option value="GROUP">مجموعة محددة</option>
+                <option value="SUBJECT">مادة محددة</option>
+              </select>
+            </label>
+            <label className="text-[11px] font-bold text-muted-foreground">
+              النوع
+              <select value={kind} onChange={(e) => setKind(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold">
+                <option value="PERCENT">نسبة من سعر الحصة</option>
+                <option value="FIXED">قيمة ثابتة (جنيه)</option>
+              </select>
+            </label>
+            {scope === "GROUP" && (
+              <label className="text-[11px] font-bold text-muted-foreground">
+                المجموعة
+                <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold">
+                  <option value="">اختار…</option>
+                  {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              </label>
+            )}
+            {scope === "SUBJECT" && (
+              <label className="text-[11px] font-bold text-muted-foreground">
+                المادة
+                <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold">
+                  <option value="">اختار…</option>
+                  {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="text-[11px] font-bold text-muted-foreground">
+              {kind === "PERCENT" ? "النسبة (1-100)" : "القيمة بالجنيه"}
+              <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold nk-num" />
+            </label>
+            <label className="text-[11px] font-bold text-muted-foreground">
+              من يوم (اختياري)
+              <input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold" />
+            </label>
+            <label className="text-[11px] font-bold text-muted-foreground">
+              لحد يوم (اختياري)
+              <input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold" />
+            </label>
+          </div>
+          <label className="block text-[11px] font-bold text-muted-foreground">
+            السبب (إجباري — بيتدقق)
+            <input value={reason} onChange={(e) => setReason(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold" />
+          </label>
+          <div className="flex gap-2">
+            <button onClick={create} disabled={busy}
+              className="flex-1 nk-brand-bg nk-brand-fg rounded-xl px-3 py-2 text-xs font-extrabold disabled:opacity-60">
+              {busy ? <Loader2 className="w-4 h-4 animate-spin inline" /> : "حفظ الإعفاء"}
+            </button>
+            <button onClick={() => setFormOpen(false)}
+              className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-extrabold">إلغاء</button>
+          </div>
+        </div>
+      )}
+      {rows === null ? (
+        <ListSkeleton rows={2} />
+      ) : shown.length === 0 ? (
+        <EmptyState
+          title={student ? "الطالب ده من غير إعفاءات" : "مفيش إعفاءات شغالة"}
+          hint={student ? "افتح الطالب واضغط «إعفاء جديد» — الخصم الجاي بيحسبه." : "افتح أي طالب من البحث فوق وضيفله إعفاء."}
+        />
+      ) : (
+        <ul className="divide-y">
+          {shown.map((ex) => (
+            <li key={ex.id} className="py-2.5 flex items-center gap-3">
+              <BadgePercent className={cn("w-4 h-4 shrink-0", ex.status === "ACTIVE" ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground")} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold truncate">
+                  {!student && `${ex.student.name} · `}<span className="nk-num">{exemptionValueLabel(ex)}</span> · {SCOPE_LABEL[ex.scope] ?? ex.scope}
+                  {ex.groupName ? ` (${ex.groupName})` : ex.subjectName ? ` (${ex.subjectName})` : ""}
+                  {(ex.startsOn || ex.endsOn) && (
+                    <span className="text-[10px] text-muted-foreground font-semibold"> · {ex.startsOn ?? "…"} → {ex.endsOn ?? "…"}</span>
+                  )}
+                </p>
+                <p className="text-[11px] text-muted-foreground font-semibold truncate">
+                  {ex.reason}{ex.status === "REVOKED" ? " · ملغي" : ""}
+                </p>
+              </div>
+              {ex.status === "ACTIVE" && (
+                <button onClick={() => revoke(ex)} disabled={busy}
+                  title="إلغاء الإعفاء بسبب مدقق — السجل محفوظ"
+                  className="shrink-0 rounded-xl border border-border bg-card px-3 py-2 text-xs font-extrabold flex items-center gap-1.5 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 transition disabled:opacity-60 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300">
+                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                  إلغاء
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
 
 export function PaymentsView({ user }: { user: SessionUser }) {
   const [q, setQ] = useState("");
@@ -196,6 +395,7 @@ export function PaymentsView({ user }: { user: SessionUser }) {
                   </ul>
                 </SectionCard>
               )}
+              <ExemptionsCard user={user} />
               <SectionCard title="آخر الدفعات" icon={<CreditCard className="w-4 h-4" />}>
                 {recent === null ? (
                   <ListSkeleton rows={5} />
@@ -261,6 +461,7 @@ export function PaymentsView({ user }: { user: SessionUser }) {
               {balanceLabel(balance).text}
             </p>
           )}
+          <ExemptionsCard user={user} student={selected} />
         </>
       )}
     </div>

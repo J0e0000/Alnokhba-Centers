@@ -6,7 +6,8 @@ import { createHash } from "crypto";
 import { getCenterCapabilities } from "@/lib/center-capabilities";
 import { verifyFingerprint } from "@/lib/fingerprint";
 import { recordAttendanceEvent } from "@/lib/attendance-core";
-import { effectivePrice } from "@/lib/finance";
+import { effectivePrice, activeExemptionFor } from "@/lib/finance";
+import { applyExemption, chargeReasonWithExemption } from "@/lib/finance-exemption";
 
 export const dynamic = "force-dynamic";
 
@@ -118,22 +119,28 @@ export const POST = handler(async (req: Request) => {
           });
           if (!existing) {
             const price = effectivePrice(reg.priceOverride, null, session.price);
+            // المعفى (§8.5): بيقلل الخصم الفعلي لحظة الحضور بالبصمة برضه
+            const ex = await activeExemptionFor(db, {
+              centerId, studentId: student.id,
+              groupId: session.groupId, subjectId: session.group?.subjectId ?? null, date: session.date,
+            });
+            const charge = applyExemption(price, ex);
             const att = await db.attendance.create({
               data: {
                 centerId, sessionId: session.id, studentId: student.id,
-                status: "PRESENT", charged: price, method: "FINGERPRINT",
+                status: "PRESENT", charged: charge, method: "FINGERPRINT",
                 note: "حضور ببصمة — جهاز المركز",
               },
             }).catch(() => null);
             if (att) {
               attendanceLinked = att.id;
               sessionId = session.id;
-              charged = price;
-              if (price > 0) {
+              charged = charge;
+              if (charge > 0) {
                 await db.studentTransaction.create({
                   data: {
                     centerId, studentId: student.id, sessionId: session.id, type: "CHARGE",
-                    amount: -price, reason: `حصة ${session.group?.subject.name ?? ""} (بصمة)`,
+                    amount: -charge, reason: chargeReasonWithExemption(`حصة ${session.group?.subject.name ?? ""} (بصمة)`, ex),
                     createdBy: "FINGERPRINT",
                   },
                 }).catch(() => {});

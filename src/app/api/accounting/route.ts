@@ -148,14 +148,19 @@ export const POST = handler(async (req: Request) => {
     if (!existing) throw new ApiError("افتح الصندوق الأول بتحديد الرصيد الافتتاحي.");
     if (existing.status === "CLOSED") throw new ApiError("اليوم ده مقفول خلاص.");
     const exp = await expectedCash(user.centerId, today);
+    const difference = counted - exp.expected;
+    // spec §9: الفرق بين المعدود والمتوقع لازم له سبب — القفل من غير سبب بيرفض
+    const discrepancyReason = String(body.reason ?? "").trim();
+    if (difference !== 0 && !discrepancyReason) {
+      throw new ApiError(`فيه فرق في الصندوق (${(difference / 100).toFixed(2)} ج) — اكتب سبب الفرق قبل القفل.`);
+    }
     await db.cashDay.update({
       where: { id: existing.id },
       data: { countedCash: counted, status: "CLOSED", closedBy: user.id, closedAt: new Date() },
     });
-    const difference = counted - exp.expected;
     await logAudit({
       user, action: AUDIT.CASH_CLOSED, entity: "CASH_DAY", entityId: existing.id,
-      after: { countedCash: counted, expected: exp.expected, difference },
+      after: { countedCash: counted, expected: exp.expected, difference, ...(discrepancyReason ? { discrepancyReason } : {}) },
     });
     return ok({ counted, expected: exp.expected, difference });
   }
