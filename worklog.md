@@ -1547,4 +1547,22 @@ Work Log:
 
 Stage Summary:
 - موديول طلبات المدرسين كامل ومتكامل مع الجدول الحقيقي: 55 اختبار تكاملي + E2E متصفح + بناء نظيف. النشر مؤجل لتفويض المالك (device flow أو ربط GitHub).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task ID: ilearn-deploy-prep-1
+Agent: Super Z (main agent)
+Task: «اعمل كل اللي فالخطة التنفيذية — حتى لو متعملش push على Vercel عدل على GitHub عادي، وتأكد إن الـkey اللي معاك شغال ولا لا — متوقفش»
+
+Work Log:
+- فحص الكيز بالدليل: Supabase wztahwufwumachutpful على aws-0-eu-west-1.pooler.supabase.com **عايش** (TCP:5432 OK) لكن scripts/.dbpass **عمره ما اتحفظ** (worklog سابق موثق: الاتصال محتاج connection string من المالك) → البذر/السكيما الإنتاجية متوقفين على باسورد واحد. Vercel CLI: Logged out ومفيش توكن → قرار المالك متطبق: GitHub أولًا.
+- اختبار بذر حقيقي بدون أي سر سحابي: embedded-postgres (npm — بدون sudo، sudo بيطلب باسورد في الساندبوكس) على 127.0.0.1:5433 → prisma db push بسكيما postgres → **66 جدول** → seed-ilearn-center.mts تشغيلين ورا بعض → scripts/test-ilearn-seed-local-pg.mjs = **9/9 ✓** (سنتر واحد، slug=ilearn، ثيم yellow، لوجو dataUrl، الفروع الـ4 بأسمائهم: حلوان الرئيسي/حدائق حلوان/15 مايو/المعادي، مدير il.manager واحد MANAGER بعد مرتين = idempotency مثبتة).
+- إثبات هوية iLearn على الباندل: خطوة white-label بأصول branding/ilearn → 9 أصول + manifest «I Learn»/«iLearn» → بناء إنتاجي **exit=0** → manifest جوه standalone = «I Learn» + logo.png/favicon **byte-identical** بالأصل (md5 مباشر) → git checkout -- public/ رجّع هوية النخبة (الـwhite-label بيتطبق وقت البناء بالـenv على مشروع iLearn بس).
+- دروس مسجلة في docs/ILEARN-RUNBOOK.md §4: pkill -f مماثل لنص الأمر بيقتل الشل نفسه · أعمدة JSON عند Prisma = TEXT (الاستعلام لازم ::jsonb) · uniq -c بيعد سطور مش hashes · sudo غير متاح → embedded-postgres بديل كامل · fail-open بتاع الـwhite-label بيحتاج تأكيد يدوي بالـhashes.
+- ترتيب git: توكن GitHub بدون workflow scope بيرفض أي push فيه .github/workflows/* → patch خطوة npm audit اتحفظ docs/patches/ci-audit-workflow.patch + الـcommit الـCI اترفع من التاريخ لصالح الـpush.
+- runbook كامل للمالك: docs/ILEARN-RUNBOOK.md — الـkey المطلوب بالحرف، أوامر schema push (session pooler 5432) وبذر (idempotent)، env vars الـVercel بالحرف (runtime على transaction pooler 6543 + pgbouncer حسب docs/PRODUCTION-DB.md)، مسارين للنشر (ربط GitHub = الأفضل بدون توكن، أو device flow)، checklist تحقق بعد النشر.
+
+Stage Summary:
+- كل خطوات خطة iLearn اللي مش محتاجة صلاحيات المالك خلصت **ومختبرة على Postgres حقيقي وباندل إنتاجي فعلي** — النشر كامل محتاج حاجتين بس: باسورد Supabase (scripts/.dbpass) وتفويض Vercel (ربط GitHub أو device flow). الوقت المتوقع من وصول الـkey للإنتاج: أقل من ١٠ دقايق.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

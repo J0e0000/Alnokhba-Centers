@@ -1,0 +1,16 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ed3872f..5c01f37 100755
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -30,6 +30,11 @@ jobs:
+       - name: Install
+         run: npm ci
+ 
++      # ─── فحص أمني استشاري: ثغرات عالية وما فوق في الحزم — تنبيه بس، مش حاجز دمج ───
++      - name: Security audit (npm audit — تنبيهات مش حاجز دمج)
++        run: npm audit --audit-level=high
++        continue-on-error: true
++
+       - name: Prisma generate (SQLite dev client)
+         run: npx prisma generate
+ 
