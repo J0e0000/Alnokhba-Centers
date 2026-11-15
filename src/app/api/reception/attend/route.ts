@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, rateLimit, canRegisterStudents, ApiError } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { getCenterCapabilities } from "@/lib/center-capabilities";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { effectivePrice, activeExemptionFor } from "@/lib/finance";
 import { applyExemption, chargeReasonWithExemption } from "@/lib/finance-exemption";
@@ -9,17 +10,22 @@ import { notifyStudentsAttendance } from "@/lib/notify";
 import { assertAttendanceMethodAllowed, assertAttendanceStatusAllowed, recordAttendanceEvent, unifiedMethodFromTableMethod } from "@/lib/attendance-core";
 import { assertNoSessionConflicts, autoTeacherAttendance } from "@/lib/sessions-core";
 import { todayStr } from "@/lib/normalize";
-import { RECEPTION_STATUSES, STATUS_LABEL_AR, type ReceptionStatus } from "@/lib/reception-core";
+import { RECEPTION_STATUSES, STATUS_LABEL_AR, windowsFromConfig, slotPhase, walkinRoleAllowed, walkinModeFrom, type ReceptionStatus, type WalkinMode } from "@/lib/reception-core";
 
 export const dynamic = "force-dynamic";
 
 type AttendTarget = { sessionId?: string; scheduleSlotId?: string };
 type AttendBody = {
   studentId?: string;
+  /** تحضير جماعي صريح (rec_batch) — نفس العملية الذرية لكل الطلاب */
+  studentIds?: string[];
   status?: string;
   targets?: AttendTarget[];
-  /** سيناريو C: أضف الطالب للمجموعة وسجّل حضوره في نفس العملية الذرية */
+  /** سيناريو C: أضف الطلاب للمجموعة وسجّل حضورهم في نفس العملية الذرية */
   enroll?: boolean;
+  /** الزائر (rec_walkin): حضور بدون تسجيل دائم — السياسة من إعدادات المركز */
+  walkin?: boolean;
+  walkinMode?: "ONCE" | "PERMANENT";
   idemKey?: string;
   method?: "MANUAL" | "QR_SCAN";
 };
@@ -32,21 +38,18 @@ const FREE_STATUSES = new Set(["EXCUSED", "ABSENT"]);
 /**
  * POST /api/reception/attend — تسجيل حضور موحّد ذرّي من شاشة الاستقبال.
  * ------------------------------------------------------------
- * عملية واحدة منطقية مهما كان عدد الأهداف:
- *  ① فتح الحصة تلقائيًا لو الهدف حصة مجدولة متفتحتش (START_SESSION) — جوه نفس الترانزاكشن.
- *  ② إضافة الطالب للمجموعة لو مش مسجل (enroll) — جوه نفس الترانزاكشن.
+ * عملية واحدة منطقية مهما كان عدد الطلاب أو الأهداف:
+ *  ① فتح الحصة المجدولة تلقائيًا (rec_auto_open + نوافذ rec_auto_detect) — جوه الترانزاكشن،
+ *    وبتتسجل لحظة أول حضور فعلًا في firstAttendanceAt (منفصلة عن موعد الجدول ولحظة الفتح).
+ *  ② إضافة الطالب للمجموعة (enroll) أو حضور الزائر (walkin) — جوه نفس الترانزاكشن.
  *  ③ إنشاء/تصحيح الحضور + التحميل المالي مع الإعفاءات — جوه نفس الترانزاكشن.
- * فشل أي جزء → تراجع كل شيء (مفيش طالب اتضاف من غير حضور ولا حضور من غير تحميل).
+ * فشل أي جزء → تراجع كل شيء.
  *
- * منع الازدواج (سباق موظفين/دبل-كليك/إعادة محاولة):
- *  - idemKey فريد عالميًا → نفس المفتاح يرجع نفس السجل.
- *  - قيد @@unique([sessionId, studentId]) → P2002 بيتقامد كـ «alreadyAttended»
- *    بالحالة المحفوظة فعليًا — مش خطأ للموظف.
+ * منع الازدواج: idemKey (مشتق لكل طالب/هدف) + قيد @@unique([sessionId, studentId])
+ * + قيد @@unique([date, scheduleId]) ضد ازدواج الحصص نفسها (تحديث صفحة/سباق/retry).
  *
- * تصحيح الحالة (PRESENT→EXCUSED…): عدالة الفلوس بنفس دقيقة مسار mark
- * (عكس التحميل بقيد موجب / إعادة التحميل بعد الإعفاء) + سجل تدقيق before/after.
- * الغياب ABSENT صريح: بيتسجل صف بحالة «غائب» بدون تحميل — والطالب اللي
- * مفيش عليه رصد يفضل «لم يُسجل» ومبيتحولش غائب تلقائيًا أبدًا.
+ * تصحيح الحالة بعدالة الفلوس + تدقيق before/after. الغياب ABSENT صريح بدون تحميل،
+ * و«لم يُسجل» عمره ما بيتحول غائب تلقائيًا.
  */
 export const POST = handler(async (req: Request) => {
   const user = await requireCenterUser();
@@ -57,7 +60,6 @@ export const POST = handler(async (req: Request) => {
   }
 
   const body = await readJson<AttendBody>(req);
-  const studentId = String(body.studentId ?? "");
   const status = (String(body.status ?? "PRESENT") as ReceptionStatus);
   const targets = Array.isArray(body.targets) ? body.targets.slice(0, 6) : [];
   const idemKey = body.idemKey?.trim() || null;
@@ -66,15 +68,63 @@ export const POST = handler(async (req: Request) => {
   if (!RECEPTION_STATUSES.includes(status)) throw new ApiError("حالة الحضور دي مش معروفة.", 400);
   await assertAttendanceMethodAllowed(user.centerId, attMethod);
   await assertAttendanceStatusAllowed(user.centerId, status);
+  if (targets.length === 0) throw new ApiError("حدد الحصة المطلوبة.", 400);
 
-  if (!studentId || targets.length === 0) throw new ApiError("حدد الطالب والحصة المطلوبة.", 400);
+  const caps = await getCenterCapabilities(user.centerId);
+  const windows = windowsFromConfig(caps.rec_auto_detect.config);
 
-  const student = await db.student.findFirst({
-    where: { id: studentId, centerId: user.centerId },
+  // ── rec_multi_group: التسجيل في أكتر من حصة في نفس العملية (اختيار صريح دايمًا)
+  if (targets.length > 1 && !caps.rec_multi_group.enabled) {
+    throw new ApiError("التسجيل في أكتر من حصة مقفول من إعدادات الاستقبال — سجّل حصة واحدة.", 400);
+  }
+
+  // ── الزائر (walk-in): قدرة المركز + دور مسموح + موافقة المدير لو مفعّلة
+  let walkinMode: WalkinMode | null = null;
+  let walkinCharge = true;
+  if (body.walkin === true) {
+    if (!caps.rec_walkin.enabled) {
+      throw new ApiError("حضور الزائر مقفول من إعدادات المركز — كلّم المدير.", 403);
+    }
+    const cfg = caps.rec_walkin.config;
+    if (!walkinRoleAllowed(user.role, String(cfg.roles ?? "MANAGER,RECEPTIONIST"))) {
+      throw new ApiError("دورك مش مسموح له بحضور الزائر — كلّم المدير.", 403);
+    }
+    if (cfg.approval === true && user.role !== "MANAGER") {
+      throw new ApiError("حضور الزائر محتاج موافقة المدير — كلّم المدير يسجلّه.", 403);
+    }
+    walkinCharge = cfg.charge !== false;
+    const cfgMode = walkinModeFrom(cfg.mode);
+    if (cfgMode === "ASK") {
+      walkinMode = body.walkinMode === "ONCE" || body.walkinMode === "PERMANENT" ? body.walkinMode : null;
+      if (!walkinMode) {
+        throw new ApiError("حدد نوع حضور الزائر: زائر مرة واحدة أو إضافة دائمة للمجموعة.", 400);
+      }
+    } else {
+      walkinMode = cfgMode; // سياسة المركز بتحدد — مفيش سؤال للاستقبال
+    }
+  }
+  const needsEnroll = body.enroll === true || walkinMode === "PERMANENT";
+  if (needsEnroll && !canRegisterStudents(user)) {
+    throw new ApiError("تسجيل طالب في مجموعة جديدة — المدير أو موظف مصرح له بس.", 403);
+  }
+
+  // الطلاب: مفرد أو دفعة (rec_batch — تحديد صريح من تفاصيل الحصة)
+  const batchIds = Array.isArray(body.studentIds) ? body.studentIds.map(String).filter(Boolean).slice(0, 50) : [];
+  const singleId = String(body.studentId ?? "");
+  if (!singleId && batchIds.length === 0) throw new ApiError("حدد الطالب أو قائمة الطلاب.", 400);
+  if (singleId && batchIds.length > 0) throw new ApiError("اختار طالب واحد أو قائمة — مش الاتنين.", 400);
+  if (batchIds.length > 1 && !caps.rec_batch.enabled) {
+    throw new ApiError("التحضير الجماعي مقفول من إعدادات الاستقبال.", 400);
+  }
+  const ids = singleId ? [singleId] : batchIds;
+  const students = await db.student.findMany({
+    where: { id: { in: ids }, centerId: user.centerId },
     include: { registrations: { where: { status: "ACTIVE" } } },
   });
-  if (!student) throw new ApiError("الطالب ده مش موجود في السنتر ده.", 404);
-  if (student.status === "ARCHIVED") throw new ApiError("الطالب ده مؤرشف — مينفعش يسجل حضور.");
+  if (students.length !== ids.length) throw new ApiError("فيه طالب من المحددين مش موجود في السنتر ده.", 404);
+  for (const st of students) {
+    if (st.status === "ARCHIVED") throw new ApiError(`الطالب «${st.name}» مؤرشف — مينفعش يسجل حضور.`);
+  }
 
   // ───────────────────── حلّ الأهداف إلى حصص (وفتح المجدولة تلقائيًا) ─────────────────────
   const date = todayStr();
@@ -120,6 +170,21 @@ export const POST = handler(async (req: Request) => {
       if (existing && existing.status === "CLOSED") {
         throw new ApiError("حصة المجموعة دي مقفولة النهاردة — المدير بس يقدر يفتحها تاني.", 400);
       }
+      // الفتح التلقائي بوابة (rec_auto_open) + نافذة التسجيل (rec_auto_detect) —
+      // حصة مفتوحة فعلًا بتتعدي من غير فحص نافذة (الفتح المتعمد مسؤولية صاحبه)
+      if (!existing) {
+        if (!caps.rec_auto_open.enabled) {
+          throw new ApiError("الحصة لسه متفتحتش والفتح التلقائي مقفول من الإعدادات — افتحها من الكارت الأول.", 400);
+        }
+        const phase = slotPhase(slot.startTime, slot.endTime, windows, await cairoNowMin());
+        if (phase === "EARLY") {
+          const opensMin = Math.max(0, hhmm(slot.startTime) - windows.earlyMin);
+          throw new ApiError(`نافذة حضور «${slot.group.name}» لسه متفتحتش — بتتاح الساعة ${formatMin12(opensMin)} (قبل البداية بـ${windows.earlyMin} دقيقة).`, 400);
+        }
+        if (phase === "GONE") {
+          throw new ApiError(`نافذة حضور «${slot.group.name}» عدّت (بعد البداية بـ${windows.lateMin} دقيقة) — سجّله في حصة مفتوحة أو اتصل بالمدير.`, 400);
+        }
+      }
       resolved.push({ inputId, sessionId: existing?.id ?? null, slotId: slot.id, toOpen: existing ? null : slot });
     } else {
       throw new ApiError("هدف حضور غير صالح.", 400);
@@ -127,19 +192,26 @@ export const POST = handler(async (req: Request) => {
   }
   if (resolved.length === 0) throw new ApiError("حدد حصة واحدة على الأقل.", 400);
 
-  // صلاحيات مركبة: الفتح التلقائي + التسجيل في مجموعة جديدة
+  // فحص تعارض القاعة/المدرس للحصص اللي هتتفتح — بره الترانزاكشن عشان التعارض
+  // مش حاجة تتقامد جوه معاملة، والقيد الفريد هو حصن السباق الأخير
+  for (const r of resolved) {
+    if (!r.toOpen) continue;
+    await assertNoSessionConflicts({
+      centerId: user.centerId, date,
+      startTime: r.toOpen.startTime, endTime: r.toOpen.endTime,
+      room: r.toOpen.room, teacherId: r.toOpen.group.teacherId,
+    });
+  }
+
   const needsOpen = resolved.some((r) => r.toOpen);
   if (needsOpen && !(await hasPermission(user, "START_SESSION"))) {
     throw new ApiError("الحصة لسه متفتحتش وانت مش عندك صلاحية فتح الحصص — كلّم المدير.", 403);
-  }
-  const needsEnroll = body.enroll === true;
-  if (needsEnroll && !canRegisterStudents(user)) {
-    throw new ApiError("تسجيل طالب في مجموعة جديدة — المدير أو موظف مصرح له بس.", 403);
   }
 
   // ───────────────────────────── المعاملة الذرّية ─────────────────────────────
   type TargetResult = {
     inputId: string; sessionId: string; groupId: string; subject: string;
+    studentId: string; studentName: string;
     attendanceId: string; status: string; charged: number; alreadyAttended: boolean; corrected: boolean;
   };
   const results: TargetResult[] = [];
@@ -148,237 +220,273 @@ export const POST = handler(async (req: Request) => {
   const eventQueue: EventEntry[] = [];
   const notifyQueue: { studentId: string; status: string; subject: string }[] = [];
   const teacherAutoQueue: { sessionId: string; teacher: Parameters<typeof autoTeacherAttendance>[0]["teacher"] }[] = [];
-  let enrollDone: { groupId: string; groupName: string } | null = null;
+  const enrolledList: { studentId: string; groupId: string; groupName: string }[] = [];
+  const firstAttendanceSet = new Set<string>();
 
   try {
     await db.$transaction(async (tx) => {
+      // الحصص بتتحل وتتفتح مرة واحدة — وكل الطلاب بيتحضروا على نفس الحصص
+      const sessionCache = new Map<string, { sessionId: string; sessionRow: NonNullable<Awaited<ReturnType<typeof loadSessionTx>>> }>();
+      async function loadSessionTx(id: string) {
+        return tx.sessionInstance.findFirst({ where: { id, centerId: user.centerId }, include: { group: { include: { subject: true } } } });
+      }
+
       for (const r of resolved) {
-        // ① فتح الحصة المجدولة (آخر فحص سباق جوه الترانزاكشن — SQLite بيسلسل الكتابة)
         let sessionId = r.sessionId;
-        let sessionRow = sessionId
-          ? await tx.sessionInstance.findFirst({ where: { id: sessionId, centerId: user.centerId }, include: { group: { include: { subject: true } } } })
-          : null;
+        let sessionRow = sessionId ? await loadSessionTx(sessionId) : null;
         if (!sessionRow && r.toOpen) {
           const slot = r.toOpen;
+          // آخر فحص سباق جوه الترانزاكشن — والقيد @@unique([date, scheduleId]) حصن أخير.
+          // فحص التعارض اتعمل بره الترانزاكشن (استدعاء db العام جوه المعاملة = انسداد موثق P2028).
           const dupe = await tx.sessionInstance.findFirst({ where: { centerId: user.centerId, date, scheduleId: slot.id } });
           if (dupe) {
             if (dupe.status !== "OPEN") throw new ApiError("حصة المجموعة دي مش مفتوحة النهاردة.", 400);
             sessionId = dupe.id;
             sessionRow = dupe;
           } else {
-            await assertNoSessionConflicts({
-              centerId: user.centerId, date,
-              startTime: slot.startTime, endTime: slot.endTime,
-              room: slot.room, teacherId: slot.group.teacherId,
-            });
-            const created = await tx.sessionInstance.create({
-              data: {
-                centerId: user.centerId, groupId: slot.groupId, date, scheduleId: slot.id,
-                startTime: slot.startTime, endTime: slot.endTime, room: slot.room,
-                price: slot.group.sessionPrice, teacherPercent: slot.group.teacherPercent,
-                studentSource: "ROSTER", status: "OPEN", openedBy: user.id,
-              },
-            });
+            let created;
+            try {
+              created = await tx.sessionInstance.create({
+                data: {
+                  centerId: user.centerId, groupId: slot.groupId, date, scheduleId: slot.id,
+                  startTime: slot.startTime, endTime: slot.endTime, room: slot.room,
+                  price: slot.group.sessionPrice, teacherPercent: slot.group.teacherPercent,
+                  studentSource: "ROSTER", status: "OPEN", openedBy: user.id,
+                },
+              });
+            } catch {
+              // سباق موظفين فتحوا نفس الحصة المجدولة — القيد @@unique([date, scheduleId])
+              // قبض التكرار → استخدم الحصة الفائزة فورًا (بدون ازدواج)
+              const winner = await tx.sessionInstance.findFirst({ where: { centerId: user.centerId, date, scheduleId: slot.id } });
+              if (!winner || winner.status !== "OPEN") throw new ApiError("تعذر فتح الحصة — جرب تاني.", 500);
+              created = winner;
+            }
             sessionId = created.id;
-            sessionRow = await tx.sessionInstance.findFirst({ where: { id: created.id }, include: { group: { include: { subject: true } } } });
+            sessionRow = await loadSessionTx(created.id);
             autoOpened.push({ sessionId: created.id, groupName: slot.group.name, subject: slot.group.subject.name });
             auditQueue.push({
               user, action: AUDIT.SESSION_OPENED, entity: "SESSION", entityId: created.id,
               after: { group: slot.group.name, date, startTime: slot.startTime, autoOpened: true },
-              reason: "فتح تلقائي من شاشة الاستقبال أثناء تسجيل حضور",
+              reason: "فتح تلقائي — أول حضور في حصة مجدولة",
             });
             teacherAutoQueue.push({ sessionId: created.id, teacher: slot.group.teacher });
           }
         }
         if (!sessionId || !sessionRow) throw new ApiError("تعذر تجهيز الحصة — جرب تاني.", 500);
+        sessionCache.set(r.inputId, { sessionId, sessionRow });
         const groupId = sessionRow.groupId!;
         const subjectName = sessionRow.group?.subject.name ?? "حصة";
 
-        // ② التسجيل في المجموعة لو مطلوب — جوه نفس الترانزاكشن
-        let registration = student.registrations.find((x) => x.groupId === groupId) ?? null;
-        if (!registration) {
-          if (!needsEnroll) {
-            throw new ApiError(`الطالب مش مسجل في مجموعة «${sessionRow.group?.name ?? ""}» — فعّل «إضافة الطالب للمجموعة» أو سجّله الأول.`, 409);
+        for (const st of students) {
+          // ② التسجيل في المجموعة / الزائر الدائم — جوه نفس الترانزاكشن
+          let registration = st.registrations.find((x) => x.groupId === groupId) ?? null;
+          if (!registration && needsEnroll) {
+            try {
+              registration = await tx.studentGroup.create({
+                data: { studentId: st.id, groupId, registeredBy: user.id },
+              });
+              enrolledList.push({ studentId: st.id, groupId, groupName: sessionRow.group?.name ?? "" });
+              auditQueue.push({
+                user, action: AUDIT.STUDENT_REGISTERED, entity: "STUDENT", entityId: st.id,
+                after: { group: sessionRow.group?.name ?? "", subject: subjectName, source: walkinMode === "PERMANENT" ? "reception-walkin" : "reception" },
+              });
+            } catch {
+              // سباق موظفين سجّلوه في نفس اللحظة → القيد الفريد قبضه — استخدم التسجيل الفعلي
+              registration = await tx.studentGroup.findUnique({
+                where: { studentId_groupId: { studentId: st.id, groupId } },
+              });
+              if (!registration) throw new ApiError("تعذر تسجيل الطالب في المجموعة — جرب تاني.", 500);
+            }
           }
-          try {
-            registration = await tx.studentGroup.create({
-              data: { studentId: student.id, groupId, registeredBy: user.id },
-            });
-            enrollDone = { groupId, groupName: sessionRow.group?.name ?? "" };
-            auditQueue.push({
-              user, action: AUDIT.STUDENT_REGISTERED, entity: "STUDENT", entityId: student.id,
-              after: { group: sessionRow.group?.name ?? "", subject: subjectName, source: "reception" },
-            });
-          } catch {
-            // سباق موظفين سجّلوه في نفس اللحظة → القيد الفريد قبضه — استخدم التسجيل الفعلي
-            registration = await tx.studentGroup.findUnique({
-              where: { studentId_groupId: { studentId: student.id, groupId } },
-            });
-            if (!registration) throw new ApiError("تعذر تسجيل الطالب في المجموعة — جرب تاني.", 500);
+
+          // ③ الحضور: idemKey مشتق (طالب/هدف) → قيد فريد → إنشاء/تصحيح + عدالة الفلوس
+          const walkinOnce = walkinMode === "ONCE";
+          if (!registration && !walkinOnce) {
+            throw new ApiError(
+              `«${st.name}» مش مسجل في مجموعة «${sessionRow.group?.name ?? ""}»` +
+              (caps.rec_walkin.enabled ? " — استخدم «حضور زائر» أو «إضافة للمجموعة»." : " — سجّله في المجموعة الأول."),
+              409,
+            );
           }
-        }
+          const price = walkinOnce
+            ? sessionRow.price
+            : effectivePrice(registration?.priceOverride ?? null, null, sessionRow.price);
+          const freeStatus = FREE_STATUSES.has(status) || (walkinOnce && !walkinCharge);
+          const targetIdem = idemKey ? `${idemKey}:${st.id}:${r.inputId}` : null;
 
-        // ③ الحضور: idemKey → قيد فريد → إنشاء/تصحيح + عدالة الفلوس
-        const price = effectivePrice(registration.priceOverride, null, sessionRow.price);
-        const freeStatus = FREE_STATUSES.has(status);
+          if (targetIdem) {
+            const byKey = await tx.attendance.findUnique({ where: { idemKey: targetIdem } });
+            if (byKey && byKey.centerId === user.centerId) {
+              results.push({
+                inputId: r.inputId, sessionId, groupId, subject: subjectName,
+                studentId: st.id, studentName: st.name,
+                attendanceId: byKey.id, status: byKey.status, charged: byKey.charged ?? 0,
+                alreadyAttended: true, corrected: false,
+              });
+              continue;
+            }
+          }
 
-        if (idemKey) {
-          const byKey = await tx.attendance.findUnique({ where: { idemKey } });
-          if (byKey && byKey.centerId === user.centerId) {
+          let att = await tx.attendance.findUnique({
+            where: { sessionId_studentId: { sessionId, studentId: st.id } },
+          });
+
+          if (att && att.status === status) {
             results.push({
               inputId: r.inputId, sessionId, groupId, subject: subjectName,
-              attendanceId: byKey.id, status: byKey.status, charged: byKey.charged ?? 0,
+              studentId: st.id, studentName: st.name,
+              attendanceId: att.id, status: att.status, charged: att.charged ?? 0,
               alreadyAttended: true, corrected: false,
             });
             continue;
           }
-        }
 
-        let att = await tx.attendance.findUnique({
-          where: { sessionId_studentId: { sessionId, studentId: student.id } },
-        });
-
-        if (att && att.status === status) {
-          results.push({
-            inputId: r.inputId, sessionId, groupId, subject: subjectName,
-            attendanceId: att.id, status: att.status, charged: att.charged ?? 0,
-            alreadyAttended: true, corrected: false,
-          });
-          continue;
-        }
-
-        if (att) {
-          // ===== تصحيح حالة موجود — عدالة الفلوس زي PATCH mark بالظبط =====
-          const wasCharged = att.charged ?? 0;
-          let newCharged = wasCharged;
-          let reversal = 0;
-          let recharge = 0;
-          if (freeStatus && wasCharged > 0) {
-            newCharged = 0;
-            reversal = wasCharged;
-          } else if (!freeStatus && wasCharged === 0 && FREE_STATUSES.has(att.status)) {
-            const exemption = await activeExemptionFor(tx, {
-              centerId: user.centerId, studentId: student.id,
-              groupId, subjectId: sessionRow.group?.subjectId ?? null, date: sessionRow.date,
-            });
-            const newPrice = applyExemption(price, exemption);
-            if (newPrice > 0) {
-              newCharged = newPrice;
-              recharge = newPrice;
+          if (att) {
+            // ===== تصحيح حالة موجود — عدالة الفلوس زي PATCH mark بالظبط =====
+            const wasCharged = att.charged ?? 0;
+            let newCharged = wasCharged;
+            let reversal = 0;
+            let recharge = 0;
+            if (freeStatus && wasCharged > 0) {
+              newCharged = 0;
+              reversal = wasCharged;
+            } else if (!freeStatus && wasCharged === 0 && FREE_STATUSES.has(att.status)) {
+              const exemption = await activeExemptionFor(tx, {
+                centerId: user.centerId, studentId: st.id,
+                groupId, subjectId: sessionRow.group?.subjectId ?? null, date: sessionRow.date,
+              });
+              const newPrice = applyExemption(price, exemption);
+              if (newPrice > 0) {
+                newCharged = newPrice;
+                recharge = newPrice;
+              }
             }
+            const updated = await tx.attendance.update({ where: { id: att.id }, data: { status, charged: newCharged } });
+            if (reversal > 0) {
+              await tx.studentTransaction.create({
+                data: {
+                  centerId: user.centerId, studentId: st.id, sessionId,
+                  type: "CHARGE", amount: reversal,
+                  reason: `إلغاء تحميل حصة (${subjectName}) — تغيير الحالة إلى ${STATUS_LABEL_AR[status]}`,
+                  createdBy: user.id,
+                },
+              });
+            }
+            if (recharge > 0) {
+              await tx.studentTransaction.create({
+                data: {
+                  centerId: user.centerId, studentId: st.id, sessionId,
+                  type: "CHARGE", amount: -recharge,
+                  reason: chargeReasonWithExemption(`حصة ${subjectName} (بعد تصحيح الحضور)`, null),
+                  createdBy: user.id,
+                },
+              });
+            }
+            results.push({
+              inputId: r.inputId, sessionId, groupId, subject: subjectName,
+              studentId: st.id, studentName: st.name,
+              attendanceId: updated.id, status, charged: newCharged,
+              alreadyAttended: false, corrected: true,
+            });
+            auditQueue.push({
+              user, action: AUDIT.ATTENDANCE_UPDATED, entity: "ATTENDANCE", entityId: att.id,
+              before: { status: att.status, charged: wasCharged },
+              after: { status, charged: newCharged },
+              reason: `تصحيح من شاشة الاستقبال — ${st.name} / ${subjectName}`,
+            });
+            continue;
           }
-          const updated = await tx.attendance.update({ where: { id: att.id }, data: { status, charged: newCharged } });
-          if (reversal > 0) {
+
+          // ===== إنشاء جديد + أول حضور فعلًا للحصة =====
+          const exemption = freeStatus ? null : await activeExemptionFor(tx, {
+            centerId: user.centerId, studentId: st.id,
+            groupId, subjectId: sessionRow.group?.subjectId ?? null, date: sessionRow.date,
+          });
+          const charge = freeStatus ? 0 : applyExemption(price, exemption);
+          let created;
+          try {
+            created = await tx.attendance.create({
+              data: {
+                centerId: user.centerId, sessionId, studentId: st.id,
+                status, charged: charge, recordedBy: user.id, idemKey: targetIdem, method: attMethod,
+              },
+            });
+          } catch {
+            // سباق موظفين/دبل-كليك — القيد الفريد قبض التكرار: رجّع الحالة المحفوظة فعليًا
+            const winner = await tx.attendance.findUnique({
+              where: { sessionId_studentId: { sessionId, studentId: st.id } },
+            });
+            if (!winner) throw new ApiError("تعذر تسجيل الحضور — جرب تاني.", 500);
+            results.push({
+              inputId: r.inputId, sessionId, groupId, subject: subjectName,
+              studentId: st.id, studentName: st.name,
+              attendanceId: winner.id, status: winner.status, charged: winner.charged ?? 0,
+              alreadyAttended: true, corrected: false,
+            });
+            continue;
+          }
+          if (charge > 0) {
             await tx.studentTransaction.create({
               data: {
-                centerId: user.centerId, studentId: student.id, sessionId,
-                type: "CHARGE", amount: reversal,
-                reason: `إلغاء تحميل حصة (${subjectName}) — تغيير الحالة إلى ${STATUS_LABEL_AR[status]}`,
+                centerId: user.centerId, studentId: st.id, sessionId,
+                type: "CHARGE", amount: -charge,
+                reason: chargeReasonWithExemption(`حصة ${subjectName}${walkinOnce ? " (زائر)" : ""}`, exemption),
                 createdBy: user.id,
               },
             });
           }
-          if (recharge > 0) {
-            await tx.studentTransaction.create({
-              data: {
-                centerId: user.centerId, studentId: student.id, sessionId,
-                type: "CHARGE", amount: -recharge,
-                reason: chargeReasonWithExemption(`حصة ${subjectName} (بعد تصحيح الحضور)`, null),
-                createdBy: user.id,
-              },
-            });
+          if (!firstAttendanceSet.has(sessionId) && !sessionRow.firstAttendanceAt) {
+            await tx.sessionInstance.update({ where: { id: sessionId }, data: { firstAttendanceAt: new Date() } });
+            firstAttendanceSet.add(sessionId);
           }
           results.push({
             inputId: r.inputId, sessionId, groupId, subject: subjectName,
-            attendanceId: updated.id, status, charged: newCharged,
-            alreadyAttended: false, corrected: true,
+            studentId: st.id, studentName: st.name,
+            attendanceId: created.id, status, charged: charge,
+            alreadyAttended: false, corrected: false,
+          });
+          eventQueue.push({
+            centerId: user.centerId, personType: "STUDENT",
+            method: unifiedMethodFromTableMethod(attMethod), status,
+            studentId: st.id, displayName: st.name, role: "STUDENT",
+            sessionId, metadata: { charged: charge, source: walkinOnce ? "reception-walkin" : "reception" },
           });
           auditQueue.push({
-            user, action: AUDIT.ATTENDANCE_UPDATED, entity: "ATTENDANCE", entityId: att.id,
-            before: { status: att.status, charged: wasCharged },
-            after: { status, charged: newCharged },
-            reason: `تصحيح من شاشة الاستقبال — ${student.name} / ${subjectName}`,
+            user, action: AUDIT.ATTENDANCE_RECORDED, entity: "ATTENDANCE", entityId: created.id,
+            after: { student: st.name, session: subjectName, status, charged: charge, source: walkinOnce ? "reception-walkin" : "reception" },
           });
-          continue;
+          notifyQueue.push({ studentId: st.id, status, subject: subjectName });
         }
-
-        // ===== إنشاء جديد =====
-        const exemption = freeStatus ? null : await activeExemptionFor(tx, {
-          centerId: user.centerId, studentId: student.id,
-          groupId, subjectId: sessionRow.group?.subjectId ?? null, date: sessionRow.date,
-        });
-        const charge = freeStatus ? 0 : applyExemption(price, exemption);
-        let created;
-        try {
-          created = await tx.attendance.create({
-            data: {
-              centerId: user.centerId, sessionId, studentId: student.id,
-              status, charged: charge, recordedBy: user.id, idemKey, method: attMethod,
-            },
-          });
-        } catch {
-          // سباق موظفين/دبل-كليك — القيد الفريد قبض التكرار: رجّع الحالة المحفوظة فعليًا
-          const winner = await tx.attendance.findUnique({
-            where: { sessionId_studentId: { sessionId, studentId: student.id } },
-          });
-          if (!winner) throw new ApiError("تعذر تسجيل الحضور — جرب تاني.", 500);
-          results.push({
-            inputId: r.inputId, sessionId, groupId, subject: subjectName,
-            attendanceId: winner.id, status: winner.status, charged: winner.charged ?? 0,
-            alreadyAttended: true, corrected: false,
-          });
-          continue;
-        }
-        if (charge > 0) {
-          await tx.studentTransaction.create({
-            data: {
-              centerId: user.centerId, studentId: student.id, sessionId,
-              type: "CHARGE", amount: -charge,
-              reason: chargeReasonWithExemption(`حصة ${subjectName}`, exemption),
-              createdBy: user.id,
-            },
-          });
-        }
-        results.push({
-          inputId: r.inputId, sessionId, groupId, subject: subjectName,
-          attendanceId: created.id, status, charged: charge,
-          alreadyAttended: false, corrected: false,
-        });
-        eventQueue.push({
-          centerId: user.centerId, personType: "STUDENT",
-          method: unifiedMethodFromTableMethod(attMethod), status,
-          studentId: student.id, displayName: student.name, role: "STUDENT",
-          sessionId, metadata: { charged: charge, source: "reception" },
-        });
-        auditQueue.push({
-          user, action: AUDIT.ATTENDANCE_RECORDED, entity: "ATTENDANCE", entityId: created.id,
-          after: { student: student.name, session: subjectName, status, charged: charge, source: "reception" },
-        });
-        notifyQueue.push({ studentId: student.id, status, subject: subjectName });
       }
-    }, { timeout: 15000, maxWait: 10000 });
+    }, { timeout: 20000, maxWait: 10000 });
   } catch (e) {
     // سباق على مستوى القيد خارج نقاط القبض (نادر) → جرب نحسمه كتكرار وديع
     if (typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002") {
       const first = resolved[0];
-      const sid = first.sessionId;
+      const sid = first.sessionId ?? (sessionHint(first.inputId));
       if (sid) {
         const winner = await db.attendance.findUnique({
-          where: { sessionId_studentId: { sessionId: sid, studentId: student.id } },
+          where: { sessionId_studentId: { sessionId: sid, studentId: students[0].id } },
         });
         if (winner) {
           return ok({
             results: [{
               inputId: first.inputId, sessionId: sid, groupId: "", subject: "",
+              studentId: students[0].id, studentName: students[0].name,
               attendanceId: winner.id, status: winner.status, charged: winner.charged ?? 0,
               alreadyAttended: true, corrected: false,
             }],
-            autoOpened: [], enrolled: null,
+            autoOpened: [], enrolled: [], firstAttendanceAt: null,
           });
         }
       }
     }
     throw e;
+  }
+
+  function sessionHint(inputId: string): string | null {
+    const r = resolved.find((x) => x.inputId === inputId);
+    return r?.sessionId ?? null;
   }
 
   // ─────────────── ما بعد الترانزاكشن: أحداث + تدقيق + إشعارات (fire-safe) ───────────────
@@ -399,10 +507,37 @@ export const POST = handler(async (req: Request) => {
     ).catch(() => {});
   }
 
+  const firstAttSessionId = [...firstAttendanceSet][0];
+  const firstAtt = firstAttSessionId
+    ? (await db.sessionInstance.findUnique({ where: { id: firstAttSessionId }, select: { firstAttendanceAt: true } }))?.firstAttendanceAt?.toISOString() ?? null
+    : null;
+
   return ok({
     results,
     autoOpened: autoOpened.length > 0 ? autoOpened : undefined,
-    enrolled: enrollDone,
-    student: { id: student.id, name: student.name, code: student.code },
+    enrolled: enrolledList.length > 0 ? enrolledList : undefined,
+    walkin: walkinMode ? { mode: walkinMode, charged: walkinCharge } : undefined,
+    firstAttendanceAt: firstAtt ?? undefined,
+    student: students.length === 1 ? { id: students[0].id, name: students[0].name, code: students[0].code } : undefined,
+    batch: batchIds.length > 0 ? { total: students.length, marked: results.filter((r) => !r.alreadyAttended && !r.corrected).length } : undefined,
   });
 });
+
+/** دقايق الآن بتوقيت القاهرة */
+async function cairoNowMin(): Promise<number> {
+  const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+  const [h, m] = f.format(new Date()).split(":").map(Number);
+  return h * 60 + m;
+}
+function hhmm(t: string): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t ?? "").trim());
+  if (!m) return NaN;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+/** دقايق من منتصف الليل → صيغة 12 ساعة عربية */
+function formatMin12(min: number): string {
+  const h24 = Math.floor(min / 60) % 24, m = min % 60;
+  const period = h24 < 12 ? "ص" : "م";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+}

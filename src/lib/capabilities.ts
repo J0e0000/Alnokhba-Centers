@@ -19,6 +19,17 @@ export type CapabilityKey =
   | "late_checkin"           // السماح بتسجيل حضور "متأخر"
   | "teacher_auto_attendance" // حضور المدرس تلقائي عند بدء الحصة
   | "trusted_devices"        // ربط جهاز موثوق بطالب (Master Prompt §10) — افتراضي مقفول
+  | "rec_auto_detect"        // الاستقبال: التعرف التلقائي على حصص الجدول (نوافذ الحضور)
+  | "rec_auto_open"          // الاستقبال: الفتح التلقائي للحصة بأول حضور
+  | "rec_auto_group"         // الاستقبال: المطابقة التلقائية للمجموعة/الحصة
+  | "rec_smart_suggest"      // الاستقبال: الاقتراحات الذكية أثناء الكتابة
+  | "rec_quick_register"     // الاستقبال: تسجيل طالب جديد سريع
+  | "rec_multi_group"        // الاستقبال: حضور أكثر من حصة في نفس العملية
+  | "rec_walkin"             // الاستقبال: حضور الزائر (طالب غير مسجل في المجموعة) — افتراضي مقفول
+  | "rec_quick_pay"          // الاستقبال: تسجيل دفعة سريعة من شاشة الاستقبال
+  | "rec_batch"              // الاستقبال: التحضير الجماعي من تفاصيل الحصة
+  | "rec_shortcuts"          // الاستقبال: اختصارات الكيبورد
+  | "rec_auto_classify"      // الاستقبال: التصنيف التلقائي (لحاقن المرحلة من المجموعة)
   // أقسام الموقع العام (/center-home) — تحكم المنصة/المدير في إيه اللي يبان للسنتر
   | "site_teachers"
   | "site_groups"
@@ -26,7 +37,7 @@ export type CapabilityKey =
   | "site_services"
   | "site_enroll";
 
-export type CapabilityGroup = "students" | "staff" | "site";
+export type CapabilityGroup = "students" | "staff" | "site" | "reception";
 
 export type CapabilityMeta = {
   label: string;
@@ -101,6 +112,74 @@ export const CAPABILITY_CATALOG: Record<CapabilityKey, CapabilityMeta> = {
     defaultEnabled: false,
     methods: ["DYNAMIC_QR", "STATIC_QR"],
   },
+  // ==================== الاستقبال الذكي (شاشة استقبال الحضور) ====================
+  // افتراضيات آمنة: كل حاجة ON عشان تطابق السلوك الحالي — الزائر بس OFF (ميزة جديدة).
+  rec_auto_detect: {
+    label: "الاستقبال: التعرف التلقائي على الحصص",
+    desc: "حصص الجدول بتظهر لوحدها في شاشة الاستقبال لما تقرب وقتها (نوافذ الحضور القابلة للضبط تحت) — من غير ما حد يفتحها يدويًا.",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_auto_open: {
+    label: "الاستقبال: الفتح التلقائي بأول حضور",
+    desc: "أول طالب يتسجل في حصة مجدولة → الحصة بتفتح لوحدها وبيتسجل وقت أول حضور فعلًا. لو قفلتها لازم حد يفتح الحصة من الكارت الأول.",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_auto_group: {
+    label: "الاستقبال: المطابقة التلقائية للمجموعة",
+    desc: "البحث بيحدد الحصة المناسبة لوحدها لو مفيش لبس — من غير سؤال. لو قفلتها الشاشة هتعرض الخيارات وانت تختار دايمًا.",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_smart_suggest: {
+    label: "الاستقبال: الاقتراحات الذكية",
+    desc: "أنت بتكتب، القايمة بتقترح الطلاب المطابقين (اسم/كود/موبايل) مع الكود والمرحلة — تختار بضغطة بدل ما تكتب كل حاجة.",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_quick_register: {
+    label: "الاستقبال: تسجيل طالب جديد سريع",
+    desc: "تسجيل طالب مش موجود + مجموعته + حضوره من شاشة الاستقبال في عملية واحدة — من غير التنقل لشاشة الطلاب.",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_multi_group: {
+    label: "الاستقبال: حضور أكثر من حصة",
+    desc: "السماح بتسجيل حضور الطالب في أكتر من حصة في نفس العملية (اختيار صريح دايمًا — النظام عمريه ما بيتسجل لوحده).",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_walkin: {
+    label: "الاستقبال: حضور الزائر (Walk-in)",
+    desc: "تسجيل حضور طالب مش مسجل في المجموعة — كزائر مرة واحدة أو بإضافته للمجموعة. الزائر بيدفع حسب سياسة المركز (مش معفى تلقائيًا). إعداداته (الأدوار/الموافقة/الحساب) تحت المفتاح.",
+    group: "reception",
+    defaultEnabled: false,
+  },
+  rec_quick_pay: {
+    label: "الاستقبال: دفعة سريعة",
+    desc: "تسجيل دفعة (كاملة أو جزئية) من شاشة الاستقبال وتفاصيل الحصة — بيتسجل في الصندوق والليدجر بنفس نظام المدفوعات بالظبط.",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_batch: {
+    label: "الاستقبال: التحضير الجماعي",
+    desc: "تحضير مجموعة طلاب محددين دفعة واحدة من تفاصيل الحصة (بتحديد صريح — مش للكل بالغلط).",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_shortcuts: {
+    label: "الاستقبال: اختصارات الكيبورد",
+    desc: "اختصارات سريعة: «/» للبحث، «C» للكاميرا، «R» للتحديث، «?» لعرض الاختصارات — الأعمال المالية عمرها ما بتكون على اختصار.",
+    group: "reception",
+    defaultEnabled: true,
+  },
+  rec_auto_classify: {
+    label: "الاستقبال: التصنيف التلقائي للطالب",
+    desc: "مرحلة الطالب الجديد بتتلحّق لوحدها من المجموعة اللي بتسجل فيه — من غير سؤال إضافي للاستقبال.",
+    group: "reception",
+    defaultEnabled: true,
+  },
   site_teachers: {
     label: "الموقع: قايمة المدرسين",
     desc: "قسم المدرسين والمواد في الموقع العام بتاع السنتر (صفحة الدومين).",
@@ -147,7 +226,8 @@ export type CapabilityMap = Record<CapabilityKey, CapabilityState>;
 export function defaultCapabilityMap(): CapabilityMap {
   const map = {} as CapabilityMap;
   for (const key of CAPABILITY_KEYS) {
-    map[key] = { enabled: CAPABILITY_CATALOG[key].defaultEnabled, config: {} };
+    // الـconfig الافتراضي من أول قراءة — قبل ما الصفوف تتبذر في القاعدة
+    map[key] = { enabled: CAPABILITY_CATALOG[key].defaultEnabled, config: defaultCapabilityConfig(key) };
   }
   return map;
 }
@@ -157,5 +237,13 @@ export function defaultCapabilityConfig(key: CapabilityKey): Record<string, unkn
   if (key === "fingerprint") return { maxUsers: 3 };
   if (key === "staff_qr_checkin") return { slotSeconds: 10 };
   if (key === "teacher_auto_attendance") return { requireCenterPresence: false };
+  // نوافذ الحضور القابلة للضبط — كل سنتر بيظبطها من الإعدادات (ممنوع hardcode عالمي):
+  // earlyMin = قبل بداية الحصة بقد إيه التسجيل مسموح، lateMin = بعد البداية بقد إيه لسه ينفع،
+  // upcomingVisible = هل الحصص اللي بره النافذة بتظهر (كمعلومة) ولا مخفية خالص.
+  if (key === "rec_auto_detect") return { earlyMin: 30, lateMin: 45, upcomingVisible: true };
+  // سياسة الزائر: roles = مين مسموح له، approval = محتاج مدير،
+  // mode = ASK (سؤال لكل حالة) | ONCE (زائر مرة واحدة) | PERMANENT (إضافة دائمة للمجموعة)،
+  // charge = الزائر بيتحمل سعر الحصة حسب سياسة المركز (مش معفى تلقائي أبدًا).
+  if (key === "rec_walkin") return { roles: "MANAGER,RECEPTIONIST", approval: false, mode: "ASK", charge: true };
   return {};
 }

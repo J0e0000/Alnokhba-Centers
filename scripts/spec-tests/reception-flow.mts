@@ -80,8 +80,15 @@ async function main(): Promise<void> {
   const slotD = await db.scheduleSlot.create({ data: { centerId: centerA.id, dayOfWeek: dow, groupId: gD.id, startTime: "12:00", endTime: "13:30", room: "قاعة 4", isActive: true } });
   // slotE: قاعة 2 بنفس وقت حصة B — تعارض متعمد لاختبار التراجع الذري
   const slotE = await db.scheduleSlot.create({ data: { centerId: centerA.id, dayOfWeek: dow, groupId: gE.id, startTime: "10:00", endTime: "11:30", room: "قاعة 2", isActive: true } });
-  // slotZ: حصة ملغاة اليوم — بتختفي من الكروت وبتظهر كاقتراح قابل للإحياء
-  const slotZ = await db.scheduleSlot.create({ data: { centerId: centerA.id, dayOfWeek: dow, groupId: gD.id, startTime: "14:00", endTime: "15:00", room: "قاعة 4", isActive: true } });
+  // slotZ: حصة ملغاة اليوم — بتختفي من الكروت وبتظهر كاقتراح قابل للإحياء.
+  // وقتها ديناميكي (بعد الحين بـ120 دقيقة) عشان تفضل جوه نافذة العرض مهما كان وقت التشغيل.
+  const nowMinRF = (() => {
+    const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+    const [h, m] = f.format(new Date()).split(":").map(Number);
+    return h * 60 + m;
+  })();
+  const hhmmRF = (min: number) => { const mm = ((min % 1440) + 1440) % 1440; return `${String(Math.floor(mm / 60)).padStart(2, "0")}:${String(mm % 60).padStart(2, "0")}`; };
+  const slotZ = await db.scheduleSlot.create({ data: { centerId: centerA.id, dayOfWeek: dow, groupId: gD.id, startTime: hhmmRF(nowMinRF + 120), endTime: hhmmRF(nowMinRF + 210), room: "قاعة 4", isActive: true } });
 
   const openSess = (slot: { groupId: string; startTime: string; endTime: string; room: string | null; id: string }, price: number, percent: number, status = "OPEN") =>
     db.sessionInstance.create({
@@ -194,7 +201,7 @@ async function main(): Promise<void> {
   const rs3s = await call(`/api/reception/search?q=10003&sessionId=${sessionA.id}&date=${today}`);
   check("T10 scoped search → NOT_ENROLLED", rs3s.json.kind === "NOT_ENROLLED" && rs3s.json.option?.sessionId === sessionA.id);
   const at3 = await call("/api/reception/attend", { method: "POST", body: { studentId: S3.id, status: "PRESENT", targets: [{ sessionId: sessionA.id }], enroll: true } });
-  check("T10b إضافة للمجموعة + حضور (موظف مصرح)", at3.status === 200 && at3.json.enrolled?.groupId === gA.id && at3.json.results[0].alreadyAttended === false, JSON.stringify(at3.json));
+  check("T10b إضافة للمجموعة + حضور (موظف مصرح)", at3.status === 200 && at3.json.enrolled?.[0]?.groupId === gA.id && at3.json.results[0].alreadyAttended === false, JSON.stringify(at3.json).slice(0, 120));
   const reg3 = await db.studentGroup.findUnique({ where: { studentId_groupId: { studentId: S3.id, groupId: gA.id } } });
   check("T10c تسجيل المجموعة اتعمل فعليًا", !!reg3 && reg3.status === "ACTIVE");
   const regAudit = await db.auditLog.findFirst({ where: { entity: "STUDENT", entityId: S3.id, action: { contains: "تسجيل" } } });

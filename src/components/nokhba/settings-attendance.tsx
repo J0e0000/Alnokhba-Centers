@@ -5,6 +5,7 @@ import {
   Fingerprint, QrCode, ScanLine, UserRound, Users, MonitorSmartphone,
   RefreshCcw, Plus, Copy, CheckCircle2, Clock, Loader2, ExternalLink, Trash2, Timer, ShieldCheck, Smartphone,
   GraduationCap, MessageCircle, Wallet, BookOpen, Globe, UserPlus,
+  Zap, Sparkles, ClipboardCheck, Footprints, Keyboard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteEnrollShare } from "./site-enroll-share";
@@ -117,6 +118,7 @@ export function AttendanceTab() {
   }
 
   const studentCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "students");
+  const receptionCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "reception");
   const staffCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "staff");
   // مفاتيح الموقع العام — site_enroll يظهر في نسخ السنترات المباعة بس
   const siteCaps = CAPABILITY_KEYS.filter(
@@ -129,6 +131,19 @@ export function AttendanceTab() {
       <SectionCard title="حضور الطلاب، ميزات المركز" icon={<Users className="w-4 h-4 nk-brand-text" />}>
         <div className="space-y-2">
           {studentCaps.map((k) => (
+            <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
+          ))}
+        </div>
+      </SectionCard>
+
+      {/* ============ الاستقبال الذكي (شاشة استقبال الحضور) ============ */}
+      <SectionCard
+        title="الاستقبال الذكي — شاشة استقبال الحضور"
+        icon={<Zap className="w-4 h-4 nk-brand-text" />}
+        action={<InfoIcon text="ميزات شاشة الاستقبال الجديدة كلها من هنا — كل ميزة بتشتغل/بتقفل على السيرفر فورًا بدون إعادة تشغيل، وتعطيلها مايمسحش أي بيانات قديمة." />}
+      >
+        <div className="space-y-2">
+          {receptionCaps.map((k) => (
             <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
           ))}
         </div>
@@ -412,6 +427,83 @@ function CapRow({ capKey, caps, busy, onToggle, onConfig }: {
           </span>
         </label>
       )}
+
+      {/* نوافذ حضور الحصص المجدولة (الاستقبال الذكي §2C) — قابلة للضبط لكل مركز */}
+      {state.enabled && capKey === "rec_auto_detect" && (
+        <div className="mt-2 ps-11 space-y-1.5">
+          <NumberConfig
+            icon={<Timer className="w-3.5 h-3.5" />}
+            label="التسجيل يفتح قبل البداية بـ (دقيقة)"
+            value={Number(state.config.earlyMin ?? 30)}
+            min={0} max={240}
+            onCommit={(v) => onConfig({ earlyMin: v })}
+          />
+          <NumberConfig
+            icon={<Timer className="w-3.5 h-3.5" />}
+            label="التسجيل يفضل مفتوح بعد البداية بـ (دقيقة)"
+            value={Number(state.config.lateMin ?? 45)}
+            min={0} max={240}
+            onCommit={(v) => onConfig({ lateMin: v })}
+          />
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={state.config.upcomingVisible !== false}
+              onChange={(e) => onConfig({ upcomingVisible: e.target.checked })}
+              className="w-4 h-4 accent-[var(--c-primary)]"
+            />
+            <span className="text-[11px] font-extrabold text-muted-foreground">إظهار الحصص اللي بره نافذة التسجيل (كمعلومة قادمة)</span>
+          </label>
+        </div>
+      )}
+
+      {/* سياسة حضور الزائر (§9) — الأدوار والموافقة والوضع والمالية */}
+      {state.enabled && capKey === "rec_walkin" && (
+        <div className="mt-2 ps-11 space-y-1.5">
+          <label className="flex items-center gap-2 text-[11px] font-extrabold text-muted-foreground">
+            مين مسموح له:
+            <select
+              value={String(state.config.roles ?? "MANAGER,RECEPTIONIST")}
+              onChange={(e) => onConfig({ roles: e.target.value })}
+              className="h-8 rounded-lg border bg-card px-2 text-xs font-bold"
+            >
+              <option value="MANAGER,RECEPTIONIST">المدير + الاستقبال</option>
+              <option value="MANAGER">المدير بس</option>
+              <option value="MANAGER,RECEPTIONIST,TEACHER">الكل (حتى المدرسين)</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={state.config.approval === true}
+              onChange={(e) => onConfig({ approval: e.target.checked })}
+              className="w-4 h-4 accent-[var(--c-primary)]"
+            />
+            <span className="text-[11px] font-extrabold text-muted-foreground">حضور الزائر محتاج المدير بنفسه</span>
+          </label>
+          <label className="flex items-center gap-2 text-[11px] font-extrabold text-muted-foreground">
+            وضع الزائر:
+            <select
+              value={String(state.config.mode ?? "ASK")}
+              onChange={(e) => onConfig({ mode: e.target.value })}
+              className="h-8 rounded-lg border bg-card px-2 text-xs font-bold"
+            >
+              <option value="ASK">سؤال لكل حالة (مرة واحدة أو دائم)</option>
+              <option value="ONCE">زائر مرة واحدة دايمًا</option>
+              <option value="PERMANENT">إضافة دائمة للمجموعة دايمًا</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={state.config.charge !== false}
+              onChange={(e) => onConfig({ charge: e.target.checked })}
+              className="w-4 h-4 accent-[var(--c-primary)]"
+            />
+            <span className="text-[11px] font-extrabold text-muted-foreground">الزائر بيتحمل سعر الحصة (إيقافها = بدون تحميل — قرار مالي صريح)</span>
+          </label>
+        </div>
+      )}
     </div>
   );
 }
@@ -426,6 +518,18 @@ const CAP_ICONS: Record<CapabilityKey, React.ReactNode> = {
   late_checkin: <Clock className="w-4 h-4" />,
   teacher_auto_attendance: <ShieldCheck className="w-4 h-4" />,
   trusted_devices: <Smartphone className="w-4 h-4" />,
+  // الاستقبال الذكي
+  rec_auto_detect: <ScanLine className="w-4 h-4" />,
+  rec_auto_open: <Zap className="w-4 h-4" />,
+  rec_auto_group: <UserRound className="w-4 h-4" />,
+  rec_smart_suggest: <Sparkles className="w-4 h-4" />,
+  rec_quick_register: <UserPlus className="w-4 h-4" />,
+  rec_multi_group: <Users className="w-4 h-4" />,
+  rec_walkin: <Footprints className="w-4 h-4" />,
+  rec_quick_pay: <Wallet className="w-4 h-4" />,
+  rec_batch: <ClipboardCheck className="w-4 h-4" />,
+  rec_shortcuts: <Keyboard className="w-4 h-4" />,
+  rec_auto_classify: <GraduationCap className="w-4 h-4" />,
   // مفاتيح الموقع العام — مش بتترندر في إعدادات الحضور (الفلتر بالـ group)، النوع بس اللي محتاجها
   site_teachers: <GraduationCap className="w-4 h-4" />,
   site_groups: <MessageCircle className="w-4 h-4" />,

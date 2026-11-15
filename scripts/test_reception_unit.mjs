@@ -7,6 +7,8 @@
 import {
   hhmmToMin, rangesOverlap, isLiveNow, buildCardStats, markOverlaps, classifyOptions,
   RECEPTION_STATUSES, STATUS_LABEL_AR,
+  windowsFromConfig, slotPhase, displayStatus, payStateFor, PAY_STATE_LABEL_AR,
+  walkinRoleAllowed, walkinModeFrom,
 } from "../src/lib/reception-core.ts";
 
 let pass = 0, fail = 0;
@@ -39,7 +41,7 @@ const s1 = buildCardStats(30, [
   { status: "PRESENT" }, { status: "PRESENT" }, { status: "LATE" },
   { status: "EXCUSED" }, { status: "ABSENT" }, { status: "WEIRD" },
 ]);
-check("العد الصحيح للحالات", s1.present === 2 && s1.late === 1 && s1.excused === 1 && s1.absent === 1);
+check("العد الصحيح (§8: LATE التاريخي بيدخل في حاضر)", s1.present === 3 && s1.excused === 1 && s1.absent === 1);
 check("المتبقي بلا رصد = 24 (الحالة المجهولة مااتحسبتش)", s1.unmarked === 24);
 check("حالة ABSENT صريحة بتتحسب غائب", buildCardStats(1, [{ status: "ABSENT" }]).absent === 1);
 const s2 = buildCardStats(0, []);
@@ -66,6 +68,40 @@ check("خيار متحضر + صالح = UNIQUE (المتحضر مش بيمنع �
 // ─────────────── التسميات ───────────────
 check("الحالات الأربع معرفة", RECEPTION_STATUSES.join() === "PRESENT,LATE,EXCUSED,ABSENT");
 check("تسميات عربية كاملة", STATUS_LABEL_AR.ABSENT === "غائب" && STATUS_LABEL_AR.UNMARKED === "لم يُسجل");
+
+
+
+// ─────────────── نوافذ الحضور (§2C) ───────────────
+const w = windowsFromConfig(undefined);
+check("نوافذ افتراضية: 30 قبل / 45 بعد / القادمة ظاهرة", w.earlyMin === 30 && w.lateMin === 45 && w.upcomingVisible === true);
+check("نوافذ بحدود أمان (500 دقيقة → 240)", windowsFromConfig({ earlyMin: 500 }).earlyMin === 240);
+check("نوافذ بقيمة تالفة → الافتراضي", windowsFromConfig({ earlyMin: "abc" }).earlyMin === 30);
+check("متاح جوه النافذة [بداية−30 ، بداية+45]", slotPhase("12:00", "13:30", w, 12 * 60 + 10) === "AVAILABLE");
+check("متاح في أول دقيقة من النافذة المبكرة", slotPhase("12:00", "13:30", w, 12 * 60 - 30) === "AVAILABLE");
+check("قادم قبل النافذة", slotPhase("12:00", "13:30", w, 12 * 60 - 31) === "EARLY");
+check("عدّت النافذة", slotPhase("12:00", "13:30", w, 12 * 60 + 46) === "GONE");
+check("وقت تالف = GONE (أمان)", slotPhase("bad", "13:30", w, 600) === "GONE");
+check("مفيش 30 دقيقة هاردكود: نافذة صفرية", slotPhase("12:00", "13:30", { earlyMin: 0, lateMin: 0, upcomingVisible: true }, 12 * 60) === "AVAILABLE" && slotPhase("12:00", "13:30", { earlyMin: 0, lateMin: 0, upcomingVisible: true }, 11 * 60 + 59) === "EARLY");
+
+// ─────────────── إزالة «متأخر» من العرض (§8) ───────────────
+check("LATE التاريخي بيتعرض حاضر", displayStatus("LATE") === "PRESENT");
+check("الحالات التانية زي ما هي", displayStatus("PRESENT") === "PRESENT" && displayStatus("EXCUSED") === "EXCUSED" && displayStatus("ABSENT") === "ABSENT" && displayStatus(null) === "UNMARKED");
+
+// ─────────────── حالة الدفع من الليدجر (§6/§7) ───────────────
+check("لم يُسجل → NONE", payStateFor({ attStatus: null, charged: null, due: 0, paid: 0 }) === "NONE");
+check("غائب/بعذر → NONE (مفيش تحميل متوقع)", payStateFor({ attStatus: "ABSENT", charged: 0, due: 0, paid: 0 }) === "NONE" && payStateFor({ attStatus: "EXCUSED", charged: 0, due: 0, paid: 0 }) === "NONE");
+check("حاضر بتحميل صفر → معفى", payStateFor({ attStatus: "PRESENT", charged: 0, due: 0, paid: 0 }) === "EXEMPT");
+check("مستحق ومفيش دفع → غير مدفوع", payStateFor({ attStatus: "PRESENT", charged: 5000, due: 5000, paid: 0 }) === "UNPAID");
+check("دفع جزئي → جزئي", payStateFor({ attStatus: "PRESENT", charged: 5000, due: 5000, paid: 2000 }) === "PARTIAL");
+check("دفع كامل → مدفوع", payStateFor({ attStatus: "PRESENT", charged: 5000, due: 5000, paid: 5000 }) === "PAID");
+check("دفع زايد لسه مدفوع (مش سالب)", payStateFor({ attStatus: "PRESENT", charged: 5000, due: 5000, paid: 7000 }) === "PAID");
+check("تسميات الدفع عربية كاملة", PAY_STATE_LABEL_AR.PAID === "مدفوع" && PAY_STATE_LABEL_AR.UNPAID === "غير مدفوع" && PAY_STATE_LABEL_AR.PARTIAL === "مدفوع جزئيًا" && PAY_STATE_LABEL_AR.EXEMPT === "معفى");
+
+// ─────────────── سياسة الزائر (§9) ───────────────
+check("الزائر: استقبال ومدير مسموحين افتراضيًا", walkinRoleAllowed("RECEPTIONIST", "MANAGER,RECEPTIONIST") && walkinRoleAllowed("MANAGER", "MANAGER,RECEPTIONIST"));
+check("الزائر: مدرس مرفوض افتراضيًا", !walkinRoleAllowed("TEACHER", "MANAGER,RECEPTIONIST"));
+check("الزائر: أدوار مخصصة + الافتراضي لما الـconfig ناقص", walkinRoleAllowed("manager", "manager") && !walkinRoleAllowed("teacher", "manager") && walkinRoleAllowed("MANAGER", undefined));
+check("وضع الزائر: ASK افتراضي وONCE/PERMANENT سليمين", walkinModeFrom(undefined) === "ASK" && walkinModeFrom("ONCE") === "ONCE" && walkinModeFrom("PERMANENT") === "PERMANENT" && walkinModeFrom("garbage") === "ASK");
 
 console.log(`\n━━━ النتيجة: ${pass}/${pass + fail} ━━━`);
 process.exit(fail === 0 ? 0 : 1);

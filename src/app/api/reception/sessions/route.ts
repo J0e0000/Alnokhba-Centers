@@ -2,8 +2,9 @@ import { db } from "@/lib/db";
 import { ok, handler } from "@/lib/api";
 import { requireCenterUser, ApiError } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { getCenterCapabilities } from "@/lib/center-capabilities";
 import { todayStr, cairoDateStr } from "@/lib/normalize";
-import { buildCardStats, isLiveNow, markOverlaps } from "@/lib/reception-core";
+import { buildCardStats, isLiveNow, markOverlaps, windowsFromConfig, slotPhase, payStateFor, walkinRoleAllowed, walkinModeFrom, displayStatus } from "@/lib/reception-core";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,10 @@ type CardBase = {
   startTime: string;
   endTime: string;
   status: "OPEN" | "CLOSED" | "SCHEDULED";
+  phase: string;
   live: boolean;
   price: number;
+  firstAttendanceAt: string | null;
 };
 
 type RosterRow = {
@@ -38,23 +41,27 @@ type RosterRow = {
   studentStatus: string;
   attendanceId: string | null;
   attStatus: string | null;
+  // العرض القياسي بدون تصنيف «متأخر» — LATE التاريخي بيتعرض حاضر + وقت الدخول بيوضح
+  attDisplay: string | null;
   charged: number | null;
   checkInAt: string | null;
   checkoutAt: string | null;
   recordedBy: string | null;
+  // حالة الدفع من الليدجر — مؤشر مبسط بره الكارت، والمبالغ جوه الحصة بس
+  payState: "PAID" | "PARTIAL" | "UNPAID" | "EXEMPT" | "NONE";
+  payDue: number | null;
+  payPaid: number | null;
 };
 
 /**
- * GET /api/reception/sessions — كروت حصص الاستقبال (مفتوحة + مجدولة) بكشوفها.
+ * GET /api/reception/sessions — كروت حصص الاستقبال (§4 + §2 الاستقبال الذكي).
  * ------------------------------------------------------------
- * - كروت ديناميكية: أي عدد حصص (مفيش hardcode 4).
- * - إحصائيات لكل كارت: إجمالي المسجلين / حاضر / متأخر / بعذر / غائب / لم يُسجل
- *   — «لم يُسجل» بيتحسب كرصيد، ومفيش غياب تلقائي أبدًا.
- * - الـroster مقسم صفحات (payload محكوم مع مئات الطلاب)، والتعديلات بتحدّث
- *   كارت واحد بالنداء على ?sessionId=... من غير إعادة تحميل الكل.
- * - الفلاتر الأكاديمية بتضيّق الكروت بس — مبتلمسش بيانات الطلاب ولا الحضور.
- * - عزل الأخطاء: كل كارت بياناته مستقلة — فشل حصة مايمنعش الباقي.
- * كشف PII (أسماء/أكواد الطلاب) → صلاحية VIEW_STUDENTS إجبارية على السيرفر.
+ * - الحصص المجدولة بتظهر لوحدها لما نوافذ الحضور تفتح (rec_auto_detect + config) —
+ *   من غير ضغطة «فتح حصة»، وبعد ما تفتح فعلًا بقت OPEN بحياتها الخاصة.
+ * - كل كارت: إحصائيات (حاضر يشمل التاريخي «متأخر»/بعذر/غائب/لم يُسجل — صفر غياب تلقائي)
+ *   + كشف مقسم صفحات + مؤشر دفع مبسط لكل طالب (المبالغ بصلاحية مالية بس).
+ * - الميزات المرخصة (features) بترجع مع الرد — الواجهة بتتكيف والمصدر سيرفر.
+ * - ?sessionId=... → تحديث كارت واحد بس بعد أي عملية (من غير إعادة تحميل الكل).
  */
 export const GET = handler(async (req: Request) => {
   const user = await requireCenterUser();
@@ -71,7 +78,14 @@ export const GET = handler(async (req: Request) => {
   const rosterPage = Math.max(1, parseInt(url.searchParams.get("rosterPage") ?? "1", 10) || 1);
   const rosterPageSize = Math.min(MAX_ROSTER_PAGE, Math.max(10, parseInt(url.searchParams.get("rosterPageSize") ?? String(DEFAULT_ROSTER_PAGE), 10) || DEFAULT_ROSTER_PAGE));
 
-  // دقايق الآن بتوقيت القاهرة — لتحديد الحصص الجارية
+  // القدرات والنوافذ — مصدر واحد (كتالوج مشترك) وبتتقري بكاش 30 ثانية → التغيير بيسري فورًا
+  const caps = await getCenterCapabilities(user.centerId);
+  const windows = windowsFromConfig(caps.rec_auto_detect.config);
+  const canSeeAmounts = hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS");
+  const canRecordPayment = hasPermission(user, "RECORD_PAYMENT");
+  const canEditAttendance = hasPermission(user, "EDIT_ATTENDANCE");
+
+  // دقايق الآن بتوقيت القاهرة
   const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
   const [nh, nm] = f.format(new Date()).split(":").map(Number);
   const nowMin = nh * 60 + nm;
@@ -103,7 +117,8 @@ export const GET = handler(async (req: Request) => {
         orderBy: { startTime: "asc" },
       });
 
-  // الحصص المجدولة اللي لسه متفتحتش (اقتراحات) — بنفس الفلاتر.
+  // الحصص المجدولة حسب الجدول — بتظهر تلقائيًا داخل نافذة التسجيل (§2A/§2C).
+  // rec_auto_detect مقفولة → مفيش اقتراحات تلقائية خالص (الموظف يفتح يدوي من الجدول).
   // الحصة الملغاة مش بتحجب اقتراحها (قابلة للإحياء) — الفحص يستثني الملغاة.
   const slots = single
     ? []
@@ -118,7 +133,14 @@ export const GET = handler(async (req: Request) => {
         include: { group: { include: { subject: true, grade: true, teacher: true } } },
         orderBy: { startTime: "asc" },
       });
-  const unmaterialized = slots.filter((s) => !sessions.some((x) => x.scheduleId === s.id && x.status !== "CANCELLED"));
+  const unmaterialized = caps.rec_auto_detect.enabled
+    ? slots
+        .filter((s) => !sessions.some((x) => x.scheduleId === s.id && x.status !== "CANCELLED"))
+        .filter((s) => {
+          const phase = slotPhase(s.startTime, s.endTime, windows, nowMin);
+          return phase === "AVAILABLE" || (phase === "EARLY" && windows.upcomingVisible);
+        })
+    : [];
 
   const sessionGroupIds = sessions.map((s) => s.groupId).filter(Boolean) as string[];
   const slotGroupIds = unmaterialized.map((s) => s.groupId).filter(Boolean) as string[];
@@ -156,16 +178,52 @@ export const GET = handler(async (req: Request) => {
     }
   }
 
+  // الليدجر المالي للحصص — due/paid لكل (حصة، طالب) من StudentTransaction مباشرة
+  // (من غير أي overwrite — المصدر هو القيود نفسها). المبالغ بصلاحية مالية بس.
+  // حالة الدفع (المؤشر) لكل الموظفين المرخصين بعرض الطلاب (§7) —
+  // أما المبالغ نفسها (due/paid) فتظهر فقط بصلاحية مالية
+  const ledger = new Map<string, { due: number; paid: number }>();
+  if (sessionGroupIds.length) {
+    const txns = await db.studentTransaction.findMany({
+      // StudentTransaction.studentId إجباري في الموديل — مفيش فلتر null هنا
+      where: { sessionId: { in: sessions.map((s) => s.id) }, type: { in: ["CHARGE", "PAYMENT"] } },
+      select: { studentId: true, sessionId: true, type: true, amount: true },
+    });
+    for (const t of txns) {
+      const k = `${t.sessionId}:${t.studentId}`;
+      const cur = ledger.get(k) ?? { due: 0, paid: 0 };
+      if (t.type === "CHARGE" && t.amount < 0) cur.due += -t.amount;
+      if (t.type === "PAYMENT" && t.amount > 0) cur.paid += t.amount;
+      ledger.set(k, cur);
+    }
+  }
+
   function buildCard(
-    base: Omit<CardBase, "kind" | "sessionId" | "scheduleSlotId" | "id" | "status"> & { sessionId: string | null; scheduleSlotId: string | null; id: string; status: CardBase["status"] },
+    base: Omit<CardBase, "kind" | "sessionId" | "scheduleSlotId" | "id" | "status" | "firstAttendanceAt"> & { sessionId: string | null; scheduleSlotId: string | null; id: string; status: CardBase["status"]; firstAttendanceAt: Date | null },
   ) {
     const rosterAll = regsByGroup.get(base.groupId) ?? [];
     const attMap = base.sessionId ? attBySession.get(base.sessionId) : undefined;
     const markedRows = [...(attMap?.values() ?? [])];
     const stats = buildCardStats(regCounts.get(base.groupId) ?? rosterAll.length, markedRows);
+    // إحصائيات الدفع للحصة كاملة (مش الصفحة بس) — من الليدجر لكل صفوف الحضور
+    const payCounts = { paid: 0, partial: 0, unpaid: 0, exempt: 0 };
+    if (base.sessionId) {
+      for (const [studentId, a] of attMap ?? []) {
+        const l = ledger.get(`${base.sessionId}:${studentId}`);
+        const ps = payStateFor({ attStatus: a.status, charged: a.charged ?? null, due: l?.due ?? 0, paid: l?.paid ?? 0 });
+        if (ps === "PAID") payCounts.paid++;
+        else if (ps === "PARTIAL") payCounts.partial++;
+        else if (ps === "UNPAID") payCounts.unpaid++;
+        else if (ps === "EXEMPT") payCounts.exempt++;
+      }
+    }
     const start = (rosterPage - 1) * rosterPageSize;
     const page = rosterAll.slice(start, start + rosterPageSize).map((r) => {
       const a = attMap?.get(r.studentId);
+      const l = base.sessionId ? ledger.get(`${base.sessionId}:${r.studentId}`) : undefined;
+      const due = canSeeAmounts ? (l?.due ?? a?.charged ?? 0) : null;
+      const paid = canSeeAmounts ? (l?.paid ?? 0) : null;
+      void 0;
       return {
         studentId: r.studentId,
         name: r.name,
@@ -173,16 +231,22 @@ export const GET = handler(async (req: Request) => {
         studentStatus: r.studentStatus,
         attendanceId: a?.attendanceId ?? null,
         attStatus: a?.status ?? null,
+        attDisplay: a ? displayStatus(a.status) : null,
         charged: a?.charged ?? null,
         checkInAt: a ? a.createdAt.toISOString() : null,
         checkoutAt: a?.checkoutAt ? a.checkoutAt.toISOString() : null,
         recordedBy: a?.recordedBy ?? null,
+        payState: payStateFor({ attStatus: a?.status ?? null, charged: a?.charged ?? null, due: l?.due ?? 0, paid: l?.paid ?? 0 }),
+        payDue: due,
+        payPaid: paid,
       } satisfies RosterRow;
     });
     return {
       ...base,
       live: base.status === "OPEN" && isLiveNow(base.startTime, base.endTime, nowMin),
+      firstAttendanceAt: base.firstAttendanceAt?.toISOString() ?? null,
       stats,
+      payCounts,
       rosterTotal: rosterAll.length,
       rosterPage,
       rosterPageSize,
@@ -200,8 +264,10 @@ export const GET = handler(async (req: Request) => {
       grade: s.group?.grade?.name ?? "—", gradeId: s.group?.gradeId ?? null,
       teacher: s.group?.teacher?.name ?? null, teacherId: s.group?.teacherId ?? null,
       room: s.room, startTime: s.startTime, endTime: s.endTime,
-      status: s.status === "CANCELLED" ? "SCHEDULED" : (s.status as "OPEN" | "CLOSED"),
+      status: s.status as "OPEN" | "CLOSED",
+      phase: s.status === "OPEN" ? (isLiveNow(s.startTime, s.endTime, nowMin) ? "RUNNING" : "OPEN") : "CLOSED",
       price: s.price,
+      firstAttendanceAt: s.firstAttendanceAt,
     })),
     ...unmaterialized.map((s) => buildCard({
       kind: "SLOT", id: s.id, sessionId: null, scheduleSlotId: s.id,
@@ -211,7 +277,9 @@ export const GET = handler(async (req: Request) => {
       teacher: s.group.teacher?.name ?? null, teacherId: s.group.teacherId,
       room: s.room, startTime: s.startTime, endTime: s.endTime,
       status: "SCHEDULED",
+      phase: slotPhase(s.startTime, s.endTime, windows, nowMin) === "AVAILABLE" ? "AVAILABLE" : "UPCOMING",
       price: s.group.sessionPrice,
+      firstAttendanceAt: null,
     })),
   ];
 
@@ -219,10 +287,34 @@ export const GET = handler(async (req: Request) => {
   const overlapMap = markOverlaps(cards.map((c) => ({ id: c.id, startTime: c.startTime, endTime: c.endTime })));
   const cardsWithOverlap = cards.map((c) => ({ ...c, overlap: overlapMap.get(c.id) ?? [] }));
 
+  const walkinCfg = caps.rec_walkin.config;
+  const walkinRoles = String(walkinCfg.roles ?? "MANAGER,RECEPTIONIST");
   return ok({
     date,
     cairoDate: cairoDateStr(new Date()),
     nowMin,
     cards: cardsWithOverlap,
+    // الميزات المرخصة — الواجهة بتتكيف بيها والمصدر سيرفر (صلاحيات + قدرات معًا)
+    features: {
+      autoDetect: caps.rec_auto_detect.enabled,
+      autoOpen: caps.rec_auto_open.enabled,
+      autoGroup: caps.rec_auto_group.enabled,
+      smartSuggest: caps.rec_smart_suggest.enabled,
+      quickRegister: caps.rec_quick_register.enabled,
+      multiGroup: caps.rec_multi_group.enabled,
+      walkin: caps.rec_walkin.enabled && walkinRoleAllowed(user.role, walkinRoles) && !(walkinCfg.approval === true && user.role !== "MANAGER"),
+      walkinMode: walkinModeFrom(walkinCfg.mode),
+      walkinApproval: walkinCfg.approval === true,
+      walkinCharge: walkinCfg.charge !== false,
+      quickPay: caps.rec_quick_pay.enabled && canRecordPayment,
+      batch: caps.rec_batch.enabled && canEditAttendance,
+      shortcuts: caps.rec_shortcuts.enabled,
+      autoClassify: caps.rec_auto_classify.enabled,
+      windows,
+      canSeeAmounts,
+      canRecordPayment,
+      canEditAttendance,
+      canStartSession: await hasPermission(user, "START_SESSION"),
+    },
   });
 });

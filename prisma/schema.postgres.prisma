@@ -447,6 +447,10 @@ model SessionInstance {
   openedBy          String?
   closedBy          String?
   closedAt          DateTime?
+  // توقيت أول حضور فعلي في الحصة — التمييز المطلوب: موعد الجدول (startTime) ≠
+  // لحظة التوفر (نافذة) ≠ لحظة الفتح (createdAt) ≠ أول حضور (firstAttendanceAt).
+  // الجدول الأصلي مبيتغيرش أبدًا بسبب وصول مبكر/متأخر.
+  firstAttendanceAt DateTime?
   // close-time aggregates (piastres)
   presentCount      Int?
   totalRevenue      Int?
@@ -459,6 +463,10 @@ model SessionInstance {
 
   @@index([centerId, date])
   @@index([groupId, date])
+  // هوية الحصة الفريدة (اليوم + الحصة المجدولة): منع ازدواج الحصص من تحديث
+  // الصفحة / سباق موظفين / إعادة تشغيل job / retry. scheduleId nullable →
+  // الحضور المفتوح (بدون جدول) مش متأثر، و NULLs مش بتتعارض.
+  @@unique([date, scheduleId])
 }
 
 model Attendance {

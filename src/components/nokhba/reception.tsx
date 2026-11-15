@@ -6,16 +6,18 @@ import {
   Search, Camera, RefreshCcw, RotateCcw, UserPlus, Users, Clock, CheckCircle2,
   XCircle, FileText, MinusCircle, LogOut, MoreVertical, AlertTriangle, Zap,
   GraduationCap, BookOpen, DoorOpen, Wifi, WifiOff, ChevronDown, Loader2,
+  Banknote, Keyboard, CircleDollarSign, ShieldCheck, X, Footprints,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, formatTime12, formatTimeRange12, todayStr, type SessionUser } from "./lib";
+import { useOnlineStatus } from "./pwa";
 import { QrCameraScanner } from "./qr-scanner";
 import { QuickRegisterDialog } from "./quick-register";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { STATUS_LABEL_AR, type ReceptionStatus } from "@/lib/reception-core";
+import { STATUS_LABEL_AR, PAY_STATE_LABEL_AR, type ReceptionStatus, type PayState, type AttendanceWindows } from "@/lib/reception-core";
 
 /* ============================================================
    شاشة الاستقبال الموحدة (منطقة الحضور) — وفق الوايرفريم الوظيفي
@@ -36,11 +38,21 @@ type FiltersData = {
 
 type RosterRow = {
   studentId: string; name: string; code: string; studentStatus: string;
-  attendanceId: string | null; attStatus: string | null; charged: number | null;
+  attendanceId: string | null; attStatus: string | null; attDisplay: string | null; charged: number | null;
   checkInAt: string | null; checkoutAt: string | null; recordedBy: string | null;
+  payState: PayState; payDue: number | null; payPaid: number | null;
 };
 
 type CardStats = { total: number; present: number; late: number; excused: number; absent: number; unmarked: number };
+
+type Features = {
+  autoDetect: boolean; autoOpen: boolean; autoGroup: boolean; smartSuggest: boolean;
+  quickRegister: boolean; multiGroup: boolean;
+  walkin: boolean; walkinMode: "ASK" | "ONCE" | "PERMANENT"; walkinApproval: boolean; walkinCharge: boolean;
+  quickPay: boolean; batch: boolean; shortcuts: boolean; autoClassify: boolean;
+  windows: AttendanceWindows;
+  canSeeAmounts: boolean; canRecordPayment: boolean; canEditAttendance: boolean; canStartSession: boolean;
+};
 
 type Card = {
   kind: "SESSION" | "SLOT";
@@ -48,9 +60,11 @@ type Card = {
   groupId: string; groupName: string; subject: string; subjectId: string | null;
   grade: string; gradeId: string | null; teacher: string | null; teacherId: string | null;
   room: string | null; startTime: string; endTime: string;
-  status: "OPEN" | "CLOSED" | "SCHEDULED"; live: boolean; price: number;
+  status: "OPEN" | "CLOSED" | "SCHEDULED"; phase: string; live: boolean; price: number;
+  firstAttendanceAt: string | null;
   overlap: string[];
   stats: CardStats;
+  payCounts?: { paid: number; partial: number; unpaid: number; exempt: number };
   rosterTotal: number; rosterPage: number; rosterPageSize: number; hasMore: boolean;
   roster: RosterRow[];
 };
@@ -58,13 +72,13 @@ type Card = {
 type SearchOption = {
   kind: "SESSION" | "SLOT"; id: string; sessionId: string | null; scheduleSlotId: string | null;
   groupId: string; groupName: string; subject: string; grade: string; teacher: string | null;
-  startTime: string; endTime: string; room: string | null; price: number; status: string;
+  startTime: string; endTime: string; room: string | null; price: number; status: string; phase?: string;
   registered: boolean; alreadyAttended: boolean; attendanceId: string | null;
   attendanceStatus: string | null; checkedOut: boolean; overlap: string[];
 };
 
 type SearchResult = {
-  kind: "EMPTY" | "NEW" | "AMBIGUOUS" | "UNIQUE" | "MULTIPLE" | "NOT_ENROLLED" | "NONE_TODAY" | "DONE_TODAY";
+  kind: "EMPTY" | "NEW" | "AMBIGUOUS" | "UNIQUE" | "MULTIPLE" | "NOT_ENROLLED" | "NONE_TODAY" | "DONE_TODAY" | "SUGGESTIONS";
   student?: { id: string; name: string; code: string; gradeName: string | null; status: string };
   option?: SearchOption;
   options?: SearchOption[];
@@ -75,7 +89,8 @@ type SearchResult = {
   scanned?: string;
 };
 
-const STATUSES: ReceptionStatus[] = ["PRESENT", "LATE", "EXCUSED", "ABSENT"];
+// §8: العرض القياسي بدون تصنيف «متأخر» — حاضر/غائب/بعذر/لم يُسجل بس
+const STATUSES: ReceptionStatus[] = ["PRESENT", "EXCUSED", "ABSENT"];
 
 const STATUS_META: Record<string, { icon: typeof CheckCircle2; cls: string }> = {
   PRESENT: { icon: CheckCircle2, cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -95,6 +110,37 @@ function StatusBadge({ status }: { status: string | null }) {
     </span>
   );
 }
+
+/* ---- مؤشر الدفع المبسط (§7) — نص دايمًا جنب اللون، والمبالغ جوه الحصة بس ---- */
+const PAY_META: Record<PayState, { dot: string; text: string; icon: typeof CheckCircle2 }> = {
+  PAID: { dot: "bg-emerald-500", text: "text-emerald-700", icon: CheckCircle2 },
+  UNPAID: { dot: "bg-rose-500", text: "text-rose-700", icon: XCircle },
+  PARTIAL: { dot: "bg-amber-500", text: "text-amber-700", icon: CircleDollarSign },
+  EXEMPT: { dot: "bg-slate-400", text: "text-slate-600", icon: ShieldCheck },
+  NONE: { dot: "bg-border", text: "text-muted-foreground", icon: MinusCircle },
+};
+
+function PayDot({ state }: { state: PayState }) {
+  const meta = PAY_META[state] ?? PAY_META.NONE;
+  const Icon = meta.icon;
+  return (
+    <span className={cn("inline-flex items-center gap-1 text-[10px] font-extrabold whitespace-nowrap", meta.text)} title={PAY_STATE_LABEL_AR[state]}>
+      <span className={cn("w-2 h-2 rounded-full inline-block", meta.dot)} aria-hidden />
+      <Icon className="w-3 h-3" />
+      {PAY_STATE_LABEL_AR[state]}
+    </span>
+  );
+}
+
+/* ---- مراحل عرض الكارت (§2D) — شارة نصية واضحة لكل حالة ---- */
+const PHASE_META: Record<string, { label: string; cls: string }> = {
+  RUNNING: { label: "جارية الآن", cls: "bg-emerald-500 text-white border-emerald-500" },
+  OPEN: { label: "مفتوحة", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  AVAILABLE: { label: "متاحة للحضور", cls: "bg-sky-50 text-sky-700 border-sky-200" },
+  UPCOMING: { label: "قادمة", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  CLOSED: { label: "مقفولة", cls: "bg-muted text-muted-foreground border-border" },
+  SCHEDULED: { label: "مجدولة", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+};
 
 function fmtEGP(pi: number | null | undefined): string {
   if (!pi) return "0 ج";
@@ -129,6 +175,16 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   const searchRef = useRef<HTMLInputElement>(null);
   // بحث موجّه لحصة محددة (مسح من جوه كارت الحصة) — بيفعّل سيناريو C/D الذري
   const [scopedTarget, setScopedTarget] = useState<{ sessionId: string; label: string } | null>(null);
+  // ─── ميزات الاستقبال المرخصة (من السيرفر) + حالة الاتصال الحقيقية ───
+  const [features, setFeatures] = useState<Features | null>(null);
+  const online = useOnlineStatus();
+  // ─── فتح الحصة بحماية نقرتين (§5): نغرة أولى = تحديد، ثانية خلال 3.5 ثانية = فتح ───
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const lastClickRef = useRef<{ id: string; at: number }>({ id: "", at: 0 });
+  const [drawerCard, setDrawerCard] = useState<Card | null>(null);
+  // ─── الاقتراحات أثناء الكتابة (§10) + مساعد الاختصارات (§11) ───
+  const [suggestions, setSuggestions] = useState<{ id: string; name: string; code: string; grade: string | null }[]>([]);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const opKey = useCallback((...parts: (string | undefined)[]) => parts.filter(Boolean).join(":"), []);
   const withBusy = async (key: string, fn: () => Promise<void>): Promise<void> => {
@@ -152,8 +208,9 @@ export function ReceptionView({ user }: { user: SessionUser }) {
       if (filters.subjectId) p.set("subjectId", filters.subjectId);
       if (filters.teacherId) p.set("teacherId", filters.teacherId);
       if (filters.groupId) p.set("groupId", filters.groupId);
-      const res = await api<{ cards: Card[] }>(`/api/reception/sessions?${p}`, { silent: true });
+      const res = await api<{ cards: Card[]; features?: Features }>(`/api/reception/sessions?${p}`, { silent: true });
       setCards(res.cards);
+      if (res.features) setFeatures(res.features);
       setCardErrors({});
     } catch (e) {
       setCardErrors({ _global: e instanceof Error ? e.message : "فشل تحميل الحصص" });
@@ -174,6 +231,26 @@ export function ReceptionView({ user }: { user: SessionUser }) {
 
   useEffect(() => { loadFilters(); }, [loadFilters]);
   useEffect(() => { void loadCards(); }, [loadCards]);
+
+  // ── تحديث حي (§4): polling كل 20 ثانية لما التاب مفتوح ومتصل — بدون بنية جديدة
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible" && online && busy.size === 0) void loadCards(true);
+    }, 20_000);
+    return () => clearInterval(t);
+  }, [loadCards, online, busy.size]);
+
+  // ── الاقتراحات أثناء الكتابة (§10): نتايمة خفيفة debounce 200ms — وبتتخفي لما النتيجة الكاملة تظهر
+  useEffect(() => {
+    const q = searchQ.trim();
+    if (!features?.smartSuggest || q.length < 2 || result || searching) { setSuggestions([]); return; }
+    const t = setTimeout(() => {
+      api<{ students?: { id: string; name: string; code: string; grade: string | null }[] }>(`/api/reception/search?suggest=1&q=${encodeURIComponent(q)}&date=${date}`, { silent: true })
+        .then((res) => setSuggestions(res.students ?? []))
+        .catch(() => setSuggestions([]));
+    }, 200);
+    return () => clearTimeout(t);
+  }, [searchQ, features?.smartSuggest, result, searching, date]);
 
   // ───────────────────────── البحث الواحد ─────────────────────────
   const runSearch = useCallback(async (raw: string, opts: { studentId?: string } = {}) => {
@@ -204,8 +281,33 @@ export function ReceptionView({ user }: { user: SessionUser }) {
     setResult(null);
     setLastDone(null);
     setScopedTarget(null);
+    setSuggestions([]);
     requestAnimationFrame(() => searchRef.current?.focus());
   }, []);
+
+  // ── اختصارات الكيبورد (§11) — ببوابة rec_shortcuts ومن غير تعارض مع الكتابة
+  useEffect(() => {
+    if (!features?.shortcuts) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (e.key === "Escape") {
+        if (drawerCard) { setDrawerCard(null); return; }
+        if (multiOpen || notEnrolled || helpOpen || quickReg) { setMultiOpen(null); setNotEnrolled(null); setHelpOpen(false); setQuickReg(null); return; }
+        if (typing) return; // Esc جوه خانة كتابة = سلوك المتصفح الطبيعي
+        if (searchQ) clearSearch();
+        else setSelectedId(null);
+        return;
+      }
+      if (typing) return; // باقي الاختصارات مش وأنت بتكتب
+      if (e.key === "/") { e.preventDefault(); searchRef.current?.focus(); }
+      else if (e.key.toLowerCase() === "c" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setScannerOpen(true); }
+      else if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); void loadCards(); }
+      else if (e.key === "?") { e.preventDefault(); setHelpOpen(true); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [features?.shortcuts, loadCards, drawerCard, multiOpen, notEnrolled, helpOpen, quickReg, searchQ, clearSearch]);
 
   /** بحث موجّه لحصة محددة (من زر المسح داخل الكارت) — سيناريو C */
   const runSessionScoped = useCallback(async (q: string, sessionId: string) => {
@@ -216,6 +318,27 @@ export function ReceptionView({ user }: { user: SessionUser }) {
     } catch { /* توست */ } finally { setSearching(false); }
   }, [date]);
 
+  // ── فتح الحصة بحماية نقرتين (§5): أول نقرة تحدد الكارت — الثانية خلال 3.5 ثانية تفتح التفاصيل
+  const onCardClick = useCallback((c: Card) => {
+    const now = Date.now();
+    if (lastClickRef.current.id === c.id && now - lastClickRef.current.at < 3500) {
+      setSelectedId(c.id);
+      setDrawerCard(c);
+      lastClickRef.current = { id: "", at: 0 };
+    } else {
+      lastClickRef.current = { id: c.id, at: now };
+      setSelectedId(c.id);
+    }
+  }, []);
+
+  // الدروب يفضل محدث مع الكروت (بعد أي عملية أو polling)
+  useEffect(() => {
+    if (drawerCard) {
+      const fresh = cards.find((c) => c.id === drawerCard.id);
+      if (fresh && fresh !== drawerCard) setDrawerCard(fresh);
+    }
+  }, [cards, drawerCard]);
+
   // ───────────────────────── عمليات الحضور ─────────────────────────
   const targetsOf = (o: SearchOption) =>
     o.sessionId ? [{ sessionId: o.sessionId }] : [{ scheduleSlotId: o.scheduleSlotId! }];
@@ -223,15 +346,24 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   const doAttend = useCallback(async (opts: {
     key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[];
     status: ReceptionStatus; enroll?: boolean; idemKey?: string;
+    walkin?: boolean; walkinMode?: "ONCE" | "PERMANENT"; studentIds?: string[];
   }) => {
+    if (!online) { toast.error("أنت أوفلاين — التسجيل مش هيتأكد. استنى رجوع الاتصال أو استخدم شاشة المسح الأوفلاين."); return; }
     await withBusy(opts.key, async () => {
       try {
         const res = await api<{
-          results: { sessionId: string; status: string; charged: number; alreadyAttended: boolean; corrected: boolean; subject: string }[];
+          results: { sessionId: string; status: string; charged: number; alreadyAttended: boolean; corrected: boolean; subject: string; studentName: string }[];
           autoOpened?: { groupName: string; subject: string }[];
+          batch?: { total: number; marked: number };
+          walkin?: { mode: string; charged: boolean };
+          firstAttendanceAt?: string;
         }>("/api/reception/attend", {
           method: "POST",
-          body: { studentId: opts.studentId, status: opts.status, targets: opts.targets, enroll: opts.enroll, idemKey: opts.idemKey },
+          body: {
+            studentId: opts.studentId, status: opts.status, targets: opts.targets,
+            enroll: opts.enroll, idemKey: opts.idemKey,
+            walkin: opts.walkin, walkinMode: opts.walkinMode, studentIds: opts.studentIds,
+          },
         });
         const touched = [...new Set(res.results.map((r) => r.sessionId))];
         for (const sid of touched) void refreshCard(sid);
@@ -240,7 +372,9 @@ export function ReceptionView({ user }: { user: SessionUser }) {
         if (res.autoOpened?.length) {
           for (const o of res.autoOpened) toast.success(`اتفتحت حصة «${o.groupName}» لوحدها عشان التسجيل ✅`);
         }
-        if (fresh.length > 0) {
+        if (res.batch) {
+          toast.success(`تحضير جماعي: ${res.batch.marked}/${res.batch.total} طالب اتسجلوا ✅`);
+        } else if (fresh.length > 0) {
           const s = STATUS_LABEL_AR[opts.status] ?? opts.status;
           const charge = fresh.reduce((a, r) => a + (r.charged ?? 0), 0);
           setLastDone(`${res.results[0]?.subject ?? ""} — ${s}${charge > 0 ? ` · تحميل ${fmtEGP(charge)}` : ""}`);
@@ -250,10 +384,10 @@ export function ReceptionView({ user }: { user: SessionUser }) {
         } else {
           toast.info("الطالب متسجل من قبل في الحصة دي — الحضور محفوظ بالفعل.");
         }
-        clearSearch();
+        if (!opts.studentIds) clearSearch();
       } catch { /* توست الخطأ ظهر — الكشف مااتلمسش والبحث متاح للمحاولة */ }
     });
-  }, [busy, withBusy, refreshCard, clearSearch]);
+  }, [busy, withBusy, refreshCard, clearSearch, online]);
 
   /** تسجيل طالب جديد + حضوره — لو فيه هدف محدد يتسجلوا في معاملة واحدة على السيرفر */
   const quickRegisterFor = useCallback((st: { id: string; code: string; name: string }, hadTarget: boolean) => {
@@ -331,6 +465,23 @@ export function ReceptionView({ user }: { user: SessionUser }) {
               <XCircle className="w-5 h-5 text-muted-foreground" />
             </button>
           )}
+          {/* الاقتراحات أثناء الكتابة (§10) — نتايمة خفيفة، الاختيار بضغطة وبيكمل الحل الكامل */}
+          {suggestions.length > 0 && !result && (
+            <ul className="absolute z-40 top-full mt-1 inset-x-0 rounded-2xl border bg-card shadow-lg overflow-hidden max-h-72 overflow-y-auto nk-scroll" role="listbox" aria-label="اقتراحات الطلاب">
+              {suggestions.map((s, i) => (
+                <li key={s.id} role="option" aria-selected={false}>
+                  <button
+                    type="button"
+                    onClick={() => { setSuggestions([]); void runSearch("", { studentId: s.id }); }}
+                    className={cn("w-full text-right px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-muted", i === 0 && "bg-muted/40")}
+                  >
+                    <span className="text-sm font-extrabold truncate">{s.name}</span>
+                    <span className="text-[11px] font-bold text-muted-foreground whitespace-nowrap">كود {s.code}{s.grade ? ` · ${s.grade}` : ""}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <button
           type="button"
@@ -341,7 +492,25 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           <Camera className="w-5 h-5" />
           <span className="text-[10px] font-bold">مسح QR</span>
         </button>
+        {features?.shortcuts && (
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="shrink-0 h-13 rounded-2xl border-2 px-3 flex flex-col items-center justify-center gap-0.5 font-extrabold text-muted-foreground hover:bg-muted"
+            aria-label="اختصارات الكيبورد"
+          >
+            <Keyboard className="w-5 h-5" />
+            <span className="text-[10px] font-bold">?</span>
+          </button>
+        )}
       </form>
+
+      {!online && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 text-amber-800 px-3 py-2 text-sm font-extrabold flex items-center gap-2" role="alert">
+          <WifiOff className="w-4 h-4" />
+          أنت غير متصل بالسيرفر — البيانات المعروضة آخر نسخة، وتسجيل الحضور/الدفع مقفول لحد رجوع الاتصال.
+        </div>
+      )}
 
       {lastDone && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 px-3 py-2 text-sm font-extrabold">
@@ -356,6 +525,9 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           <button onClick={() => setScopedTarget(null)} className="underline">إلغاء التوجيه</button>
         </div>
       )}
+
+      {/* اقتراحات تحسين للمدير (§1) — سياقية، مختصرة، قابلة للتجاهل، ومفيش تفعيل تلقائي */}
+      <ManagerSuggestions features={features} role={user.role} />
 
       {/* نتيجة البحث الواحد — السيناريوهات A-D */}
       {result && (
@@ -430,8 +602,10 @@ export function ReceptionView({ user }: { user: SessionUser }) {
               card={c}
               user={user}
               busy={busy}
-              isBusy={opKey}
               withBusy={withBusy}
+              features={features}
+              selected={selectedId === c.id}
+              onCardClick={() => onCardClick(c)}
               onAttend={doAttend}
               onRefreshCard={refreshCard}
               onOpenSession={async () => {
@@ -542,7 +716,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
         </DialogContent>
       </Dialog>
 
-      {/* سيناريو C: موجود لكن مش مسجل في المجموعة */}
+      {/* سيناريو C + الزائر (§9): موجود لكن مش مسجل في المجموعة */}
       <Dialog open={!!notEnrolled} onOpenChange={(o) => !o && setNotEnrolled(null)}>
         <DialogContent className="max-w-md" dir="rtl">
           <DialogHeader>
@@ -550,25 +724,59 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           </DialogHeader>
           <p className="text-sm font-bold">
             «{notEnrolled?.student?.name}» مسجل في النظام لكنه مش مسجل في مجموعة «{notEnrolled?.option?.groupName}».
-            تحب تضيفه للمجموعة وتسجل حضوره الآن؟
           </p>
           <p className="text-xs font-bold text-muted-foreground">
             العملية ذرّية: التسجيل والحضور بيتسجلوا سوا — ولو فشل حاجة مفيش أثر ناقص.
+            {features?.walkin === false && " حضور الزائر مقفول من إعدادات المركز — إضافة المجموعة هي الطريق الوحيد."}
+            {features?.walkin && !features.walkinCharge && " سياسة المركز: الزائر بدون تحميل."}
+            {features?.walkin && features.walkinCharge && " الزائر بيتحمل سعر الحصة حسب سياسة المركز (مش معفى تلقائيًا)."}
           </p>
-          <div className="flex gap-2">
-            <button
-              disabled={busy.has("enroll")}
-              onClick={() => {
-                const r = notEnrolled!;
-                const o = r.option!;
-                setNotEnrolled(null);
-                void doAttend({ key: "enroll", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, enroll: true });
-              }}
-              className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {busy.has("enroll") ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
-              إضافة للمجموعة + تسجيل الحضور
-            </button>
+          <div className="flex flex-col gap-2">
+            {features?.walkin && (features.walkinMode === "ASK" || features.walkinMode === "ONCE") && (
+              <button
+                disabled={busy.has("walkin") || !online}
+                onClick={() => {
+                  const r = notEnrolled!;
+                  const o = r.option!;
+                  setNotEnrolled(null);
+                  void doAttend({ key: "walkin", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, walkin: true, walkinMode: "ONCE" });
+                }}
+                className="w-full rounded-xl border-2 border-amber-300 bg-amber-50 text-amber-800 font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {busy.has("walkin") ? <Loader2 className="w-4 h-4 animate-spin" /> : <Footprints className="w-4 h-4" />}
+                حضور زائر — مرة واحدة بس (بدون إضافة للمجموعة)
+              </button>
+            )}
+            {features?.walkin && (features.walkinMode === "ASK" || features.walkinMode === "PERMANENT") && (
+              <button
+                disabled={busy.has("enroll") || !online}
+                onClick={() => {
+                  const r = notEnrolled!;
+                  const o = r.option!;
+                  setNotEnrolled(null);
+                  void doAttend({ key: "enroll", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, walkin: true, walkinMode: "PERMANENT" });
+                }}
+                className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {busy.has("enroll") ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                إضافة للمجموعة دائمًا + تسجيل الحضور
+              </button>
+            )}
+            {!features?.walkin && (
+              <button
+                disabled={busy.has("enroll") || !online}
+                onClick={() => {
+                  const r = notEnrolled!;
+                  const o = r.option!;
+                  setNotEnrolled(null);
+                  void doAttend({ key: "enroll", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, enroll: true });
+                }}
+                className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {busy.has("enroll") ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                إضافة للمجموعة + تسجيل الحضور
+              </button>
+            )}
             <button onClick={() => setNotEnrolled(null)} className="rounded-xl border px-4 font-extrabold text-sm hover:bg-muted">إلغاء</button>
           </div>
         </DialogContent>
@@ -589,6 +797,37 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           }}
         />
       )}
+
+      {/* تفاصيل الحصة (§6) — بتتفتح بنقرة ثانية متعمدة أو زر «فتح الحصة» */}
+      {drawerCard && (
+        <SessionDrawer
+          card={drawerCard}
+          user={user}
+          busy={busy}
+          features={features}
+          withBusy={withBusy}
+          onAttend={doAttend}
+          onClose={() => setDrawerCard(null)}
+        />
+      )}
+
+      {/* مساعد الاختصارات (§11) */}
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Keyboard className="w-5 h-5 nk-brand-text" />اختصارات شاشة الاستقبال</DialogTitle>
+          </DialogHeader>
+          <ul className="text-sm font-bold space-y-2">
+            <li className="flex justify-between gap-2"><span>التركيز على البحث</span><kbd className="rounded-lg border px-2 py-0.5 font-black">/</kbd></li>
+            <li className="flex justify-between gap-2"><span>فتح الماسح بالكاميرا</span><kbd className="rounded-lg border px-2 py-0.5 font-black">C</kbd></li>
+            <li className="flex justify-between gap-2"><span>تحديث حصص اليوم</span><kbd className="rounded-lg border px-2 py-0.5 font-black">R</kbd></li>
+            <li className="flex justify-between gap-2"><span>تأكيد البحث / التسجيل</span><kbd className="rounded-lg border px-2 py-0.5 font-black">Enter</kbd></li>
+            <li className="flex justify-between gap-2"><span>قفل الحوار / مسح التحديد</span><kbd className="rounded-lg border px-2 py-0.5 font-black">Esc</kbd></li>
+            <li className="flex justify-between gap-2"><span>المساعد ده</span><kbd className="rounded-lg border px-2 py-0.5 font-black">?</kbd></li>
+          </ul>
+          <p className="text-xs font-bold text-muted-foreground">مفيش أي عمل مالية مربوطة باختصار — الاعتماد والتحصيل بضغطات مؤكدة بس.</p>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -795,6 +1034,9 @@ function LessonCard(props: {
   card: Card;
   user: SessionUser;
   busy: Set<string>;
+  features: Features | null;
+  selected: boolean;
+  onCardClick: () => void;
   withBusy: (key: string, fn: () => Promise<void>) => Promise<void>;
   onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[]; status: ReceptionStatus; enroll?: boolean }) => void;
   onRefreshCard: (sessionId: string) => Promise<void>;
@@ -802,8 +1044,9 @@ function LessonCard(props: {
   onCardScopedSearch: () => void;
   onAppendRows: (rows: RosterRow[], hasMore: boolean, page: number) => void;
 }) {
-  const { card: c, user, busy, withBusy, onAttend, onRefreshCard, onOpenSession, onAppendRows } = props;
+  const { card: c, user, busy, features, selected, onCardClick, withBusy, onAttend, onRefreshCard, onOpenSession, onAppendRows } = props;
   const [chosen, setChosen] = useState<Record<string, ReceptionStatus>>({});
+  const phaseMeta = PHASE_META[c.phase] ?? PHASE_META[c.status];
 
   async function markRow(row: RosterRow, status: ReceptionStatus) {
     if (!c.sessionId) return;
@@ -832,51 +1075,81 @@ function LessonCard(props: {
   }
 
   return (
-    <div className={cn(
-      "rounded-2xl border bg-card shadow-sm overflow-hidden flex flex-col",
-      c.live && "ring-2 ring-emerald-400",
-    )}>
+    <div
+      onClick={(e) => {
+        // النقر جوه أزرار الحضور/القوائم مش بيفتح التفاصيل — الفتح مقصود بس (§5)
+        if ((e.target as HTMLElement).closest("button")) return;
+        onCardClick();
+      }}
+      className={cn(
+        "rounded-2xl border bg-card shadow-sm overflow-hidden flex flex-col cursor-pointer transition",
+        c.live && "ring-2 ring-emerald-400",
+        selected && "ring-2 ring-[color:var(--c-primary)] border-[color:var(--c-primary)]",
+      )}
+      title={selected ? "اضغط تاني لفتح تفاصيل الحصة" : "اضغط لتحديد الحصة — نقرة تانية تفتح التفاصيل"}
+    >
       {/* الترويسة */}
       <div className="p-3 pb-2 border-b bg-muted/30 space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-extrabold text-sm leading-tight">{c.subject} — {c.groupName}</span>
-          {c.status === "OPEN"
-            ? <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold border", c.live ? "bg-emerald-500 text-white border-emerald-500" : "bg-emerald-50 text-emerald-700 border-emerald-200")}>{c.live ? "جارية الآن" : "مفتوحة"}</span>
-            : c.status === "CLOSED"
-              ? <span className="rounded-full px-2 py-0.5 text-[10px] font-extrabold border bg-muted text-muted-foreground">مقفولة</span>
-              : <span className="rounded-full px-2 py-0.5 text-[10px] font-extrabold border bg-sky-50 text-sky-700 border-sky-200">مجدولة</span>}
+          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold border whitespace-nowrap", phaseMeta?.cls ?? "bg-muted text-muted-foreground")}>
+            {phaseMeta?.label ?? c.status}
+          </span>
         </div>
         <div className="text-[11px] font-bold text-muted-foreground flex flex-wrap gap-x-2.5 gap-y-0.5">
           <span className="flex items-center gap-1"><UserPlus className="w-3 h-3" />{c.teacher ?? "—"}</span>
           <span className="flex items-center gap-1"><GraduationCap className="w-3 h-3" />{c.grade}</span>
           <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{formatTimeRange12(c.startTime, c.endTime)}</span>
           {c.room && <span className="flex items-center gap-1"><DoorOpen className="w-3 h-3" />{c.room}</span>}
-          <span className="flex items-center gap-1">{c.live ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}{fmtEGP(c.price)}</span>
+          <span className="flex items-center gap-1">{fmtEGP(c.price)}</span>
         </div>
+        {c.firstAttendanceAt && (
+          <div className="text-[10px] font-extrabold text-emerald-700 flex items-center gap-1">
+            <Zap className="w-3 h-3" />أول حضور فعلًا: {fmtTimeISO(c.firstAttendanceAt)}
+          </div>
+        )}
         {c.overlap.length > 0 && (
           <div className="text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-0.5 inline-flex items-center gap-1">
             <AlertTriangle className="w-3 h-3" />متداخلة مع {c.overlap.length} حصة بنفس الوقت
           </div>
         )}
+        {selected && (
+          <div className="text-[10px] font-extrabold text-[color:var(--c-primary)] bg-muted rounded-lg px-2 py-1 inline-flex items-center gap-1">
+            محددة — اضغط تاني لفتح التفاصيل أو استخدم زر «فتح الحصة»
+          </div>
+        )}
       </div>
 
-      {/* الإحصائيات */}
+      {/* الإحصائيات + الدفع */}
       <div className="grid grid-cols-3 gap-1 p-2 border-b">
         <Stat label="مسجلين" value={c.stats.total} meta={STATUS_META.UNMARKED} />
         <Stat label="حاضر" value={c.stats.present} meta={STATUS_META.PRESENT} />
-        <Stat label="متأخر" value={c.stats.late} meta={STATUS_META.LATE} />
+        <Stat label="لم يُسجل" value={c.stats.unmarked} meta={STATUS_META.UNMARKED} strong={c.stats.unmarked > 0} />
         <Stat label="بعذر" value={c.stats.excused} meta={STATUS_META.EXCUSED} />
         <Stat label="غائب" value={c.stats.absent} meta={STATUS_META.ABSENT} />
-        <Stat label="لم يُسجل" value={c.stats.unmarked} meta={STATUS_META.UNMARKED} strong={c.stats.unmarked > 0} />
+        <Stat
+          label="مدفوع"
+          value={c.payCounts ? c.payCounts.paid : 0}
+          meta={{ icon: CircleDollarSign, cls: "bg-emerald-50 text-emerald-700 border-emerald-200" }}
+          strong={(c.payCounts?.unpaid ?? 0) > 0}
+        />
       </div>
 
       {/* الكشف */}
       <div className="flex-1 overflow-y-auto nk-scroll max-h-[420px]">
         {c.kind === "SLOT" ? (
           <div className="p-4 text-center space-y-3">
-            <p className="text-xs font-bold text-muted-foreground">الحصة لسه متفتحتش — افتحها عشان تحضر منها.</p>
-            <button onClick={() => void onOpenSession()} disabled={busy.has(`open:${c.id}`)} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm disabled:opacity-60 flex items-center gap-2 mx-auto">
-              {busy.has(`open:${c.id}`) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}افتح الحصة
+            <p className="text-xs font-bold text-muted-foreground">
+              {c.phase === "AVAILABLE"
+                ? "الحصة متاحة للحضور — أول تسجيل هيفتحها لوحدها."
+                : "الحصة قادمة — نافذة الحضور هتفتح قبل بدايتها."}
+            </p>
+            <button
+              onClick={(e) => { e.stopPropagation(); void onOpenSession(); }}
+              disabled={busy.has(`open:${c.id}`)}
+              className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm disabled:opacity-60 flex items-center gap-2 mx-auto"
+            >
+              {busy.has(`open:${c.id}`) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}افتح الحصة الآن
             </button>
           </div>
         ) : c.roster.length === 0 ? (
@@ -893,19 +1166,19 @@ function LessonCard(props: {
                 <li key={row.studentId} className="px-3 py-2 flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-extrabold truncate">{row.name}</div>
-                    <div className="text-[10px] font-bold text-muted-foreground flex gap-2 items-center">
+                    <div className="text-[10px] font-bold text-muted-foreground flex gap-2 items-center flex-wrap">
                       <span>كود {row.code}</span>
-                      {row.attStatus && <StatusBadge status={row.attStatus} />}
+                      {row.attDisplay && <StatusBadge status={row.attDisplay} />}
                       {row.checkInAt && <span>دخول {fmtTimeISO(row.checkInAt)}</span>}
                       {row.checkoutAt && <span className="text-sky-700">خروج ✓</span>}
-                      {row.attStatus && row.charged ? <span>{fmtEGP(row.charged)}</span> : null}
+                      <PayDot state={row.payState} />
                     </div>
                   </div>
                   {!row.attStatus ? (
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => void markRow(row, rowStatus)}
-                        disabled={pending || c.status !== "OPEN"}
+                        disabled={pending || c.status !== "OPEN" || !row.studentStatus || !online}
                         className="nk-brand-bg text-white rounded-lg px-2.5 py-1.5 text-xs font-extrabold disabled:opacity-50 flex items-center gap-1"
                         title={c.status !== "OPEN" ? "الحصة مش مفتوحة" : "تسجيل حضور"}
                       >
@@ -927,7 +1200,7 @@ function LessonCard(props: {
                       </DropdownMenu>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                       {!row.checkoutAt && c.status === "OPEN" && (
                         <button onClick={() => void checkout(row, false)} disabled={pending} className="rounded-lg border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1 disabled:opacity-50">
                           <LogOut className="w-3.5 h-3.5" />خروج
@@ -950,7 +1223,7 @@ function LessonCard(props: {
       {/* المزيد + بحث داخل الكارت */}
       <div className="p-2 border-t flex items-center gap-2">
         {c.hasMore && (
-          <button onClick={() => void loadMore()} disabled={busy.has(`more:${c.id}`)} className="rounded-lg border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1 disabled:opacity-60">
+          <button onClick={(e) => { e.stopPropagation(); void loadMore(); }} disabled={busy.has(`more:${c.id}`)} className="rounded-lg border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1 disabled:opacity-60">
             {busy.has(`more:${c.id}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ChevronDown className="w-3.5 h-3.5" />}
             تحميل المزيد ({c.roster.length}/{c.rosterTotal})
           </button>
@@ -960,11 +1233,20 @@ function LessonCard(props: {
         )}
         {c.sessionId && (
           <button
-            onClick={() => void props.onCardScopedSearch()}
+            onClick={(e) => { e.stopPropagation(); props.onCardScopedSearch(); }}
             className="mr-auto rounded-lg border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1"
             title="بحث موجّه للحصة دي — الطالب الجديد هيتسجل هنا"
           >
-            <Camera className="w-3.5 h-3.5" />مسح لهذي الحصة
+            <Camera className="w-3.5 h-3.5" />مسح
+          </button>
+        )}
+        {c.sessionId && selected && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onCardClick(); }}
+            className="rounded-lg nk-brand-bg text-white px-2.5 py-1.5 text-xs font-extrabold flex items-center gap-1"
+            title="فتح تفاصيل الحصة"
+          >
+            فتح الحصة
           </button>
         )}
       </div>
@@ -980,6 +1262,268 @@ function Stat({ label, value, meta, strong }: { label: string; value: number; me
         <Icon className="w-3 h-3" />{label}
       </div>
       <div className="text-base font-black leading-tight tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+/* ============================ تفاصيل الحصة (§6) ============================
+   بتتفتح بنقرة ثانية متعمدة على الكارت — هنا مكان التفاصيل المالية الكاملة:
+   الحضور + وقت الدخول/الخروج + المستحق/المدفوع/المتبقي + حالة الإعفاء
+   + دفعة سريعة + سجل الدفع + تحضير جماعي للطلاب المحددين صراحةً.
+   كل المبالغ من الليدجر وبتظهر بصلاحية مالية فقط (VIEW_STUDENT_FINANCIAL_STATUS).
+============================================================================ */
+type PaymentTxn = { id: string; type: string; amount: number; reason: string | null; method: string | null; createdAt: string; student?: { name: string } };
+
+function SessionDrawer(props: {
+  card: Card;
+  user: SessionUser;
+  busy: Set<string>;
+  features: Features | null;
+  withBusy: (key: string, fn: () => Promise<void>) => Promise<void>;
+  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[]; status: ReceptionStatus; enroll?: boolean; studentIds?: string[] }) => void;
+  onClose: () => void;
+}) {
+  const { card: c, user, busy, features, withBusy, onAttend, onClose } = props;
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [history, setHistory] = useState<PaymentTxn[] | null>(null);
+  const [payAmount, setPayAmount] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const phaseMeta = PHASE_META[c.phase] ?? PHASE_META[c.status];
+
+  async function loadHistory(studentId: string) {
+    if (historyFor === studentId) { setHistoryFor(null); setHistory(null); return; }
+    setHistoryFor(studentId);
+    setHistory(null);
+    try {
+      const res = await api<{ payments?: PaymentTxn[] }>(`/api/payments?studentId=${studentId}&sessionId=${c.sessionId}&pageSize=20`, { silent: true });
+      setHistory(res.payments ?? []);
+    } catch { setHistory([]); }
+  }
+
+  async function quickPay(row: RosterRow) {
+    if (!c.sessionId || !features?.canRecordPayment) return;
+    const remaining = Math.max(0, (row.payDue ?? 0) - (row.payPaid ?? 0));
+    const raw = payAmount[row.studentId]?.trim();
+    const egp = raw ? parseFloat(raw) : remaining / 100;
+    if (!Number.isFinite(egp) || egp <= 0) { toast.error("اكتب مبلغ صحيح."); return; }
+    await withBusy(`pay:${row.studentId}`, async () => {
+      try {
+        await api("/api/payments", {
+          method: "POST",
+          body: { studentId: row.studentId, sessionId: c.sessionId, amount: egp, method: "CASH", idemKey: `recpay-${c.sessionId}-${row.studentId}-${Date.now()}` },
+        });
+        toast.success(`اتسجلت دفعة ${fmtEGP(Math.round(egp * 100))} لـ${row.name} ✅`);
+        setPayAmount((m) => ({ ...m, [row.studentId]: "" }));
+      } catch { /* توست */ }
+    });
+  }
+
+  function toggleCheck(studentId: string) {
+    setChecked((s) => { const n = new Set(s); if (n.has(studentId)) n.delete(studentId); else n.add(studentId); return n; });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex" role="dialog" aria-label={`تفاصيل حصة ${c.subject}`}>
+      <div className="flex-1 bg-black/40" onClick={onClose} />
+      <div className="w-full sm:w-[520px] bg-card shadow-2xl border-l flex flex-col max-h-full">
+        {/* الترويسة */}
+        <div className="p-4 border-b space-y-1.5 bg-muted/30">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="font-black text-lg leading-tight">{c.subject} — {c.groupName}</div>
+              <div className="text-xs font-bold text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 mt-1">
+                <span>{c.teacher ?? "—"}</span>
+                <span>{c.grade}</span>
+                <span>{formatTimeRange12(c.startTime, c.endTime)}</span>
+                {c.room && <span>{c.room}</span>}
+                <span className={cn("rounded-full px-2 py-0.5 border", phaseMeta?.cls)}>{phaseMeta?.label}</span>
+              </div>
+              {c.firstAttendanceAt && (
+                <div className="text-[11px] font-extrabold text-emerald-700 mt-1">أول حضور فعلًا: {fmtTimeISO(c.firstAttendanceAt)}</div>
+              )}
+            </div>
+            <button onClick={onClose} className="rounded-full hover:bg-muted p-2" aria-label="قفل التفاصيل">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1 pt-1">
+            <Stat label="مسجلين" value={c.stats.total} meta={STATUS_META.UNMARKED} />
+            <Stat label="حاضر" value={c.stats.present} meta={STATUS_META.PRESENT} />
+            <Stat label="لم يُسجل" value={c.stats.unmarked} meta={STATUS_META.UNMARKED} strong={c.stats.unmarked > 0} />
+          </div>
+        </div>
+
+        {/* تحضير جماعي للطلاب المحددين صراحةً (§12E) */}
+        {features?.batch && c.status === "OPEN" && (
+          <div className="px-4 py-2 border-b bg-muted/20 flex items-center gap-2">
+            <button
+              disabled={checked.size === 0 || busy.has("batch")}
+              onClick={() => {
+                const ids = [...checked];
+                setChecked(new Set());
+                void onAttend({ key: "batch", studentId: ids[0], studentIds: ids, targets: [{ sessionId: c.sessionId! }], status: "PRESENT" });
+              }}
+              className="rounded-lg border-2 px-3 py-1.5 text-xs font-extrabold hover:bg-muted disabled:opacity-50 flex items-center gap-1"
+            >
+              {busy.has("batch") ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+              تحضير المحدد حاضر ({checked.size})
+            </button>
+            <span className="text-[10px] font-bold text-muted-foreground">حدد الطلاب من القايمة — العملية ذرّية لكلهم</span>
+          </div>
+        )}
+
+        {/* القائمة التفصيلية */}
+        <div className="flex-1 overflow-y-auto nk-scroll">
+          {c.roster.length === 0 ? (
+            <p className="p-6 text-center text-sm font-bold text-muted-foreground">مفيش طلاب مسجلين في المجموعة دي لسه.</p>
+          ) : (
+            <ul className="divide-y">
+              {c.roster.map((row) => {
+                const remaining = Math.max(0, (row.payDue ?? 0) - (row.payPaid ?? 0));
+                const pending = busy.has(`pay:${row.studentId}`);
+                return (
+                  <li key={row.studentId} className="px-4 py-3 space-y-2">
+                    <div className="flex items-center gap-2">
+                      {features?.batch && !row.attStatus && c.status === "OPEN" && (
+                        <input type="checkbox" checked={checked.has(row.studentId)} onChange={() => toggleCheck(row.studentId)} className="w-4 h-4 accent-current" aria-label={`تحديد ${row.name}`} />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-extrabold text-sm truncate">{row.name}</div>
+                        <div className="text-[11px] font-bold text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5">
+                          <span>كود {row.code}</span>
+                          {row.attDisplay && <StatusBadge status={row.attDisplay} />}
+                          {row.checkInAt && <span>دخول {fmtTimeISO(row.checkInAt)}</span>}
+                          {row.checkoutAt && <span>خروج {fmtTimeISO(row.checkoutAt)}</span>}
+                        </div>
+                      </div>
+                      {!row.attStatus && c.status === "OPEN" && (
+                        <button
+                          disabled={busy.has(`row:${c.sessionId}:${row.studentId}`) || !online}
+                          onClick={() => onAttend({ key: `row:${c.sessionId}:${row.studentId}`, studentId: row.studentId, targets: [{ sessionId: c.sessionId! }], status: "PRESENT" })}
+                          className="nk-brand-bg text-white rounded-lg px-3 py-1.5 text-xs font-extrabold disabled:opacity-50 flex items-center gap-1"
+                        >
+                          {busy.has(`row:${c.sessionId}:${row.studentId}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}حضور
+                        </button>
+                      )}
+                      {row.attStatus && !row.checkoutAt && c.status === "OPEN" && (
+                        <button
+                          disabled={busy.has(`out:${row.attendanceId}`)}
+                          onClick={async () => {
+                            await withBusy(`out:${row.attendanceId}`, async () => {
+                              try {
+                                await api("/api/attendance/checkout", { method: "POST", body: { sessionId: c.sessionId, attendanceId: row.attendanceId, action: "check-out" } });
+                              } catch { /* توست */ }
+                            });
+                          }}
+                          className="rounded-lg border px-3 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />خروج
+                        </button>
+                      )}
+                    </div>
+
+                    {/* الماليات — بصلاحية فقط (§6/§7): الحالة الدقيقة والمبالغ هنا مش بره الكارت */}
+                    {features?.canSeeAmounts && row.payState !== "NONE" && (
+                      <div className="rounded-xl border bg-muted/30 px-3 py-2 text-xs font-bold space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <PayDot state={row.payState} />
+                          {row.payDue !== null && <span>المستحق: <b>{fmtEGP(row.payDue)}</b></span>}
+                          {row.payPaid !== null && <span className="text-emerald-700">المدفوع: <b>{fmtEGP(row.payPaid)}</b></span>}
+                          {remaining > 0 && <span className="text-rose-700">المتبقي: <b>{fmtEGP(remaining)}</b></span>}
+                        </div>
+                        {features.quickPay && (row.payState === "UNPAID" || row.payState === "PARTIAL") && (
+                          <div className="flex items-center gap-1.5 pt-1">
+                            <input
+                              className="h-8 w-28 rounded-lg border bg-card px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              placeholder={`${(remaining / 100).toFixed(0)} ج`}
+                              value={payAmount[row.studentId] ?? ""}
+                              onChange={(e) => setPayAmount((m) => ({ ...m, [row.studentId]: e.target.value }))}
+                              inputMode="decimal"
+                              aria-label={`مبلغ دفعة لـ${row.name}`}
+                            />
+                            <button
+                              onClick={() => void quickPay(row)}
+                              disabled={pending || !online}
+                              className="rounded-lg nk-brand-bg text-white px-3 py-1.5 text-xs font-extrabold disabled:opacity-50 flex items-center gap-1"
+                            >
+                              {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Banknote className="w-3.5 h-3.5" />}سجّل دفعة
+                            </button>
+                            <button onClick={() => void loadHistory(row.studentId)} className="rounded-lg border px-2 py-1.5 text-[10px] font-extrabold hover:bg-muted">
+                              {historyFor === row.studentId ? "قفل السجل" : "سجل الدفع"}
+                            </button>
+                          </div>
+                        )}
+                        {historyFor === row.studentId && (
+                          <ul className="text-[10px] font-bold text-muted-foreground space-y-0.5 pt-1 border-t">
+                            {(history ?? []).map((t) => (
+                              <li key={t.id} className="flex justify-between gap-2">
+                                <span>{t.type === "CHARGE" ? "تحميل" : t.type === "PAYMENT" ? "دفعة" : t.type} {t.reason ? `— ${t.reason}` : ""}</span>
+                                <span className={cn("tabular-nums font-black", t.amount >= 0 ? "text-emerald-700" : "text-rose-700")}>{fmtEGP(t.amount)}</span>
+                              </li>
+                            ))}
+                            {history !== null && history.length === 0 && <li>مفيش قيود على الحصة دي للطالب.</li>}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                    {!features?.canSeeAmounts && row.payState !== "NONE" && (
+                      <div className="text-[11px] font-bold text-muted-foreground"><PayDot state={row.payState} /> — تفاصيل المبالغ بصلاحية مالية بس.</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="p-3 border-t text-[10px] font-bold text-muted-foreground flex items-center justify-between">
+          <span>{c.roster.length}/{c.rosterTotal} طالب في الصفحة الأولى</span>
+          <span>الحضور والدفع منفصلان — التأخير المالي مايمنعش الحضور</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================ اقتراحات المدير (§1) ============================
+   سياقية ومختصرة وقابلة للتجاهل — وبتتفعل من الإعدادات فقط، مفيش تفعيل تلقائي.
+============================================================================ */
+const SUGGEST_DISMISS_KEY = "nk-reception-suggestions-dismissed";
+
+function ManagerSuggestions({ features, role }: { features: Features | null; role: string }) {
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  useEffect(() => {
+    try { setDismissed(JSON.parse(localStorage.getItem(SUGGEST_DISMISS_KEY) ?? "[]") as string[]); } catch { /* ماشي */ }
+  }, []);
+  if (role !== "MANAGER" || !features) return null;
+
+  const suggestions: { id: string; text: string }[] = [];
+  if (!features.autoDetect) suggestions.push({ id: "autoDetect", text: "فعّل «التعرف التلقائي على الحصص» — الحصص هتظهر لوحدها وقتها من غير فتح يدوي." });
+  if (!features.autoOpen) suggestions.push({ id: "autoOpen", text: "فعّل «الفتح التلقائي بأول حضور» — أول طالب يسجل بيفتح الحصة ويسجل وقت أول حضور." });
+  if (!features.walkin) suggestions.push({ id: "walkin", text: "فعّل «حضور الزائر» لو بتيجي طلاب مش مسجلين في المجموعة — بتضبط الأدوار والسياسة المالية." });
+  if (!features.smartSuggest) suggestions.push({ id: "smartSuggest", text: "فعّل «الاقتراحات الذكية» — الطلاب بيقترحوا وانت بتكتب وتسرّع تحديد الطالب." });
+  const visible = suggestions.filter((s) => !dismissed.includes(s.id)).slice(0, 2);
+  if (visible.length === 0) return null;
+
+  function dismiss(id: string) {
+    const next = [...dismissed, id];
+    setDismissed(next);
+    try { localStorage.setItem(SUGGEST_DISMISS_KEY, JSON.stringify(next)); } catch { /* ماشي */ }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {visible.map((s) => (
+        <div key={s.id} className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 px-3 py-2 text-xs font-extrabold">
+          <span className="flex items-center gap-1.5"><Zap className="w-3.5 h-3.5" />{s.text}</span>
+          <span className="flex items-center gap-2 shrink-0">
+            <span className="text-[10px] font-bold opacity-80">التفعيل من: الإعدادات ← الحضور ← الاستقبال الذكي</span>
+            <button onClick={() => dismiss(s.id)} className="rounded-full hover:bg-indigo-100 p-1" aria-label="تجاهل الاقتراح">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

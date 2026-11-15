@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, rateLimit, canRegisterStudents, generateStudentCode, generateQrToken, ApiError } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { getCenterCapabilities } from "@/lib/center-capabilities";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits, validateEgyptianPhone, cleanRaw, todayStr } from "@/lib/normalize";
 import { normalizeAr } from "@/lib/arabic";
@@ -52,6 +53,12 @@ export const POST = handler(async (req: Request) => {
   if (!canRegisterStudents(user)) {
     throw new ApiError("تسجيل طالب جديد — المدير أو موظف مصرح له بس.", 403);
   }
+  // بوابة الميزة (rec_quick_register) — مقفولة → التسجيل من شاشة الطلاب المعتادة
+  const caps = await getCenterCapabilities(user.centerId);
+  if (!caps.rec_quick_register.enabled) {
+    throw new ApiError("التسجيل السريع من الاستقبال مقفول من إعدادات المركز — سجّل من شاشة الطلاب.", 403);
+  }
+  const autoClassify = caps.rec_auto_classify.enabled;
 
   const body = await readJson<QuickBody>(req);
   const wantAttend = body.attend === true;
@@ -108,6 +115,14 @@ export const POST = handler(async (req: Request) => {
     if (existing && existing.status === "CANCELLED") throw new ApiError("حصة المجموعة دي ملغاة النهاردة — افتحها من الجدول الأول.", 400);
     if (existing && existing.status === "CLOSED") throw new ApiError("حصة المجموعة دي مقفولة النهاردة — المدير بس يقدر يفتحها تاني.", 400);
     if (existing) sessionRow = await loadSession(existing.id);
+    if (!existing && slotToOpen) {
+      // فحص تعارض القاعة/المدرس — بره الترانزاكشن (انظر attend route)
+      await assertNoSessionConflicts({
+        centerId: user.centerId, date,
+        startTime: slotToOpen.startTime, endTime: slotToOpen.endTime,
+        room: slotToOpen.room, teacherId: slotToOpen.group.teacherId,
+      });
+    }
   }
 
   const explicitGroupId = body.groupId ? String(body.groupId) : "";
@@ -138,9 +153,11 @@ export const POST = handler(async (req: Request) => {
     targetGroup = { id: g.id, name: g.name, gradeId: g.gradeId, sessionPrice: g.sessionPrice, subjectId: g.subjectId, subjectName: g.subject.name, teacher: g.teacher };
   }
 
-  // المرحلة: من المجموعة تلقائيًا (لحقة بالمستهدف) — وإلا مطلوبة صراحةً
-  const gradeId = targetGroup?.gradeId || String(body.gradeId ?? "");
-  if (!gradeId) throw new ApiError("اختار مرحلة الطالب.");
+  // المرحلة: من المجموعة تلقائيًا (rec_auto_classify) — وإلا مطلوبة صراحةً من الموظف
+  const gradeId = (autoClassify && targetGroup?.gradeId ? targetGroup.gradeId : "") || String(body.gradeId ?? "");
+  if (!gradeId) {
+    throw new ApiError(autoClassify ? "اختار مرحلة الطالب." : "التصنيف التلقائي مقفول — اختار مرحلة الطالب صراحةً.");
+  }
   const grade = await db.grade.findFirst({ where: { id: gradeId, centerId: user.centerId } });
   if (!grade) throw new ApiError("المرحلة اللي اخترتها مش موجودة في السنتر ده.");
 
@@ -219,11 +236,7 @@ export const POST = handler(async (req: Request) => {
             sessionId = dupe.id;
             sessionRow = await loadSession(dupe.id);
           } else {
-            await assertNoSessionConflicts({
-              centerId: user.centerId, date,
-              startTime: slotToOpen.startTime, endTime: slotToOpen.endTime,
-              room: slotToOpen.room, teacherId: slotToOpen.group.teacherId,
-            });
+            // فحص التعارض اتعمل بره الترانزاكشن — القيد الفريد حصن السباق الأخير
             const created = await tx.sessionInstance.create({
               data: {
                 centerId: user.centerId, groupId: slotToOpen.groupId, date, scheduleId: slotToOpen.id,

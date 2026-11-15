@@ -86,6 +86,20 @@ export const PATCH = handler(async (req: Request) => {
         if (u.config.requireCenterPresence !== undefined) {
           config.requireCenterPresence = !!u.config.requireCenterPresence;
         }
+      } else if (key === "rec_auto_detect") {
+        // نوافذ حضور الحصص المجدولة — بحدود أمان (0..240 دقيقة)
+        if (u.config.earlyMin !== undefined) config.earlyMin = capabilityNumber(u.config, "earlyMin", 30, 0, 240);
+        if (u.config.lateMin !== undefined) config.lateMin = capabilityNumber(u.config, "lateMin", 45, 0, 240);
+        if (u.config.upcomingVisible !== undefined) config.upcomingVisible = !!u.config.upcomingVisible;
+      } else if (key === "rec_walkin") {
+        // سياسة الزائر — أدوار مقيّدة بكتالوج الأدوار + وضع سليم + قرار مالي صريح
+        if (u.config.roles !== undefined) {
+          const roles = String(u.config.roles ?? "").toUpperCase().split(",").map((r) => r.trim()).filter((r) => ["MANAGER", "RECEPTIONIST", "TEACHER"].includes(r));
+          config.roles = roles.length > 0 ? roles.join(",") : "MANAGER,RECEPTIONIST";
+        }
+        if (u.config.approval !== undefined) config.approval = !!u.config.approval;
+        if (u.config.mode !== undefined) config.mode = u.config.mode === "ONCE" || u.config.mode === "PERMANENT" ? u.config.mode : "ASK";
+        if (u.config.charge !== undefined) config.charge = !!u.config.charge;
       }
       // مفاتيح تانية: مفيش config مسموح — تجاهل صامت
     }

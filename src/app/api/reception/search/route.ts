@@ -2,9 +2,10 @@ import { db } from "@/lib/db";
 import { ok, handler } from "@/lib/api";
 import { requireCenterUser, rateLimit, canRegisterStudents, ApiError } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { getCenterCapabilities } from "@/lib/center-capabilities";
 import { extractStudentQrToken, smartPhoneDigits, todayStr, normalizeDigits } from "@/lib/normalize";
 import { normalizeAr, nameMatchScore } from "@/lib/arabic";
-import { classifyOptions, markOverlaps } from "@/lib/reception-core";
+import { classifyOptions, markOverlaps, windowsFromConfig, slotPhase } from "@/lib/reception-core";
 import { studentBalance } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,36 @@ export const GET = handler(async (req: Request) => {
   const studentIdParam = url.searchParams.get("studentId") ?? "";
   const raw = String(url.searchParams.get("q") ?? "").trim();
   const canRegister = canRegisterStudents(user);
+
+  const caps = await getCenterCapabilities(user.centerId);
+  const windows = windowsFromConfig(caps.rec_auto_detect.config);
+
+  // ── وضع الاقتراحات أثناء الكتابة (§10): نتايمة خفيفة بدون حلّ الحصة —
+  //    rec_smart_suggest مقفولة → مفيش اقتراحات، البحث الكامل شغال زي ما هو.
+  if (url.searchParams.get("suggest") === "1" && caps.rec_smart_suggest.enabled) {
+    const suggQ = extractStudentQrToken(raw) || normalizeDigits(raw).trim();
+    if (!suggQ || suggQ.length < 2) return ok({ kind: "SUGGESTIONS", students: [] });
+    const isCode5 = /^\d{5}$/.test(suggQ);
+    const digits = smartPhoneDigits(suggQ);
+    const ors: Record<string, unknown>[] = [{ name: { contains: raw.replace(/\s+/g, " ").trim() } }];
+    if (isCode5) ors.unshift({ code: suggQ });
+    if (digits && digits.length >= 8) ors.push({ phone: { contains: digits } }, { parentPhone: { contains: digits } });
+    const pool = await db.student.findMany({
+      where: { centerId: user.centerId, status: { not: "ARCHIVED" }, OR: ors },
+      include: { grade: { select: { name: true } } },
+      take: 40,
+      orderBy: { name: "asc" },
+    });
+    // التقييم بالاسم الخام بمسافاته — cleanRaw بيشيل المسافات فيكسر المطابقة العربية
+    const nq = normalizeAr(raw.replace(/\s+/g, " ").trim());
+    const ranked = pool
+      .map((p) => ({ p, score: nameMatchScore(nq, normalizeAr(p.name)) + (p.code === suggQ ? 100 : 0) }))
+      .filter((x) => x.score >= 60 || x.p.code === suggQ)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map((x) => ({ id: x.p.id, name: x.p.name, code: x.p.code, grade: x.p.grade?.name ?? null }));
+    return ok({ kind: "SUGGESTIONS", students: ranked });
+  }
 
   // ───────────────────────── تحديد الطالب ─────────────────────────
   let student: {
@@ -163,8 +194,24 @@ export const GET = handler(async (req: Request) => {
         orderBy: { startTime: "asc" },
       })
     : [];
-  const takenSlotIds = new Set(sessionsToday.map((s) => s.scheduleId).filter(Boolean));
-  const unmaterialized = slotsToday.filter((s) => !takenSlotIds.has(s.id));
+  const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+  const [nh, nm] = f.format(new Date()).split(":").map(Number);
+  const nowMin = nh * 60 + nm;
+  const nowMinRef = { nowMin };
+
+    const takenSlotIds = new Set(sessionsToday.map((s) => s.scheduleId).filter(Boolean));
+  // مطابقة الجدول الذكية (§3): حصص الطالب المجدولة بتظهر حسب نوافذ التسجيل —
+  // AVAILABLE دايمًا، EARLY بس لو upcomingVisible، وGONE مستبعدة.
+  // rec_auto_detect مقفولة → مفيش مطابقة تلقائية من الجدول (الحصص المفتوحة بس).
+  const unmaterialized = caps.rec_auto_detect.enabled
+    ? slotsToday
+        .filter((s) => !takenSlotIds.has(s.id))
+        .filter((s) => {
+          const phase = slotPhase(s.startTime, s.endTime, windows, nowMinRef.nowMin);
+          return phase === "AVAILABLE" || (phase === "EARLY" && windows.upcomingVisible);
+        })
+        .map((s) => ({ ...s, phase: slotPhase(s.startTime, s.endTime, windows, nowMinRef.nowMin) }))
+    : [];
 
   const attended = await db.attendance.findMany({
     where: { sessionId: { in: sessionsToday.map((s) => s.id) }, studentId: student.id },
@@ -172,9 +219,7 @@ export const GET = handler(async (req: Request) => {
   });
   const attMap = new Map(attended.map((a) => [a.sessionId, a]));
 
-  const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
-  const [nh, nm] = f.format(new Date()).split(":").map(Number);
-  const nowMin = nh * 60 + nm;
+
 
   function optionFromSession(s: (typeof sessionsToday)[number]) {
     const a = attMap.get(s.id);
@@ -193,7 +238,8 @@ export const GET = handler(async (req: Request) => {
       groupId: s.groupId, groupName: s.group.name, subject: s.group.subject.name,
       grade: s.group.grade?.name ?? "—", teacher: s.group.teacher?.name ?? null,
       startTime: s.startTime, endTime: s.endTime, room: s.room, price: s.group.sessionPrice,
-      status: "SCHEDULED", registered: regMap.has(s.groupId), alreadyAttended: false,
+      status: "SCHEDULED", phase: (s as { phase?: string }).phase ?? "AVAILABLE",
+      registered: regMap.has(s.groupId), alreadyAttended: false,
       attendanceId: null, attendanceStatus: null, checkedOut: false,
     };
   }
@@ -226,7 +272,9 @@ export const GET = handler(async (req: Request) => {
   const overlapMap = markOverlaps(options.map((o) => ({ id: o.id, startTime: o.startTime, endTime: o.endTime })));
   const optionsWithOverlap = options.map((o) => ({ ...o, overlap: overlapMap.get(o.id) ?? [] }));
 
-  const kind = classifyOptions(options.map((o) => ({ id: o.id, alreadyAttended: o.alreadyAttended })));
+  let kind = classifyOptions(options.map((o) => ({ id: o.id, alreadyAttended: o.alreadyAttended })));
+  // rec_auto_group مقفولة → حتى الحصة الفريدة بتتعرض للاختيار اليدوي (مفيش تحديد تلقائي)
+  if (kind === "UNIQUE" && !caps.rec_auto_group.enabled) kind = "MULTIPLE";
 
   // الرصيد بيتجيب فقط لما فيه حصة مستهدفة (قرار تسجيل) — تقليل تعريض بيانات مالية
   const balance = kind === "UNIQUE" ? await studentBalance(student.id) : null;

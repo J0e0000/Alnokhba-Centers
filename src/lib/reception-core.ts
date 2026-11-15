@@ -51,8 +51,8 @@ export function buildCardStats(totalRoster: number, rows: { status: string }[]):
 } {
   const c = { total: totalRoster, present: 0, late: 0, excused: 0, absent: 0, unmarked: 0 };
   for (const r of rows) {
-    if (r.status === "PRESENT") c.present++;
-    else if (r.status === "LATE") c.late++;
+    // §8: العرض القياسي بدون تصنيف «متأخر» — LATE التاريخي بيدخل في «حاضر»
+    if (r.status === "PRESENT" || r.status === "LATE") c.present++;
     else if (r.status === "EXCUSED") c.excused++;
     else if (r.status === "ABSENT") c.absent++;
   }
@@ -98,4 +98,101 @@ export function classifyOptions(options: { id: string; alreadyAttended: boolean 
   if (options.length === 0) return "NONE_TODAY";
   if (fresh.length === 0) return "DONE_TODAY";
   return fresh.length === 1 ? "UNIQUE" : "MULTIPLE";
+}
+
+// ═══════════════ نوافذ الحضور القابلة للضبط (الاستقبال الذكي §2C) ═══════════════
+
+export type AttendanceWindows = { earlyMin: number; lateMin: number; upcomingVisible: boolean };
+
+/** قراءة نوافذ الحضور من config القدرة بحدود أمان — افتراضيات معقولة ومفيش hardcode سلوك */
+export function windowsFromConfig(config: Record<string, unknown> | undefined): AttendanceWindows {
+  const c = config ?? {};
+  const num = (k: string, fallback: number, min: number, max: number): number => {
+    const raw = Number(c[k]);
+    if (!Number.isFinite(raw)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(raw)));
+  };
+  return {
+    earlyMin: num("earlyMin", 30, 0, 240),
+    lateMin: num("lateMin", 45, 0, 240),
+    upcomingVisible: c.upcomingVisible === false ? false : true,
+  };
+}
+
+export type SlotPhase = "AVAILABLE" | "EARLY" | "GONE";
+
+/**
+ * مرحلة الحصة المجدولة بالنسبة لنافذة التسجيل:
+ *  - AVAILABLE: جوه النافذة [بداية − earlyMin ، بداية + lateMin] → تتفتح وتتحضر.
+ *  - EARLY: قبل النافذة — بتظهر كمعرفة قادمة فقط لو upcomingVisible.
+ *  - GONE: عدّت نافذة التسجيل — مش قابلة للتفتح من الاستقبال.
+ * مفيش هاردكود 30 دقيقة عالمي — النافذة من إعدادات المدير.
+ */
+export function slotPhase(startTime: string, endTime: string, w: AttendanceWindows, nowMin: number): SlotPhase {
+  const s = hhmmToMin(startTime);
+  if (Number.isNaN(s)) return "GONE";
+  if (nowMin < s - w.earlyMin) return "EARLY";
+  if (nowMin > s + w.lateMin) return "GONE";
+  return "AVAILABLE";
+}
+
+/** مراحل عرض الحصص في الكروت — لغة موحدة للواجهة */
+export type CardPhase = "RUNNING" | "OPEN" | "AVAILABLE" | "UPCOMING" | "CLOSED" | "CANCELLED";
+
+// ═══════════════ إزالة تصنيف «متأخر» من العرض القياسي (§8) ═══════════════
+
+/**
+ * العرض القياسي: حاضر / غائب / بعذر / لم يُسجل — مفيش «متأخر».
+ * سجلات LATE التاريخية بتعترض بس (تتعرض حاضر + وقت الدخول الفعلي بيبين الفرق
+ * من غير تصنيف) — والقاعدة في قاعدة البيانات ما بتتشال ولا بتتكتب من فوق.
+ */
+export function displayStatus(status: string | null): "PRESENT" | "EXCUSED" | "ABSENT" | "UNMARKED" {
+  if (status === "PRESENT" || status === "LATE") return "PRESENT";
+  if (status === "EXCUSED") return "EXCUSED";
+  if (status === "ABSENT") return "ABSENT";
+  return "UNMARKED";
+}
+
+// ═══════════════ حالة الدفع لكل طالب في الحصة (من الليدجر — من غير أي overwrite) ═══════════════
+
+export type PayState = "PAID" | "PARTIAL" | "UNPAID" | "EXEMPT" | "NONE";
+
+/** تسميات عربية للحالة — النص إجباري جنب اللون (ممنوع الاعتماد على اللون بس) */
+export const PAY_STATE_LABEL_AR: Record<PayState, string> = {
+  PAID: "مدفوع",
+  PARTIAL: "مدفوع جزئيًا",
+  UNPAID: "غير مدفوع",
+  EXEMPT: "معفى",
+  NONE: "—",
+};
+
+/**
+ * حالة الدفع من أرقام الليدجر الفعلية:
+ *  - due = إجمالي ما حُمّل على الطالب لهذه الحصة (CHARGE سالب → موجب هنا)
+ *  - paid = مجموع الدفعات المسجلة على الحصة دي
+ *  - الحضور الموجود بتحميل صفر = معفى (إعفاء/سعر صفر) — الغياب/العذر/غير الرصد = NONE
+ * المبالغ بتتعرض جوه الحصة بس وبصلاحية مالية — بره الكارت مؤشر مبسط بس.
+ */
+export function payStateFor(opts: { attStatus: string | null; charged: number | null; due: number; paid: number }): PayState {
+  if (!opts.attStatus) return "NONE"; // لم يُسجل — مفيش تحميل متوقع
+  if (opts.attStatus === "ABSENT" || opts.attStatus === "EXCUSED") return "NONE";
+  if (opts.due <= 0) return "EXEMPT"; // حاضر بدون تحميل: إعفاء أو سعر صفر
+  if (opts.paid >= opts.due) return "PAID";
+  if (opts.paid > 0) return "PARTIAL";
+  return "UNPAID";
+}
+
+// ═══════════════ سياسة الزائر (Walk-in) ═══════════════
+
+/** مين مسموح له بالزائر — roles نص مفصول بفواصل من config القدرة */
+export function walkinRoleAllowed(role: string, rolesConfig: string | undefined): boolean {
+  const roles = String(rolesConfig ?? "MANAGER,RECEPTIONIST").split(",").map((r) => r.trim().toUpperCase()).filter(Boolean);
+  if (roles.length === 0) return false;
+  return roles.includes(role.toUpperCase());
+}
+
+/** وضع الزائر: ASK (سؤال لكل حالة) | ONCE (زائر مرة واحدة) | PERMANENT (إضافة دائمة) */
+export type WalkinMode = "ASK" | "ONCE" | "PERMANENT";
+export function walkinModeFrom(v: unknown): WalkinMode {
+  return v === "ONCE" || v === "PERMANENT" ? v : "ASK";
 }
