@@ -41,6 +41,7 @@ function ViewLoading() {
 
 const TodayView = dynamic(() => import("./today-view").then((m) => m.TodayView), { loading: () => <ViewLoading /> });
 const ScanView = dynamic(() => import("./scan").then((m) => m.ScanView), { loading: () => <ViewLoading /> });
+const ReceptionView = dynamic(() => import("./reception").then((m) => m.ReceptionView), { loading: () => <ViewLoading /> });
 const PaymentsView = dynamic(() => import("./payments-view").then((m) => m.PaymentsView), { loading: () => <ViewLoading /> });
 const StudentsView = dynamic(() => import("./students").then((m) => m.StudentsView), { loading: () => <ViewLoading /> });
 const StudentProfileView = dynamic(() => import("./student-profile").then((m) => m.StudentProfileView), { loading: () => <ViewLoading /> });
@@ -315,6 +316,9 @@ export function App() {
             clearSessionOverride={() => setSessionOverride(null)}
           />
         );
+        break;
+      case "reception":
+        content = <ReceptionView user={user} />;
         break;
       case "payments":
         content = <PaymentsView user={user} />;

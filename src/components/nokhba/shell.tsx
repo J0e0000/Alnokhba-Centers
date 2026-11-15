@@ -7,6 +7,7 @@ import {
   Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
   CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2,
+  ConciergeBell,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,7 @@ const VIEW_PREFETCH: Record<string, string> = {
 ============================================================ */
 
 export type ViewId =
-  | "home" | "today" | "scan" | "payments" | "students" | "schedule"
+  | "home" | "today" | "scan" | "reception" | "payments" | "students" | "schedule"
   | "groups" | "books" | "messages" | "accounting" | "reports" | "settings"
   | "emergency" | "approvals" | "teachers"
   | "teachersched" | "teachrequests" | "myschedule";
@@ -61,6 +62,7 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   home: <LayoutDashboard className="w-5 h-5" />,
   today: <CalendarClock className="w-5 h-5" />,
   scan: <ScanLine className="w-5 h-5" />,
+  reception: <ConciergeBell className="w-5 h-5" />,
   payments: <CreditCard className="w-5 h-5" />,
   students: <Users className="w-5 h-5" />,
   schedule: <CalendarDays className="w-5 h-5" />,
@@ -82,6 +84,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   home: "الرئيسية",
   today: "حصص اليوم",
   scan: "الحضور",
+  reception: "استقبال الحضور",
   payments: "الدفع",
   students: "الطلاب",
   schedule: "الجداول",
@@ -129,7 +132,7 @@ const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
 
 const TABS: TabDef[] = [
   { id: "dashboard", label: "الرئيسية", icon: <LayoutDashboard className="w-5 h-5" />, subs: ["home"] },
-  { id: "today", label: "اليوم", icon: <CalendarClock className="w-5 h-5" />, subs: ["today", "scan", "approvals", "emergency"] },
+  { id: "today", label: "اليوم", icon: <CalendarClock className="w-5 h-5" />, subs: ["today", "scan", "reception", "approvals", "emergency"] },
   { id: "people", label: "الطلاب", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
   { id: "finance", label: "المالية", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "books", "reports"] },
   { id: "teachers", label: "المدرسين", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachersched", "teachrequests"] },
@@ -142,7 +145,7 @@ const TABS: TabDef[] = [
  *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد */
 const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
   MANAGER: TABS.flatMap((t) => t.subs),
-  RECEPTIONIST: ["home", "today", "scan", "students", "payments", "books", "messages", "schedule", "teachers", "teachersched", "teachrequests", "reports"],
+  RECEPTIONIST: ["home", "today", "scan", "reception", "students", "payments", "books", "messages", "schedule", "teachers", "teachersched", "teachrequests", "reports"],
   // المدرس: home + جدوله + جدولي + طلباته (السيرفر بيفرض ملكية كل حاجة)
   TEACHER: ["home", "schedule", "messages", "myschedule"],
 };

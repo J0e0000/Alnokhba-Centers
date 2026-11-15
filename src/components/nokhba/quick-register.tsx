@@ -13,16 +13,31 @@ import { feedback } from "./feedback";
    اسم + تليفونات + صف + مجموعات اختيارية → POST /api/students
    (الكود بيتولد على السيرفر + كشف تكرار الموبايل تلقائي).
    المشترك بياخد onCreated، فكل شاشة تكمل الفلو بتاعها بنفسها.
+
+   وضع الاستقبال الذري (اختياري — شاشة الاستقبال بس):
+   target = { sessionId | scheduleSlotId } → POST /api/reception/quick-register
+   بيسجل الطالب + مجموعته + حضوره في معاملة واحدة، والمرحلة بتتلحّق
+   من المجموعة تلقائيًا (preset)، والتكرار القوي بيرجع onDuplicate.
 ============================================================ */
-export function QuickRegisterDialog({ onClose, onCreated }: {
+export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDuplicate }: {
   onClose: () => void;
   onCreated: (st: { id: string; code: string; name: string }) => void;
+  /** تعبئة مسبقة من سياق الاستقبال (اسم مكتوب/صف المجموعة المستهدفة) */
+  preset?: { name?: string; gradeId?: string; groupId?: string };
+  /** وضع الحضور الذري: الحصة المستهدفة — التسجيل والحضور في عملية واحدة */
+  target?: { sessionId?: string; scheduleSlotId?: string; label?: string };
+  /** طالب مكرر قوي (نفس الاسم + نفس الموبايل) → الشاشة تحوّله لمسار الحضور */
+  onDuplicate?: (existing: { id: string; name: string; code: string }) => void;
 }) {
   const [academics, setAcademics] = useState<{
     grades: { id: string; name: string }[];
     groups: { id: string; name: string; subject: string; grade: string; gradeId: string }[];
   } | null>(null);
-  const [form, setForm] = useState({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", groupIds: [] as string[] });
+  const [form, setForm] = useState({
+    name: preset?.name ?? "",
+    phone: "", parentName: "", parentPhone: "",
+    gradeId: preset?.gradeId ?? "", groupIds: preset?.groupId ? [preset.groupId] : [],
+  });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -33,13 +48,39 @@ export function QuickRegisterDialog({ onClose, onCreated }: {
     if (academics && !form.gradeId) {
       setForm((f) => ({ ...f, gradeId: academics.grades[0]?.id ?? "" }));
     }
-  }, [academics]);  
+  }, [academics]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filteredGroups = academics?.groups.filter((g) => !form.gradeId || g.gradeId === form.gradeId) ?? [];
 
   async function save() {
     setBusy(true);
     try {
+      if (target) {
+        // ===== وضع الاستقبال الذري: طالب + تسجيل مجموعة + حضور في معاملة واحدة =====
+        const res = await api<{ kind: string; student?: { id: string; code: string; name: string }; existing?: { id: string; name: string; code: string }; error?: string; attendance?: unknown }>(
+          "/api/reception/quick-register",
+          {
+            method: "POST",
+            body: {
+              name: form.name, phone: form.phone, parentName: form.parentName, parentPhone: form.parentPhone,
+              gradeId: form.gradeId || undefined,
+              groupId: preset?.groupId || undefined,
+              sessionId: target.sessionId, scheduleSlotId: target.scheduleSlotId,
+              attend: true, status: "PRESENT",
+            },
+          },
+        );
+        if (res.kind === "DUPLICATE" && res.existing) {
+          if (onDuplicate) onDuplicate(res.existing);
+          else {
+            const { toast } = await import("sonner");
+            toast.error(res.error ?? "الطالب مسجل خلاص.");
+          }
+          return;
+        }
+        if (res.student) onCreated(res.student);
+        return;
+      }
       const res = await api<{ student: { id: string; code: string; name: string } }>("/api/students", {
         method: "POST",
         body: form,
@@ -67,6 +108,12 @@ export function QuickRegisterDialog({ onClose, onCreated }: {
         <p className="text-xs font-bold text-muted-foreground bg-muted/60 rounded-xl px-3 py-2">
           الطالب واقف قدامك؟ سجّله هنا وكمّل حضوره على طول، الكود بيتولد أوتوماتيك.
         </p>
+
+        {target && (
+          <p className="text-xs font-extrabold rounded-xl px-3 py-2 border border-emerald-200 bg-emerald-50 text-emerald-800">
+            هيتسجل في: <span className="underline">{target.label ?? "الحصة المستهدفة"}</span> — وهيتحسب حضوره فورًا في نفس العملية.
+          </p>
+        )}
 
         {!academics ? (
           <Loading label="جاري تحميل المراحل والمجموعات..." />

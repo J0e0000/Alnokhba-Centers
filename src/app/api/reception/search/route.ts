@@ -1,0 +1,259 @@
+import { db } from "@/lib/db";
+import { ok, handler } from "@/lib/api";
+import { requireCenterUser, rateLimit, canRegisterStudents, ApiError } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
+import { extractStudentQrToken, smartPhoneDigits, todayStr, normalizeDigits } from "@/lib/normalize";
+import { normalizeAr, nameMatchScore } from "@/lib/arabic";
+import { classifyOptions, markOverlaps } from "@/lib/reception-core";
+import { studentBalance } from "@/lib/finance";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/reception/search — البحث الواحد الذكي (قلب شاشة الاستقبال).
+ * ------------------------------------------------------------
+ * موظف الاستقبال يكتب مرة واحدة: اسم (بتطبيع عربي) / كود 5 أرقام / موبايل /
+ * رمز QR (توكن أو لينك بورتال كامل) — والسيرفر بيحسم:
+ *   UNIQUE       → حصة واحدة مناسبة → تسجيل مباشر بدون أسئلة.
+ *   MULTIPLE     → أكتر من حصة (وداخل كل خيار تداخله الزمني) → الموظف يختار،
+ *                  ولو اختار أكتر من حصة تتسجل كلهم صراحةً — مفيش تخمين أبدًا.
+ *   NOT_ENROLLED → الطالب موجود لكن مش مسجل في الحصة المستهدفة (?sessionId=).
+ *   AMBIGUOUS    → رقم ولي أمر مشترك لأكتر من طالب → قايمة اختيار.
+ *   NONE_TODAY   → الطالب مسجل لكن مفيش حصة ليه النهاردة.
+ *   DONE_TODAY   → حضّر كل حصصه المتاحة النهاردة (بدون ازدواج).
+ *   NEW          → مش موجود أصلًا → تسجيل سريع.
+ * قراءة خالصة — الكتابة في /api/reception/attend و /api/reception/quick-register.
+ */
+export const GET = handler(async (req: Request) => {
+  const user = await requireCenterUser();
+  rateLimit(`reception-search:${user.id}`, 120, 60_000);
+  if (!hasPermission(user, "VIEW_STUDENTS") && !hasPermission(user, "SEARCH_STUDENTS")) {
+    throw new ApiError("البحث محتاج صلاحية «عرض الطلاب» أو «بحث الطلاب» — كلّم المدير.", 403);
+  }
+
+  const url = new URL(req.url);
+  const date = url.searchParams.get("date") || todayStr();
+  const sessionIdParam = url.searchParams.get("sessionId") ?? "";
+  const studentIdParam = url.searchParams.get("studentId") ?? "";
+  const raw = String(url.searchParams.get("q") ?? "").trim();
+  const canRegister = canRegisterStudents(user);
+
+  // ───────────────────────── تحديد الطالب ─────────────────────────
+  let student: {
+    id: string; name: string; code: string; phone: string | null; parentPhone: string | null;
+    parentName: string | null; status: string; gradeId: string | null; gradeName: string | null;
+  } | null = null;
+  let ambiguous: { id: string; name: string; code: string; grade: string | null }[] | null = null;
+
+  if (studentIdParam) {
+    const s = await db.student.findFirst({
+      where: { id: studentIdParam, centerId: user.centerId },
+      include: { grade: { select: { name: true } } },
+    });
+    if (s) student = shapeStudent(s);
+  } else {
+    const q = extractStudentQrToken(raw) || normalizeDigits(raw).trim();
+    const isToken = /^[0-9a-f]{16,}$/i.test(q);
+    const isCode = /^\d{5}$/.test(q);
+    const digits = smartPhoneDigits(q);
+
+    if (!q) {
+      return ok({ kind: "EMPTY", canRegister, message: "اكتب اسم الطالب أو كوده أو رقم موبايله، أو امسح الكارت." });
+    }
+
+    if (isToken) {
+      const s = await db.student.findFirst({ where: { centerId: user.centerId, qrToken: q }, include: { grade: { select: { name: true } } } });
+      student = s ? shapeStudent(s) : null;
+      if (!student) return ok({ kind: "NEW", canRegister, message: "الكارت ده مش مربوط بأي طالب — سجّل طالب جديد.", scanned: "TOKEN" });
+    } else if (isCode) {
+      const s = await db.student.findFirst({ where: { centerId: user.centerId, code: q }, include: { grade: { select: { name: true } } } });
+      student = s ? shapeStudent(s) : null;
+      if (!student) return ok({ kind: "NEW", canRegister, message: "مفيش طالب بالكود ده — سجّل طالب جديد.", scanned: "CODE" });
+    } else if (digits && digits.length >= 8) {
+      const matches = await db.student.findMany({
+        where: {
+          centerId: user.centerId, status: { not: "ARCHIVED" },
+          OR: [{ phone: { contains: digits } }, { parentPhone: { contains: digits } }],
+        },
+        include: { grade: { select: { name: true } } },
+        orderBy: { name: "asc" },
+        take: 6,
+      });
+      if (matches.length === 1) student = shapeStudent(matches[0]);
+      else if (matches.length > 1) {
+        ambiguous = matches.map((m) => ({ id: m.id, name: m.name, code: m.code, grade: m.grade?.name ?? null }));
+      }
+    }
+
+    // البحث بالاسم — تطبيع عربي: contains خام أولًا (فهرس)، ولو مفيش نتيجة
+    // نقارن بالتطبيع الكامل على طلاب السنتر (مئات الصفوف — حمل تافه).
+    if (!student && !ambiguous) {
+      const nameQ = raw.replace(/\s+/g, " ").trim();
+      if (nameQ.length >= 2) {
+        let candidates = await db.student.findMany({
+          where: { centerId: user.centerId, status: { not: "ARCHIVED" }, name: { contains: nameQ } },
+          include: { grade: { select: { name: true } } },
+          take: 20,
+          orderBy: { name: "asc" },
+        });
+        if (candidates.length === 0) {
+          const pool = await db.student.findMany({
+            where: { centerId: user.centerId, status: { not: "ARCHIVED" } },
+            include: { grade: { select: { name: true } } },
+            take: 2500,
+          });
+          const nq = normalizeAr(nameQ);
+          candidates = pool
+            .map((p) => ({ p, score: nameMatchScore(nq, normalizeAr(p.name)) }))
+            .filter((x) => x.score >= 60)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 20)
+            .map((x) => x.p);
+        } else {
+          // رتّب النتائج الخام بنفس المُعامل عشان الأقرب يطلع الأول
+          const nq = normalizeAr(nameQ);
+          candidates = candidates
+            .map((p) => ({ p, score: nameMatchScore(nq, normalizeAr(p.name)) }))
+            .sort((a, b) => b.score - a.score)
+            .map((x) => x.p);
+        }
+        if (candidates.length === 1) student = shapeStudent(candidates[0]);
+        else if (candidates.length > 1) {
+          return ok({
+            kind: "AMBIGUOUS", canRegister,
+            students: candidates.slice(0, 8).map((c) => ({ id: c.id, name: c.name, code: c.code, grade: c.grade?.name ?? null })),
+            message: `لقينا ${candidates.length} طلاب شبه الاسم ده — اختار الطالب الصح.`,
+          });
+        }
+      }
+    }
+  }
+
+  if (ambiguous) {
+    return ok({ kind: "AMBIGUOUS", canRegister, students: ambiguous, message: "رقم الموبايل مشترك لأكتر من طالب — اختار الطالب الصح." });
+  }
+  if (!student) {
+    return ok({ kind: "NEW", canRegister, message: "الطالب مش موجود في النظام — سجّل طالب جديد." });
+  }
+
+  // ───────────────────── حصص اليوم المناسبة للطالب ─────────────────────
+  const regs = await db.studentGroup.findMany({
+    where: { studentId: student.id, status: "ACTIVE" },
+    select: { groupId: true, priceOverride: true },
+  });
+  const regMap = new Map(regs.map((r) => [r.groupId, r]));
+  const groupIds = regs.map((r) => r.groupId);
+
+  const sessionsToday = groupIds.length
+    ? await db.sessionInstance.findMany({
+        where: {
+          centerId: user.centerId, date, groupId: { in: groupIds },
+          studentSource: { not: "OPEN" }, status: { not: "CANCELLED" },
+        },
+        include: { group: { include: { subject: { select: { name: true } }, grade: { select: { name: true } }, teacher: { select: { name: true } } } } },
+        orderBy: { startTime: "asc" },
+      })
+    : [];
+
+  const dow = new Date(`${date}T12:00:00Z`).getUTCDay();
+  const slotsToday = groupIds.length
+    ? await db.scheduleSlot.findMany({
+        where: { centerId: user.centerId, dayOfWeek: dow, isActive: true, groupId: { in: groupIds } },
+        include: { group: { include: { subject: { select: { name: true } }, grade: { select: { name: true } }, teacher: { select: { name: true } } } } },
+        orderBy: { startTime: "asc" },
+      })
+    : [];
+  const takenSlotIds = new Set(sessionsToday.map((s) => s.scheduleId).filter(Boolean));
+  const unmaterialized = slotsToday.filter((s) => !takenSlotIds.has(s.id));
+
+  const attended = await db.attendance.findMany({
+    where: { sessionId: { in: sessionsToday.map((s) => s.id) }, studentId: student.id },
+    select: { sessionId: true, id: true, status: true, checkoutAt: true },
+  });
+  const attMap = new Map(attended.map((a) => [a.sessionId, a]));
+
+  const f = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+  const [nh, nm] = f.format(new Date()).split(":").map(Number);
+  const nowMin = nh * 60 + nm;
+
+  function optionFromSession(s: (typeof sessionsToday)[number]) {
+    const a = attMap.get(s.id);
+    return {
+      kind: "SESSION" as const, id: s.id, sessionId: s.id, scheduleSlotId: null as string | null,
+      groupId: s.groupId!, groupName: s.group?.name ?? "—", subject: s.group?.subject.name ?? s.name ?? "حصة",
+      grade: s.group?.grade?.name ?? "—", teacher: s.group?.teacher?.name ?? null,
+      startTime: s.startTime, endTime: s.endTime, room: s.room, price: s.price,
+      status: s.status as string, registered: regMap.has(s.groupId!), alreadyAttended: !!a,
+      attendanceId: a?.id ?? null, attendanceStatus: a?.status ?? null, checkedOut: !!a?.checkoutAt,
+    };
+  }
+  function optionFromSlot(s: (typeof unmaterialized)[number]) {
+    return {
+      kind: "SLOT" as const, id: s.id, sessionId: null as string | null, scheduleSlotId: s.id,
+      groupId: s.groupId, groupName: s.group.name, subject: s.group.subject.name,
+      grade: s.group.grade?.name ?? "—", teacher: s.group.teacher?.name ?? null,
+      startTime: s.startTime, endTime: s.endTime, room: s.room, price: s.group.sessionPrice,
+      status: "SCHEDULED", registered: regMap.has(s.groupId), alreadyAttended: false,
+      attendanceId: null, attendanceStatus: null, checkedOut: false,
+    };
+  }
+
+  // سيناريو C: الحصة المستهدفة محددة صراحةً من الكارت — والطالب مش مسجل فيها.
+  // الحصة المستهدفة بتتحمل بالـid مباشرةً (مش من حصص الطالب — هو أصلًا مش مسجل فيها!)
+  if (sessionIdParam) {
+    const scoped = await db.sessionInstance.findFirst({
+      where: { id: sessionIdParam, centerId: user.centerId },
+      include: { group: { include: { subject: { select: { name: true } }, grade: { select: { name: true } }, teacher: { select: { name: true } } } } },
+    });
+    if (scoped && scoped.groupId && scoped.status !== "CANCELLED" && scoped.studentSource !== "OPEN" && !regMap.has(scoped.groupId)) {
+      const o = optionFromSession(scoped as unknown as (typeof sessionsToday)[number]);
+      return ok({
+        kind: "NOT_ENROLLED", canRegister,
+        student, balance: null,
+        option: { ...o, overlap: [] },
+        message: "الطالب مسجل في النظام لكنه مش مسجل في المجموعة دي — تحب تضيفه وتسجل حضوره؟",
+      });
+    }
+  }
+
+  let options = [...sessionsToday.map(optionFromSession), ...unmaterialized.map(optionFromSlot)];
+
+  // لو فيه حصة مستهدفة صراحةً واكتملت التسجيل — ركّز عليها أولًا لكن اعرض الباقي
+  if (sessionIdParam) {
+    options = options.sort((a, b) => (a.sessionId === sessionIdParam ? -1 : b.sessionId === sessionIdParam ? 1 : 0));
+  }
+
+  const overlapMap = markOverlaps(options.map((o) => ({ id: o.id, startTime: o.startTime, endTime: o.endTime })));
+  const optionsWithOverlap = options.map((o) => ({ ...o, overlap: overlapMap.get(o.id) ?? [] }));
+
+  const kind = classifyOptions(options.map((o) => ({ id: o.id, alreadyAttended: o.alreadyAttended })));
+
+  // الرصيد بيتجيب فقط لما فيه حصة مستهدفة (قرار تسجيل) — تقليل تعريض بيانات مالية
+  const balance = kind === "UNIQUE" ? await studentBalance(student.id) : null;
+
+  return ok({
+    kind,
+    student,
+    balance,
+    // الهدف المفرد للسيناريو A (التسجيل المباشر بدون أسئلة)
+    option: kind === "UNIQUE" ? (optionsWithOverlap.find((o) => !o.alreadyAttended) ?? optionsWithOverlap[0]) : undefined,
+    options: optionsWithOverlap,
+    canRegister,
+    message:
+      kind === "UNIQUE" ? "حصة واحدة مناسبة — تسجيل مباشر."
+      : kind === "MULTIPLE" ? "الطالب مسجل في أكتر من حصة — اختار الحصة الصح."
+      : kind === "DONE_TODAY" ? "حضّر كل حصصه المتاحة النهاردة — مفيش حاجة تتسجل تاني."
+      : groupIds.length === 0 ? "الطالب ده مش مسجل في أي مجموعة أصلًا."
+      : "مفيش حصة مناسبة ليه النهاردة في الحصص المعروضة.",
+  });
+});
+
+function shapeStudent(s: {
+  id: string; name: string; code: string; phone: string | null; parentPhone: string | null;
+  parentName: string | null; status: string; gradeId: string | null; grade: { name: string } | null;
+}) {
+  return {
+    id: s.id, name: s.name, code: s.code, phone: s.phone, parentPhone: s.parentPhone,
+    parentName: s.parentName, status: s.status, gradeId: s.gradeId, gradeName: s.grade?.name ?? null,
+  };
+}
