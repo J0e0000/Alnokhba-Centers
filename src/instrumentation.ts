@@ -20,7 +20,9 @@ export async function register() {
     const { ensureProductionSchema } = await import("@/lib/db-guard");
     const ok = await Promise.race([
       ensureProductionSchema(),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 20_000)),
+      // أقصى مسار للحرس: connect 10s + maxWait 8s + transaction 15s ≈ 33s —
+      // 20s كانت بتقص الطريق والسيرفر يخدم قبل ما الترحيل يخلص (عطل 2026-11-16)
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 35_000)),
     ]);
     if (ok) console.log("[db-guard] مخطط الإنتاج جاهز ✅");
     else if (process.env.DATABASE_URL?.startsWith("postgres")) {

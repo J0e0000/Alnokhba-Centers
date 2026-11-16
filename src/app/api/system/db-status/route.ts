@@ -1,17 +1,45 @@
 import { handler, ok } from "@/lib/api";
-import { dbMode } from "@/lib/db";
+import { db, dbMode } from "@/lib/db";
+import { ensureProductionSchema } from "@/lib/db-guard";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/system/db-status — فحص عام (من غير تسجيل) لوضع قاعدة البيانات.
- * مفيش أي معلومات حساسة — بس الوضع:
- * - postgres: قاعدة حقيقية مرتبطة ✓
- * - demo: Vercel من غير DATABASE_URL — SQLite مؤقت لكل نسخة lambda،
- *   الجلسات والبيانات مش بتتحفظ (ده سبب «دخول وخروج فوري») — لازم ربط Postgres.
- * - local: تطوير محلي بـ SQLite (مقصود).
- * صفحة الدخول بتعرض تحذير واضح في وضع demo بدل فشل غامض.
+ * GET /api/system/db-status — فحص عام (من غير تسجيل) لوضع قاعدة البيانات
+ * + التشخيص الحي لحرس الترحيل (عطل إنتاج 2026-11-16):
+ * - mode: postgres / demo / local (زي ما هو — صفحة الدخول بتعرض تحذير demo).
+ * - schemaReady: هل عمود firstAttendanceAt موجود فعلًا في قاعدة الإنتاج؟
+ *   (قراءة آمنة من information_schema — مفيش أي DDL ولا بيانات مستخدمين).
+ * - guard: الحرس بيتشغل هنا (idempotent ومخزّن لكل عملية) — لو فشل،
+ *   رسالة الخطأ الحقيقية بتظهر في الرد بدل لوج ميتشاف (Vercel logs مقفولة
+ *   من غير توكن) — دي كانت نقطة العمى في التشخيص.
+ * مفيش أي معلومات حساسة — مفيش أسماء جداول مستخدمين ولا قيم بيانات.
  */
 export const GET = handler(async () => {
-  return ok({ mode: dbMode() });
+  const mode = dbMode();
+
+  let schemaReady: boolean | null = null;
+  let guard: { ran: boolean; error: string | null } = { ran: false, error: null };
+
+  if (mode === "postgres") {
+    try {
+      guard.ran = await ensureProductionSchema();
+    } catch (e) {
+      guard.error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+    }
+    try {
+      const colRes = await db.$queryRawUnsafe<{ exists: boolean }[]>(
+        `SELECT EXISTS (
+           SELECT 1 FROM information_schema.columns
+           WHERE table_name = 'SessionInstance' AND column_name = 'firstAttendanceAt'
+         ) AS "exists"`,
+      );
+      schemaReady = Boolean(colRes[0]?.exists);
+    } catch (e) {
+      schemaReady = false;
+      guard.error = guard.error ?? "column-probe: " + (e instanceof Error ? e.message : String(e)).slice(0, 200);
+    }
+  }
+
+  return ok({ mode, schemaReady, guard });
 });
