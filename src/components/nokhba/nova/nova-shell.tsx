@@ -141,7 +141,7 @@ export function NovaShell({
   useEffect(() => {
     const read = () => {
       const t = document.documentElement.getAttribute("data-color");
-      setSkinChip(t === "purple" ? "بنفسجي" : t === "yellow" ? "أصفر" : t === "white" ? "أبيض" : t === "emerald" ? "زمردي" : "ORBIT");
+      setSkinChip(t === "classic" ? "كلاسيكي" : t === "yellow" ? "أصفر" : t === "white" ? "أبيض" : t === "emerald" ? "زمردي" : "المداري");
     };
     read();
     const mo = new MutationObserver(read);

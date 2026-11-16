@@ -81,21 +81,19 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 /* سكربت ما قبل الترطيب، يطبق الثيم قبل أول رسم (يمنع الوميض).
-   ALNOKHBA ORBIT، أساس التصميم الوحيد: فضاء داكن + نيون.
-   الوضع الداكن ثابت معاه (تصميم داكن بطبيعته)، مفيش مبدّل تصميم
-   ولا مبدّل وضع تاني. البوابات المقفولة فاتح بتستقبل الهوية جوه CSS
-   نطاق html[data-theme="orbit"] في globals.css.
+   ALNOKHBA CLASSIC — التصميم العام: «ورق وكحلي» فاتح بسيط (قرار صاحب الموقع:
+   رجوع الكلاسيكي أساسًا). الكلاسيكي بيرفع الوضع الفاتح معاه، والمداري الداكن
+   (Orbit) بقى خيار فوقه ثيمات الألوان. البوابات المقفولة فاتح بتستقبل الهوية
+   جوه نطاق CSS html[data-theme="classic"] في globals.css.
 
-   نسخ السنترات (NK_SINGLE_TENANT=1) بس: ثيم ألوان اختياري فوق Orbit
-   (data-color — بنفسجي/أصفر/أبيض) بيتقرا من قاعدة السنتر عبر
-   getActiveUiTheme — المنصة الأساسية بترجع "orbit" فورًا بنفس
-   السلوك القديم بالظبط. ثيم الأبيض بيرفع الوضع الفاتح معاه. */
+   نسخ السنترات (NK_SINGLE_TENANT=1) بس: الثيم بيتقرا من قاعدة السنتر عبر
+   getActiveUiTheme — المنصة الأساسية بترجع "classic" فورًا. */
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const uiTheme = await getActiveUiTheme();
-  const light = uiTheme === "white";
-  const THEME_INIT = `try{var d=document.documentElement;d.setAttribute('data-theme','orbit');d.setAttribute('data-color','${uiTheme}');d.setAttribute('data-mode','${light ? "light" : "dark"}');d.style.colorScheme='${light ? "light" : "dark"}';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','${UI_THEME_META[uiTheme]}')}catch(e){}`;
+  const light = uiTheme === "white" || uiTheme === "classic";
+  const THEME_INIT = `try{var d=document.documentElement;d.setAttribute('data-theme','${uiTheme === "classic" ? "classic" : "orbit"}');d.setAttribute('data-color','${uiTheme}');d.setAttribute('data-mode','${light ? "light" : "dark"}');d.style.colorScheme='${light ? "light" : "dark"}';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','${UI_THEME_META[uiTheme]}')}catch(e){}`;
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>

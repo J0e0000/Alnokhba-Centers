@@ -16,16 +16,16 @@ import { isSingleTenantMode } from "@/lib/tenant";
      مع أول طلب بعد أقل من دقيقة (والعميل بيطبّق فورًا على جهازه).
 ============================================================ */
 
-export const UI_THEMES = ["orbit", "purple", "yellow", "white", "emerald"] as const;
+export const UI_THEMES = ["classic", "orbit", "yellow", "emerald", "white"] as const;
 export type UiTheme = (typeof UI_THEMES)[number];
 
 /** لون status-bar/شريط المتصفح لكل ثيم — نفس قيم الخلفية في globals.css */
 export const UI_THEME_META: Record<UiTheme, string> = {
+  classic: "#f5f6f8",
   orbit: "#060a13",
-  purple: "#0b0716",
   yellow: "#0e0b05",
-  white: "#f4f6fb",
   emerald: "#04120e",
+  white: "#f4f6fb",
 };
 
 const isUiTheme = (v: unknown): v is UiTheme =>
@@ -39,24 +39,25 @@ export function invalidateUiThemeCache(): void {
   cache = null;
 }
 
-/** الثيم الفعّال للنشر الحالي — آمنة 100%: أي فشل بيرجع للرئيسي */
+/** الثيم الفعّال للنشر الحالي — آمنة 100%: أي فشل بيرجع للكلاسيكي */
 export async function getActiveUiTheme(): Promise<UiTheme> {
-  // المنصة الأساسية: هوية ثابتة — مفيش قراءة داتابيز خالص
-  if (!isSingleTenantMode()) return "orbit";
+  // المنصة الأساسية: هوية الكلاسيكي الفاتح — مفيش قراءة داتابيز خالص
+  if (!isSingleTenantMode()) return "classic";
   const now = Date.now();
   if (cache && now - cache.at < CACHE_MS) return cache.theme;
-  // الثيم الرئيسي لنسخ السنترات = البنفسجي (عايلة لوجو تيتشرز)
-  let theme: UiTheme = "purple";
+  // الثيم الرئيسي = الكلاسيكي الفاتح البسيط (قرار صاحب الموقع — رجوع الكلاسيكي)
+  let theme: UiTheme = "classic";
   try {
     const center = await db.center.findFirst({
       select: { uiTheme: true },
       orderBy: { createdAt: "asc" },
     });
-    // اختيار المدير من الإعدادات (غير المداري) بيتفوق على افتراضي البيئة
-    if (isUiTheme(center?.uiTheme) && center.uiTheme !== "orbit") {
+    // اختيار المدير الصريح بيتفوق على الافتراضي (الكلاسيكي) —
+    // القيم القديمة المحفوظة (بنفسجي) بتعدي لـisUiTheme كغير معروفة → كلاسيكي
+    if (isUiTheme(center?.uiTheme)) {
       theme = center.uiTheme;
     } else {
-      // افتراضي النشر من البيئة (اختياري) — فاضي = المداري
+      // افتراضي النشر من البيئة (اختياري) — فاضي = الكلاسيكي
       const envTheme = process.env.NK_UI_THEME;
       if (isUiTheme(envTheme)) theme = envTheme;
     }

@@ -1,38 +1,30 @@
 "use client";
 
 /* =====================================================================
-   ALNOKHBA ORBIT — أساس التصميم الوحيد في السيستم
+   ALNOKHBA CLASSIC — التصميم العام «ورق وكحلي» الفاتح البسيط
    =====================================================================
-   قرار صاحب الموقع: «Orbit — المستقبلي (فضاء داكن + نيون)» هو الشكل
-   المستقر للموقع — اتشالت Nova والكلاسيكي من السيستم تمامًا (مفيش
-   مبدّل تصميم خالص). الثيم داكن بطبيعته فبنفعّل الوضع الداكن دايمًا
-   قبل أول رسم (سكربت layout.tsx) وهنا بعد الترطيب احتياطًا.
-
-   البوابات المقفولة فاتح أصلًا ([data-scheme="light"] — لاندنج/دخول/بورتال
-   طالب ومدرس) بتستقبل هوية Orbit جوه CSS نطاق
-   html[data-theme="orbit"] — شوف globals.css.
-
-   ثيمات الألوان (نسخ السنترات بس): data-color فوق Orbit — بنفسجي/
-   أصفر/أبيض. الأبيض بيرفع الوضع الفاتح معاه لأنه ورق بطبيعته،
-   والباقي بيفضل داكن. نفس الدالة بتطبع كل حاجة (mode + colorScheme
+   قرار صاحب الموقع: رجوع الكلاسيكي أساسًا للتصميم العام — تحويل كامل فاتح
+   بسيط (ورق + كحلي البراند + حدود شعرية، صفر نيون/شبكة/زجاج). المداري الداكن
+   بقي خيارًا مع ثيمات الألوان (أصفر/زمردي/أبيض). الكلاسيكي والأبيض بيرفعوا
+   الوضع الفاتح، والباقي داكن. نفس الدالة بتطبع كل حاجة (mode + colorScheme
    + meta theme-color) فمفيش إنفصام بين السكربت الأولي والترطيب.
 /* ===================================================================== */
 
 /** ثيمات الألوان المتاحة — لازم تطابق UI_THEMES في src/lib/ui-theme.ts */
-export const UI_COLOR_THEMES = ["orbit", "purple", "yellow", "white", "emerald"] as const;
+export const UI_COLOR_THEMES = ["classic", "orbit", "yellow", "emerald", "white"] as const;
 export type UiColorTheme = (typeof UI_COLOR_THEMES)[number];
 
 /** لون شريط المتصفح/status bar لكل ثيم — نفس قيم UI_THEME_META سيرفر سايد */
 const COLOR_META: Record<UiColorTheme, string> = {
+  classic: "#f5f6f8",
   orbit: "#060a13",
-  purple: "#0b0716",
   yellow: "#0e0b05",
-  white: "#f4f6fb",
   emerald: "#04120e",
+  white: "#f4f6fb",
 };
 
 export function normalizeUiColorTheme(v: string | null | undefined): UiColorTheme {
-  return (UI_COLOR_THEMES as readonly string[]).includes(v ?? "") ? (v as UiColorTheme) : "orbit";
+  return (UI_COLOR_THEMES as readonly string[]).includes(v ?? "") ? (v as UiColorTheme) : "classic";
 }
 
 /** طباعة ثيم اللون على <html> — idempotent وبتشتغل قبل وبعد الترطيب */
@@ -40,7 +32,8 @@ export function applyUiColorTheme(theme: UiColorTheme): void {
   if (typeof document === "undefined") return;
   const t = normalizeUiColorTheme(theme);
   const root = document.documentElement;
-  const light = t === "white";
+  const light = t === "white" || t === "classic";
+  root.setAttribute("data-theme", t === "classic" ? "classic" : "orbit");
   root.setAttribute("data-color", t);
   root.setAttribute("data-mode", light ? "light" : "dark");
   root.style.colorScheme = light ? "light" : "dark";
@@ -48,7 +41,7 @@ export function applyUiColorTheme(theme: UiColorTheme): void {
   if (meta) meta.setAttribute("content", COLOR_META[t]);
 }
 
-/** تفعيل الوضع حسب ثيم اللون الحالي — Orbit داكن بطبيعته، الأبيض فاتح */
+/** تفعيل الوضع حسب ثيم اللون الحالي — الكلاسيكي فاتح بطبيعته، المداري داكن */
 export function applySkinTheme(): void {
   if (typeof document === "undefined") return;
   applyUiColorTheme(normalizeUiColorTheme(document.documentElement.getAttribute("data-color")));

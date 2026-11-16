@@ -367,8 +367,8 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
     applyUiColorTheme(t); // معاينة فورية — قبل ما السيرفر يرد
     setThemeBusy(t);
     try {
-      await api("/api/settings", { method: "PATCH", body: { uiTheme: t === "orbit" ? null : t } });
-      toast.success(t === "orbit" ? "رجعنا للثيم المداري." : "الثيم اتغيّر واتحفظ — هيبقى على كل الأجهزة.");
+      await api("/api/settings", { method: "PATCH", body: { uiTheme: t === "classic" ? null : t } });
+      toast.success(t === "classic" ? "رجعنا للكلاسيكي الفاتح." : t === "orbit" ? "رجعنا للمداري الداكن." : "الثيم اتغيّر واتحفظ — هيبقى على كل الأجهزة.");
     } catch {
       setUiTheme(prev);
       applyUiColorTheme(prev); // رجّع الشكل القديم لو الحفظ فشل
@@ -523,7 +523,8 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
    في قاعدة السنتر فكل الأجهزة والبوابات تستقبل الثيم من السيرفر.
 ============================================================ */
 const UI_THEME_OPTIONS: { id: UiColorTheme; label: string; hint: string; swatch: [string, string, string] }[] = [
-  { id: "purple", label: "بنفسجي", hint: "الرئيسي — عائلة بنفسجي وفوشيا", swatch: ["#c084fc", "#6d28d9", "#0b0716"] },
+  { id: "classic", label: "كلاسيكي", hint: "الافتراضي — ورق وكحلي فاتح بسيط", swatch: ["#0b1b4f", "#0d9488", "#f5f6f8"] },
+  { id: "orbit", label: "المداري", hint: "فضاء داكن بنيون سماوي", swatch: ["#22d3ee", "#1d4ed8", "#060a13"] },
   { id: "emerald", label: "زمردي", hint: "زمردي ونعناعي على فضاء غابة داكن", swatch: ["#34d399", "#059669", "#04120e"] },
   { id: "yellow", label: "أصفر", hint: "عنبر ذهبي على فضاء دافئ", swatch: ["#fbbf24", "#b45309", "#0e0b05"] },
   { id: "white", label: "أبيض", hint: "ورق فاتح بالكامل", swatch: ["#7c3aed", "#ea580c", "#f4f6fb"] },
