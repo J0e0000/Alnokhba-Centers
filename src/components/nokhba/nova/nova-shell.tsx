@@ -13,11 +13,12 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LogOut, MoreHorizontal, Search, LifeBuoy, X,
+  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "../lib";
+import { QuickRegisterDialog } from "../quick-register";
 import { Tour } from "../tour";
 import { HelpButton } from "../help";
 import { CENTER_TOUR, RECEPTION_TOUR } from "../help-content";
@@ -257,6 +258,18 @@ export function NovaShell({
 
   const currentLabel = NAV_LABELS[view] ?? "";
 
+  /* ===== التسجيل السريع من أي شاشة — ضغطة تفتح الدايلوج وضغطة حفظ =====
+     زرار دايم في الهيدر (مدير/استقبال بس — المدرس مبيعيش طلاب).
+     بعد الحفظ: توست بالكود + إيفنت تحديث عام عشان أي شاشة مفتوحة تعيد جلب داتاها. */
+  const [quickRegOpen, setQuickRegOpen] = useState(false);
+  const canRegister = role !== "TEACHER";
+  const onQuickCreated = useCallback((st: { id: string; code: string; name: string }) => {
+    setQuickRegOpen(false);
+    toast.success(`اتسجل ${st.name} — كوده ${st.code}، جاهز يحضر.`);
+    window.dispatchEvent(new CustomEvent("nk-data-changed"));
+    window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
+  }, []);
+
   /* عناصر الناف السفلي: الأهم أولاً + الباقي في «المزيد» */
   const mobileMain = useMemo(() => MOBILE_PRIORITY.filter((v) => flatViews.includes(v)).slice(0, 4), [flatViews]);
   const mobileRest = useMemo(() => flatViews.filter((v) => !mobileMain.includes(v)), [flatViews, mobileMain]);
@@ -332,6 +345,21 @@ export function NovaShell({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {/* تسجيل سريع — الأهم أولاً: ضغطة تفتح، ضغطة حفظ، من أي شاشة */}
+            {canRegister && (
+              <button
+                type="button"
+                onClick={() => setQuickRegOpen(true)}
+                data-tour="quick-register"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl h-9 px-3 md:px-3.5 text-[12.5px] font-extrabold text-white transition active:scale-[0.97] shadow-sm"
+                style={{ background: "var(--nv-navy)" }}
+                aria-label="تسجيل طالب جديد"
+                title="تسجيل طالب جديد — ضغطتين"
+              >
+                <UserPlus className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">طالب جديد</span>
+              </button>
+            )}
             {/* بحث سريع، نفس اختصار Ctrl+K */}
             <button
               type="button"
@@ -484,6 +512,14 @@ export function NovaShell({
           </Sheet>
         </div>
       </nav>
+
+      {/* ===== التسجيل السريع (دايلوج خفيف — بدون انتقال شاشة) ===== */}
+      {quickRegOpen && (
+        <QuickRegisterDialog
+          onClose={() => setQuickRegOpen(false)}
+          onCreated={onQuickCreated}
+        />
+      )}
 
       {/* ===== الجولة + المساعدة ===== */}
       <Tour

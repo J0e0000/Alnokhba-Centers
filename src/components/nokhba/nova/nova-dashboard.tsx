@@ -7,7 +7,7 @@
    ─ شريط KPI واحد (nv-kpi): حصص/طلاب/رصد معلق/تحصيل، أرقام tabular
    ─ «يحتاج انتباه» للمدير: موافقات + مشاكل دفع + تنبيهات ذكية
    ─ حصص اليوم: صفوف nv-row بوقت وحالة وتقدم رصد وإجراء فتح/مسح مباشر
-   ─ إجراءات سريعة: طالب جديد/تحصيل/إعلان/تقارير
+   ─ إجراءات سريعة فوق شريط KPI مباشرة: طالب جديد (دايلوج خفيف بضغطتين) /تحصيل/إعلان/تقارير
    نفس مصادر البيانات والـ endpoints بتاعة الرئيسية الكلاسيكية بالظبط
    (/api/sessions?date= + /api/dashboard)، صفر تغيير في الـ API.
    ===================================================================== */
@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, fmt, type SessionUser } from "../lib";
 import { Voyage } from "./voyage";
+import { QuickRegisterDialog } from "../quick-register";
 import type { ViewId } from "../shell";
 
 // ─── أنواع البيانات (نفس shapes الرئيسية الكلاسيكية) ───
@@ -91,6 +92,16 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
   const isManager = user.role === "MANAGER";
   const isTeacher = user.role === "TEACHER";
   const dayIsToday = true; // لوحة اليوم، باسمها
+
+  /* تسجيل سريع من الرئيسية — ضغطة تفتح الدايلوج الخفيف وضغطة حفظ
+     (بدون انتقال لشاشة الطلاب والفورم الكامل — الكود بيتولد ويظهر في التوست) */
+  const [quickRegOpen, setQuickRegOpen] = useState(false);
+  const onQuickCreated = useCallback((st: { id: string; code: string; name: string }) => {
+    setQuickRegOpen(false);
+    toast.success(`اتسجل ${st.name} — كوده ${st.code}، جاهز يحضر.`);
+    window.dispatchEvent(new CustomEvent("nk-data-changed"));
+    window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
+  }, []);
 
   const load = useCallback(() => {
     api<SessionsRes>(`/api/sessions?date=${todayISO()}`)
@@ -269,14 +280,6 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
               <ScanLine className="w-4.5 h-4.5" />
               مسح الحضور
             </button>
-            <button
-              onClick={() => setView("today")}
-              className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98] border"
-              style={{ borderColor: "color-mix(in srgb, var(--nv-hero-line, var(--pure)) 28%, transparent)", color: "var(--nv-hero-ink, var(--pure))", background: "color-mix(in srgb, var(--nv-hero-line, var(--pure)) 6%, transparent)" }}
-            >
-              <CalendarClock className="w-4.5 h-4.5" />
-              حصص اليوم
-            </button>
           </div>
         </div>
 
@@ -284,7 +287,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         <Voyage />
       </section>
 
-      {/* ═══ 2. شريط KPI ═══ */}
+      {/* ═══ 4. شريط KPI ═══ */}
       <section className={cn("grid gap-2", isManager ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-3")}>
         <Kpi label="حصص اليوم" value={stats.sessionsCount} icon={<CalendarClock className="w-3.5 h-3.5" />} />
         <Kpi label="طلاب اليوم" value={stats.studentsToday} icon={<Users className="w-3.5 h-3.5" />} tone="brand" />
@@ -310,6 +313,16 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
           />
         )}
       </section>
+
+      {/* ═══ 2. إجراءات سريعة — وصل فوري بدون سكرول، التسجيل بضغطتين ═══ */}
+      {!isTeacher && (
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <QuickAction icon={UserPlus} label="طالب جديد" onClick={() => setQuickRegOpen(true)} />
+          <QuickAction icon={Wallet} label="تحصيل دفعة" onClick={() => setView("payments")} />
+          <QuickAction icon={Megaphone} label="إعلان جديد" onClick={() => setView("messages")} />
+          <QuickAction icon={BarChart3} label="التقارير" onClick={() => setView("reports")} />
+        </section>
+      )}
 
       {/* ═══ 3. يحتاج انتباه (مدير) ═══ */}
       {isManager && attentionItems.length > 0 && (
@@ -342,7 +355,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         </section>
       )}
 
-      {/* ═══ 4. حصص اليوم ═══ */}
+      {/* ═══ 5. حصص اليوم ═══ */}
       <section className="nv-kpi p-3.5 md:p-4">
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-[15px] font-black m-0 flex items-center gap-2">
@@ -449,7 +462,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         )}
       </section>
 
-      {/* ═══ 5. أرقام الشهر (مدير، قابل للطي) ═══ */}
+      {/* ═══ 6. أرقام الشهر (مدير، قابل للطي) ═══ */}
       {isManager && legacy?.stats && (
         <details className="nv-kpi p-3.5 group">
           <summary className="flex items-center justify-between gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
@@ -465,14 +478,12 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         </details>
       )}
 
-      {/* ═══ 6. إجراءات سريعة ═══ */}
-      {!isTeacher && (
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <QuickAction icon={UserPlus} label="طالب جديد" onClick={() => window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "students", addNew: true } }))} />
-          <QuickAction icon={Wallet} label="تحصيل دفعة" onClick={() => setView("payments")} />
-          <QuickAction icon={Megaphone} label="إعلان جديد" onClick={() => setView("messages")} />
-          <QuickAction icon={BarChart3} label="التقارير" onClick={() => setView("reports")} />
-        </section>
+      {/* ═══ 6. تسجيل سريع — دايلوج مباشر بدون انتقال شاشة ═══ */}
+      {quickRegOpen && (
+        <QuickRegisterDialog
+          onClose={() => setQuickRegOpen(false)}
+          onCreated={onQuickCreated}
+        />
       )}
     </div>
   );
