@@ -4,7 +4,7 @@
 # 2) تسجيل دخول المدير + فحص /api/reception/sessions — المفروض JSON سليم مش خطأ العمود
 set -u
 BASE="https://alnokhba-centers-nine.vercel.app"
-TARGET="3d1be48"
+TARGET="1a1db3d"
 JAR=/tmp/nine_v2.txt
 rm -f "$JAR"
 for i in $(seq 1 24); do
