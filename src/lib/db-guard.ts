@@ -68,10 +68,16 @@ async function runGuard(): Promise<boolean> {
   try {
     await client.$transaction(
       async (tx) => {
-        // قفل معاملة واحدة — بيتحرر تلقائيًا مع commit/rollback (مفيش تسريب جلسة)
-        await tx.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEY})`);
+        // قفل معاملة واحدة — بيتحرر تلقائيًا مع commit/rollback (مفيش تسريب جلسة).
+        // درس إنتاجي (2026-11-16): Prisma مش بيعرف يفك ترميز رجوع void —
+        // `SELECT pg_advisory_xact_lock(k)` بيرمي «Failed to deserialize column
+        // of type 'void'» وبيرجّع المعاملة كلها → نقارن بـIS NULL لرجوع boolean.
+        await tx.$queryRawUnsafe(
+          `SELECT (pg_advisory_xact_lock(${ADVISORY_LOCK_KEY}) IS NULL) AS locked`,
+        );
 
         // ── 1) العمود الناقص (سباق النشر: كود جديد على مخطط قديم) ──
+        // جمل الـDDL/التحديث عبر $executeRawUnsafe (المضبوط للغير استعلامية)
         const colRes = await tx.$queryRawUnsafe<{ exists: boolean }[]>(
           `SELECT EXISTS (
              SELECT 1 FROM information_schema.columns
@@ -79,7 +85,7 @@ async function runGuard(): Promise<boolean> {
            ) AS "exists"`,
         );
         if (!colRes[0]?.exists) {
-          await tx.$queryRawUnsafe(
+          await tx.$executeRawUnsafe(
             `ALTER TABLE "SessionInstance" ADD COLUMN IF NOT EXISTS "firstAttendanceAt" TIMESTAMP(3)`,
           );
           console.log("[db-guard] العمود SessionInstance.firstAttendanceAt اتضاف لقاعدة الإنتاج ✅");
@@ -94,7 +100,7 @@ async function runGuard(): Promise<boolean> {
         );
         const dupCount = Number(dupRes[0]?.c ?? 0);
         if (dupCount > 0) {
-          await tx.$queryRawUnsafe(
+          await tx.$executeRawUnsafe(
             `WITH dups AS (
                SELECT id FROM (
                  SELECT id, ROW_NUMBER() OVER (PARTITION BY date, "scheduleId" ORDER BY "createdAt" ASC, id ASC) rn
@@ -107,7 +113,7 @@ async function runGuard(): Promise<boolean> {
         }
 
         // ── 3) الفهرس الفريد — منع ازدواج الحصص نهائيًا (IF NOT EXISTS آمن للتكرار) ──
-        await tx.$queryRawUnsafe(
+        await tx.$executeRawUnsafe(
           `CREATE UNIQUE INDEX IF NOT EXISTS "${GUARD_INDEX_NAME}" ON "SessionInstance" ("date", "scheduleId")`,
         );
       },
