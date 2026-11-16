@@ -170,7 +170,10 @@ export const GET = handler(async (req: Request) => {
   // ───────────────────── حصص اليوم المناسبة للطالب ─────────────────────
   const regs = await db.studentGroup.findMany({
     where: { studentId: student.id, status: "ACTIVE" },
-    select: { groupId: true, priceOverride: true },
+    select: {
+      groupId: true, priceOverride: true,
+      group: { select: { name: true, sessionPrice: true, isActive: true, subject: { select: { name: true } } } },
+    },
   });
   const regMap = new Map(regs.map((r) => [r.groupId, r]));
   const groupIds = regs.map((r) => r.groupId);
@@ -283,6 +286,16 @@ export const GET = handler(async (req: Request) => {
     kind,
     student,
     balance,
+    // مجموعات الطالب النشطة — الواجهة بتشتق منها «حصص استثنائية» للمجموعات
+    // اللي ملهاش حصة مجدولة النهاردة (تسجيل بالمجموعة مباشرة: target groupId)
+    registrations: regs
+      .filter((r) => r.group.isActive)
+      .map((r) => ({
+        groupId: r.groupId,
+        groupName: r.group.name,
+        subject: r.group.subject.name,
+        price: r.priceOverride ?? r.group.sessionPrice,
+      })),
     // الهدف المفرد للسيناريو A (التسجيل المباشر بدون أسئلة)
     option: kind === "UNIQUE" ? (optionsWithOverlap.find((o) => !o.alreadyAttended) ?? optionsWithOverlap[0]) : undefined,
     options: optionsWithOverlap,

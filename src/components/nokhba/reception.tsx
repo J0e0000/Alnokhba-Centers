@@ -6,7 +6,7 @@ import {
   Search, Camera, RefreshCcw, RotateCcw, UserPlus, Users, Clock, CheckCircle2,
   XCircle, FileText, MinusCircle, LogOut, MoreVertical, AlertTriangle, Zap,
   GraduationCap, BookOpen, DoorOpen, Wifi, WifiOff, ChevronDown, Loader2,
-  Banknote, Keyboard, CircleDollarSign, ShieldCheck, X, Footprints,
+  Banknote, Keyboard, CircleDollarSign, ShieldCheck, X, Footprints, Wallet as WalletIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, formatTime12, formatTimeRange12, todayStr, type SessionUser } from "./lib";
@@ -75,6 +75,8 @@ type SearchOption = {
   startTime: string; endTime: string; room: string | null; price: number; status: string; phase?: string;
   registered: boolean; alreadyAttended: boolean; attendanceId: string | null;
   attendanceStatus: string | null; checkedOut: boolean; overlap: string[];
+  /** حصة استثنائية — المجموعة ملهاش حصة مجدولة النهاردة: التسجيل بـ groupId على طول */
+  adhoc?: boolean; groupTargetId?: string;
 };
 
 type SearchResult = {
@@ -83,11 +85,22 @@ type SearchResult = {
   option?: SearchOption;
   options?: SearchOption[];
   students?: { id: string; name: string; code: string; grade: string | null }[];
+  /** مجموعات الطالب النشطة — لتشتق حصص استثنائية للمجموعات من غير حصة النهاردة */
+  registrations?: { groupId: string; groupName: string; subject: string; price: number }[];
   balance?: number | null;
   canRegister?: boolean;
   message?: string;
   scanned?: string;
 };
+
+/** ناتج الدفعة المدموجة من attend — المبالغ بالبياستر */
+type PayOutcomeUI = {
+  amount: number; walletUsed: number; cash: number;
+  receipt: { id: string; number: string } | null;
+  balanceAfter: number | null; replay: boolean;
+};
+/** مسودة الدفع المدموج — حالة مشتركة بين نتيجة البحث وحوار الزائر */
+type PayDraft = { amount: string; useWallet: boolean };
 
 // §8: العرض القياسي بدون تصنيف «متأخر» — حاضر/غائب/بعذر/لم يُسجل بس
 const STATUSES: ReceptionStatus[] = ["PRESENT", "EXCUSED", "ABSENT"];
@@ -185,6 +198,18 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   // ─── الاقتراحات أثناء الكتابة (§10) + مساعد الاختصارات (§11) ───
   const [suggestions, setSuggestions] = useState<{ id: string; name: string; code: string; grade: string | null }[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
+  // ─── مسودة الدفع المدموج (حضور + دفعة = عملية واحدة) — مشتركة بين نتيجة البحث وحوار الزائر ───
+  // المبلغ بالجنيه كنص مكتوب + «محفظة أولاً»: السيرفر بيقتط من المحفظة بالرصيد المتاح
+  // والباقي كاش تلقائيًا — مفيش سؤال «الباقي فين» ولا رفض «الرصيد مش كفاية».
+  const [payDraft, setPayDraft] = useState<PayDraft>({ amount: "", useWallet: true });
+  const draftPrice = result?.option?.price ?? result?.options?.find((o) => !o.alreadyAttended)?.price ?? null;
+  useEffect(() => {
+    if (draftPrice != null && draftPrice > 0) {
+      setPayDraft((d) => (d.amount ? d : { ...d, amount: String(Math.round(draftPrice / 100)) }));
+    } else if (draftPrice == null) {
+      setPayDraft({ amount: "", useWallet: true });
+    }
+  }, [draftPrice]);
 
   const opKey = useCallback((...parts: (string | undefined)[]) => parts.filter(Boolean).join(":"), []);
   const withBusy = async (key: string, fn: () => Promise<void>): Promise<void> => {
@@ -285,6 +310,19 @@ export function ReceptionView({ user }: { user: SessionUser }) {
     requestAnimationFrame(() => searchRef.current?.focus());
   }, []);
 
+  /** تحويل مسودة الدفع لحمولة attend — بدون صلاحية أو بمبلغ غير صحيح = مفيش دفع (حضور بس) */
+  const payFromDraft = useCallback((balancePi: number | null, capPi?: number | null): { amount: number; wallet: number } | undefined => {
+    if (!features?.canRecordPayment) return undefined;
+    const egp = parseFloat(payDraft.amount);
+    if (!Number.isFinite(egp) || egp <= 0) return undefined;
+    let amountPi = Math.round(egp * 100);
+    if (capPi != null && capPi > 0) amountPi = Math.min(amountPi, capPi);
+    if (amountPi <= 0) return undefined;
+    const balance = balancePi != null ? Math.max(balancePi, 0) : amountPi;
+    const wallet = payDraft.useWallet ? Math.min(amountPi, balance) : 0;
+    return { amount: +(amountPi / 100).toFixed(2), wallet: +(wallet / 100).toFixed(2) };
+  }, [features?.canRecordPayment, payDraft]);
+
   // ── اختصارات الكيبورد (§11) — ببوابة rec_shortcuts ومن غير تعارض مع الكتابة
   useEffect(() => {
     if (!features?.shortcuts) return;
@@ -341,28 +379,33 @@ export function ReceptionView({ user }: { user: SessionUser }) {
 
   // ───────────────────────── عمليات الحضور ─────────────────────────
   const targetsOf = (o: SearchOption) =>
+    o.groupTargetId ? [{ groupId: o.groupTargetId }] :
     o.sessionId ? [{ sessionId: o.sessionId }] : [{ scheduleSlotId: o.scheduleSlotId! }];
 
   const doAttend = useCallback(async (opts: {
-    key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[];
+    key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[];
     status: ReceptionStatus; enroll?: boolean; idemKey?: string;
     walkin?: boolean; walkinMode?: "ONCE" | "PERMANENT"; studentIds?: string[];
+    /** دفع مدموج في نفس العملية الذرية: amount بالجنيه + wallet (السيرفر بيقتط بالرصيد والباقي كاش) */
+    pay?: { amount: number; wallet: number };
   }) => {
     if (!online) { toast.error("أنت أوفلاين — التسجيل مش هيتأكد. استنى رجوع الاتصال أو استخدم شاشة المسح الأوفلاين."); return; }
     await withBusy(opts.key, async () => {
       try {
         const res = await api<{
           results: { sessionId: string; status: string; charged: number; alreadyAttended: boolean; corrected: boolean; subject: string; studentName: string }[];
-          autoOpened?: { groupName: string; subject: string }[];
+          autoOpened?: { groupName: string; subject: string; adhoc?: boolean }[];
           batch?: { total: number; marked: number };
           walkin?: { mode: string; charged: boolean };
           firstAttendanceAt?: string;
+          pay?: PayOutcomeUI;
         }>("/api/reception/attend", {
           method: "POST",
           body: {
             studentId: opts.studentId, status: opts.status, targets: opts.targets,
             enroll: opts.enroll, idemKey: opts.idemKey,
             walkin: opts.walkin, walkinMode: opts.walkinMode, studentIds: opts.studentIds,
+            pay: opts.pay,
           },
         });
         const touched = [...new Set(res.results.map((r) => r.sessionId))];
@@ -370,7 +413,11 @@ export function ReceptionView({ user }: { user: SessionUser }) {
         const fresh = res.results.filter((r) => !r.alreadyAttended && !r.corrected);
         const corrected = res.results.filter((r) => r.corrected);
         if (res.autoOpened?.length) {
-          for (const o of res.autoOpened) toast.success(`اتفتحت حصة «${o.groupName}» لوحدها عشان التسجيل ✅`);
+          for (const o of res.autoOpened) {
+            toast.success(o.adhoc
+              ? `اتفتحت حصة استثنائية «${o.groupName}» على طول ✅`
+              : `اتفتحت حصة «${o.groupName}» لوحدها عشان التسجيل ✅`);
+          }
         }
         if (res.batch) {
           toast.success(`تحضير جماعي: ${res.batch.marked}/${res.batch.total} طالب اتسجلوا ✅`);
@@ -383,6 +430,17 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           toast.success(`اتصححت الحالة إلى: ${STATUS_LABEL_AR[opts.status] ?? opts.status} ✅`);
         } else {
           toast.info("الطالب متسجل من قبل في الحصة دي — الحضور محفوظ بالفعل.");
+        }
+        // ناتج الدفعة المدموجة — التقسيم الفعلي بعد قص المحفظة على السيرفر
+        if (res.pay) {
+          if (res.pay.replay) {
+            toast.info("الدفعة دي متسجلة من قبل بنفس المفتاح — مفيش ازدواج ✅");
+          } else {
+            const parts: string[] = [];
+            if (res.pay.walletUsed > 0) parts.push(`محفظة ${fmtEGP(res.pay.walletUsed)}`);
+            if (res.pay.cash > 0) parts.push(`كاش ${fmtEGP(res.pay.cash)}`);
+            toast.success(`اتسجلت دفعة ${fmtEGP(res.pay.amount)} (${parts.join(" + ") || "—"})${res.pay.receipt ? ` — إيصال ${res.pay.receipt.number}` : ""} ✅`);
+          }
         }
         if (!opts.studentIds) clearSearch();
       } catch { /* توست الخطأ ظهر — الكشف مااتلمسش والبحث متاح للمحاولة */ }
@@ -535,8 +593,12 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           result={result}
           user={user}
           busy={busy}
+          features={features}
           chosenStatus={chosenStatus}
           setChosenStatus={setChosenStatus}
+          payDraft={payDraft}
+          setPayDraft={setPayDraft}
+          payFromDraft={payFromDraft}
           onAttend={doAttend}
           onPickStudent={(sid) => void runSearch("", { studentId: sid })}
           onOpenQuickRegister={(preset, target) => {
@@ -731,6 +793,15 @@ export function ReceptionView({ user }: { user: SessionUser }) {
             {features?.walkin && !features.walkinCharge && " سياسة المركز: الزائر بدون تحميل."}
             {features?.walkin && features.walkinCharge && " الزائر بيتحمل سعر الحصة حسب سياسة المركز (مش معفى تلقائيًا)."}
           </p>
+          {features?.canRecordPayment && features.canSeeAmounts && notEnrolled?.option && (
+            <PaySplitRow
+              pricePi={notEnrolled.option.price}
+              balancePi={null}
+              features={features}
+              value={payDraft}
+              onChange={setPayDraft}
+            />
+          )}
           <div className="flex flex-col gap-2">
             {features?.walkin && (features.walkinMode === "ASK" || features.walkinMode === "ONCE") && (
               <button
@@ -739,7 +810,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
                   const r = notEnrolled!;
                   const o = r.option!;
                   setNotEnrolled(null);
-                  void doAttend({ key: "walkin", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, walkin: true, walkinMode: "ONCE" });
+                  void doAttend({ key: "walkin", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, walkin: true, walkinMode: "ONCE", pay: payFromDraft(null) });
                 }}
                 className="w-full rounded-xl border-2 border-amber-300 bg-amber-50 text-amber-800 font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2"
               >
@@ -754,7 +825,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
                   const r = notEnrolled!;
                   const o = r.option!;
                   setNotEnrolled(null);
-                  void doAttend({ key: "enroll", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, walkin: true, walkinMode: "PERMANENT" });
+                  void doAttend({ key: "enroll", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, walkin: true, walkinMode: "PERMANENT", pay: payFromDraft(null) });
                 }}
                 className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2"
               >
@@ -769,7 +840,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
                   const r = notEnrolled!;
                   const o = r.option!;
                   setNotEnrolled(null);
-                  void doAttend({ key: "enroll", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, enroll: true });
+                  void doAttend({ key: "enroll", studentId: r.student!.id, targets: targetsOf(o), status: chosenStatus, enroll: true, pay: payFromDraft(null) });
                 }}
                 className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2"
               >
@@ -838,15 +909,19 @@ function SearchResultPanel(props: {
   result: SearchResult;
   user: SessionUser;
   busy: Set<string>;
+  features: Features | null;
   chosenStatus: ReceptionStatus;
   setChosenStatus: (s: ReceptionStatus) => void;
-  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[]; status: ReceptionStatus; enroll?: boolean }) => void;
+  payDraft: PayDraft;
+  setPayDraft: (v: PayDraft) => void;
+  payFromDraft: (balancePi: number | null, capPi?: number | null) => { amount: number; wallet: number } | undefined;
+  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean }) => void;
   onPickStudent: (studentId: string) => void;
   onOpenQuickRegister: (preset?: { name?: string; gradeId?: string; groupId?: string }, target?: { sessionId?: string; scheduleSlotId?: string; label?: string }) => void;
   onOpenMulti: (r: SearchResult) => void;
   onEnrollConfirm: (r: SearchResult) => void;
 }) {
-  const { result: r, user, busy, chosenStatus, setChosenStatus, onAttend, onPickStudent, onOpenQuickRegister, onOpenMulti, onEnrollConfirm } = props;
+  const { result: r, user, busy, features, chosenStatus, setChosenStatus, payDraft, setPayDraft, payFromDraft, onAttend, onPickStudent, onOpenQuickRegister, onOpenMulti, onEnrollConfirm } = props;
 
   if (r.kind === "AMBIGUOUS") {
     return (
@@ -883,6 +958,10 @@ function SearchResultPanel(props: {
   if (!r.student) return null;
 
   const option = r.option;
+  // مجموعات الطالب النشطة اللي ملهاش حصة النهاردة (ولا حصة مفتوحة) → أهداف groupId:
+  // الكاشير يقدر يحضّره في حصة استثنائية بتتفتح على طول (حتى لو مش يوم مجموعته)
+  const seenGroupIds = new Set([...(r.options ?? []), ...(option ? [option] : [])].map((o) => o.groupId));
+  const adhocRegs = (r.registrations ?? []).filter((g) => !seenGroupIds.has(g.groupId));
   return (
     <div className="rounded-2xl border bg-card p-3 shadow-sm space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -900,14 +979,27 @@ function SearchResultPanel(props: {
         <div className="space-y-2">
           <OptionLine o={option} />
           <StatusPicker chosen={chosenStatus} setChosen={setChosenStatus} />
+          {features?.canRecordPayment && features.canSeeAmounts && features.quickPay && !option.alreadyAttended && (
+            <PaySplitRow pricePi={option.price} balancePi={r.balance ?? null} features={features} value={payDraft} onChange={setPayDraft} />
+          )}
           <div className="flex flex-wrap items-center gap-2">
+            {!option.alreadyAttended && payFromDraft(r.balance ?? null) && (
+              <button
+                disabled={busy.has("unique")}
+                onClick={() => onAttend({ key: "unique", studentId: r.student!.id, targets: [option.sessionId ? { sessionId: option.sessionId } : { scheduleSlotId: option.scheduleSlotId! }], status: chosenStatus, pay: payFromDraft(r.balance ?? null) })}
+                className="nk-brand-bg text-white font-extrabold rounded-xl px-5 py-3 shadow active:scale-[0.99] disabled:opacity-60 flex items-center gap-2"
+              >
+                {busy.has("unique") ? <Loader2 className="w-5 h-5 animate-spin" /> : <Banknote className="w-5 h-5" />}
+                سجّل حضور + دفعة
+              </button>
+            )}
             <button
               disabled={busy.has("unique")}
               onClick={() => onAttend({ key: "unique", studentId: r.student!.id, targets: [option.sessionId ? { sessionId: option.sessionId } : { scheduleSlotId: option.scheduleSlotId! }], status: chosenStatus })}
-              className="nk-brand-bg text-white font-extrabold rounded-xl px-5 py-3 shadow active:scale-[0.99] disabled:opacity-60 flex items-center gap-2"
+              className={cn("font-extrabold rounded-xl px-5 py-3 active:scale-[0.99] disabled:opacity-60 flex items-center gap-2", payFromDraft(r.balance ?? null) ? "border-2 hover:bg-muted" : "nk-brand-bg text-white shadow")}
             >
               {busy.has("unique") ? <Loader2 className="w-5 h-5 animate-spin" /> : <Zap className="w-5 h-5" />}
-              {option.alreadyAttended ? "متسجل من قبل — عرض الحالة" : "سجّل الحضور"}
+              {option.alreadyAttended ? "متسجل من قبل — عرض الحالة" : "سجّل الحضور (بدون دفعة)"}
             </button>
             {option.alreadyAttended && (
               <span className="text-xs font-extrabold text-muted-foreground flex items-center gap-1">
@@ -922,6 +1014,12 @@ function SearchResultPanel(props: {
       {r.kind === "MULTIPLE" && (
         <div className="space-y-2">
           <p className="text-sm font-extrabold text-amber-700 flex items-center gap-1"><AlertTriangle className="w-4 h-4" />{r.message}</p>
+          {features?.canRecordPayment && features.canSeeAmounts && features.quickPay && (r.options ?? []).some((o) => !o.alreadyAttended) && (
+            <>
+              <PaySplitRow pricePi={(r.options ?? []).find((o) => !o.alreadyAttended)?.price ?? 0} balancePi={r.balance ?? null} features={features} value={payDraft} onChange={setPayDraft} />
+              <p className="text-[11px] font-bold text-muted-foreground">الدفعة هتتسجل مع الحصة اللي هتسجلها تحت (مبلغ واحد لحصة واحدة).</p>
+            </>
+          )}
           <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto nk-scroll">
             {(r.options ?? []).map((o) => (
               <div key={o.id} className={cn("rounded-xl border p-2.5 text-xs font-bold space-y-1", o.alreadyAttended ? "opacity-60" : "hover:bg-muted/50")}>
@@ -931,7 +1029,7 @@ function SearchResultPanel(props: {
                   ? <StatusBadge status={o.attendanceStatus} />
                   : (
                     <button
-                      onClick={() => onAttend({ key: `opt:${o.id}`, studentId: r.student!.id, targets: [o.sessionId ? { sessionId: o.sessionId } : { scheduleSlotId: o.scheduleSlotId! }], status: chosenStatus })}
+                      onClick={() => onAttend({ key: `opt:${o.id}`, studentId: r.student!.id, targets: [o.sessionId ? { sessionId: o.sessionId } : { scheduleSlotId: o.scheduleSlotId! }], status: chosenStatus, pay: payFromDraft(r.balance ?? null) })}
                       disabled={busy.has(`opt:${o.id}`)}
                       className="nk-brand-bg text-white rounded-lg px-3 py-1.5 font-extrabold disabled:opacity-60"
                     >
@@ -982,6 +1080,31 @@ function SearchResultPanel(props: {
       {r.kind === "NONE_TODAY" && (
         <p className="text-sm font-extrabold text-muted-foreground flex items-center gap-1"><AlertTriangle className="w-4 h-4" />{r.message}</p>
       )}
+
+      {/* حصص استثنائية — بتتفتح على طول بأول حضور، حتى لو المجموعة ملهاش جدول النهاردة */}
+      {adhocRegs.length > 0 && features?.canStartSession && (
+        <div className="space-y-1.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-2.5">
+          <p className="text-xs font-extrabold text-amber-800 flex items-center gap-1">
+            <Zap className="w-3.5 h-3.5" />حصص استثنائية — مجموعاته من غير حصة مجدولة النهاردة (بتتفتح لحظة التسجيل)
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {adhocRegs.map((g) => (
+              <button
+                key={g.groupId}
+                disabled={busy.has(`adhoc:${g.groupId}`)}
+                onClick={() => onAttend({ key: `adhoc:${g.groupId}`, studentId: r.student!.id, targets: [{ groupId: g.groupId }], status: chosenStatus, pay: payFromDraft(r.balance ?? null) })}
+                className="rounded-xl border-2 border-amber-300 bg-card px-3 py-2 text-xs font-extrabold hover:bg-muted disabled:opacity-50"
+              >
+                {busy.has(`adhoc:${g.groupId}`) ? <Loader2 className="w-3.5 h-3.5 inline animate-spin" /> : null}
+                {g.subject} — {g.groupName} · {fmtEGP(g.price)} ج
+              </button>
+            ))}
+          </div>
+          {features?.canRecordPayment && features.canSeeAmounts && features.quickPay && (
+            <PaySplitRow pricePi={adhocRegs[0]?.price ?? 0} balancePi={r.balance ?? null} features={features} value={payDraft} onChange={setPayDraft} />
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -999,6 +1122,56 @@ function OptionLine({ o }: { o: SearchOption }) {
           <AlertTriangle className="w-3 h-3" />متداخلة مع حصة تانية
         </span>
       )}
+    </div>
+  );
+}
+
+/* ---- صف الدفع المدموج: مبلغ واحد + «محفظة أولاً» بالرصيد + الباقي كاش — مفيش أسئلة ----
+   القص النهائي بيحصل على السيرفر جوه معاملة الحضور (لو الرصيد أقل من المطلوب بيتقص
+   والباقي كاش) — العرض هنا تقديري بس عشان الكاشير يعرف إيه اللي هيدفعه قبل الضغط. */
+function PaySplitRow(props: {
+  pricePi: number;
+  balancePi: number | null;
+  features: Features;
+  value: PayDraft;
+  onChange: (v: PayDraft) => void;
+}) {
+  const { pricePi, balancePi, value, onChange } = props;
+  const egp = parseFloat(value.amount);
+  const amountPi = Number.isFinite(egp) && egp > 0 ? Math.round(egp * 100) : pricePi;
+  const balance = balancePi != null ? Math.max(balancePi, 0) : amountPi;
+  const wallet = value.useWallet ? Math.min(amountPi, balance) : 0;
+  const cash = amountPi - wallet;
+  return (
+    <div className="rounded-xl border bg-muted/30 px-3 py-2 text-xs font-bold space-y-1.5">
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <Banknote className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+        <input
+          className="h-8 w-28 rounded-lg border bg-card px-2 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder={`${(pricePi / 100).toFixed(0)} ج`}
+          value={value.amount}
+          onChange={(e) => onChange({ ...value, amount: e.target.value })}
+          inputMode="decimal"
+          aria-label="مبلغ الدفعة بالجنيه"
+        />
+        <button
+          type="button"
+          onClick={() => onChange({ ...value, useWallet: !value.useWallet })}
+          disabled={balancePi != null && balancePi <= 0}
+          className={cn("rounded-lg px-2.5 py-1.5 font-extrabold border disabled:opacity-50", value.useWallet ? "nk-brand-bg text-white border-transparent" : "border-input hover:bg-muted")}
+          aria-pressed={value.useWallet}
+        >
+          {value.useWallet ? "محفظة أولاً ✅" : "محفظة أولاً"}
+        </button>
+        <span className="text-[11px] font-bold text-muted-foreground">
+          {balancePi != null ? `رصيد المحفظة: ${fmtEGP(balancePi)}` : "الرصيد بيتحدد على السيرفر"}
+        </span>
+      </div>
+      <div className="text-[11px] font-extrabold text-muted-foreground">
+        التقسيم: {wallet > 0 ? `من المحفظة ${fmtEGP(wallet)}` : "بدون محفظة"}{cash > 0 ? ` + كاش ${fmtEGP(cash)}` : ""}
+        {wallet > 0 && cash === 0 ? " — الخلاص كامل من المحفظة" : ""}
+        {wallet === 0 && cash > 0 && balancePi != null && balancePi <= 0 ? " — المحفظة فاضية" : ""}
+      </div>
     </div>
   );
 }
@@ -1280,7 +1453,7 @@ function SessionDrawer(props: {
   busy: Set<string>;
   features: Features | null;
   withBusy: (key: string, fn: () => Promise<void>) => Promise<void>;
-  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[]; status: ReceptionStatus; enroll?: boolean; studentIds?: string[] }) => void;
+  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean; studentIds?: string[]; pay?: { amount: number; wallet: number } }) => void;
   onClose: () => void;
 }) {
   const { card: c, user, busy, features, withBusy, onAttend, onClose } = props;
@@ -1316,6 +1489,18 @@ function SessionDrawer(props: {
         setPayAmount((m) => ({ ...m, [row.studentId]: "" }));
       } catch { /* توست */ }
     });
+  }
+
+  /** دفع من محفظة C — نفس attend الذري: لو الطالب محضر أصلًا بيخش بـalreadyAttended
+   *  والدفعة بتتسجل في نفس النداء، ولو لسه محضرش = حضور + دفعة في عملية واحدة.
+   *  الـwallet بيتبعت بكامل المبلغ — السيرفر بيقتط بالرصيد المتاح والباقي كاش. */
+  function quickPayWallet(row: RosterRow) {
+    if (!c.sessionId || !features?.canRecordPayment) return;
+    const remaining = Math.max(0, (row.payDue ?? 0) - (row.payPaid ?? 0));
+    const raw = payAmount[row.studentId]?.trim();
+    const egp = raw ? parseFloat(raw) : remaining / 100;
+    if (!Number.isFinite(egp) || egp <= 0) { toast.error("اكتب مبلغ صحيح."); return; }
+    onAttend({ key: `wpay:${row.studentId}`, studentId: row.studentId, targets: [{ sessionId: c.sessionId }], status: "PRESENT", pay: { amount: egp, wallet: egp } });
   }
 
   function toggleCheck(studentId: string) {
@@ -1448,6 +1633,14 @@ function SessionDrawer(props: {
                             >
                               {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Banknote className="w-3.5 h-3.5" />}سجّل دفعة
                             </button>
+                            <button
+                              onClick={() => quickPayWallet(row)}
+                              disabled={pending || busy.has(`wpay:${row.studentId}`) || !online}
+                              className="rounded-lg border-2 px-3 py-1.5 text-xs font-extrabold hover:bg-muted disabled:opacity-50 flex items-center gap-1"
+                              aria-label={`دفع من محفظة ${row.name} — بيقتط الرصيد المتاح والباقي كاش`}
+                            >
+                              {busy.has(`wpay:${row.studentId}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <WalletIcon className="w-3.5 h-3.5" />}من المحفظة
+                            </button>
                             <button onClick={() => void loadHistory(row.studentId)} className="rounded-lg border px-2 py-1.5 text-[10px] font-extrabold hover:bg-muted">
                               {historyFor === row.studentId ? "قفل السجل" : "سجل الدفع"}
                             </button>
@@ -1478,7 +1671,7 @@ function SessionDrawer(props: {
 
         <div className="p-3 border-t text-[10px] font-bold text-muted-foreground flex items-center justify-between">
           <span>{c.roster.length}/{c.rosterTotal} طالب في الصفحة الأولى</span>
-          <span>الحضور والدفع منفصلان — التأخير المالي مايمنعش الحضور</span>
+          <span>الحضور والدفعة ممكن يتسجلوا مع بعض في ضغطة واحدة — وكل حاجة قابلة للتعديل بعدين</span>
         </div>
       </div>
     </div>
