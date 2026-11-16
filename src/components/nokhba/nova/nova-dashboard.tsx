@@ -275,8 +275,8 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             <button
               onClick={() => setQuickRegOpen(true)}
               data-tour="quick-register"
-              className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold text-white transition active:scale-[0.98] shadow-lg"
-              style={{ background: "var(--nv-navy)" }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98] shadow-lg"
+              style={{ background: "var(--pure)", color: "var(--nv-navy)" }}
             >
               <UserPlus className="w-4.5 h-4.5" />
               تسجيل طالب جديد
