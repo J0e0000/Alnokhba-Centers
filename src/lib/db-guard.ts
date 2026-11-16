@@ -1,22 +1,26 @@
 import "server-only";
-import { db } from "@/lib/db";
+import { PrismaClient } from "@prisma/client";
 
 /* ============================================================
    حرس ترحيل الإنتاج الذاتي (Self-healing production schema guard)
    ------------------------------------------------------------
-   المشكلة الحقيقية (2026-11-15): الكود الجديد بيتنشر على Vercel والمخطط
-   الجديد مش بيتطبق على Postgres الإنتاجي تلقائيًا → كل استعلام SessionInstance
-   بيرمي «column firstAttendanceAt does not exist» والشاشات كلها بتفشل.
-   الحل: فحص idempotent عند إقلاع كل نسخة lambda — بيضيف العمود الناقص
-   ويلقط ازدواج تاريخي (لو وجد) وبيبني الفهرس الفريد — من غير حذف أي بيانات:
-     1) ADD COLUMN IF NOT EXISTS firstAttendanceAt  (عمود إضافي آمن)
-     2) لو فيه مكرر (date, scheduleId): الأقدم يفضل مرتبط بالجدول والمكرر
-        الأحدث يتفصلل (scheduleId=NULL) — السجل نفسه مبيتمسحش أبدًا
-     3) CREATE UNIQUE INDEX IF NOT EXISTS (نفس اسم Prisma الافتراضي عشان
-        db push مستقبلاً مايشوفش drift)
-   - pg_advisory_lock بيسلسل النسخ المتوازية (كل cold start بيحاول)
-   - فشل الحرس مايقفلش التطبيق — لوج صريح بأمر الإصلاح اليدوي
-   - SQLite (تطوير/اختبار): بيتخطى فورًا — مخططها بيتدار بـ prisma db push
+   المشكلة الحقيقية (2026-11-15/16): بناء 6e252a7 نشر الكود الجديد لكن
+   db push وقت البناء فشل صامت (تصميم vercel-build.sh — البناء بيكمّل
+   والنشر الجاي بيعيد المحاولة) → كل استعلامات SessionInstance بيرمي
+   «column firstAttendanceAt does not exist» وجميع شاشات الحصص واقفة.
+   الدرس الوريث (v1): الحرس الأول كان بياخد pg_advisory_lock (قفل جلسة)
+   عبر transaction pooler — كل استعلام على backend مختلف → القفل بيتسرب
+   ويتعلق للأبد والمحاولة الجاية بتستنى 20ث وتفشل قبل ما توصل للـALTER.
+   التصميم v2 (المطابق للنهج الموثق في vercel-build.sh / docs/PRODUCTION-DB.md):
+     1) DDL عبر session pooler (5432 مشتق من 6543 لو الرابط pooler) —
+        DDL عبر transaction pooler بيميل للتعليق (عطل مزمن موثق).
+     2) كل حاجة جوه $transaction واحدة: pg_advisory_xact_lock بيتحرر
+        تلقائيًا مع commit — مفيش تسريب قفل حتى لو العملية اتحطمت.
+     3) عميل قصير العمر بيتقفل فورًا ($disconnect) — مفيش pool عالق.
+     4) idempotent بالكامل: ADD COLUMN IF NOT EXISTS + CREATE UNIQUE
+        INDEX IF NOT EXISTS + لقاط ازدواج تاريخي من غير حذف أي سجل.
+   - فشل الحرس مايقفلش التطبيق — لوج صريح بأمر الإصلاح اليدوي.
+   - SQLite (تطوير/اختبار): بيتخطى فورًا — مخططها بيتدار بـ prisma db push.
 ============================================================ */
 
 const ADVISORY_LOCK_KEY = 918_273_645;
@@ -28,56 +32,89 @@ let ensurePromise: Promise<boolean> | null = null;
 export function ensureProductionSchema(): Promise<boolean> {
   if (!process.env.DATABASE_URL?.startsWith("postgres")) return Promise.resolve(false);
   ensurePromise ??= runGuard().catch((e) => {
-    ensurePromise = null; // فشل → النسخة الجاية تحاول تاني
+    ensurePromise = null; // فشل → الإقلاع الجاي (عملية جديدة) يحاول تاني
     throw e;
   });
   return ensurePromise;
 }
 
-async function runGuard(): Promise<boolean> {
-  await db.$queryRawUnsafe(`SELECT pg_advisory_lock(${ADVISORY_LOCK_KEY})`);
-  try {
-    // ── 1) العمود الناقص (سباق النشر: كود جديد على مخطط قديم) ──
-    const colRes = await db.$queryRawUnsafe<{ exists: boolean }[]>(
-      `SELECT EXISTS (
-         SELECT 1 FROM information_schema.columns
-         WHERE table_name = 'SessionInstance' AND column_name = 'firstAttendanceAt'
-       ) AS "exists"`,
-    );
-    if (!colRes[0]?.exists) {
-      await db.$queryRawUnsafe(
-        `ALTER TABLE "SessionInstance" ADD COLUMN IF NOT EXISTS "firstAttendanceAt" TIMESTAMP(3)`,
-      );
-      console.log("[db-guard] العمود SessionInstance.firstAttendanceAt اتضاف لقاعدة الإنتاج ✅");
-    }
+/** رابط الـDDL: لو transaction pooler (6543) → نشتق session pooler (5432)
+ *  (نفس المستخدم/الباسورد على Supabase — البورت بس بيتغير) عشان الـDDL
+ *  ميستناش على pgbouncer transaction mode. غير كده: الرابط زي ما هو. */
+function ddlUrl(): string {
+  const url = process.env.DATABASE_URL ?? "";
+  if (!url.startsWith("postgres")) return "";
+  return /:6543\//.test(url) ? url.replace(/:6543\//, ":5432/") : url;
+}
 
-    // ── 2) ازدواج تاريخي على (date, scheduleId)؟ الأقدم يفضل، الأحدث يتفصلل ──
-    const dupRes = await db.$queryRawUnsafe<{ c: bigint }[]>(
-      `SELECT count(*) AS c FROM (
-         SELECT id, ROW_NUMBER() OVER (PARTITION BY date, "scheduleId" ORDER BY "createdAt" ASC, id ASC) rn
-         FROM "SessionInstance" WHERE "scheduleId" IS NOT NULL
-       ) t WHERE t.rn > 1`,
-    );
-    const dupCount = Number(dupRes[0]?.c ?? 0);
-    if (dupCount > 0) {
-      await db.$queryRawUnsafe(
-        `WITH dups AS (
-           SELECT id FROM (
+/** اتصال DDL قصير العمر: pool واحد، timeouts قصيرة عشان فشل سريع بدل تعليق */
+function makeDdlClient(url: string): PrismaClient {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return new PrismaClient({ log: ["error"], datasourceUrl: url });
+  }
+  u.searchParams.set("connection_limit", "1");
+  u.searchParams.set("pool_timeout", "10");
+  u.searchParams.set("connect_timeout", "10");
+  return new PrismaClient({ log: ["error"], datasourceUrl: u.toString() });
+}
+
+async function runGuard(): Promise<boolean> {
+  const url = ddlUrl();
+  if (!url) return false;
+  const client = makeDdlClient(url);
+  try {
+    await client.$transaction(
+      async (tx) => {
+        // قفل معاملة واحدة — بيتحرر تلقائيًا مع commit/rollback (مفيش تسريب جلسة)
+        await tx.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEY})`);
+
+        // ── 1) العمود الناقص (سباق النشر: كود جديد على مخطط قديم) ──
+        const colRes = await tx.$queryRawUnsafe<{ exists: boolean }[]>(
+          `SELECT EXISTS (
+             SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'SessionInstance' AND column_name = 'firstAttendanceAt'
+           ) AS "exists"`,
+        );
+        if (!colRes[0]?.exists) {
+          await tx.$queryRawUnsafe(
+            `ALTER TABLE "SessionInstance" ADD COLUMN IF NOT EXISTS "firstAttendanceAt" TIMESTAMP(3)`,
+          );
+          console.log("[db-guard] العمود SessionInstance.firstAttendanceAt اتضاف لقاعدة الإنتاج ✅");
+        }
+
+        // ── 2) ازدواج تاريخي على (date, scheduleId)؟ الأقدم يفضل، الأحدث يتفصلل ──
+        const dupRes = await tx.$queryRawUnsafe<{ c: bigint }[]>(
+          `SELECT count(*) AS c FROM (
              SELECT id, ROW_NUMBER() OVER (PARTITION BY date, "scheduleId" ORDER BY "createdAt" ASC, id ASC) rn
              FROM "SessionInstance" WHERE "scheduleId" IS NOT NULL
-           ) t WHERE t.rn > 1
-         )
-         UPDATE "SessionInstance" SET "scheduleId" = NULL WHERE id IN (SELECT id FROM dups)`,
-      );
-      console.error(`[db-guard] اتلقى ${dupCount} حصة مكررة (نفس اليوم+الجدول) — الأقدم اتربط والمكرر اتحفظ بفصل الجدولة (scheduleId=NULL). يُراجع يدويًا.`);
-    }
+           ) t WHERE t.rn > 1`,
+        );
+        const dupCount = Number(dupRes[0]?.c ?? 0);
+        if (dupCount > 0) {
+          await tx.$queryRawUnsafe(
+            `WITH dups AS (
+               SELECT id FROM (
+                 SELECT id, ROW_NUMBER() OVER (PARTITION BY date, "scheduleId" ORDER BY "createdAt" ASC, id ASC) rn
+                 FROM "SessionInstance" WHERE "scheduleId" IS NOT NULL
+               ) t WHERE t.rn > 1
+             )
+             UPDATE "SessionInstance" SET "scheduleId" = NULL WHERE id IN (SELECT id FROM dups)`,
+          );
+          console.error(`[db-guard] اتلقى ${dupCount} حصة مكررة (نفس اليوم+الجدول) — الأقدم اتربط والمكرر اتحفظ بفصل الجدولة (scheduleId=NULL). يُراجع يدويًا.`);
+        }
 
-    // ── 3) الفهرس الفريد — منع ازدواج الحصص نهائيًا (IF NOT EXISTS آمن للتكرار) ──
-    await db.$queryRawUnsafe(
-      `CREATE UNIQUE INDEX IF NOT EXISTS "${GUARD_INDEX_NAME}" ON "SessionInstance" ("date", "scheduleId")`,
+        // ── 3) الفهرس الفريد — منع ازدواج الحصص نهائيًا (IF NOT EXISTS آمن للتكرار) ──
+        await tx.$queryRawUnsafe(
+          `CREATE UNIQUE INDEX IF NOT EXISTS "${GUARD_INDEX_NAME}" ON "SessionInstance" ("date", "scheduleId")`,
+        );
+      },
+      { timeout: 15_000, maxWait: 8_000 },
     );
     return true;
   } finally {
-    await db.$queryRawUnsafe(`SELECT pg_advisory_unlock(${ADVISORY_LOCK_KEY})`).catch(() => {});
+    await client.$disconnect().catch(() => {});
   }
 }
