@@ -4,7 +4,7 @@
 # 2) تسجيل دخول المدير + فحص /api/reception/sessions — المفروض JSON سليم مش خطأ العمود
 set -u
 BASE="https://alnokhba-centers-nine.vercel.app"
-TARGET="1a1db3d"
+TARGET="9d78f36"
 JAR=/tmp/nine_v2.txt
 rm -f "$JAR"
 for i in $(seq 1 24); do
@@ -21,7 +21,7 @@ for i in $(seq 1 24); do
     echo "--- شاشة الحصص:"
     resp=$(curl -s -m 40 -b "$JAR" "$BASE/api/reception/sessions?date=$(TZ=Africa/Cairo date +%F)")
     echo "$resp" | head -c 300; echo
-    if echo "$resp" | grep -q "firstAttendanceAt"; then
+    if echo "$resp" | grep -q '"error"'; then
       echo "RESULT=STILL-BROKEN"
     elif echo "$resp" | grep -q '"cards"'; then
       echo "RESULT=FIXED"
