@@ -229,7 +229,7 @@ register({
           title: `تحليل أداء السنتر — ${label}`,
           rows,
           actions: [
-            { label: "التقارير", action: "navigate", view: "reports" },
+            { label: "التقارير", action: "navigate", view: "accounting" },
             { label: "حصص اليوم", action: "navigate", view: "today" },
           ],
         },

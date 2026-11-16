@@ -193,7 +193,7 @@ export const POST = handler(async (req: Request) => {
       });
       if (dup && normalizeAr(dup.name) === normalizeAr(name) &&
           (dup.phone === phoneCheck.normalized || dup.parentPhone === parentPhoneCheck.normalized)) {
-        throw new ApiErrorDup(dup);
+        ApiErrorDup(dup);
       }
 
       await assertStudentQuotaTx(tx, user.centerId);
@@ -321,12 +321,14 @@ export const POST = handler(async (req: Request) => {
 
   // ─────────────── ما بعد الترانزاكشن: أحداث + تدقيق + إشعارات ───────────────
   for (const a of auditQueue) await logAudit(a);
-  if (attendResult && !attendResult.alreadyAttended) {
+  // نسخة محلية بـcast صريح — الـCFA بتضيّق attendResult لـnever بعد الترانزاكشن
+  const attendSnapshot = attendResult as { sessionId: string; subject: string; attendanceId: string; status: string; charged: number; alreadyAttended: boolean } | null;
+  if (attendSnapshot && !attendSnapshot.alreadyAttended) {
     await recordAttendanceEvent({
       centerId: user.centerId, personType: "STUDENT",
       method: unifiedMethodFromTableMethod(attMethod), status,
       studentId: createdStudent!.id, displayName: createdStudent!.name, role: "STUDENT",
-      sessionId: attendResult.sessionId, metadata: { charged: attendResult.charged, source: "reception-quick-register" },
+      sessionId: attendSnapshot.sessionId, metadata: { charged: attendSnapshot.charged, source: "reception-quick-register" },
     }).catch(() => {});
   }
   for (const t of teacherAutoQueue) {

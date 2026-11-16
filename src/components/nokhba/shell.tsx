@@ -38,7 +38,6 @@ const VIEW_PREFETCH: Record<string, string> = {
   approvals: "/api/approvals",
   teachers: "/api/teachers",
   accounting: "/api/accounting",
-  teachersched: "/api/teacher-schedule",
   teachrequests: "/api/teacher-requests?status=PENDING",
   myschedule: "/api/teacher-requests",
 };
@@ -52,9 +51,9 @@ const VIEW_PREFETCH: Record<string, string> = {
 
 export type ViewId =
   | "home" | "today" | "scan" | "reception" | "payments" | "students" | "schedule"
-  | "groups" | "books" | "messages" | "accounting" | "reports" | "settings"
+  | "groups" | "books" | "messages" | "accounting" | "settings"
   | "emergency" | "approvals" | "teachers"
-  | "teachersched" | "teachrequests" | "myschedule";
+  | "teachrequests" | "myschedule";
 
 export type TabId = "dashboard" | "today" | "classes" | "people" | "finance" | "teachers" | "settings";
 
@@ -70,12 +69,10 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   books: <BookOpen className="w-5 h-5" />,
   messages: <MessageSquareText className="w-5 h-5" />,
   accounting: <Calculator className="w-5 h-5" />,
-  reports: <BarChart3 className="w-5 h-5" />,
   settings: <Settings className="w-5 h-5" />,
   emergency: <ShieldAlert className="w-5 h-5" />,
   approvals: <ClipboardCheck className="w-5 h-5" />,
   teachers: <Presentation className="w-5 h-5" />,
-  teachersched: <CalendarRange className="w-5 h-5" />,
   teachrequests: <Inbox className="w-5 h-5" />,
   myschedule: <CalendarCheck2 className="w-5 h-5" />,
 };
@@ -92,12 +89,10 @@ export const NAV_LABELS: Record<ViewId, string> = {
   books: "الأكواد والكتب",
   messages: "الرسائل",
   accounting: "الحسابات",
-  reports: "التقارير",
   settings: "الإعدادات",
   emergency: "الطوارئ",
   approvals: "الموافقات",
   teachers: "المدرسين",
-  teachersched: "جدول المدرسين",
   teachrequests: "طلبات المدرسين",
   myschedule: "جدولي",
 };
@@ -134,8 +129,8 @@ const TABS: TabDef[] = [
   { id: "dashboard", label: "الرئيسية", icon: <LayoutDashboard className="w-5 h-5" />, subs: ["home"] },
   { id: "today", label: "اليوم", icon: <CalendarClock className="w-5 h-5" />, subs: ["today", "scan", "reception", "approvals", "emergency"] },
   { id: "people", label: "الطلاب", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
-  { id: "finance", label: "المالية", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "books", "reports"] },
-  { id: "teachers", label: "المدرسين", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachersched", "teachrequests"] },
+  { id: "finance", label: "المالية", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "books"] },
+  { id: "teachers", label: "المدرسين", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachrequests"] },
   { id: "classes", label: "الحصص", icon: <Layers className="w-5 h-5" />, subs: ["schedule", "myschedule", "groups"] },
   { id: "settings", label: "الإعدادات", icon: <Settings className="w-5 h-5" />, subs: ["settings"] },
 ];
@@ -145,7 +140,7 @@ const TABS: TabDef[] = [
  *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد */
 const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
   MANAGER: TABS.flatMap((t) => t.subs),
-  RECEPTIONIST: ["home", "today", "scan", "reception", "students", "payments", "books", "messages", "schedule", "teachers", "teachersched", "teachrequests", "reports"],
+  RECEPTIONIST: ["home", "today", "scan", "reception", "students", "payments", "books", "messages", "schedule", "teachers", "teachrequests"],
   // المدرس: home + جدوله + جدولي + طلباته (السيرفر بيفرض ملكية كل حاجة)
   TEACHER: ["home", "schedule", "messages", "myschedule"],
 };
@@ -172,16 +167,14 @@ export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").Modu
   schedule: "sessions",
   books: "books",
   messages: "communications",
-  reports: "reports",
   settings: "settings",
 };
 
 /** خريطة الشاشة ← الصلاحية الدقيقة المطلوبة عشان تتعرض في الناف أصلًا.
  *  السيرفر بيفحص دايمًا، ده بس عشان الناف ميوعدش بلينك هيترفض منه.
- *  المدير عنده كل الصلاحيات فمايتأثرش، والاستقبال الافتراضي فيه VIEW_REPORTS أصلاً. */
-export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {
-  reports: "VIEW_REPORTS",
-};
+ *  المدير عنده كل الصلاحيات فمايتأثرش، والاستقبال الافتراضي فيه VIEW_REPORTS أصلاً.
+ *  التقارير ادمجت جوه شاشة الحسابات — نفس صلاحية VIEW_REPORTS بتفحص على مستوى التاب. */
+export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {};
 // ============================= Admin shell =============================
 
 export type AdminViewId = "centers" | "subscriptions" | "analytics" | "students" | "billing" | "system" | "monitor" | "teams" | "backups" | "requests" | "entitlements";

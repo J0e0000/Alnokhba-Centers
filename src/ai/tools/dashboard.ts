@@ -94,7 +94,7 @@ register({
           rows,
           actions: [
             { label: "حصص اليوم", action: "navigate", view: "today" },
-            { label: "التقارير", action: "navigate", view: "reports" },
+            { label: "التقارير", action: "navigate", view: "accounting" },
           ],
         },
         ...insights.map((f) => ({

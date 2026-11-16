@@ -1181,7 +1181,7 @@ register({
           ...(worst ? [{ label: "أضعف مجموعة", value: `${worst.label} — ${worst.rate}%`, tone: "bad" as const }] : []),
           ...(best ? [{ label: "أفضل مجموعة", value: `${best.label} — ${best.rate}%`, tone: "good" as const }] : []),
         ],
-        actions: [{ label: "التقارير", action: "navigate" as const, view: "reports" }],
+        actions: [{ label: "التقارير", action: "navigate" as const, view: "accounting" }],
       }],
     };
   },

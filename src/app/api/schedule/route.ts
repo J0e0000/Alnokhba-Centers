@@ -159,6 +159,19 @@ function validateTimes(startTime?: string, endTime?: string): { start: string; e
   return { start: startTime, end: endTime };
 }
 
+/** جسم طلب إضافة/تعديل slot — POST وPATCH في نفس الملف */
+type SlotBody = {
+  groupId: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  room?: string;
+  confirmConflict?: boolean;
+  conflictReason?: string;
+  id?: string;
+  updatedAt?: string;
+};
+
 /** POST /api/schedule — add a slot (manager) */
 export const POST = handler(async (req: Request) => {
   const user = await requireManager();

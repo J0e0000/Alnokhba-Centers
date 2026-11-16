@@ -211,11 +211,11 @@ export function TeacherMyScheduleView({ user }: { user: SessionUser }) {
                   <span className="nk-num text-[11px] text-muted-foreground">{r.number}</span>
                   <span className="ms-auto text-[11px] text-muted-foreground">{formatDateAR(r.createdAt.slice(0, 10))}</span>
                 </div>
-                {r.snapshot?.subject && (
+                {r.snapshot?.subject ? (
                   <div className="mt-1 text-xs text-muted-foreground">
                     {String(r.snapshot.subject)} — {dayNameAR(Number(r.snapshot.dayOfWeek ?? 0))} {String(r.snapshot.startTime ?? "")}
                   </div>
-                )}
+                ) : null}
                 {r.reviewNote && (
                   <div className="mt-1.5 rounded-md bg-muted px-2 py-1.5 text-xs">
                     <b>رد {r.reviewedByName ?? "الموظف"}:</b> {r.reviewNote}

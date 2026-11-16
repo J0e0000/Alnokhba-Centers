@@ -54,8 +54,8 @@ const VIEW_PREFETCH: Record<string, string> = {
 /** IA الجديدة، تقسيم تعليمي/إداري بدل التابات المسطحة */
 const NOVA_GROUPS: { label: string; views: ViewId[] }[] = [
   { label: "التشغيل", views: ["home", "today", "scan", "schedule", "myschedule", "emergency"] },
-  { label: "الأشخاص", views: ["teachers", "teachersched", "teachrequests", "students", "groups"] },
-  { label: "المالية", views: ["payments", "accounting", "books", "reports"] },
+  { label: "الأشخاص", views: ["teachers", "teachrequests", "students", "groups"] },
+  { label: "المالية", views: ["payments", "accounting", "books"] },
   { label: "التواصل", views: ["messages", "approvals"] },
   { label: "النظام", views: ["settings"] },
 ];
@@ -141,7 +141,7 @@ export function NovaShell({
   useEffect(() => {
     const read = () => {
       const t = document.documentElement.getAttribute("data-color");
-      setSkinChip(t === "purple" ? "بنفسجي" : t === "yellow" ? "أصفر" : t === "white" ? "أبيض" : "ORBIT");
+      setSkinChip(t === "purple" ? "بنفسجي" : t === "yellow" ? "أصفر" : t === "white" ? "أبيض" : t === "emerald" ? "زمردي" : "ORBIT");
     };
     read();
     const mo = new MutationObserver(read);

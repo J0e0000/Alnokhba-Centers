@@ -91,6 +91,8 @@ type ActionBody = {
   category?: string; amount?: number; date?: string; note?: string;
   // cash
   openingCash?: number; countedCash?: number;
+  // spec §9: سبب فرق الصندوق وقت القفل
+  reason?: string;
   // teacher payout
   teacherId?: string;
 };

@@ -524,6 +524,7 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
 ============================================================ */
 const UI_THEME_OPTIONS: { id: UiColorTheme; label: string; hint: string; swatch: [string, string, string] }[] = [
   { id: "purple", label: "بنفسجي", hint: "الرئيسي — عائلة بنفسجي وفوشيا", swatch: ["#c084fc", "#6d28d9", "#0b0716"] },
+  { id: "emerald", label: "زمردي", hint: "زمردي ونعناعي على فضاء غابة داكن", swatch: ["#34d399", "#059669", "#04120e"] },
   { id: "yellow", label: "أصفر", hint: "عنبر ذهبي على فضاء دافئ", swatch: ["#fbbf24", "#b45309", "#0e0b05"] },
   { id: "white", label: "أبيض", hint: "ورق فاتح بالكامل", swatch: ["#7c3aed", "#ea580c", "#f4f6fb"] },
 ];

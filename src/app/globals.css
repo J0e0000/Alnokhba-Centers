@@ -2102,6 +2102,51 @@ html[data-theme="orbit"][data-color="purple"] {
 }
 html[data-theme="orbit"][data-color="purple"] ::selection { background: color-mix(in srgb, var(--orb-violet) 35%, transparent); }
 
+/* ─── زمردي — زمردي ونعناعي على فضاء غابة داكن (accent البراند التركوازي) ─── */
+html[data-theme="orbit"][data-color="emerald"] {
+  --orb-space: #04120e;        /* فضاء غابة عميق */
+  --orb-panel: #0a1f17;
+  --orb-panel-2: #0d2a1e;
+  --orb-popover: #0b251b;
+  --orb-line: #1d4634;
+  --orb-line-strong: #2a5f47;
+  --orb-input: #16382a;
+  --orb-input-strong: #2f6b50;
+  --orb-ink: #e7f6ef;
+  --orb-mut: #9dbfb0;
+  --orb-mut-strong: #b2d2c4;
+  --orb-cyan: #34d399;         /* النيون الأساسي — نعناعي (حبر غامق عليه) */
+  --orb-cyan-soft: #a7f3d0;
+  --orb-cyan-bright: #d1fae5;
+  --orb-violet: #2dd4bf;       /* النيون الثانوي — تركواز */
+  --orb-violet-soft: #99f6e4;
+  --orb-blue: #0f766e;         /* أزرار وعناصر نشطة (أبيض عليه 6.3:1) */
+  --orb-blue-soft: #5eead4;
+  --orb-blue-mid: #14b8a6;
+  --orb-indigo: #059669;
+  --orb-indigo-deep: #032019;
+  --orb-on-accent: #032019;    /* حبر غامق على التعبئة الزمردية */
+  --grad-a: #059669;
+  --grad-b: #10b981;
+  --orb-stat-a: #0a2018;
+  --orb-stat-b: #0d2a1e;
+  --orb-stat-c: #113226;
+  --orb-hero-a: #0c2b21;
+  --orb-teal-deep: #065f46;
+  --orb-navy-deep: #032019;
+  --orb-navy-soft: #0f3d2e;
+  background-color: var(--orb-space);
+  background-image:
+    radial-gradient(58rem 30rem at 88% -8%, color-mix(in srgb, var(--orb-cyan) 10%, transparent), transparent 60%),
+    radial-gradient(50rem 30rem at -12% 106%, color-mix(in srgb, var(--orb-violet) 8%, transparent), transparent 62%),
+    linear-gradient(color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--orb-line) 22%, transparent) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed, fixed, scroll, scroll;
+}
+html[data-theme="orbit"][data-color="emerald"] ::selection { background: color-mix(in srgb, var(--orb-violet) 35%, transparent); }
+html[data-theme="orbit"][data-color="emerald"] .nk-brand-grad { background: linear-gradient(135deg, #059669, #10b981); }
+
 /* ─── أصفر — عنبر/ذهبي على فضاء دافئ (الثانوي برتقالي من اللوجو) ─── */
 html[data-theme="orbit"][data-color="yellow"] {
   --orb-space: #0e0b05;        /* فضاء دافئ شبه أسود */

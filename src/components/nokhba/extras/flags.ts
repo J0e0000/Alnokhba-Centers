@@ -31,7 +31,7 @@ function readOverrides(): Overrides {
 }
 
 export function readExtras(): Record<ExtrasKey, boolean> {
-  const base = { ...NK_EXTRAS };
+  const base: Record<ExtrasKey, boolean> = { ...NK_EXTRAS };
   try {
     const ov = readOverrides();
     // القفل الرئيسي (config) أعلى من أي أوفررايد — لو متقفل من الكود يفضل مقفل

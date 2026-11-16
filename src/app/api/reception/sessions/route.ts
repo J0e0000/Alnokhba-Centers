@@ -199,7 +199,7 @@ export const GET = handler(async (req: Request) => {
   }
 
   function buildCard(
-    base: Omit<CardBase, "kind" | "sessionId" | "scheduleSlotId" | "id" | "status" | "firstAttendanceAt"> & { sessionId: string | null; scheduleSlotId: string | null; id: string; status: CardBase["status"]; firstAttendanceAt: Date | null },
+    base: Omit<CardBase, "sessionId" | "scheduleSlotId" | "id" | "status" | "firstAttendanceAt"> & { sessionId: string | null; scheduleSlotId: string | null; id: string; status: CardBase["status"]; firstAttendanceAt: Date | null },
   ) {
     const rosterAll = regsByGroup.get(base.groupId) ?? [];
     const attMap = base.sessionId ? attBySession.get(base.sessionId) : undefined;
@@ -266,6 +266,7 @@ export const GET = handler(async (req: Request) => {
       room: s.room, startTime: s.startTime, endTime: s.endTime,
       status: s.status as "OPEN" | "CLOSED",
       phase: s.status === "OPEN" ? (isLiveNow(s.startTime, s.endTime, nowMin) ? "RUNNING" : "OPEN") : "CLOSED",
+      live: s.status === "OPEN" && isLiveNow(s.startTime, s.endTime, nowMin),
       price: s.price,
       firstAttendanceAt: s.firstAttendanceAt,
     })),
@@ -278,6 +279,7 @@ export const GET = handler(async (req: Request) => {
       room: s.room, startTime: s.startTime, endTime: s.endTime,
       status: "SCHEDULED",
       phase: slotPhase(s.startTime, s.endTime, windows, nowMin) === "AVAILABLE" ? "AVAILABLE" : "UPCOMING",
+      live: false,
       price: s.group.sessionPrice,
       firstAttendanceAt: null,
     })),

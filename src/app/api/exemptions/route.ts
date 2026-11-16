@@ -86,11 +86,11 @@ export const POST = handler(async (req: Request) => {
   const groupId = scope === "GROUP" ? String(body.groupId ?? "") : null;
   const subjectId = scope === "SUBJECT" ? String(body.subjectId ?? "") : null;
   if (scope === "GROUP") {
-    const group = await db.group.findFirst({ where: { id: groupId, centerId: user.centerId }, select: { id: true } });
+    const group = await db.group.findFirst({ where: { id: groupId ?? undefined, centerId: user.centerId }, select: { id: true } });
     if (!group) throw new ApiError("المجموعة دي مش موجودة في السنتر.");
   }
   if (scope === "SUBJECT") {
-    const subject = await db.subject.findFirst({ where: { id: subjectId, centerId: user.centerId }, select: { id: true } });
+    const subject = await db.subject.findFirst({ where: { id: subjectId ?? undefined, centerId: user.centerId }, select: { id: true } });
     if (!subject) throw new ApiError("المادة دي مش موجودة في السنتر.");
   }
 

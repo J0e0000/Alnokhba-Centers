@@ -3,19 +3,19 @@
 /* =====================================================================
    ALNOKHBA NOVA DASHBOARD، الرئيسية الجديدة «لوحة تشغيل اليوم»
    هوية تعليمية/إدارية تنفيذية:
-   ─ هيرو كحلي (nv-hero) بسطر ترحيب + شارة الحصص الشغالة + إجراء المسح الأساسي
+   ─ هيرو كحلي (nv-hero) بسطر ترحيب + شارة الحصص الشغالة + الإجراءات مرتبة بالأهمية:
+     تسجيل طالب جديد (دايلوج بضغطتين) → مسح الحضور → تحصيل دفعة
    ─ شريط KPI واحد (nv-kpi): حصص/طلاب/رصد معلق/تحصيل، أرقام tabular
    ─ «يحتاج انتباه» للمدير: موافقات + مشاكل دفع + تنبيهات ذكية
    ─ حصص اليوم: صفوف nv-row بوقت وحالة وتقدم رصد وإجراء فتح/مسح مباشر
-   ─ إجراءات سريعة فوق شريط KPI مباشرة: طالب جديد (دايلوج خفيف بضغطتين) /تحصيل/إعلان/تقارير
    نفس مصادر البيانات والـ endpoints بتاعة الرئيسية الكلاسيكية بالظبط
    (/api/sessions?date= + /api/dashboard)، صفر تغيير في الـ API.
    ===================================================================== */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ScanLine, CalendarClock, Loader2, Users, UserPlus, Wallet, Megaphone,
-  BarChart3, AlertTriangle, ClipboardCheck, CheckCircle2, BookOpen,
+  ScanLine, CalendarClock, Loader2, Users, UserPlus, Wallet,
+  AlertTriangle, ClipboardCheck, CheckCircle2, BookOpen,
   ChevronDown, PlayCircle, Presentation, Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -270,15 +270,33 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
               </span>
             )}
           </div>
-          <div className="flex md:flex-col gap-2 shrink-0">
+          <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0">
+            {/* الأهم أولاً: التسجيل هو الإجراء الأساسي في اليوم */}
+            <button
+              onClick={() => setQuickRegOpen(true)}
+              data-tour="quick-register"
+              className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold text-white transition active:scale-[0.98] shadow-lg"
+              style={{ background: "var(--nv-navy)" }}
+            >
+              <UserPlus className="w-4.5 h-4.5" />
+              تسجيل طالب جديد
+            </button>
             <button
               onClick={() => goScan()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98] shadow-lg"
+              className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98]"
               style={{ background: "var(--nv-sage)", color: "var(--nv-hero-scan-ink, var(--nv-navy-deep))" }}
               data-tour="hero-scan"
             >
               <ScanLine className="w-4.5 h-4.5" />
               مسح الحضور
+            </button>
+            <button
+              onClick={() => setView("payments")}
+              className="inline-flex items-center justify-center gap-2 rounded-xl h-12 px-5 text-sm font-extrabold transition active:scale-[0.98] border"
+              style={{ borderColor: "color-mix(in srgb, var(--nv-hero-line, var(--pure)) 28%, transparent)", color: "var(--nv-hero-ink, var(--pure))", background: "color-mix(in srgb, var(--nv-hero-line, var(--pure)) 6%, transparent)" }}
+            >
+              <Wallet className="w-4.5 h-4.5" />
+              تحصيل دفعة
             </button>
           </div>
         </div>
@@ -287,7 +305,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         <Voyage />
       </section>
 
-      {/* ═══ 4. شريط KPI ═══ */}
+      {/* ═══ 2. شريط KPI ═══ */}
       <section className={cn("grid gap-2", isManager ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-3")}>
         <Kpi label="حصص اليوم" value={stats.sessionsCount} icon={<CalendarClock className="w-3.5 h-3.5" />} />
         <Kpi label="طلاب اليوم" value={stats.studentsToday} icon={<Users className="w-3.5 h-3.5" />} tone="brand" />
@@ -313,16 +331,6 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
           />
         )}
       </section>
-
-      {/* ═══ 2. إجراءات سريعة — وصل فوري بدون سكرول، التسجيل بضغطتين ═══ */}
-      {!isTeacher && (
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <QuickAction icon={UserPlus} label="طالب جديد" onClick={() => setQuickRegOpen(true)} />
-          <QuickAction icon={Wallet} label="تحصيل دفعة" onClick={() => setView("payments")} />
-          <QuickAction icon={Megaphone} label="إعلان جديد" onClick={() => setView("messages")} />
-          <QuickAction icon={BarChart3} label="التقارير" onClick={() => setView("reports")} />
-        </section>
-      )}
 
       {/* ═══ 3. يحتاج انتباه (مدير) ═══ */}
       {isManager && attentionItems.length > 0 && (
@@ -355,7 +363,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         </section>
       )}
 
-      {/* ═══ 5. حصص اليوم ═══ */}
+      {/* ═══ 4. حصص اليوم ═══ */}
       <section className="nv-kpi p-3.5 md:p-4">
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-[15px] font-black m-0 flex items-center gap-2">
@@ -462,7 +470,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
         )}
       </section>
 
-      {/* ═══ 6. أرقام الشهر (مدير، قابل للطي) ═══ */}
+      {/* ═══ 5. أرقام الشهر (مدير، قابل للطي) ═══ */}
       {isManager && legacy?.stats && (
         <details className="nv-kpi p-3.5 group">
           <summary className="flex items-center justify-between gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
@@ -545,20 +553,5 @@ function MiniNum({ label, value, tone }: { label: string; value: string; tone?: 
         {value}
       </b>
     </div>
-  );
-}
-
-/* ─── زرار إجراء سريع ─── */
-function QuickAction({ icon: Icon, label, onClick }: {
-  icon: React.ComponentType<{ className?: string }>; label: string; onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="nv-kpi flex items-center justify-center gap-2 h-11 px-3 text-[12.5px] font-extrabold transition active:scale-[0.98] hover:border-[color-mix(in_srgb,var(--nv-sage)_60%,var(--nv-line))]"
-    >
-      <Icon className="w-4 h-4 nk-brand-text" />
-      {label}
-    </button>
   );
 }

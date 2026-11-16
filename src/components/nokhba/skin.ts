@@ -19,7 +19,7 @@
 /* ===================================================================== */
 
 /** ثيمات الألوان المتاحة — لازم تطابق UI_THEMES في src/lib/ui-theme.ts */
-export const UI_COLOR_THEMES = ["orbit", "purple", "yellow", "white"] as const;
+export const UI_COLOR_THEMES = ["orbit", "purple", "yellow", "white", "emerald"] as const;
 export type UiColorTheme = (typeof UI_COLOR_THEMES)[number];
 
 /** لون شريط المتصفح/status bar لكل ثيم — نفس قيم UI_THEME_META سيرفر سايد */
@@ -28,6 +28,7 @@ const COLOR_META: Record<UiColorTheme, string> = {
   purple: "#0b0716",
   yellow: "#0e0b05",
   white: "#f4f6fb",
+  emerald: "#04120e",
 };
 
 export function normalizeUiColorTheme(v: string | null | undefined): UiColorTheme {

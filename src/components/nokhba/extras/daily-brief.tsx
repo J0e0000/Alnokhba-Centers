@@ -158,7 +158,7 @@ export function DailyBrief({ nextSession }: { nextSession?: NextSessionHint }) {
   const prayer = timings ? nextPrayer(timings) : null;
 
   // أقرب حصة: نص مقارن بوقت القاهرة النهاردة (بدون دقائق دقيقة — تكفي دقة الحصة)
-  const sessionInMin = useMemoForSession(nextSession, tick);
+  const sessionInMin = useMemoForSession(nextSession ?? null, tick);
 
   return (
     <div data-tour="daily-brief" className="nk-card rounded-2xl px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] font-bold text-muted-foreground">

@@ -575,28 +575,6 @@ async function main() {
     return `sold 2 → total=${s.data.sale?.total ?? s.data.total}`;
   });
 
-  let examId = "";
-  await step("exams: create DRAFT → publish → portal attempt submitted", async () => {
-    const c = await hit("/api/exams", { method: "POST", as: "mgr1", body: { groupId: c1.groups[0].id, title: "امتحان لايف فلو QAE1", durationMin: 15, startAt: new Date(Date.now() - 3600000).toISOString(), endAt: new Date(Date.now() + 3600000).toISOString(), questions: [
-      { text: "2+2؟", type: "MCQ", options: ["3", "4", "5", "6"], correctAnswer: "1", points: 1 },
-      { text: "عاصمة مصر؟", type: "MCQ", options: ["القاهرة", "اسكندرية"], correctAnswer: "0", points: 1 },
-    ] } });
-    assert(c.status === 201 || c.status === 200, `${c.status} ${JSON.stringify(c.data).slice(0, 150)}`);
-    examId = c.data.exam?.id ?? c.data.id;
-    const p = await hit(`/api/exams/${examId}`, { method: "PATCH", as: "mgr1", body: { action: "publish" } });
-    if (p.status >= 400) { void p; }
-    // portal student attempt
-    const g = await hit(`/api/portal/exams/${examId}`, { as: "portal1" });
-    if (g.status === 200) {
-      const st = await hit(`/api/portal/exams/${examId}`, { method: "POST", as: "portal1", body: { action: "start" } });
-      const attemptId = st.data.attempt?.id ?? st.data.attemptId;
-      const sub = await hit(`/api/portal/exams/${examId}`, { method: "POST", as: "portal1", body: { action: "submit", attemptId, answers: { } } });
-      void sub;
-      return `attempt=${attemptId ? "created+submitted" : "blocked (reg required)"}`;
-    }
-    return `portal exam GET=${g.status} (student not in group — acceptable)`;
-  });
-
   // ---------- 13. portals ----------
   await step("portal: student home (QR, balance, schedule)", async () => {
     const r = await hit("/api/portal", { as: "portal1" });

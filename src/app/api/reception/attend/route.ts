@@ -346,7 +346,8 @@ export const POST = handler(async (req: Request) => {
           if (dupe) {
             if (dupe.status !== "OPEN") throw new ApiError("حصة المجموعة دي مش مفتوحة النهاردة.", 400);
             sessionId = dupe.id;
-            sessionRow = dupe;
+            // بنفس شكل loadSessionTx (مع include المجموعة) عشان النوع يتطابق
+            sessionRow = await loadSessionTx(dupe.id);
           } else {
             let created;
             try {

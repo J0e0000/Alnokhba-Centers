@@ -275,7 +275,7 @@ register({
       cards: [{
         type: "report", title: `المصروفات ${from} → ${to}`,
         rows: byCategory.map((c) => ({ label: c.label, value: `${fmtEgp(c.piastres)} ج (${c.count})`, tone: "info" as const })),
-        actions: [{ label: "المصروفات", action: "navigate" as const, view: "reports" }],
+        actions: [{ label: "المصروفات", action: "navigate" as const, view: "accounting" }],
       }],
     };
   },
@@ -360,7 +360,7 @@ register({
           { label: "المتبقي المستحق", value: `${fmtEgp(earned + paid)} ج`, tone: earned + paid > 0 ? "warn" : "good" },
           ...(top.length ? [{ label: "أعلى مستحقات", value: top.map((t) => `${t.name} (${fmtEgp(t.earnedPiastres)}ج)`).join(" · ") }] : []),
         ],
-        actions: [{ label: "التقارير", action: "navigate" as const, view: "reports" }],
+        actions: [{ label: "التقارير", action: "navigate" as const, view: "accounting" }],
       }],
     };
   },

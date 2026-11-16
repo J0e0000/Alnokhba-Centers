@@ -378,7 +378,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   }, [cards, drawerCard]);
 
   // ───────────────────────── عمليات الحضور ─────────────────────────
-  const targetsOf = (o: SearchOption) =>
+  const targetsOf = (o: SearchOption): ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[] =>
     o.groupTargetId ? [{ groupId: o.groupTargetId }] :
     o.sessionId ? [{ sessionId: o.sessionId }] : [{ scheduleSlotId: o.scheduleSlotId! }];
 
@@ -915,7 +915,7 @@ function SearchResultPanel(props: {
   payDraft: PayDraft;
   setPayDraft: (v: PayDraft) => void;
   payFromDraft: (balancePi: number | null, capPi?: number | null) => { amount: number; wallet: number } | undefined;
-  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean }) => void;
+  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean; pay?: { amount: number; wallet: number } | undefined }) => void;
   onPickStudent: (studentId: string) => void;
   onOpenQuickRegister: (preset?: { name?: string; gradeId?: string; groupId?: string }, target?: { sessionId?: string; scheduleSlotId?: string; label?: string }) => void;
   onOpenMulti: (r: SearchResult) => void;
@@ -1218,6 +1218,7 @@ function LessonCard(props: {
   onAppendRows: (rows: RosterRow[], hasMore: boolean, page: number) => void;
 }) {
   const { card: c, user, busy, features, selected, onCardClick, withBusy, onAttend, onRefreshCard, onOpenSession, onAppendRows } = props;
+  const online = useOnlineStatus();
   const [chosen, setChosen] = useState<Record<string, ReceptionStatus>>({});
   const phaseMeta = PHASE_META[c.phase] ?? PHASE_META[c.status];
 
@@ -1363,7 +1364,7 @@ function LessonCard(props: {
                             <MoreVertical className="w-3.5 h-3.5" />
                           </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" dir="rtl">
+                        <DropdownMenuContent align="end">
                           {STATUSES.filter((s) => s !== "PRESENT").map((s) => (
                             <DropdownMenuItem key={s} onClick={() => void markRow(row, s)}>
                               {STATUS_LABEL_AR[s]}
@@ -1457,6 +1458,7 @@ function SessionDrawer(props: {
   onClose: () => void;
 }) {
   const { card: c, user, busy, features, withBusy, onAttend, onClose } = props;
+  const online = useOnlineStatus();
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [history, setHistory] = useState<PaymentTxn[] | null>(null);
   const [payAmount, setPayAmount] = useState<Record<string, string>>({});
@@ -1686,6 +1688,7 @@ const SUGGEST_DISMISS_KEY = "nk-reception-suggestions-dismissed";
 function ManagerSuggestions({ features, role }: { features: Features | null; role: string }) {
   const [dismissed, setDismissed] = useState<string[]>([]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- قراءة أولية محفوظة من localStorage وقت الإقلاع (نفس نمط staff-screen)
     try { setDismissed(JSON.parse(localStorage.getItem(SUGGEST_DISMISS_KEY) ?? "[]") as string[]); } catch { /* ماشي */ }
   }, []);
   if (role !== "MANAGER" || !features) return null;

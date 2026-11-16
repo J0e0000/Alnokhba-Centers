@@ -105,7 +105,7 @@ function quickActionsFor(view?: string): { label: string; text: string }[] {
       { label: "الغياب المتكرر", text: "مين الطلبة اللي غيابهم متكرر؟" },
     ];
   }
-  if (view === "reports") {
+  if (view === "accounting") {
     return [
       { label: "ملخص الأسبوع", text: "اعمللي تقرير عن أداء الطلاب الأسبوع ده" },
       { label: "أهم المشاكل", text: "إيه أهم المشاكل الموجودة؟" },

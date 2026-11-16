@@ -198,7 +198,7 @@ function ExemptionsCard({ user, student }: { user: SessionUser; student?: Studen
       )}
       {rows === null ? (
         <ListSkeleton rows={2} />
-      ) : shown.length === 0 ? (
+      ) : !shown || shown.length === 0 ? (
         <EmptyState
           title={student ? "الطالب ده من غير إعفاءات" : "مفيش إعفاءات شغالة"}
           hint={student ? "افتح الطالب واضغط «إعفاء جديد» — الخصم الجاي بيحسبه." : "افتح أي طالب من البحث فوق وضيفله إعفاء."}

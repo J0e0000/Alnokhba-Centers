@@ -16,7 +16,7 @@ import { isSingleTenantMode } from "@/lib/tenant";
      مع أول طلب بعد أقل من دقيقة (والعميل بيطبّق فورًا على جهازه).
 ============================================================ */
 
-export const UI_THEMES = ["orbit", "purple", "yellow", "white"] as const;
+export const UI_THEMES = ["orbit", "purple", "yellow", "white", "emerald"] as const;
 export type UiTheme = (typeof UI_THEMES)[number];
 
 /** لون status-bar/شريط المتصفح لكل ثيم — نفس قيم الخلفية في globals.css */
@@ -25,6 +25,7 @@ export const UI_THEME_META: Record<UiTheme, string> = {
   purple: "#0b0716",
   yellow: "#0e0b05",
   white: "#f4f6fb",
+  emerald: "#04120e",
 };
 
 const isUiTheme = (v: unknown): v is UiTheme =>

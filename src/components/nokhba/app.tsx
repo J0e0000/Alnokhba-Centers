@@ -60,6 +60,52 @@ const TeacherSchedulesView = dynamic(() => import("./teacher-schedules").then((m
 const TeacherRequestsView = dynamic(() => import("./teacher-requests").then((m) => m.TeacherRequestsView), { loading: () => <ViewLoading /> });
 const TeacherMyScheduleView = dynamic(() => import("./teacher-my-schedule").then((m) => m.TeacherMyScheduleView), { loading: () => <ViewLoading /> });
 
+/* ═══ شاشات مدموجة (جولة تبسيط الصفحات) ═══
+   الجداول: المجموعات + جدول المدرسين في شاشة واحدة (كانت teachersched منفصلة)
+   المالية: الحسابات + التقارير في شاشة واحدة (كانت reports منفصلة) */
+
+function SegBtn({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={on
+        ? "rounded-lg px-4 py-2 text-xs font-extrabold nk-brand-bg text-white shadow transition active:scale-[0.97]"
+        : "rounded-lg px-4 py-2 text-xs font-extrabold text-muted-foreground hover:bg-muted transition active:scale-[0.97]"}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ScheduleTabsView({ user, openSession }: {
+  user: SessionUser;
+  openSession: (id: string, opts?: { tab?: "overview" | "attendance" | "operations" | "review"; qrFullscreen?: boolean }) => void;
+}) {
+  const [seg, setSeg] = useState<"groups" | "teachers">("groups");
+  return (
+    <div className="space-y-3">
+      <div className="inline-flex rounded-xl border border-border bg-card p-1 gap-1">
+        <SegBtn on={seg === "groups"} onClick={() => setSeg("groups")}>المجموعات</SegBtn>
+        <SegBtn on={seg === "teachers"} onClick={() => setSeg("teachers")}>المدرسين</SegBtn>
+      </div>
+      {seg === "groups" ? <ScheduleView user={user} openSession={openSession} /> : <TeacherSchedulesView user={user} />}
+    </div>
+  );
+}
+
+function FinanceTabsView({ user }: { user: SessionUser }) {
+  const [seg, setSeg] = useState<"ledger" | "reports">("ledger");
+  return (
+    <div className="space-y-3">
+      <div className="inline-flex rounded-xl border border-border bg-card p-1 gap-1">
+        <SegBtn on={seg === "ledger"} onClick={() => setSeg("ledger")}>الحسابات</SegBtn>
+        <SegBtn on={seg === "reports"} onClick={() => setSeg("reports")}>التقارير</SegBtn>
+      </div>
+      {seg === "ledger" ? <AccountingView /> : <ReportsView user={user} />}
+    </div>
+  );
+}
+
 // شاشات الأدمن كلها chunk واحد مشترك — بتتحمل بس للبورتال الإداري
 const AdminCentersView = dynamic(() => import("./admin").then((m) => m.AdminCentersView), { loading: () => <ViewLoading /> });
 const AdminSubscriptionsView = dynamic(() => import("./admin").then((m) => m.AdminSubscriptionsView), { loading: () => <ViewLoading /> });
@@ -337,7 +383,7 @@ export function App() {
         content = <TeachersView user={user} singleTenant={singleTenant} />;
         break;
       case "schedule":
-        content = <ScheduleView user={user} openSession={openSession} />;
+        content = <ScheduleTabsView user={user} openSession={openSession} />;
         break;
       case "groups":
         content = <GroupsView />;
@@ -349,10 +395,7 @@ export function App() {
         content = <MessagesView user={user} />;
         break;
       case "accounting":
-        content = <AccountingView />;
-        break;
-      case "reports":
-        content = <ReportsView user={user} />;
+        content = <FinanceTabsView user={user} />;
         break;
       case "settings":
         content = (
@@ -369,9 +412,6 @@ export function App() {
         break;
       case "approvals":
         content = <ApprovalsView user={user} />;
-        break;
-      case "teachersched":
-        content = <TeacherSchedulesView user={user} />;
         break;
       case "teachrequests":
         content = <TeacherRequestsView user={user} />;
