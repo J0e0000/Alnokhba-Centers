@@ -27,6 +27,7 @@ export type CapabilityKey =
   | "rec_multi_group"        // الاستقبال: حضور أكثر من حصة في نفس العملية
   | "rec_walkin"             // الاستقبال: حضور الزائر (طالب غير مسجل في المجموعة) — افتراضي مقفول
   | "rec_quick_pay"          // الاستقبال: تسجيل دفعة سريعة من شاشة الاستقبال
+  | "rec_instant_pay"        // الاستقبال: لوحة التحصيل الفوري بعد الحضور + اختصارات المبالغ
   | "rec_batch"              // الاستقبال: التحضير الجماعي من تفاصيل الحصة
   | "rec_shortcuts"          // الاستقبال: اختصارات الكيبورد
   | "rec_auto_classify"      // الاستقبال: التصنيف التلقائي (لحاقن المرحلة من المجموعة)
@@ -162,6 +163,12 @@ export const CAPABILITY_CATALOG: Record<CapabilityKey, CapabilityMeta> = {
     group: "reception",
     defaultEnabled: true,
   },
+  rec_instant_pay: {
+    label: "الاستقبال: التحصيل الفوري بعد الحضور",
+    desc: "بمجرد تسجيل حضور الطالب، لوحة تحصيل صغيرة تظهر في نفس مكان النتيجة فورًا: المبلغ المستحق + إدخال جاهز + اختصارات المبالغ + كاش/محفظة/مختلط، والمتبقي والزيادة بيتحسبوا لحظيًا. تخطيها مبيأثرش على الحضور.",
+    group: "reception",
+    defaultEnabled: true,
+  },
   rec_batch: {
     label: "الاستقبال: التحضير الجماعي",
     desc: "تحضير مجموعة طلاب محددين دفعة واحدة من تفاصيل الحصة (بتحديد صريح — مش للكل بالغلط).",
@@ -241,6 +248,9 @@ export function defaultCapabilityConfig(key: CapabilityKey): Record<string, unkn
   // earlyMin = قبل بداية الحصة بقد إيه التسجيل مسموح، lateMin = بعد البداية بقد إيه لسه ينفع،
   // upcomingVisible = هل الحصص اللي بره النافذة بتظهر (كمعلومة) ولا مخفية خالص.
   if (key === "rec_auto_detect") return { earlyMin: 30, lateMin: 45, upcomingVisible: true };
+  // التحصيل الفوري: shortcuts = قيم الاختصارات بالجنيه بترتيب ظهورها (الأدمن يضيف/يعدل/يحذف/يرتب)،
+  // shortcutsEnabled = إظهار أزرار الاختصارات جوه لوحة التحصيل أو إخفاؤها.
+  if (key === "rec_instant_pay") return { shortcutsEnabled: true, shortcuts: [65, 100, 50, 200] };
   // سياسة الزائر: roles = مين مسموح له، approval = محتاج مدير،
   // mode = ASK (سؤال لكل حالة) | ONCE (زائر مرة واحدة) | PERMANENT (إضافة دائمة للمجموعة)،
   // charge = الزائر بيتحمل سعر الحصة حسب سياسة المركز (مش معفى تلقائي أبدًا).

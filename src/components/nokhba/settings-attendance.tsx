@@ -5,7 +5,7 @@ import {
   Fingerprint, QrCode, ScanLine, UserRound, Users, MonitorSmartphone,
   RefreshCcw, Plus, Copy, CheckCircle2, Clock, Loader2, ExternalLink, Trash2, Timer, ShieldCheck, Smartphone,
   GraduationCap, MessageCircle, Wallet, BookOpen, Globe, UserPlus,
-  Zap, Sparkles, ClipboardCheck, Footprints, Keyboard,
+  Zap, Sparkles, ClipboardCheck, Footprints, Keyboard, HandCoins,
 } from "lucide-react";
 import { toast } from "sonner";
 import { SiteEnrollShare } from "./site-enroll-share";
@@ -504,6 +504,95 @@ function CapRow({ capKey, caps, busy, onToggle, onConfig }: {
           </label>
         </div>
       )}
+      {/* التحصيل الفوري بعد الحضور — لوحة + اختصارات المبالغ (إضافة/تعديل/حذف/ترتيب) */}
+      {state.enabled && capKey === "rec_instant_pay" && (
+        <div className="mt-2 ps-11 space-y-1.5">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={state.config.shortcutsEnabled !== false}
+              onChange={(e) => onConfig({ shortcutsEnabled: e.target.checked })}
+              className="w-4 h-4 accent-[var(--c-primary)]"
+            />
+            <span className="text-[11px] font-extrabold text-muted-foreground">إظهار اختصارات المبالغ جوه لوحة التحصيل</span>
+          </label>
+          <ShortcutEditor
+            values={(Array.isArray(state.config.shortcuts) ? state.config.shortcuts : []).map(Number).filter((n) => Number.isFinite(n) && n > 0)}
+            onChange={(next) => onConfig({ shortcuts: next })}
+          />
+          <p className="text-[10.5px] font-bold text-muted-foreground m-0">
+            الضغطة على الاختصار بتملأ خانة المبلغ، والموظف يقدر يعدّل القيمة يدويًا بعدها.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** محرر اختصارات المبالغ — إضافة/تعديل/حذف/ترتيب، الترتيب هو ترتيب الظهور للموظف */
+function ShortcutEditor({ values, onChange }: { values: number[]; onChange: (next: number[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const commit = (next: number[]) => onChange(next.slice(0, 8));
+  const add = () => {
+    const n = Number(draft.trim());
+    if (!Number.isFinite(n) || n <= 0 || n > 100000) return;
+    commit([...values, Math.round(n * 100) / 100]);
+    setDraft("");
+  };
+  const move = (i: number, dir: -1 | 1) => {
+    const j = i + dir;
+    if (j < 0 || j >= values.length) return;
+    const next = [...values];
+    [next[i], next[j]] = [next[j], next[i]];
+    commit(next);
+  };
+  return (
+    <div className="rounded-xl border border-border bg-muted/40 p-2.5 space-y-1.5" data-testid="shortcut-editor">
+      {values.length === 0 && (
+        <p className="text-[11px] font-bold text-muted-foreground m-0">مفيش اختصارات — ضيف مبالغ شائعة زي 65 أو 100.</p>
+      )}
+      {values.map((v, i) => (
+        <div key={`${v}-${i}`} className="flex items-center gap-1.5">
+          <input
+            dir="ltr"
+            inputMode="decimal"
+            value={String(v)}
+            onChange={(e) => {
+              const n = Number(e.target.value.replace(/[^\d.]/g, ""));
+              if (!Number.isFinite(n) || n <= 0) return;
+              commit(values.map((x, k) => (k === i ? Math.round(n * 100) / 100 : x)));
+            }}
+            className="w-20 h-8 rounded-lg border border-border bg-card px-2 text-xs font-extrabold nk-num text-center outline-none focus:border-[color:var(--c-primary)]"
+            aria-label={`اختصار ${i + 1}`}
+          />
+          <span className="text-[10.5px] font-bold text-muted-foreground">جنيه</span>
+          <span className="ms-auto flex items-center gap-1">
+            <button type="button" onClick={() => move(i, -1)} disabled={i === 0}
+              className="rounded-lg border border-border p-1 text-muted-foreground hover:text-foreground transition disabled:opacity-40" aria-label="تحريك لأعلى">▲</button>
+            <button type="button" onClick={() => move(i, 1)} disabled={i === values.length - 1}
+              className="rounded-lg border border-border p-1 text-muted-foreground hover:text-foreground transition disabled:opacity-40" aria-label="تحريك لأسفل">▼</button>
+            <button type="button" onClick={() => commit(values.filter((_, k) => k !== i))}
+              className="rounded-lg border border-[var(--nk-danger-border)] bg-[var(--nk-danger-bg)] px-2 py-1 text-[10.5px] font-extrabold text-[var(--nk-danger-strong)] transition" aria-label="حذف الاختصار">حذف</button>
+          </span>
+        </div>
+      ))}
+      <div className="flex items-center gap-1.5 pt-1">
+        <input
+          dir="ltr"
+          inputMode="decimal"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
+          placeholder="مبلغ جديد"
+          className="w-24 h-8 rounded-lg border border-border bg-card px-2 text-xs font-extrabold nk-num text-center outline-none focus:border-[color:var(--c-primary)] placeholder:text-muted-foreground/50"
+          aria-label="إضافة اختصار جديد"
+        />
+        <button type="button" onClick={add}
+          className="rounded-lg nk-brand-bg text-white px-3 py-1.5 text-[11px] font-extrabold transition active:scale-95 disabled:opacity-50"
+          disabled={!Number.isFinite(Number(draft)) || Number(draft) <= 0}>
+          إضافة
+        </button>
+      </div>
     </div>
   );
 }
@@ -527,6 +616,7 @@ const CAP_ICONS: Record<CapabilityKey, React.ReactNode> = {
   rec_multi_group: <Users className="w-4 h-4" />,
   rec_walkin: <Footprints className="w-4 h-4" />,
   rec_quick_pay: <Wallet className="w-4 h-4" />,
+  rec_instant_pay: <HandCoins className="w-4 h-4" />,
   rec_batch: <ClipboardCheck className="w-4 h-4" />,
   rec_shortcuts: <Keyboard className="w-4 h-4" />,
   rec_auto_classify: <GraduationCap className="w-4 h-4" />,

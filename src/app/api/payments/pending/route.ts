@@ -90,7 +90,10 @@ export const GET = handler(async () => {
       sessionLabel: s ? `${s.group?.subject.name ?? ""} · ${s.group?.grade.name ?? ""} ${s.group?.name ?? ""}` : "",
       subject: s?.group?.subject.name ?? "",
       due, // piastres
-      wallet: Math.max(balMap.get(studentId) ?? 0, 0), // المحفظة المتاحة (موجب فقط)
+      // المحفظة المتاحة للحصة دي — نفس معادلة attendance/mark الموثقة
+      // (الرصيد + المستحق المتبقي): تحميل الحصة بيتغطى بالإيداع القديم،
+      // فمتاح التحويل = الرصيد + المستحق، مقصوصًا على الموجب بس.
+      wallet: Math.max((balMap.get(studentId) ?? 0) + due, 0),
       balance: balMap.get(studentId) ?? 0, // الرصيد الكامل (سالب = دين)
     };
   })

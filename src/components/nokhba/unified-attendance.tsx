@@ -16,6 +16,7 @@ import { feedback, unlockAudio, useWakeLock } from "./feedback";
 import { FeedbackControls } from "./feedback-controls";
 import { useOnlineStatus, queueScan, readPending } from "./pwa";
 import { QuickRegisterDialog } from "./quick-register";
+import { InstantPayCard, type InstantPayResult, type InstantPayTarget } from "./instant-pay";
 
 /* ============================================================
    طابور الاستقبال، لوحة الحضور الموحدة (نسخة الريسيبشن السريعة)
@@ -172,6 +173,8 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   // ===== تصحيح: نقل حضور لحصة تانية + طالب جديد سريع =====
   const [moveTarget, setMoveTarget] = useState<{ sess: PanelSess; row: RosterRow } | null>(null);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  // ===== التحصيل الفوري، لوحة التحصيل بتظهر في نفس مكان النتيجة لحظة نجاح الحضور =====
+  const [instantPay, setInstantPay] = useState<InstantPayTarget | null>(null);
   const lastActivityRef = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -432,6 +435,17 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         undoable: !m.alreadyAttended,
       });
       if (!m.alreadyAttended) { feedback("green"); if (camOn) setScanPulse(Date.now()); } else feedback("orange");
+      // ===== التحصيل الفوري: حضور جديد عليه تحميل → لوحة التحصيل تظهر فورًا في نفس مكان النتيجة
+      // (المستحق والرصيد من ردّ السيرفر — مش من الواجهة). تخطيها/قفلها مش بيلغي الحضور.
+      if (!m.alreadyAttended && (m.charged ?? 0) > 0 && caps.rec_instant_pay.enabled) {
+        setInstantPay({
+          studentId: opts.studentId, studentName: opts.display, studentCode: opts.code ?? "",
+          sessionId: opts.sessionId, sessionLabel: opts.sessLabel,
+          duePi: m.charged ?? 0,
+          // المحفظة المتاحة للحصة = الرصيد + المستحق (نفس معادلة mark الموثقة)
+          walletPi: Math.max((m.balance ?? 0) + (m.charged ?? 0), 0),
+        });
+      }
       // تحديث الكارت لو هو نفس الطالب، التسجيل نجح فهو بقى «متسجل» في الحالتين
       setRes((cur) => cur?.student?.id === opts.studentId && cur.session?.id === opts.sessionId
         ? { ...cur, alreadyAttended: true, attendanceStatus: opts.status ?? "PRESENT", balance: m.balance, amountDue: m.amountDue }
@@ -469,7 +483,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       toast.warning("الشبكة ضعيفة، التسجيل في وضع «غير مؤكد». دوس «اتأكد» في سجل الطابور أو استنى.", { duration: 8000 });
     }
     setMarking((m) => { const n = { ...m }; delete n[mKey]; return n; });
-  }, [marking, online, loadSessions, loadPayQueue, rosters, pushReceipt, camOn]);
+  }, [marking, online, loadSessions, loadPayQueue, rosters, pushReceipt, camOn, caps]);
 
   // ===== تأكيد عملية غير مؤكدة يدويًا، نفس الـ idemKey: السيرفر بيرجّع نفس النتيجة من غير ازدواج =====
   const confirmPending = useCallback(async (rc: Receipt) => {
@@ -1001,6 +1015,36 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
 
         {/* ===== الإيصال الفوري، موبايل: تحت الخانة · ديسكتوب: زاوية ثابتة مش بتحرك أي حاجة ===== */}
         <div ref={resultRef}>
+          {/* ===== لوحة التحصيل الفوري — نفس مكان النتيجة، مش modal ولا صفحة تانية.
+               الحضور متسجل خلاص، والدفع اختياري: اكتب/اختار اختصار → كاش أو محفظة أو اتنين، أو تخطى. ===== */}
+          {instantPay && (
+            <InstantPayCard
+              target={instantPay}
+              onDone={(r: InstantPayResult) => {
+                pushReceipt({
+                  kind: r.remaining > 0 ? "OK" : "OK",
+                  name: instantPay.studentName, code: instantPay.studentCode,
+                  line: `حصّل ${fmt(r.cash + r.walletUsed)} ج${r.walletUsed > 0 ? ` (محفظة ${fmt(r.walletUsed)} ج)` : " كاش"} · ${instantPay.sessionLabel}`,
+                  warnLine: r.remaining > 0 ? `المتبقي ${fmt(r.remaining)} ج في طابور المستحقات` : r.surplus > 0 ? (r.surplusToWallet > 0 ? `الزيادة ${fmt(r.surplus)} ج اتحوّلت لمحفظته` : `الزيادة ${fmt(r.surplus)} ج رجعت له كاش`) : undefined,
+                  studentId: instantPay.studentId, sessionId: instantPay.sessionId, undoable: false,
+                });
+                setInstantPay(null);
+                loadPayQueue();
+                loadSessions();
+                inputRef.current?.focus();
+              }}
+              onSkip={() => {
+                pushReceipt({
+                  kind: "INFO", name: instantPay.studentName, code: instantPay.studentCode,
+                  line: `اتسجل حضوره · التحصيل اتأجل — عليه ${fmt(instantPay.duePi)} ج في طابور مستحقين دفع`,
+                  studentId: instantPay.studentId, sessionId: instantPay.sessionId, undoable: false,
+                });
+                setInstantPay(null);
+                loadPayQueue();
+                inputRef.current?.focus();
+              }}
+            />
+          )}
           {flash && (
             <div data-testid="ua-receipt" className={cn(
               "nk-receipt mt-3.5 rounded-2xl border-2 p-3.5 flex items-start gap-2.5",
@@ -1197,7 +1241,9 @@ function PayQueue({ items, openId, onToggle, onClose, onReceipt, onRefresh }: {
   );
 }
 
-/** دفع سريع بضغطة، كاش كامل أو خصم المحفظة المتاح. idempotent. */
+/** دفع سريع بضغطة — كاش كامل أو خصم المحفظة كامل. نداء واحد ذري (collect):
+ *  السيرفر بيتحقق من المتبقي والرصيد، والمحفظة بقيدها المقترن (PAYMENT+ADJUSTMENT)،
+ *  وidempotent — الضغط المتكرر بيرجّع نفس النتيجة من غير تسجيل مزدوج. */
 async function quickPay(
   it: PayItem, method: "CASH" | "WALLET", amountPi: number,
   onReceipt: (rc: Omit<Receipt, "id" | "at">) => void, onRefresh: () => void,
@@ -1205,13 +1251,19 @@ async function quickPay(
   if (amountPi <= 0) return;
   const idemKey = `p-${it.studentId.slice(-8)}-${it.sessionId.slice(-8)}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   try {
-    await api("/api/payments", {
+    const r = await api<InstantPayResult>("/api/reception/collect", {
       method: "POST",
-      body: { studentId: it.studentId, sessionId: it.sessionId, amount: amountPi / 100, method, idemKey },
+      body: {
+        studentId: it.studentId, sessionId: it.sessionId,
+        cash: method === "CASH" ? amountPi / 100 : 0,
+        coverFromWallet: method === "WALLET",
+        idemKey,
+      },
     });
     onReceipt({
       kind: "OK", name: it.studentName, code: it.studentCode,
-      line: `حصّل ${fmt(amountPi)} ج ${method === "WALLET" ? "من محفظته C" : "كاش"} · ${it.subject}`,
+      line: `حصّل ${fmt(r.cash + r.walletUsed)} ج ${method === "WALLET" ? "من محفظته C" : "كاش"} · ${it.subject}`,
+      warnLine: r.remaining > 0 ? `المتبقي ${fmt(r.remaining)} ج` : r.insufficientWallet ? `محفظته ${fmt(r.insufficientWallet.available)} ج مش كفاية — الفرق لسه مستحق` : undefined,
       studentId: it.studentId, sessionId: it.sessionId, undoable: false,
     });
     feedback("success");
@@ -1222,12 +1274,21 @@ async function quickPay(
   }
 }
 
-/** لوحة الدفع الكاملة، تفصيل المحفظة + المتبقي + الاستلام + الزيادة */
+/** لوحة الدفع الكاملة — تفصيل المحفظة + المتبقي + الاستلام + الزيادة.
+ *  كل التركيبات بتمشي في نداء واحد ذري (POST /api/reception/collect):
+ *  السيرفر هو اللي بيتحقق من المتبقي والرصيد ويقسم ويمنع التكرار. */
 function PayPanel({ item, onClose, onReceipt, onRefresh }: {
   item: PayItem; onClose: () => void;
   onReceipt: (rc: Omit<Receipt, "id" | "at">) => void;
   onRefresh: () => void;
 }) {
+  const caps = useCaps();
+  const capCfg = caps.rec_instant_pay?.config ?? {};
+  const shortcutsOn = capCfg.shortcutsEnabled !== false;
+  const shortcuts = useMemo<number[]>(() => {
+    const raw = Array.isArray(capCfg.shortcuts) ? capCfg.shortcuts : [];
+    return raw.map(Number).filter((n) => Number.isFinite(n) && n > 0 && n <= 100000).slice(0, 8);
+  }, [capCfg.shortcuts]);
   const [walletOn, setWalletOn] = useState(item.wallet > 0);
   const [walletEgp, setWalletEgp] = useState(item.wallet > 0 ? (Math.min(item.wallet, item.due) / 100).toFixed(2) : "0");
   const [method, setMethod] = useState<"CASH" | "INSTAPAY" | "VODAFONE">("CASH"); // كاش افتراضي دايمًا
@@ -1236,45 +1297,41 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
   const [busy, setBusy] = useState(false);
 
   const toPi = (v: string) => { const n = parseFloat(v || "0"); return isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
-  const walletUse = Math.min(walletOn ? toPi(walletEgp) : 0, item.wallet, item.due);
+  const walletUse = walletOn ? Math.min(toPi(walletEgp), item.wallet, item.due) : 0;
   const remaining = Math.max(item.due - walletUse, 0);
   const received = method === "CASH" ? toPi(receivedEgp) : remaining; // انستاباي/فودافون = تحويل بالمبلغ بالظبط
   const change = Math.max(received - remaining, 0);
-  // التحصيل الفعلي للمتبقي:
-  //  - تحويل (انستاباي/فودافون) = المتبقي بالظبط
-  //  - كاش من غير مبلغ = المتبقي كامل
-  //  - كاش أقل من المتبقي = دفع جزئي (الناقص بيفضل دين)
-  //  - كاش أكتر: قرار صريح، كله يتسجل والفرق كريديت، أو المطلوب بس والفرق يرجّع
-  const collect = method === "CASH"
-    ? (creditChange && received > 0 ? received : (received > 0 ? Math.min(received, remaining) : remaining))
-    : remaining;
-  const totalCollect = walletUse + collect;
-  const canSubmit = totalCollect > 0 && !(method === "CASH" && received > remaining && remaining > 0 && creditChange === null);
+  // الكاش/التحويل المرسل للسيرفر: كاش فاضي = المتبقي بالظبط، وأكتر من المتبقي = زيادة بقرار صريح
+  const cashSent = method === "CASH" ? (received > 0 ? received : remaining) : remaining;
+  const totalCollect = walletUse + Math.min(cashSent, remaining);
+  const needSurplusDecision = method === "CASH" && received > remaining && remaining > 0 && creditChange === null;
+  const canSubmit = totalCollect > 0 && !needSurplusDecision;
 
   const submit = async () => {
     if (busy || !canSubmit) return;
     setBusy(true);
-    const ts = Date.now();
-    const k1 = `p-${item.studentId.slice(-8)}-${item.sessionId.slice(-8)}-${ts}-w`;
-    const k2 = `p-${item.studentId.slice(-8)}-${item.sessionId.slice(-8)}-${ts}-r`;
+    const idemKey = `p-${item.studentId.slice(-8)}-${item.sessionId.slice(-8)}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     try {
-      // 1) خصم المحفظة الصريح (لو مفعّل)
-      if (walletUse > 0) {
-        await api("/api/payments", { method: "POST", body: { studentId: item.studentId, sessionId: item.sessionId, amount: walletUse / 100, method: "WALLET", idemKey: k1 } });
-        onReceipt({ kind: "OK", name: item.studentName, code: item.studentCode, line: `خصم ${fmt(walletUse)} ج من محفظته C · ${item.subject}`, studentId: item.studentId, sessionId: item.sessionId, undoable: false });
-      }
-      // 2) المتبقي: تحصيل فعلي، جزئي (الناقص دين) أو كامل، والزيادة بقرار صريح
-      if (remaining > 0) {
-        if (collect > 0) {
-          await api("/api/payments", { method: "POST", body: { studentId: item.studentId, sessionId: item.sessionId, amount: collect / 100, method, idemKey: k2 } });
-        }
-        onReceipt({
-          kind: "OK", name: item.studentName, code: item.studentCode,
-          line: `حصّل ${fmt(collect)} ج (${method === "CASH" ? "كاش" : method === "INSTAPAY" ? "انستاباي" : "فودافون"}) · ${item.subject}`,
-          warnLine: creditChange && change > 0 ? `الزيادة ${fmt(change)} ج اتحولت لمحفظته` : (collect < remaining ? `دفع جزئي، فاضل ${fmt(remaining - collect)} ج دين` : undefined),
-          studentId: item.studentId, sessionId: item.sessionId, undoable: false,
-        });
-      }
+      const r = await api<InstantPayResult>("/api/reception/collect", {
+        method: "POST",
+        body: {
+          studentId: item.studentId, sessionId: item.sessionId,
+          cash: cashSent / 100, method,
+          wallet: walletOn ? walletUse / 100 : undefined,
+          addSurplusToWallet: creditChange === true,
+          idemKey,
+        },
+      });
+      onReceipt({
+        kind: "OK", name: item.studentName, code: item.studentCode,
+        line: `حصّل ${fmt(r.cash + r.walletUsed)} ج (${r.walletUsed > 0 ? `محفظة ${fmt(r.walletUsed)} ج + ` : ""}${method === "CASH" ? "كاش" : method === "INSTAPAY" ? "انستاباي" : "فودافون"}) · ${item.subject}`,
+        warnLine: r.remaining > 0
+          ? `دفع جزئي — فاضل ${fmt(r.remaining)} ج دين`
+          : r.insufficientWallet
+            ? `محفظته ${fmt(r.insufficientWallet.available)} ج مش كفاية — الفرق لسه مستحق`
+            : r.surplus > 0 ? (r.surplusToWallet > 0 ? `الزيادة ${fmt(r.surplus)} ج اتحوّلت لمحفظته` : `الزيادة ${fmt(r.surplus)} ج رجعت له كاش`) : undefined,
+        studentId: item.studentId, sessionId: item.sessionId, undoable: false,
+      });
       feedback("success");
       onRefresh();
       onClose();
@@ -1345,6 +1402,19 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
         )}
       </div>
 
+      {/* اختصارات المبالغ — إعدادات الأدمن، الضغطة بتملأ خانة الاستلام وتقدر تعدّل بعدها */}
+      {shortcutsOn && shortcuts.length > 0 && method === "CASH" && (
+        <div className="flex items-center gap-1 flex-wrap" data-testid={`ua-shortcuts-${item.studentCode}`}>
+          <span className="text-[11px] font-extrabold text-muted-foreground">اختصارات:</span>
+          {shortcuts.map((v, i) => (
+            <button key={`${v}-${i}`} type="button" onClick={() => { setReceivedEgp(String(v)); setCreditChange(null); }}
+              className="rounded-full px-2.5 py-1 text-[11px] font-extrabold bg-background border border-border text-muted-foreground hover:text-foreground transition active:scale-95 min-h-[28px]">
+              {v}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* الحساب اللحظي، صفوف مرقمة بأرقام جدولية */}
       <div className="rounded-lg bg-card border border-border px-3 py-2 text-[12px] font-bold grid gap-1">
         <span className="flex justify-between gap-2"><span className="text-muted-foreground">متبقي بعد المحفظة</span><b className="nk-num">{fmt(remaining)} ج</b></span>
@@ -1378,7 +1448,7 @@ function PayPanel({ item, onClose, onReceipt, onRefresh }: {
       )}
 
       <div className="flex gap-2">
-        <button type="button" data-testid={`ua-pay-confirm-${item.studentCode}`} disabled={busy || !canSubmit || (method === "CASH" && received > remaining && remaining > 0 && creditChange === null)} onClick={submit}
+        <button type="button" data-testid={`ua-pay-confirm-${item.studentCode}`} disabled={busy || !canSubmit} onClick={submit}
           className="flex-1 rounded-xl nk-brand-grad text-white font-extrabold py-2.5 text-[13px] shadow active:scale-[0.98] transition disabled:opacity-50 inline-flex items-center justify-center gap-1.5 min-h-[44px]">
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
           اقبل الدفع، {fmt(totalCollect)} ج

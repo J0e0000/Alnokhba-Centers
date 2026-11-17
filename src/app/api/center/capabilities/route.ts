@@ -100,6 +100,16 @@ export const PATCH = handler(async (req: Request) => {
         if (u.config.approval !== undefined) config.approval = !!u.config.approval;
         if (u.config.mode !== undefined) config.mode = u.config.mode === "ONCE" || u.config.mode === "PERMANENT" ? u.config.mode : "ASK";
         if (u.config.charge !== undefined) config.charge = !!u.config.charge;
+      } else if (key === "rec_instant_pay") {
+        // التحصيل الفوري: مفاتيح الاختصارات + تشغيلها — قيم جنيه منطقية بترتيب الظهور
+        if (u.config.shortcutsEnabled !== undefined) config.shortcutsEnabled = !!u.config.shortcutsEnabled;
+        if (u.config.shortcuts !== undefined) {
+          const raw = Array.isArray(u.config.shortcuts) ? u.config.shortcuts : [];
+          config.shortcuts = raw
+            .map((v) => Math.round(Number(v) * 100) / 100)
+            .filter((v) => Number.isFinite(v) && v > 0 && v <= 100000)
+            .slice(0, 8);
+        }
       }
       // مفاتيح تانية: مفيش config مسموح — تجاهل صامت
     }
