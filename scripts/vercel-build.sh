@@ -60,6 +60,9 @@ esac
 echo "── White-label brand assets (single-tenant copies only)"
 node scripts/white-label-build.mjs || echo "   white-label step failed — continuing with default brand"
 
+echo "── Function storage: تقليم الملفات الميتة قبل البناء (prisma wasm/edge + sharp منصات ميتة)"
+sh scripts/prune-function-storage.sh || echo "   prune step failed — continuing (nft fallback)"
+
 echo "── Next.js build"
 # Turbopack persistent cache خدعتنا مرة: البناء طلع CSS قديم من كاش Vercel البعيد
 # مع أسماء chunk جديدة — فالنشر شكلته صح ومحتواه قديم. البناء النضيف دايمًا أضمن.

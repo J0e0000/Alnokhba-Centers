@@ -79,7 +79,30 @@ const nextConfig: NextConfig = {
       "./upload/**/*",
       "./download/**/*",
       "./examples/**/*",
-      "./node_modules/typescript/**/*",
+      "node_modules/typescript/**/*",
+      // ⚡ استرداد إضافي (نفس الهدف): Prisma 6 بيرمي runtime كامل فيه WASM engines
+      //   base64 لكل قواعد البيانات (postgres/cockroach/sqlserver/mysql/sqlite بصيغتي
+      //   js/mjs ≈ 50MB) جوه الـtraced bundle. التشغيل الفعلي: library engine نيتف —
+      //   runtime/library.js + ملف .so.node من .prisma/client بس. edge/wasm/browser
+      //   ومحركات الداتا التانية عمرها ما بتتطلّب في النشر ده.
+      "node_modules/@prisma/client/runtime/query_engine_bg*",
+      "node_modules/@prisma/client/runtime/query_compiler_bg*",
+      "node_modules/@prisma/client/runtime/edge*",
+      "node_modules/@prisma/client/runtime/library-wasm*",
+      "node_modules/@prisma/client/runtime/wasm*",
+      "node_modules/@prisma/client/runtime/index-browser*",
+      "node_modules/@prisma/client/runtime/react-native*",
+      "node_modules/@prisma/client/runtime/*.d.ts",
+      // sharp: المنصة بتشغل glibc x64 — نسخ musl/darwin/win32/arm ميتة في tracing
+      // (الـrequire ديناميكي بيرفع كل المنصات). next/image بيستخدم sharp-linux-x64
+      // + sharp-libvips-linux-x64 بس — دي اللي بتفضل متتبعة.
+      "node_modules/@img/sharp-linuxmusl-*",
+      "node_modules/@img/sharp-libvips-linuxmusl-*",
+      "node_modules/@img/sharp-darwin*",
+      "node_modules/@img/sharp-libvips-darwin*",
+      "node_modules/@img/sharp-win32*",
+      "node_modules/@img/sharp-linux-arm*",
+      "node_modules/@img/sharp-libvips-linux-arm*",
     ],
   },
   async headers() {
