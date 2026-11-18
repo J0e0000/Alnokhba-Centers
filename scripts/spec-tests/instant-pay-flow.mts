@@ -96,8 +96,13 @@ async function main(): Promise<void> {
   g1.id = g.id;
 
   const nowMin = cairoNowMin();
+  // ⚠️ لف الأمنية الزمنية: لو now+120 بيعدي منتصف الليل (بعد ~21:40 بالقاهرة)،
+  // hhmm بتلف التوقيت ليوم جديد بـ dayOfWeek تاني → slotPhase بيرجّع GONE
+  // والفحوص كلها بتفشل زمنيًا. الحل: حصة في الساعة الماضية (نفس اليوم مضمون —
+  // الفروع دي بتشتغل فقط لما now ≥ 1320) — الحضور والتحصيل مش بيبصلوا البداية مستقبلية.
+  const startMin = nowMin + 120 < 1440 ? nowMin + 120 : nowMin - 60;
   await db.scheduleSlot.create({
-    data: { centerId: centerA.id, dayOfWeek: new Date(`${today}T12:00:00Z`).getUTCDay(), startTime: hhmm(nowMin + 120), endTime: hhmm(nowMin + 210), groupId: g.id },
+    data: { centerId: centerA.id, dayOfWeek: new Date(`${today}T12:00:00Z`).getUTCDay(), startTime: hhmm(startMin), endTime: hhmm(startMin + 210), groupId: g.id },
   });
   await patchCap("rec_auto_detect", { config: { earlyMin: 240, lateMin: 1439 } });
 

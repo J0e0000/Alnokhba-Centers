@@ -10,6 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser } from "./lib";
 import { applyUiColorTheme, normalizeUiColorTheme, type UiColorTheme } from "./skin";
+import { PasswordInput } from "./password-input";
 import { PageHeader, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { AttendanceTab } from "./settings-attendance";
 import { ModulesTab } from "./settings-modules";
@@ -704,6 +705,8 @@ function StaffTab() {
   const [permFor, setPermFor] = useState<EditorStaff | null>(null);
   const [modsFor, setModsFor] = useState<EditorStaff | null>(null);
   const [linkFor, setLinkFor] = useState<(typeof staff)[number] | null>(null);
+  const [pwFor, setPwFor] = useState<{ id: string; name: string } | null>(null);
+  const [newPw, setNewPw] = useState("");
 
   const toEditor = (s: (typeof staff)[number]): EditorStaff => ({
     id: s.id, name: s.name, role: s.role,
@@ -785,10 +788,7 @@ function StaffTab() {
                         s.isActive ? "border-rose-200 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300" : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300")}>
                       {s.isActive ? "إيقاف الحساب" : "تشغيل الحساب"}
                     </button>
-                    <button onClick={() => {
-                      const pw = prompt("كلمة سر جديدة (6 حروف على الأقل):");
-                      if (pw) patch(s.id, { password: pw });
-                    }} className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-bold">
+                    <button onClick={() => { setNewPw(""); setPwFor({ id: s.id, name: s.name }); }} className="rounded-xl border border-border bg-background px-3 py-2 text-xs font-bold">
                       تغيير الباسورد
                     </button>
                   </div>
@@ -831,6 +831,25 @@ function StaffTab() {
             setModsFor(null);
           }}
         />
+      )}
+
+      {pwFor && (
+        <Dialog open onOpenChange={(o) => !o && setPwFor(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader><DialogTitle>تغيير كلمة السر — {pwFor.name}</DialogTitle></DialogHeader>
+            <div className="space-y-3.5">
+              <Field label="كلمة السر الجديدة" required hint="6 حروف على الأقل — الأطول أقوى">
+                <PasswordInput showStrength generate minLength={6} className={inputCls(false)} value={newPw} onChange={setNewPw} />
+              </Field>
+              <button
+                onClick={async () => { await patch(pwFor.id, { password: newPw }); setPwFor(null); }}
+                disabled={newPw.length < 6}
+                className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60">
+                حفظ كلمة السر
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
@@ -882,8 +901,8 @@ function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
           <Field label="اسم المستخدم (إنجليزي)" required hint="بحروف إنجليزية وأرقام بس">
             <input dir="ltr" className={inputCls(false)} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.replace(/[^a-zA-Z0-9_.]/g, "").toLowerCase() })} placeholder="sara" />
           </Field>
-          <Field label="كلمة السر" required hint="6 حروف على الأقل">
-            <input dir="ltr" type="text" className={inputCls(false)} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••" />
+          <Field label="كلمة السر" required hint="6 حروف على الأقل — الأطول أقوى">
+            <PasswordInput showStrength generate minLength={6} className={inputCls(false)} value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
           </Field>
           <label className={cn("flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5", form.role !== "RECEPTIONIST" && "opacity-40 pointer-events-none")}>
             <span className="text-xs font-bold">يسمح له يضيف طلاب جدد</span>

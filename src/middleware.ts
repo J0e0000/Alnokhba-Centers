@@ -71,6 +71,32 @@ export async function middleware(req: NextRequest) {
   const host = normalizeHost(req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
   const { pathname } = req.nextUrl;
 
+  // ===== حاجز CSRF (فحص Origin) — طبقة مستقلة عن كوكي SameSite =====
+  // أي طلب غير آمن (POST/PUT/PATCH/DELETE) وOrigin بتاعه مخالف للهوست → 403.
+  // هجمات CSRF المتصفح (form/fetch من موقع تاني) بتبعت Origin دايمًا؛ غيابه
+  // (curl/cron/سيرفر-للسيرفر) بيعدي عادي — الفحص «لو موجود لازم يطابق» مش
+  // «لازم موجود»، فمفيش كسر لأي عميل شرعي. الفايدة: تغطية المتصفحات اللي
+  // بتتجاهل CHIPS/SameSite=None partitioned + حجب form-post العابر للمواقع.
+  if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+    const originHeader = req.headers.get("origin");
+    if (originHeader) {
+      let originHost = "";
+      try {
+        originHost = new URL(originHeader).host.toLowerCase();
+      } catch {
+        originHost = "__invalid__"; // Origin: null أو مشكّل (iframe مساند/شاذ) → ارفض
+      }
+      const rawHost = ((req.headers.get("x-forwarded-host") ?? "").split(",")[0] ?? "").trim().toLowerCase()
+        || (req.headers.get("host") ?? "").toLowerCase();
+      if (originHost === "__invalid__" || (originHost !== rawHost && originHost !== host)) {
+        return new NextResponse(
+          JSON.stringify({ error: "Cross-origin request rejected." }),
+          { status: 403, headers: { "content-type": "application/json" } },
+        );
+      }
+    }
+  }
+
   // مسارات مفتوحة على أي هوست (التحقق/الحجب) — مفيش فيها داتا مستأجرين
   if (OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return NextResponse.next();

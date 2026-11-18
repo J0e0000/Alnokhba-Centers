@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import { requireManager, hashPassword, ApiError } from "@/lib/auth";
+import { requireManager, hashPassword, ApiError, SESSION_COOKIE } from "@/lib/auth";
+import { cookies } from "next/headers";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw, validateOptionalPhone } from "@/lib/normalize";
 import { PERMISSION_CATALOG, resolvePermissions, type PermissionId } from "@/lib/permissions";
@@ -113,6 +114,11 @@ export const PATCH = handler(async (req: Request) => {
   if (body.password !== undefined && body.password !== "") {
     if (String(body.password).length < 6) throw new ApiError("كلمة السر الجديدة لازم 6 حروف على الأقل.");
     data.passwordHash = hashPassword(String(body.password));
+    // ⚡ أمان: تغيير كلمة السر يبطل أي جلسة قديمة مفتوحة للحساب — توكن مسروق يموت
+    // فورًا بعد الرست بدل ما يفضل حي لحد 7 أيام. جلسة اللي بيعمل التغيير نفسه
+    // محفوظة (مش يتسجل خروج لو غيّر كلمة سره هو).
+    const actorToken = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+    await db.authSession.deleteMany({ where: { userId: target.id, token: { not: actorToken } } });
   }
   if (body.canAddStudents !== undefined) data.canAddStudents = Boolean(body.canAddStudents);
   if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
