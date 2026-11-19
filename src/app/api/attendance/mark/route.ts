@@ -182,10 +182,23 @@ export const POST = handler(async (req: Request) => {
 
   let registration = student.registrations.find((r) => r.groupId === session.groupId) ?? null;
 
-  // Orange flow: register on the fly (only authorized users)
-  if (!registration && body.registerGroup) {
+  // قرار منتج (2026-11-19): الحضور ميحبسش على تسجيل المجموعة — لو مرحلة الطالب
+  // (اللي بيشمل الشعبة عمليًا: عربي/لغات بيتسجلوا صف منفصل) متطابقة مع مجموعة
+  // الحصة، بيتسجل في المجموعة تلقائيًا ويتحضر في نفس العملية. الـ explicit
+  // registerGroup (البرتقالي) لسه شغال زي ما هو لأي حالة تانية.
+  const gradeMatch = !registration
+    && !!session.group?.gradeId && !!student.gradeId
+    && student.gradeId === session.group.gradeId;
+
+  // Orange flow: register on the fly (explicit) — or automatically on grade match
+  if (!registration && (body.registerGroup || gradeMatch)) {
     if (!canRegisterStudents(user)) {
-      throw new ApiError("تسجيل طالب في مجموعة جديدة — المدير أو موظف مصرح له بس.", 403);
+      throw new ApiError(
+        gradeMatch
+          ? "حضور بمطابقة المرحلة محتاج صلاحية «تسجيل طلاب» — كلّم المدير أو خد الصلاحية."
+          : "تسجيل طالب في مجموعة جديدة — المدير أو موظف مصرح له بس.",
+        403,
+      );
     }
     registration = await db.studentGroup.create({
       data: { studentId: student.id, groupId: session.groupId, registeredBy: user.id },
@@ -197,7 +210,8 @@ export const POST = handler(async (req: Request) => {
       action: AUDIT.STUDENT_REGISTERED,
       entity: "STUDENT",
       entityId: student.id,
-      after: { group: session.group?.name ?? "", subject: session.group?.subject.name ?? "" },
+      after: { group: session.group?.name ?? "", subject: session.group?.subject.name ?? "", autoGradeMatch: gradeMatch || undefined },
+      reason: gradeMatch ? "تسجيل تلقائي — مرحلة الطالب متطابقة مع مجموعة الحصة" : undefined,
     });
   }
 

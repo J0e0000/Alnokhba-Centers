@@ -51,6 +51,8 @@ type UARes = {
   };
   session?: PanelSess | null;
   registered?: boolean;
+  // مطابقة المرحلة: مش مسجل في المجموعة بس مرحلته هي دي — حضور مباشر والتسجيل تلقائي
+  gradeMatch?: boolean;
   price?: number;
   balance?: number;
   amountDue?: number | null;
@@ -655,7 +657,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       return;
     }
     const openSess = r.session && r.session.status === "OPEN" ? r.session : null;
-    if (r.student && openSess && r.registered && !r.alreadyAttended) {
+    if (r.student && openSess && (r.registered || r.gradeMatch) && !r.alreadyAttended) {
       if (instant) {
         setRes(null);
         await doMark({

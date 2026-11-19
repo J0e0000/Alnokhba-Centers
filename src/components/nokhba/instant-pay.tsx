@@ -89,11 +89,12 @@ export function InstantPayCard({ target, onDone, onSkip }: {
     return () => clearTimeout(t);
   }, [done, onDone]);
 
-  const submit = async (opts?: { walletOnly?: boolean }) => {
+  const submit = async (opts?: { walletOnly?: boolean; depositWallet?: boolean }) => {
     if (busy) return;
     setBusy(true);
     setErrMsg(null);
     const walletOnly = opts?.walletOnly === true;
+    const depositWallet = opts?.depositWallet === true;
     try {
       const r = await api<InstantPayResult>("/api/reception/collect", {
         method: "POST",
@@ -102,7 +103,7 @@ export function InstantPayCard({ target, onDone, onSkip }: {
           sessionId: target.sessionId,
           cash: walletOnly ? 0 : collectCash / 100,
           coverFromWallet: walletOnly ? true : walletWillCover,
-          addSurplusToWallet: !walletOnly && surplusDecision === "wallet",
+          addSurplusToWallet: !walletOnly && (depositWallet || surplusDecision === "wallet"),
           idemKey: `ip-${target.studentId.slice(-8)}-${target.sessionId.slice(-8)}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         },
       });
@@ -271,6 +272,16 @@ export function InstantPayCard({ target, onDone, onSkip }: {
             data-testid="ip-wallet-full"
             className="rounded-xl border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,var(--card))] bg-[color-mix(in_srgb,var(--c-primary)_8%,var(--card))] nk-brand-text font-extrabold py-3 px-3.5 text-[12.5px] active:scale-[0.98] transition disabled:opacity-50 inline-flex items-center gap-1.5 min-h-[46px]">
             <Wallet className="w-4 h-4" /> خصم من المحفظة
+          </button>
+        )}
+        {/* زرار الدفع على المحفظة: استلم كاش فوق المستحق → الزيادة تشحّن محفظته
+            على طول بقرار صريح من غير سؤال الزيادة — طلب صاحب السنتر (2026-11-19) */}
+        {due > 0 && amountPi > due && (
+          <button type="button" disabled={busy} onClick={() => void submit({ depositWallet: true })}
+            data-testid="ip-wallet-deposit"
+            title="كاش يغطي المستحق والزيادة تتشحن في محفظته"
+            className="rounded-xl border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,var(--card))] bg-[color-mix(in_srgb,var(--c-primary)_8%,var(--card))] nk-brand-text font-extrabold py-3 px-3.5 text-[12.5px] active:scale-[0.98] transition disabled:opacity-50 inline-flex items-center gap-1.5 min-h-[46px]">
+            <Wallet className="w-4 h-4" /> دفع على المحفظة
           </button>
         )}
         <button type="button" onClick={onSkip} disabled={busy}

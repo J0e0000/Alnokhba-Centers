@@ -107,6 +107,10 @@ export const POST = handler(async (req: Request) => {
   let registration: { groupId: string; priceOverride: number | null; subject: string } | null = null;
   let alreadyAttended = false;
   let attendanceStatus: string | null = null;
+  // مطابقة المرحلة: الطالب مش مسجل في المجموعة بس مرحلته هي دي — حضور مباشر مسموح
+  // (قرار منتج 2026-11-19: الشعبة عمليًا بتتشكّل كصف منفصل عربي/لغات، فمطابقة
+  // الـ grade هي مطابقة المرحلة والشعبة معًا — mark بيسجّله في المجموعة تلقائيًا).
+  let gradeMatch = false;
 
   if (body.sessionId) {
     const sess = await db.sessionInstance.findFirst({
@@ -137,6 +141,9 @@ export const POST = handler(async (req: Request) => {
       };
       const reg = student.registrations.find((r) => r.groupId === sess.groupId);
       registration = reg ? { groupId: reg.groupId, priceOverride: reg.priceOverride, subject: reg.group.subject.name } : null;
+      if (!registration && sess.group?.gradeId && student.gradeId && student.gradeId === sess.group.gradeId) {
+        gradeMatch = true;
+      }
       const att = await db.attendance.findUnique({
         where: { sessionId_studentId: { sessionId: sess.id, studentId: student.id } },
       });
@@ -144,13 +151,6 @@ export const POST = handler(async (req: Request) => {
       attendanceStatus = att?.status ?? null;
     }
   }
-
-  const price = session ? effectivePrice(registration?.priceOverride, null, session.price) : 0;
-  // لو الطالب حضر خلاص: سعر الحصة اتخصم بالفعل من رصيده — المطلوب = الدين بس
-  // (من غير كده كان بيحسب سعر الحصة مرتين ويطلّع الباقي غلط)
-  const due = session && registration
-    ? (alreadyAttended ? Math.max(-balance, 0) : amountDueToday(price, balance))
-    : null;
 
   // ==================== اللوحة الموحدة: التوجيه التلقائي الذكي ====================
   // قواعد حتمية قابلة للشرح — النظام ميخمّش أبداً لما ميعرفش:
@@ -166,83 +166,100 @@ export const POST = handler(async (req: Request) => {
   const autoOpened: { subject: string; groupName: string; grade: string; startTime: string }[] = [];
   if (body.autoRoute && !body.sessionId) {
     const regGroupIds = [...new Set(student.registrations.map((r) => r.groupId))];
+    // مجموعات نفس مرحلة الطالب — قرار منتج: الحضور ميحبسش على تسجيل المجموعة،
+    // مطابقة المرحلة (الشعبة عمليًا) كفاية للتوجيه والفتح التلقائي والتسجيل.
+    const sameGradeGroupIds = student.gradeId
+      ? (await db.group.findMany({
+          where: { centerId: user.centerId, gradeId: student.gradeId, isActive: true },
+          select: { id: true },
+        })).map((x) => x.id)
+      : [];
+    const routeGroupIds = [...new Set([...regGroupIds, ...sameGradeGroupIds])];
+    const gradeOnlyGroupIds = sameGradeGroupIds.filter((id) => !regGroupIds.includes(id));
     const today = cairoDateStr(new Date());
     const loadTodays = () => db.sessionInstance.findMany({
       where: {
-        centerId: user.centerId, date: today, groupId: { in: regGroupIds },
+        centerId: user.centerId, date: today, groupId: { in: routeGroupIds },
         studentSource: { not: "OPEN" }, // الحضور المفتوح مالوش كشف — مش هدف للتوجيه
       },
       include: { group: { include: { subject: true, grade: true, teacher: true } } },
       orderBy: { startTime: "asc" },
     });
-    let todays = regGroupIds.length > 0 ? await loadTodays() : [];
+    let todays = routeGroupIds.length > 0 ? await loadTodays() : [];
 
     let openSessions = todays.filter((s) => s.status === "OPEN" && s.groupId);
 
     // ===== الفتح التلقائي لحصة اليوم =====
-    // القاعدة الحتمية: طالب متسجل في مجموعة حصتها مجدولة النهارده (يومها بضبط) ومتفتحتش
-    // → موظف عنده صلاحية «فتح حصص» يسحب كوده → الحصة بتتفتح لوحدها والتوجيه يكمل عادي.
-    // بيتجاوز: حصص متلغاة/مقفولة النهارده (قرار بشري مقصود مبيتعادش فتحه تلقائي)،
-    // وموظفين من غير START_SESSION (بياخدوا التلميح زي ما هو).
-    if (openSessions.length === 0 && regGroupIds.length > 0 && (await hasPermission(user, "START_SESSION"))) {
+    // القاعدة الحتمية: مجموعة من مجموعة الطالب (المسجّلة أو نفس المرحلة) حصتها
+    // مجدولة النهارده (يومها بضبط) ومتفتحتش → موظف عنده صلاحية «فتح حصص» يسحب
+    // كود الطالب → الحصة بتتفتح لوحدها والتوجيه يكمل عادي — من غير ما الموظف
+    // يفتحها يدوي. بيتجاوز: حصص متلغاة/مقفولة النهارده (قرار بشري مقصود
+    // مبيتعادش فتحه تلقائي)، وموظفين من غير START_SESSION (بياخدوا التلميح).
+    const canStart = await hasPermission(user, "START_SESSION");
+    const tryAutoOpen = async (groupIds: string[]): Promise<void> => {
+      if (!canStart || groupIds.length === 0 || openSessions.length > 0) return;
       const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
       const slots = await db.scheduleSlot.findMany({
-        where: { centerId: user.centerId, dayOfWeek: dow, isActive: true, groupId: { in: regGroupIds } },
+        where: { centerId: user.centerId, dayOfWeek: dow, isActive: true, groupId: { in: groupIds } },
         include: { group: { include: { subject: true, grade: true, teacher: true } } },
         orderBy: { startTime: "asc" },
       });
-      if (slots.length > 0) {
-        const existing = await db.sessionInstance.findMany({
-          where: { centerId: user.centerId, date: today, scheduleId: { in: slots.map((s) => s.id) } },
-          select: { scheduleId: true },
+      if (slots.length === 0) return;
+      const existing = await db.sessionInstance.findMany({
+        where: { centerId: user.centerId, date: today, scheduleId: { in: slots.map((s) => s.id) } },
+        select: { scheduleId: true },
+      });
+      const taken = new Set(existing.map((x) => x.scheduleId));
+      for (const slot of slots) {
+        if (taken.has(slot.id) || !slot.groupId || !slot.group) continue;
+        // فحص وجود أخير قبل الإنشاء — بيضيّق نافذة سباق جهازين يسحبوا في نفس اللحظة
+        const dupe = await db.sessionInstance.findFirst({
+          where: { centerId: user.centerId, date: today, scheduleId: slot.id },
+          select: { id: true },
         });
-        const taken = new Set(existing.map((x) => x.scheduleId));
-        for (const slot of slots) {
-          if (taken.has(slot.id) || !slot.groupId || !slot.group) continue;
-          // فحص وجود أخير قبل الإنشاء — بيضيّق نافذة سباق جهازين يسحبوا في نفس اللحظة
-          const dupe = await db.sessionInstance.findFirst({
-            where: { centerId: user.centerId, date: today, scheduleId: slot.id },
-            select: { id: true },
+        if (dupe) continue;
+        // تعارض قاعة/مدرس → المسح ميتدخّلش، الفتح اليدوي يفضل متاح يفصل في التعارض
+        try {
+          await assertNoSessionConflicts({
+            centerId: user.centerId, date: today,
+            startTime: slot.startTime, endTime: slot.endTime,
+            room: slot.room, teacherId: slot.group.teacherId,
           });
-          if (dupe) continue;
-          // تعارض قاعة/مدرس → المسح ميتدخّلش، الفتح اليدوي يفضل متاح يفصل في التعارض
-          try {
-            await assertNoSessionConflicts({
-              centerId: user.centerId, date: today,
-              startTime: slot.startTime, endTime: slot.endTime,
-              room: slot.room, teacherId: slot.group.teacherId,
-            });
-          } catch { continue; }
-          const created = await db.sessionInstance.create({
-            data: {
-              centerId: user.centerId, groupId: slot.groupId, date: today, scheduleId: slot.id,
-              startTime: slot.startTime, endTime: slot.endTime, room: slot.room,
-              price: slot.group.sessionPrice, teacherPercent: slot.group.teacherPercent,
-              studentSource: "ROSTER",
-              status: "OPEN", openedBy: user.id,
-            },
-          });
-          await logAudit({
-            user, action: AUDIT.SESSION_OPENED, entity: "SESSION", entityId: created.id,
-            after: { group: slot.group.name, date: today, startTime: slot.startTime, autoOpened: true },
-            reason: "فتح تلقائي — تسجيل حضور طالب من المسح/الكود",
-          });
-          // نفس سلوك الفتح اليدوي: حضور المدرس التلقائي لو القدرة مفعّلة
-          await autoTeacherAttendance({
-            centerId: user.centerId, sessionId: created.id,
-            teacher: slot.group.teacher, openerName: user.name,
-          });
-          autoOpened.push({
-            subject: slot.group.subject.name, groupName: slot.group.name,
-            grade: slot.group.grade?.name ?? "—", startTime: slot.startTime,
-          });
-        }
-        if (autoOpened.length > 0) {
-          todays = await loadTodays();
-          openSessions = todays.filter((s) => s.status === "OPEN" && s.groupId);
-        }
+        } catch { continue; }
+        const created = await db.sessionInstance.create({
+          data: {
+            centerId: user.centerId, groupId: slot.groupId, date: today, scheduleId: slot.id,
+            startTime: slot.startTime, endTime: slot.endTime, room: slot.room,
+            price: slot.group.sessionPrice, teacherPercent: slot.group.teacherPercent,
+            studentSource: "ROSTER",
+            status: "OPEN", openedBy: user.id,
+          },
+        });
+        await logAudit({
+          user, action: AUDIT.SESSION_OPENED, entity: "SESSION", entityId: created.id,
+          after: { group: slot.group.name, date: today, startTime: slot.startTime, autoOpened: true },
+          reason: "فتح تلقائي — تسجيل حضور طالب من المسح/الكود",
+        });
+        // نفس سلوك الفتح اليدوي: حضور المدرس التلقائي لو القدرة مفعّلة
+        await autoTeacherAttendance({
+          centerId: user.centerId, sessionId: created.id,
+          teacher: slot.group.teacher, openerName: user.name,
+        });
+        autoOpened.push({
+          subject: slot.group.subject.name, groupName: slot.group.name,
+          grade: slot.group.grade?.name ?? "—", startTime: slot.startTime,
+        });
       }
-    }
+      if (autoOpened.length > 0) {
+        todays = await loadTodays();
+        openSessions = todays.filter((s) => s.status === "OPEN" && s.groupId);
+      }
+    };
+    // المرحلة 1: مجموعات الطالب المسجّلة (السلوك الأصلي زي ما هو)
+    await tryAutoOpen(regGroupIds);
+    // المرحلة 2 (مطابقة المرحلة): لسه مفيش حصة مفتوحة → افتح حصة مجموعة نفس
+    // مرحلته عشان الطالب يسجل على طول من غير ما الموظف يفتح الحصة يدوي.
+    await tryAutoOpen(gradeOnlyGroupIds);
 
     if (openSessions.length > 0) {
       const nowMin = cairoNowMin();
@@ -272,6 +289,7 @@ export const POST = handler(async (req: Request) => {
           const pick = ordered[0];
           const reg = student.registrations.find((r) => r.groupId === pick.groupId);
           registration = reg ? { groupId: reg.groupId, priceOverride: reg.priceOverride, subject: reg.group.subject.name } : null;
+          gradeMatch = !reg && !!pick.group?.gradeId && !!student.gradeId && student.gradeId === pick.group.gradeId;
           session = {
             id: pick.id, startTime: pick.startTime, endTime: pick.endTime, status: pick.status, date: pick.date,
             subject: pick.group?.subject.name ?? pick.name ?? "حصة", groupName: pick.group?.name ?? "—",
@@ -302,6 +320,7 @@ export const POST = handler(async (req: Request) => {
         const pick = openSessions.find((s) => attendedSet.has(s.id)) ?? openSessions[0];
         const reg = student.registrations.find((r) => r.groupId === pick.groupId);
         registration = reg ? { groupId: reg.groupId, priceOverride: reg.priceOverride, subject: reg.group.subject.name } : null;
+        gradeMatch = !reg && !!pick.group?.gradeId && !!student.gradeId && student.gradeId === pick.group.gradeId;
         session = {
           id: pick.id, startTime: pick.startTime, endTime: pick.endTime, status: pick.status, date: pick.date,
           subject: pick.group?.subject.name ?? pick.name ?? "حصة", groupName: pick.group?.name ?? "—",
@@ -329,30 +348,43 @@ export const POST = handler(async (req: Request) => {
     } else {
       autoHint = {
         kind: "NONE_TODAY",
-        message: regGroupIds.length > 0
-          ? (await hasPermission(user, "START_SESSION"))
+        message: regGroupIds.length > 0 || sameGradeGroupIds.length > 0
+          ? (canStart
             // وصل هنا مع صلاحية الفتح = مفيش slot مجدول النهارده أصلاً، أو التعارض منع الفتح
             ? "حصته النهاردة لسه متفتحتش ومقدرناش نفتحها لوحدها — افتحها من الجدول فوق."
-            : "حصته النهاردة لسه متفتحتش — وانت مش عندك صلاحية فتح حصص. كلّم المدير أو اللي عنده الصلاحية يفتحها."
+            : "حصته النهاردة لسه متفتحتش — وانت مش عندك صلاحية فتح حصص. كلّم المدير أو اللي عنده الصلاحية يفتحها.")
           : "الطالب ده مش مسجل في أي مجموعة أصلًا — سجّله في مجموعة الأول.",
         sessions: [],
       };
     }
   }
 
+  // السعر والمستحق بيتحسبوا هنا — بعد ما التوجيه الذكي يحدد الحصة (الـautoRoute
+  // بيحدد الجلسة جوه البلوك ده فالحساب لازم ييجي بعده، وإلا بيطلع stale/null).
+  const price = session ? effectivePrice(registration?.priceOverride, null, session.price) : 0;
+  // لو الطالب حضر خلاص: سعر الحصة اتخصم بالفعل من رصيده — المطلوب = الدين بس
+  // (من غير كده كان بيحسب سعر الحصة مرتين ويطلّع الباقي غلط)
+  const due = session && (registration || gradeMatch)
+    ? (alreadyAttended ? Math.max(-balance, 0) : amountDueToday(price, balance))
+    : null;
+
   const routedStatus = candidates.length > 0
     ? "GREEN" // مرشحون متعددون: الطالب معروف ومسجل — الاختيار قائمة قرار مش خطأ
     : session
-      ? (registration ? "GREEN" : "ORANGE")
+      ? (registration || gradeMatch ? "GREEN" : "ORANGE") // مطابقة المرحلة = أخضر (التسجيل تلقائي)
       : (body.autoRoute ? "GREEN" : "ORANGE"); // autoRoute من غير حصة: الطالب معروف بس مفيش حصة
 
   return ok({
     status: routedStatus,
     route: body.autoRoute && !body.sessionId ? routeKind : undefined,
     candidates: candidates.length > 0 ? candidates : undefined,
-    message: registration
-      ? "الطالب مسجل في المجموعة دي"
-      : "الطالب مش مسجل في المجموعة دي",
+    message: candidates.length > 0
+      ? "اختار الحصة المناسبة من القايمة — كلها حصص مسجّله أو من مرحلته"
+      : registration
+        ? "الطالب مسجل في المجموعة دي"
+        : gradeMatch
+          ? "مش مسجل في المجموعة دي — بس مرحلته متطابقة، التسجيل هيتم تلقائيًا مع الحضور"
+          : "الطالب مش مسجل في المجموعة دي",
     student: {
       id: student.id,
       name: student.name,
@@ -367,6 +399,7 @@ export const POST = handler(async (req: Request) => {
     },
     session,
     registered: !!registration,
+    gradeMatch: gradeMatch || undefined,
     price,
     balance,
     amountDue: due,
