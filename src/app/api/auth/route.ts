@@ -72,7 +72,7 @@ export const POST = handler(async (req: Request) => {
     if (!/^[a-z0-9_.]{3,20}$/.test(username)) {
       throw new ApiError("اسم المستخدم لازم يكون حروف إنجليزية أو أرقام (3-20 حرف) من غير مسافات.");
     }
-    if (password.length < 6) throw new ApiError("كلمة السر لازم 6 حروف على الأقل.");
+    if (password.length < 8) throw new ApiError("كلمة السر لازم 8 حروف على الأقل — الأطول أقوى.");
     if (!/^\d{10,13}$/.test(phone)) {
       throw new ApiError("اكتب رقم موبايل صحيح (11 رقم) — عشان نكلّمك لو احتجنا حاجة.");
     }

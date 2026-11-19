@@ -868,7 +868,7 @@ export function Field({ label, required, error, hint, children, ref }: {
       </label>
       {children}
       {error ? (
-        <p className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">{error}</p>
+        <p role="alert" className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">{error}</p>
       ) : hint ? (
         <p className="text-[11px] text-muted-foreground font-semibold">{hint}</p>
       ) : null}

@@ -3,7 +3,7 @@
 // ======================= حقل كلمة السر الموحّد =======================
 // قرار UX (معايير النخبة §UI/UX): مسودة هادئة — إخفاء/إظهار + مؤشر قوة صغير
 // + مولّد اختياري. من غير أصوات ولا أنيميشن دعائي — الوضوح أولًا.
-// التحقق النهائي سيرفري دايمًا (staff/auth routes يرفضوا < 6) — المؤشر هنا
+// التحقق النهائي سيرفري دايمًا (staff/auth routes يرفضوا < 8) — المؤشر هنا
 // مجرد تغذية راجعة فورية للمستخدم، مش حماية.
 // الاستخدام: إضافة موظف، تغيير الباسورد — بنفس هوية Alnokhba Executive
 // (نفس كلاسات الإدخال اللي بيمرّها المستدعي).
@@ -64,7 +64,7 @@ function generatePassword(): string {
 
 export function PasswordInput({
   value, onChange, id, autoComplete = "new-password", placeholder = "••••••••",
-  className, disabled, dir = "ltr", minLength = 6, showStrength = true, generate = false,
+  className, disabled, dir = "ltr", minLength = 8, showStrength = true, generate = false,
 }: PasswordInputProps) {
   const [show, setShow] = useState(false);
   const autoId = useId();

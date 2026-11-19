@@ -109,7 +109,7 @@ export function Loading({ label = "جاري التحميل..." }: { label?: stri
 /* ===== Skeletons، إحساس فوري بالسرعة بدل الفراغ الفاضي ===== */
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("rounded-xl bg-muted animate-pulse", className)} aria-hidden />;
+  return <div className={cn("rounded-xl bg-muted animate-pulse motion-reduce:animate-none", className)} aria-hidden />;
 }
 
 export function ChipsSkeleton({ count = 4 }: { count?: number }) {

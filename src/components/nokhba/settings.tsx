@@ -838,12 +838,12 @@ function StaffTab() {
           <DialogContent className="max-w-sm">
             <DialogHeader><DialogTitle>تغيير كلمة السر — {pwFor.name}</DialogTitle></DialogHeader>
             <div className="space-y-3.5">
-              <Field label="كلمة السر الجديدة" required hint="6 حروف على الأقل — الأطول أقوى">
-                <PasswordInput showStrength generate minLength={6} className={inputCls(false)} value={newPw} onChange={setNewPw} />
+              <Field label="كلمة السر الجديدة" required hint="8 حروف على الأقل — الأطول أقوى">
+                <PasswordInput showStrength generate minLength={8} className={inputCls(false)} value={newPw} onChange={setNewPw} />
               </Field>
               <button
                 onClick={async () => { await patch(pwFor.id, { password: newPw }); setPwFor(null); }}
-                disabled={newPw.length < 6}
+                disabled={newPw.length < 8}
                 className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60">
                 حفظ كلمة السر
               </button>
@@ -901,8 +901,8 @@ function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
           <Field label="اسم المستخدم (إنجليزي)" required hint="بحروف إنجليزية وأرقام بس">
             <input dir="ltr" className={inputCls(false)} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.replace(/[^a-zA-Z0-9_.]/g, "").toLowerCase() })} placeholder="sara" />
           </Field>
-          <Field label="كلمة السر" required hint="6 حروف على الأقل — الأطول أقوى">
-            <PasswordInput showStrength generate minLength={6} className={inputCls(false)} value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
+          <Field label="كلمة السر" required hint="8 حروف على الأقل — الأطول أقوى">
+            <PasswordInput showStrength generate minLength={8} className={inputCls(false)} value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
           </Field>
           <label className={cn("flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5", form.role !== "RECEPTIONIST" && "opacity-40 pointer-events-none")}>
             <span className="text-xs font-bold">يسمح له يضيف طلاب جدد</span>

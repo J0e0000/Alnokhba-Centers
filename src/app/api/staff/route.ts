@@ -74,7 +74,7 @@ export const POST = handler(async (req: Request) => {
   if (!/^[a-z0-9_.]{3,20}$/.test(username)) {
     throw new ApiError("اسم المستخدم لازم يكون حروف إنجليزية أو أرقام (3-20 حرف) من غير مسافات.");
   }
-  if (password.length < 6) throw new ApiError("كلمة السر لازم 6 حروف على الأقل.");
+  if (password.length < 8) throw new ApiError("كلمة السر لازم 8 حروف على الأقل — الأطول أقوى.");
 
   const exists = await db.user.findUnique({ where: { username } });
   if (exists) throw new ApiError(`اسم المستخدم "${username}" مستخدم خلاص — اختار واحد تاني.`);
@@ -112,7 +112,7 @@ export const PATCH = handler(async (req: Request) => {
   const data: Record<string, unknown> = {};
   if (body.name !== undefined && body.name.trim()) data.name = body.name.trim();
   if (body.password !== undefined && body.password !== "") {
-    if (String(body.password).length < 6) throw new ApiError("كلمة السر الجديدة لازم 6 حروف على الأقل.");
+    if (String(body.password).length < 8) throw new ApiError("كلمة السر الجديدة لازم 8 حروف على الأقل — الأطول أقوى.");
     data.passwordHash = hashPassword(String(body.password));
     // ⚡ أمان: تغيير كلمة السر يبطل أي جلسة قديمة مفتوحة للحساب — توكن مسروق يموت
     // فورًا بعد الرست بدل ما يفضل حي لحد 7 أيام. جلسة اللي بيعمل التغيير نفسه

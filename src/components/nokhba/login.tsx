@@ -322,10 +322,10 @@ function SignupDialog({ open, onClose }: { open: boolean; onClose: () => void })
                 className={inputCls}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="6 حروف على الأقل"
+                placeholder="8 حروف على الأقل"
                 disabled={busy}
                 required
-                minLength={6}
+                minLength={8}
               />
             </div>
             <div className="space-y-1.5">
