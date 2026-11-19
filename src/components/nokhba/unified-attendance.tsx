@@ -444,6 +444,8 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
           studentId: opts.studentId, studentName: opts.display, studentCode: opts.code ?? "",
           sessionId: opts.sessionId, sessionLabel: opts.sessLabel,
           duePi: m.charged ?? 0,
+          // رصيد الطالب بعد الحضور (الرد السيرفر هو المصدر — لو طلب العرض: سعر الحصة + عليه/ليه)
+          balancePi: m.balance ?? 0,
           // المحفظة المتاحة للحصة = الرصيد + المستحق (نفس معادلة mark الموثقة)
           walletPi: Math.max((m.balance ?? 0) + (m.charged ?? 0), 0),
         });
@@ -1768,14 +1770,19 @@ function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate
 
       {(sess || (res.candidates && res.candidates.length > 0)) && res.balance != null && (
         <div className="mt-2.5 rounded-xl border border-border bg-background px-3 py-2.5 flex items-center gap-3 flex-wrap" data-testid="ua-money">
-          <span className="text-[12px] font-bold text-muted-foreground">
-            رصيده: <b className={cn("nk-num text-[13px]", res.balance < 0 ? "text-[var(--nk-danger-strong)] font-extrabold" : "text-foreground font-extrabold")} dir="ltr">{fmt(res.balance)} ج</b>
-          </span>
-          {(res.amountDue ?? 0) > 0 && (
+          {/* سعر الحصة أولًا (مش المستحق) + رصيده بجواره: عليه أو ليه — طلب صاحب السنتر 2026-11-19 */}
+          {(res.price ?? 0) > 0 && (
             <span className="text-[12px] font-bold text-muted-foreground">
-              المطلوب النهاردة: <b className="nk-num text-[13px] font-extrabold text-foreground" dir="ltr">{fmt(res.amountDue!)} ج</b>
+              سعر الحصة: <b className="nk-num text-[13px] font-extrabold text-foreground" dir="ltr">{fmt(res.price!)} ج</b>
             </span>
           )}
+          <span className="text-[12px] font-bold text-muted-foreground">
+            {res.balance < 0
+              ? <>عليه: <b className="nk-num text-[13px] font-extrabold text-[var(--nk-danger-strong)]" dir="ltr">{fmt(-res.balance)} ج</b></>
+              : res.balance > 0
+                ? <>ليه: <b className="nk-num text-[13px] font-extrabold nk-brand-text" dir="ltr">{fmt(res.balance)} ج</b></>
+                : <b className="nk-num text-[13px] font-extrabold text-foreground">متوازن</b>}
+          </span>
           {(res.amountDue ?? 0) > 0 && (
             <span className="text-[10.5px] font-extrabold text-[var(--nk-warn-strong)] inline-flex items-center gap-1 ms-auto">
               <Wallet className="w-3.5 h-3.5" /> الدفع من طابور «مستحقين دفع» تحت، كاش افتراضي، أو C Wallet

@@ -25,8 +25,9 @@ import { feedback } from "./feedback";
 export type InstantPayTarget = {
   studentId: string; studentName: string; studentCode: string;
   sessionId: string; sessionLabel: string;
-  duePi: number;      // المستحق على الحصة دي (من ردّ السيرفر وقت الحضور)
+  duePi: number;      // سعر/تحميل الحصة دي (من ردّ السيرفر وقت الحضور)
   walletPi: number;   // رصيد المحفظة المتاح (موجب)
+  balancePi: number;  // رصيد الطالب بعد الحضور — سالب = عليه، موجب = ليه
 };
 
 export type InstantPayResult = {
@@ -66,6 +67,7 @@ export function InstantPayCard({ target, onDone, onSkip }: {
   const amountPi = toPi(normalizeDigits(amountEgp));
   const due = target.duePi;
   const wallet = Math.max(target.walletPi, 0);
+  const bal = target.balancePi;
   const remaining = Math.max(due - amountPi, 0);
   const surplus = Math.max(amountPi - due, 0);
   const walletWillCover = coverWallet && remaining > 0;
@@ -155,8 +157,13 @@ export function InstantPayCard({ target, onDone, onSkip }: {
           <span className="block text-[10.5px] font-bold text-muted-foreground truncate">{target.sessionLabel} — اتسجل حضوره ✓</span>
         </div>
         <div className="text-end shrink-0">
-          <b className="block text-[10px] font-extrabold text-muted-foreground">المستحق</b>
+          <b className="block text-[10px] font-extrabold text-muted-foreground">سعر الحصة</b>
           <span className="nk-num text-[19px] font-extrabold nk-brand-text leading-none">{fmt(due)}<span className="text-[11px]"> ج</span></span>
+          {/* رصيد الطالب بعد الحضور: عليه (سالب) أو ليه (موجب) — طلب صاحب السنتر 2026-11-19 */}
+          <span className={cn("block text-[10.5px] font-extrabold nk-num leading-tight",
+            bal < 0 ? "text-[var(--nk-danger-strong)]" : bal > 0 ? "nk-brand-text" : "text-muted-foreground")} data-testid="ip-balance">
+            {bal < 0 ? `عليه ${fmt(-bal)} ج` : bal > 0 ? `ليه ${fmt(bal)} ج` : "متوازن"}
+          </span>
         </div>
         <button type="button" onClick={onSkip} className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:text-foreground transition" aria-label="إغلاق لوحة التحصيل" data-testid="ip-close">
           <X className="w-4 h-4" />
