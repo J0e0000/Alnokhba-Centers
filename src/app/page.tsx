@@ -7,7 +7,7 @@ import { pageMetadata, organizationJsonLd, websiteJsonLd, softwareApplicationJso
 
 export const metadata = pageMetadata({
   description:
-    "AlNokhba Management بيجمع الطلاب والمدرسين والحصص والحضور والدفعات والاشتراكات في نظام واحد بسيط: حضور بالـ QR في ثواني، إيصالات ومحفظة، اشتراكات، مستحقات مدرسين، وبورتال للطالب والمدرس، مع وضع طوارئ أوفلاين.",
+    "نظام واحد لإدارة سنترك: حضور بالـ QR، حسابات ودفعات وإيصالات، اشتراكات، مستحقات المدرسين، بورتال للطالب والمدرس، ووضع طوارئ أوفلاين.",
   path: "/",
   ogImageAlt: "AlNokhba Management، لوحة تشغيل السنتر التعليمي",
 });
