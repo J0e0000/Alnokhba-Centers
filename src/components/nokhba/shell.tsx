@@ -7,7 +7,7 @@ import {
   Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
   CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2,
-  ConciergeBell,
+  ConciergeBell, SearchCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -123,6 +123,7 @@ const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
   backups: "النسخ",
   system: "النظام",
   monitor: "المراقبة",
+  seo: "SEO",
 };
 
 const TABS: TabDef[] = [
@@ -177,7 +178,7 @@ export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").Modu
 export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {};
 // ============================= Admin shell =============================
 
-export type AdminViewId = "centers" | "subscriptions" | "analytics" | "students" | "billing" | "system" | "monitor" | "teams" | "backups" | "requests" | "entitlements";
+export type AdminViewId = "centers" | "subscriptions" | "analytics" | "students" | "billing" | "system" | "monitor" | "teams" | "backups" | "requests" | "entitlements" | "seo";
 
 export const ADMIN_NAV: { id: AdminViewId; label: string; icon: ReactNode }[] = [
   { id: "centers", label: "السناتر", icon: <Building2 className="w-5 h-5" /> },
@@ -191,6 +192,7 @@ export const ADMIN_NAV: { id: AdminViewId; label: string; icon: ReactNode }[] = 
   { id: "backups", label: "النسخ الاحتياطية", icon: <DatabaseBackup className="w-5 h-5" /> },
   { id: "system", label: "النظام", icon: <MonitorCog className="w-5 h-5" /> },
   { id: "monitor", label: "المراقبة", icon: <Activity className="w-5 h-5" /> },
+  { id: "seo", label: "مركز SEO", icon: <SearchCheck className="w-5 h-5" /> },
 ];
 
 export function AdminShell({

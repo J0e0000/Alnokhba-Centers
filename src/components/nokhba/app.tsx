@@ -118,6 +118,8 @@ const AdminBackupsView = dynamic(() => import("./admin").then((m) => m.AdminBack
 const AdminRequestsView = dynamic(() => import("./admin").then((m) => m.AdminRequestsView), { loading: () => <ViewLoading /> });
 const AdminAnalyticsView = dynamic(() => import("./admin").then((m) => m.AdminAnalyticsView), { loading: () => <ViewLoading /> });
 const AdminEntitlementsView = dynamic(() => import("./admin").then((m) => m.AdminEntitlementsView), { loading: () => <ViewLoading /> });
+// مركز SEO — chunk مستقل (مش مع admin.tsx) لأنه صفحة مستقلة /seo + view داخل البورتال
+const AdminSeoView = dynamic(() => import("./seo-center").then((m) => m.AdminSeoView), { loading: () => <ViewLoading /> });
 
 export function App() {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
@@ -484,6 +486,7 @@ function AdminPortalShell({ user, onLogout, view, setView }: {
           {view === "backups" && <AdminBackupsView data={data} />}
           {view === "system" && <AdminSystemView data={data} />}
           {view === "monitor" && <AdminMonitorView data={data} reload={reload} />}
+          {view === "seo" && <AdminSeoView />}
         </div>
       </AdminShell>
     </PrintProvider>

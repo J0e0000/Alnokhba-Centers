@@ -11,6 +11,7 @@ import {
   MousePointerClick, Puzzle, CheckCircle2, Check,
 } from "lucide-react";
 import { api, type SessionUser } from "./lib";
+import { FAQ_ITEMS } from "@/lib/seo";
 import { AlNokhbaMark } from "./shared";
 import { Voyage } from "./voyage";
 import { TrustMarquee } from "./trust-marquee";
@@ -613,6 +614,30 @@ export function LandingPage() {
               <ArrowDown className="w-3.5 h-3.5 rotate-[90deg] text-[color:var(--gold-deep)]" />
               <Briefcase className="w-4 h-4 text-emerald-600" /> المدرس
               <span className="text-[color:var(--c-primary)]">بنفس مصدر الحقيقة</span>
+            </div>
+          </div>
+        </section>
+
+        {/* ================= أسئلة شائعة (مصدر النص: FAQ_ITEMS في seo.ts = نفس JSON-LD) ================= */}
+        <section id="faq" className="py-12 md:py-16 border-t border-border/70 scroll-mt-20">
+          <div className="max-w-3xl mx-auto px-4">
+            <h2 className="text-2xl md:text-3xl font-extrabold nk-brand-text text-center">أسئلة شائعة</h2>
+            <p className="text-sm text-muted-foreground text-center mt-2 font-bold">
+              إجابات مباشرة على الأسئلة اللي بتوصلنا من أصحاب السنترات
+            </p>
+            <div className="mt-6 grid gap-2.5">
+              {FAQ_ITEMS.map((f) => (
+                <details
+                  key={f.q}
+                  className="group rounded-xl border border-border bg-card px-4 py-3 open:bg-muted/40"
+                >
+                  <summary className="flex items-center justify-between gap-3 cursor-pointer list-none text-sm font-extrabold text-foreground">
+                    {f.q}
+                    <span className="nk-brand-text text-lg leading-none group-open:rotate-45 transition-transform" aria-hidden>+</span>
+                  </summary>
+                  <p className="text-[13px] text-muted-foreground leading-relaxed mt-2.5 mb-0">{f.a}</p>
+                </details>
+              ))}
             </div>
           </div>
         </section>
