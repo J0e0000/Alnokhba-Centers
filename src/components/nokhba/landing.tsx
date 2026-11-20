@@ -265,8 +265,10 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* موك-أب الداشبورد، من نفس لغة واجهة النظام الحقيقية */}
-            <div className="relative" aria-hidden>
+            {/* موك-أب الداشبورد، من نفس لغة واجهة النظام الحقيقية
+                pb على الموبايل عشان الكارت العائم يبقى في فراغ مخصوص
+                بدل ما يغطي صفوف الجدول والتنبيه */}
+            <div className="relative pb-24 sm:pb-16 lg:pb-0" aria-hidden>
               <div className="nk-card brand p-4 md:p-5 shadow-xl">
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2">
@@ -324,8 +326,8 @@ export function LandingPage() {
                 </div>
               </div>
 
-              {/* كارت عائم: نتيجة مسح */}
-              <div className="absolute -bottom-5 -start-2 md:-start-6 w-[15rem] rounded-2xl bg-card border border-emerald-500/30 shadow-lg p-3.5 rotate-[-2deg]">
+              {/* كارت عائم: نتيجة مسح — على الموبايل بينزل تحت الجدول بدل ما يغطيه */}
+              <div className="absolute -bottom-18 sm:-bottom-12 lg:-bottom-5 -start-2 md:-start-6 w-[13.5rem] sm:w-[15rem] rounded-2xl bg-card border border-emerald-500/30 shadow-lg p-3.5 rotate-[-2deg]">
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 grid place-items-center">
                     <QrCode className="w-4 h-4" />
@@ -607,13 +609,14 @@ export function LandingPage() {
             ))}
           </div>
           <div className="flex justify-center mt-6">
-            <div className="inline-flex items-center gap-3 rounded-full border border-border bg-card px-5 py-3 text-xs font-extrabold text-muted-foreground shadow-sm">
-              <Building2 className="w-4 h-4 nk-brand-text" /> المدير
+            {/* على الموبايل بيُلف سطرين نظيفين — كل زوج أيقونة+اسم nowrap عشان ما يتكسرش جوه */}
+            <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-full border border-border bg-card px-4 py-3 text-xs font-extrabold text-muted-foreground shadow-sm sm:px-5">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Building2 className="w-4 h-4 nk-brand-text" /> المدير</span>
               <ArrowDown className="w-3.5 h-3.5 rotate-[-90deg] text-[color:var(--gold-deep)]" />
-              <ClipboardCheck className="w-4 h-4 text-sky-600" /> الاستقبال
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><ClipboardCheck className="w-4 h-4 text-sky-600" /> الاستقبال</span>
               <ArrowDown className="w-3.5 h-3.5 rotate-[90deg] text-[color:var(--gold-deep)]" />
-              <Briefcase className="w-4 h-4 text-emerald-600" /> المدرس
-              <span className="text-[color:var(--c-primary)]">بنفس مصدر الحقيقة</span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Briefcase className="w-4 h-4 text-emerald-600" /> المدرس</span>
+              <span className="text-[color:var(--c-primary)] whitespace-nowrap">بنفس مصدر الحقيقة</span>
             </div>
           </div>
         </section>
