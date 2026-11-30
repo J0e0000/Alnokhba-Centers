@@ -141,24 +141,24 @@ html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); ou
    Center branding overrides --primary / --c-primary at runtime. */
 :root {
   --radius: 1rem;
-  --background: #f5f8fd;
-  --foreground: #101a30;
+  --background: #f6f1e4;
+  --foreground: #141c2e;
   --card: var(--pure);
   --card-foreground: var(--foreground);
   --popover: var(--pure);
   --popover-foreground: var(--foreground);
   --primary: var(--navy);
   --primary-foreground: var(--pure);
-  --secondary: #eaf1fc;
-  --secondary-foreground: var(--orb-blue);
-  --muted: #eef2f9;
-  --muted-foreground: #4e5e76;
-  --accent: #e6f0ff;
-  --accent-foreground: var(--orb-blue);
+  --secondary: #efe9d6;
+  --secondary-foreground: var(--navy);
+  --muted: #f0ebdb;
+  --muted-foreground: #5a5140;
+  --accent: #efe7cd;
+  --accent-foreground: var(--navy);
   --destructive: #dc2626;
-  --border: #e2e9f4;
-  --input: #d5dfeb;
-  --ring: #2563eb;
+  --border: #e3dcc6;
+  --input: #d7cfb4;
+  --ring: var(--navy);
   --success: #16a34a;
   --warning: #a8761f;
   --chart-1: var(--navy);
@@ -176,20 +176,20 @@ html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); ou
   --sidebar-ring: #2563eb;
 
   /* AlNokhba Management brand scale — ألوان البراند شيت الرسمي بالظل الدقيق */
-  --navy: #0b1b4f;        /* كحلي البراند — الأساس */
-  --navy-deep: #061233;   /* أغمق — hover/تدرج */
-  --navy-light: var(--orb-blue);  /* الأزرق الرسمي الغامق — نهاية التدرج الآمنة AA */
-  --navy-mid: #3b6af0;    /* أزرق حي — درجات الدارك والدعوات */
-  --navy-soft: #93a8d4;   /* أزرق فاتح هادي */
-  --navy-100: #e6f0ff;    /* Light Blue الرسمية — خلفيات براند */
-  --navy-50: #f3f8ff;
+  --navy: #0b1f3a;        /* كحلي البراند الرسمي — الأساس */
+  --navy-deep: #061426;   /* أغمق — hover/تدرج */
+  --navy-light: #16406b;  /* نهاية التدرج الكحلية الآمنة AA */
+  --navy-mid: #3a5a8c;    /* كحلي حي — درجات الدارك والدعوات */
+  --navy-soft: #c2b691;   /* كريمي غامق هادي (بديل الأزرق الفاتح) */
+  --navy-100: #f2ecda;    /* خلفيات براند دافئة */
+  --navy-50: #faf7ec;
   /* أسماء gold-* قديمة من الهوية السابقة — متسابه كأسماء للتوافق
      والقيم اتحولت للتركواز الرسمي var(--gold) (accent البراند الجديد) */
-  --gold: #10b981;        /* Teal الرسمي — الإبراز */
-  --gold-deep: #0f766e;
-  --gold-light: var(--nk-ok-strong);
-  --gold-100: #d1fae5;
-  --gold-50: #ecfdf5;
+  --gold: #c9a24b;        /* الدهبي الرسمي — الإبراز (عمره ما نص على أبيض/كريمي) */
+  --gold-deep: #8a6d2f;
+  --gold-light: #e0c68a;  /* دهبي فاتح — نص البرز فقط على الخلفيات الغامقة */
+  --gold-100: #f3e8cd;
+  --gold-50: #faf6ea;
 
   /* Center branding vars (overridden at runtime per tenant)
      -strong = نسخة غامقة كفاية للنص/الخلفيات مع أبيض (≥5:1)
@@ -200,10 +200,10 @@ html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); ou
   --c-accent: var(--gold);
   --c-primary-strong: var(--navy);
   --c-secondary-strong: var(--orb-blue);
-  --c-accent-strong: #0f766e;
+  --c-accent-strong: #8a6d2f;
   --c-primary-lift: #93a8d4;
   /* Hallmark 7a/7b — الحياد المطلق بيتقرأ من التوكنز بس (الظلال/الأوفرلايات) */
-  --shadow-ink: #143159;
+  --shadow-ink: #2b2410;
   --void: #000000;
   --pure: #ffffff;
   /* Hallmark — توكنز الحالة المستقرة (مش بتتعاد توجيهها في أي نطاق) */
@@ -234,7 +234,7 @@ html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); ou
   --info-solid: #0369a1;
   --indigo-soft: #a5b4fc;
   --indigo-mid: #818cf8;
-  --on-gold-ink: #04241b;
+  --on-gold-ink: #2b2007;
   --success-ink-strong: #065f46;
   --badge-red-ink: #b91c1c;
   --dark-wash-bg: #0d1522;
@@ -304,24 +304,24 @@ html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); ou
    بورتال الطالب / بورتال المدرس / صفحة الهبوط / شاشة الدخول / بورتال الأدمن
    بتعيد تعريف متغيرات الوضع الفاتح جوه أي سياق — لو html عليه [data-mode="dark"] */
 [data-scheme="light"] {
-  --background: #f5f8fd;
-  --foreground: #101a30;
+  --background: #f6f1e4;
+  --foreground: #141c2e;
   --card: var(--pure);
   --card-foreground: var(--foreground);
   --popover: var(--pure);
   --popover-foreground: var(--foreground);
   --primary: var(--navy);
   --primary-foreground: var(--pure);
-  --secondary: #eaf1fc;
-  --secondary-foreground: var(--orb-blue);
-  --muted: #eef2f9;
-  --muted-foreground: #4e5e76;
-  --accent: #e6f0ff;
-  --accent-foreground: var(--orb-blue);
+  --secondary: #efe9d6;
+  --secondary-foreground: var(--navy);
+  --muted: #f0ebdb;
+  --muted-foreground: #5a5140;
+  --accent: #efe7cd;
+  --accent-foreground: var(--navy);
   --destructive: #dc2626;
-  --border: #e2e9f4;
-  --input: #d5dfeb;
-  --ring: #2563eb;
+  --border: #e3dcc6;
+  --input: #d7cfb4;
+  --ring: var(--navy);
   --success: #16a34a;
   --warning: #a8761f;
   color-scheme: light;
@@ -3014,7 +3014,7 @@ html[data-theme="classic"] {
   --c-accent: #0d9488;
   --c-primary-strong: #0b1b4f;
   --c-secondary-strong: #1e3a8a;
-  --c-accent-strong: #0f766e;
+  --c-accent-strong: #8a6d2f;
   --c-primary-lift: #93a8d4;
   --navy: #0b1b4f;
   --navy-deep: #061233;
