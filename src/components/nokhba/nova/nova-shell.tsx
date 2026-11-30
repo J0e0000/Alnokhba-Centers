@@ -335,10 +335,10 @@ export function NovaShell({
             )}
             <div className="min-w-0 leading-tight">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-[13.5px] md:text-[15px] truncate nk-brand-text">{center.name}</h1>
+                <h1 className="font-extrabold text-[12.5px] md:text-[15px] line-clamp-2 leading-snug nk-brand-text">{center.name}</h1>
                 <span className="nv-chip hidden sm:inline-flex" title="ثيم الألوان الحالي">{skinChip}</span>
               </div>
-              <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate">
+              <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate min-w-0">
                 {roleLabel} · AlNokhba Management
               </p>
             </div>

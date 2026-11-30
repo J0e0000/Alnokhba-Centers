@@ -88,7 +88,7 @@ export function TeachersView({ user, singleTenant = false }: { user: SessionUser
       <div className={cn("grid gap-3", isManager ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3")}>
         <Stat label="مدرس نشط" value={`${data.summary.active} من ${data.summary.total}`} />
         <Stat label="حصص الأسبوع" value={data.summary.weeklySessions} />
-        <Stat label="طالب عند المدرسين" value={data.summary.studentsTaught ?? 0} />
+        <Stat label="طالب نشط" value={data.summary.studentsTaught ?? 0} />
         {isManager && (
           <MoneyStat label="مستحقات معلقة" piastres={data.summary.pendingDues ?? 0} tone={((data.summary.pendingDues ?? 0) > 0) ? "warning" : "muted"} />
         )}

@@ -406,7 +406,7 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
                 <div key={r.key} className={cn("nv-row flex-wrap md:flex-nowrap", r.status === "CANCELLED" && "nv-row--muted")}>
                   <div className={cn("nv-time", isLive && "nv-row--live")}>
                     <b>{hm12(r.startTime)}</b>
-                    <small>{r.endTime}</small>
+                    <small>{hm12(r.endTime)}</small>
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">

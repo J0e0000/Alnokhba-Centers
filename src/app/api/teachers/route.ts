@@ -57,14 +57,8 @@ export const GET = handler(async () => {
           where: { centerId: user.centerId },
         })
       : Promise.resolve([] as { teacherId: string; _sum: { amount: number | null } }[]),
-    // الطالب المميز عن المدرسين: عنده تسجيل نشط واحد على الأقل في مجموعة بيدرّسها مدرس
-    db.student.count({
-      where: {
-        centerId: user.centerId,
-        status: { not: "ARCHIVED" },
-        registrations: { some: { status: "ACTIVE", group: { teacherId: { not: null } } } },
-      },
-    }),
+    // نفس مصدر رقم «الطلاب» والرئيسية بالظبط: الطالب النشط (واحد كمصدر حقيقة — ملاحظة الإنتاج 2026-11-30)
+    db.student.count({ where: { centerId: user.centerId, status: "ACTIVE" } }),
   ]);
 
   const { dow: todayDow, minutes: nowMin } = cairoNow();
