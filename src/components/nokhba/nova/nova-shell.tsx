@@ -330,7 +330,7 @@ export function NovaShell({
               <img src={center.logo} alt={center.name} className="w-9 h-9 rounded-lg object-cover border border-border bg-card shrink-0" />
             ) : (
               <span className="w-9 h-9 rounded-lg bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
-                <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[7%]" draggable={false} />
+                <img src="/brand/alnokhba-mgmt-icon-tile.svg" alt="" className="w-full h-full object-contain p-[7%]" draggable={false} />
               </span>
             )}
             <div className="min-w-0 leading-tight">
@@ -339,7 +339,7 @@ export function NovaShell({
                 <span className="nv-chip hidden sm:inline-flex" title="ثيم الألوان الحالي">{skinChip}</span>
               </div>
               <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate min-w-0">
-                {roleLabel} · AlNokhba Management
+                {roleLabel}<span className="hidden sm:inline"> · AlNokhba Management</span>
               </p>
             </div>
           </div>

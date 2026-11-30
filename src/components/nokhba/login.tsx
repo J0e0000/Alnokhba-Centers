@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { LogIn, ShieldCheck, UserRound, KeyRound, Smartphone, GraduationCap, Briefcase, ArrowRight, UserPlus, Loader2 } from "lucide-react";
 import { api, normalizeDigits, type SessionUser } from "./lib";
-import { AlNokhbaMark } from "./shared";
+import { BrandLockup } from "./shared";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -86,7 +86,7 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
           {tenant?.logo ? (
             <img src={tenant.logo} alt={`شعار ${tenant.name}`} className="h-14 w-auto max-w-[180px] object-contain rounded-lg" />
           ) : (
-            <AlNokhbaMark size={56} />
+            <BrandLockup kind="ar-stacked" size={52} />
           )}
           <div>
             <h1 className="text-2xl font-extrabold mt-1 nk-brand-text">{tenant?.name ?? "AlNokhba Management"}</h1>

@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
 import { AlNokhbaMark } from "./shared";
+import { BrandLockup } from "./shared";
 import { Tour } from "./tour";
 import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, tourScopeKey } from "@/lib/tour-state";
 import { HelpButton } from "./help";
@@ -272,9 +273,8 @@ export function AdminShell({
       <header className="nk-glass-bar sticky top-0 z-40 print:hidden nk-safe-top">
         <div className="mx-auto max-w-7xl px-3 md:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <AlNokhbaMark size={40} />
+            <BrandLockup kind="ar-horizontal" size={34} />
             <div className="leading-tight hidden sm:block">
-              <h1 className="font-extrabold text-[15px] md:text-base">AlNokhba Management لإدارة السنترات</h1>
               <p className="text-[10px] md:text-[11px] text-muted-foreground font-bold">Admin Portal</p>
             </div>
           </div>

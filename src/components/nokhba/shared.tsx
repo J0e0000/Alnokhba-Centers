@@ -194,6 +194,22 @@ export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
  *  اللوجو الرسمي، بيظهر في الدخول والبورتال والهيدر والأدمن.
  *  النسخ المباعة: لو الهوست تابع لسنتر مشتري، العلامة بتتحول لهوية السنتر
  *  (لوجو + اسم) تلقائيًا من /api/tenant/branding — المنصة بتفضل هويتها. */
+/* لوجو المنظومة المعتمد (2026-11-30): lockups جاهزة من ملفات البراند — SVG بنص محوّل outlines
+   مفيش اعتماد على خطوط مثبتة. النسخة الفاتحة افتراضيًا والداكنة تتفتح مع data-mode="dark". */
+export function BrandLockup({ kind = "ar-horizontal", size = 34, label = "النخبة سنتر — AlNokhba Management" }: {
+  kind?: "ar-horizontal" | "ar-stacked" | "en-horizontal" | "en-stacked";
+  size?: number;
+  label?: string;
+}) {
+  const h = kind.includes("stacked") ? Math.round(size * 1.9) : size;
+  return (
+    <span role="img" aria-label={label} className="inline-flex select-none">
+      <img src={`/brand/alnokhba-mgmt-${kind}-light.svg`} alt="" style={{ height: h }} className="nk-lockup-light w-auto" draggable={false} />
+      <img src={`/brand/alnokhba-mgmt-${kind}-dark.svg`} alt="" style={{ height: h }} className="nk-lockup-dark w-auto" draggable={false} />
+    </span>
+  );
+}
+
 export function AlNokhbaMark({ size = 36, showText = true, light = false, full = false }: { size?: number; showText?: boolean; light?: boolean; full?: boolean }) {
   const brand = useTenantBrand();
   return (
@@ -205,7 +221,7 @@ export function AlNokhbaMark({ size = 36, showText = true, light = false, full =
       >
         { }
         <img
-          src={brand?.logo || (full ? "/logo-full.png?v=2" : "/logo.png?v=2")}
+          src={brand?.logo || "/brand/alnokhba-mgmt-icon-tile.svg"}
           alt=""
           className="w-full h-full object-contain p-[8%]"
           draggable={false}

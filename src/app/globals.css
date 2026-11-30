@@ -127,6 +127,13 @@ h1, h2, h3 { text-wrap: balance; }
 .truncate, .whitespace-nowrap { text-wrap: nowrap; }
 /* Hallmark 34 — مفيش سكرول أفقي أبدًا (على المستوي العلوي كمان) */
 html, body { overflow-x: clip; }
+/* اللوجو المعتمد: فاتح افتراضيًا، الداكن بيتبدل مع data-mode، والبوابات الفاتحة مقفولة على الفاتح */
+.nk-lockup-dark { display: none; }
+.nk-lockup-light { display: inline-block; }
+[data-mode="dark"] .nk-lockup-light { display: none; }
+[data-mode="dark"] .nk-lockup-dark { display: inline-block; }
+[data-scheme="light"] .nk-lockup-dark { display: none !important; }
+
 /* Hallmark 26a — حلقة التركيز فورية وواضحة في كل الثيمات */
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 /* Hallmark F16 — أسطح المتصفح من التوكنز */

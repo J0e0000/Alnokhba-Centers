@@ -13,7 +13,7 @@ import {
 import { api, type SessionUser } from "./lib";
 import { FAQ_ITEMS, CONTACT_WHATSAPP, CONTACT_DEMO_MESSAGE, CONTACT_GENERAL_MESSAGE } from "@/lib/seo";
 import { toWaNumber } from "@/lib/wa-number";
-import { AlNokhbaMark } from "./shared";
+import { BrandLockup } from "./shared";
 import { Voyage } from "./voyage";
 import { TrustMarquee } from "./trust-marquee";
 
@@ -173,11 +173,7 @@ export function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-white/85 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 group" aria-label="AlNokhba Management، الرئيسية">
-            <AlNokhbaMark size={40} showText={false} />
-            <span className="hidden sm:block leading-tight">
-              <span className="block font-extrabold text-sm nk-brand-text">AlNokhba Management</span>
-              <span className="block text-xs font-bold text-[color:var(--c-accent-strong,var(--gold-deep))] tracking-normal">إدارة السنترات التعليمية</span>
-            </span>
+            <BrandLockup kind="ar-horizontal" size={38} />
           </Link>
 
           <nav className="hidden md:flex items-center gap-1" aria-label="أقسام الصفحة">
@@ -484,7 +480,7 @@ export function LandingPage() {
           <div className="flex justify-center mb-5">
             <div className="rounded-2xl nk-portal-card-dark px-6 py-4 text-center shadow-lg w-full max-w-md">
               <p className="text-xs font-extrabold text-white/70 mb-1">Management layer</p>
-              <p className="font-extrabold text-lg text-white">AlNokhba Management</p>
+              <img src="/brand/alnokhba-mgmt-ar-horizontal-dark.svg" alt="النخبة سنتر — AlNokhba Management" className="h-7 w-auto mx-auto" draggable={false} />
               <p className="text-xs font-bold text-white/75 mt-0.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5"><span>البيانات</span><span>العمليات</span><span>الذكاء</span><span>الإجراء</span></p>
             </div>
           </div>
@@ -695,7 +691,7 @@ export function LandingPage() {
         <footer className="border-t border-border/70 py-8 pb-28 md:pb-8 mt-4">
           <div className="grid md:grid-cols-3 gap-6 items-start">
             <div className="flex flex-col gap-3">
-              <AlNokhbaMark size={40} />
+              <BrandLockup kind="ar-stacked" size={46} />
               <p className="text-xs text-muted-foreground leading-relaxed max-w-xs font-bold">
                 AlNokhba Management، طبقة الإدارة لمنظومة النخبة: حضور بالـ QR، حسابات بالقروش،
                 اشتراكات، مستحقات مدرسين، ووضع طوارئ أوفلاين.

@@ -556,7 +556,7 @@ export function PortalApp() {
                 /* لوجو النظام الأساسي */
                 <span className="w-9 h-9 rounded-xl bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
                   { }
-                  <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
+                  <img src="/brand/alnokhba-mgmt-icon-tile.svg" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
                 </span>
               )}
               {/* النسخ المباعة: لوجو النخبة جنب لوجو السنتر وبينهم خط فاصل */}
