@@ -42,7 +42,7 @@ const FEATURES = [
   { icon: <Clock className="w-5 h-5" />, title: "الجدولة", body: "جدول أسبوعي لكل قاعة، من غير تداخل ولا وجع دماغ." },
   { icon: <MessageCircle className="w-5 h-5" />, title: "التواصل", body: "إشعارات بورتال + واتساب منظم، تنبيه رصيد وتأكيد دفع وإعلانات." },
   { icon: <FileSpreadsheet className="w-5 h-5" />, title: "التقارير", body: "تقارير جاهزة لكل حاجة، تحصيل، مستحقات، حضور، وCSV بضغطة." },
-  { icon: <WifiOff className="w-5 h-5" />, title: "وضع الطوارئ", body: "النت قطع؟ نزّل حزمة أوفلاين لمدة 7 أيام، وشغّل السنتر عادي." },
+  { icon: <WifiOff className="w-5 h-5" />, title: "وضع الطوارئ", body: "النت قطع؟ حزمة أوفلاين لمدة 7 أيام بتتجهّز من حساب الإدارة العامة، والسنتر بيكمل شغال." },
 ];
 
 /* فلسفة التشغيل، DATA → OPERATIONS → INTELLIGENCE → ACTION */
@@ -536,15 +536,16 @@ export function LandingPage() {
               </h2>
               <p className="text-white/80 text-sm md:text-base mt-3 leading-relaxed max-w-[62ch]">
                 لو النظام الأساسي وقع (النت قطع، السيرفر وقف، أو الداتابيز مش متاحة)،
-                نزّل <b className="text-white">حزمة نظام الطوارئ</b> وكمّل عمليات السنتر الأساسية أوفلاين
-                لمدة <b className="text-white">٧ أيام</b>. ملف واحد شغّال على أي جهاز، من غير نت خالص.
+                بتتجهّز <b className="text-white">حزمة نظام الطوارئ</b> من حساب الإدارة العامة (أدمن المنصة)،
+                وكمّل عمليات السنتر الأساسية أوفلاين لمدة <b className="text-white">٧ أيام</b>.
+                ملف واحد موقّع شغّال على أي جهاز، من غير نت خالص.
               </p>
 
               {/* مسار الطوارئ */}
               <div className="mt-7 flex flex-col items-stretch sm:flex-row sm:items-center gap-2">
                 {[
                   { t: "النظام أونلاين", ic: <Building2 className="w-4 h-4" /> },
-                  { t: "نزّل الحزمة", ic: <Zap className="w-4 h-4" /> },
+                  { t: "تجهيز الحزمة من الإدارة العامة", ic: <Zap className="w-4 h-4" /> },
                   { t: "٧ أيام أوفلاين", ic: <WifiOff className="w-4 h-4" /> },
                   { t: "صدّر البيانات", ic: <FileSpreadsheet className="w-4 h-4" /> },
                   { t: "زامن ورجّع", ic: <RefreshCw className="w-4 h-4" /> },

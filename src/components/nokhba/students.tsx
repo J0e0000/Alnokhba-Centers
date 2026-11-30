@@ -39,7 +39,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
   const [gradeId, setGradeId] = useState("");
   const [groupId, setGroupId] = useState("");
   const academics = useAcademics();
-  const [data, setData] = useState<{ students: StudentRow[]; total: number } | null>(null);
+  const [data, setData] = useState<{ students: StudentRow[]; total: number; activeCount?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [showBulk, setShowBulk] = useState(false);
@@ -119,7 +119,9 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
     <div className="space-y-4">
       <PageHeader
         title="الطلاب"
-        subtitle={data ? `${data.total} طالب في السنتر` : undefined}
+        subtitle={data
+          ? `${data.activeCount ?? "—"} طالب نشط · ${data.total} مسجل بكل الحالات (نشط + مؤرشف)`
+          : undefined}
         action={
           <div className="flex gap-2">
             {canAdd ? (

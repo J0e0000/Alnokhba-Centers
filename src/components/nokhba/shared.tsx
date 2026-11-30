@@ -82,9 +82,9 @@ export function BalanceChip({ balance }: { balance: number }) {
 
 export function EmptyState({ icon, title, hint, action }: { icon?: ReactNode; title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center gap-2 py-12 px-4">
+    <div className="flex flex-col items-center justify-center text-center gap-2 py-8 md:py-12 px-4">
       {icon && (
-        <div className="relative w-16 h-16 rounded-2xl nk-brand-bg-soft nk-brand-text grid place-items-center">
+        <div className="relative w-12 h-12 md:w-16 md:h-16 rounded-2xl nk-brand-bg-soft nk-brand-text grid place-items-center">
           {icon}
           {/* عتبة البوابة الذهبية، صدى مدخل اللوجو */}
           <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 w-5 h-1.5 nk-portal-mark" aria-hidden />

@@ -247,6 +247,10 @@ export function AdminShell({
     const step = loadTourLocal(tourScope)?.step ?? 0;
     saveTourLocal(tourScope, { step, snooze: true });
   };
+  // الجولة شغّالة = كارت التحديثات التلقائي يتأجل بعد ما تخلص (واحدة ورا التانية — 2026-11-30)
+  useEffect(() => {
+    try { window.dispatchEvent(new CustomEvent("nk-tour-state", { detail: { active: tourOpen } })); } catch { /* ignore */ }
+  }, [tourOpen]);
 
   async function logout() {
     try { await api("/api/auth", { method: "DELETE" }); } catch { /* ignore */ }

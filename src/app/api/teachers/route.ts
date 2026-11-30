@@ -34,7 +34,9 @@ export const GET = handler(async () => {
   const user = await requireCenterUser();
   const isManager = user.role === "MANAGER";
 
-  const [teachers, slots, grouped] = await Promise.all([
+  // عدد الطلاب المميز (الطالب في مجموعتين بيتحسب مرة واحدة) — عشان رقم الصفحة
+  // يبقى صادق ومتوافق مع «النشط» في الرئيسية بدل مجموع تسجيلات المدرسين (2026-11-30)
+  const [teachers, slots, grouped, studentsTaught] = await Promise.all([
     db.teacher.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
     db.scheduleSlot.findMany({
       where: { centerId: user.centerId, isActive: true },
@@ -55,6 +57,14 @@ export const GET = handler(async () => {
           where: { centerId: user.centerId },
         })
       : Promise.resolve([] as { teacherId: string; _sum: { amount: number | null } }[]),
+    // الطالب المميز عن المدرسين: عنده تسجيل نشط واحد على الأقل في مجموعة بيدرّسها مدرس
+    db.student.count({
+      where: {
+        centerId: user.centerId,
+        status: { not: "ARCHIVED" },
+        registrations: { some: { status: "ACTIVE", group: { teacherId: { not: null } } } },
+      },
+    }),
   ]);
 
   const { dow: todayDow, minutes: nowMin } = cairoNow();
@@ -134,6 +144,7 @@ export const GET = handler(async () => {
       total: rows.length,
       active: rows.filter((t) => t.isActive).length,
       weeklySessions: rows.reduce((s, t) => s + t.weeklySessions, 0),
+      studentsTaught,
       pendingDues: isManager ? rows.reduce((s, t) => s + (t.payable ?? 0), 0) : undefined,
     },
   });

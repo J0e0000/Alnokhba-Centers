@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { WHATS_NEW, type WhatsNewEntry } from "@/config/whats-new";
 import { readExtras } from "./flags";
@@ -12,10 +12,17 @@ import { readExtras } from "./flags";
      (حدث nk-whats-new-open)
    - بياخد في الحسبان قفل whatsNew من الإعدادات (config + الجهاز)
    - التركيب: مرة واحدة في جذر التطبيق — نفس نمط DelightLayer
+   - والجولة التعليمية أولوية: الكارت التلقائي بيتأجل والجولة شغّالة
+     (واحدة ورا التانية مش مع بعض — طلب المالك 2026-11-30)
 ============================================================ */
 
 const LS_SEEN = "nk_whats_new_seen_v1";
 const OPEN_EVENT = "nk-whats-new-open";
+const TOUR_STATE_EVENT = "nk-tour-state";
+
+/* حالة الجولة الحية — بتتحدّث من حدث nk-tour-state (shell.tsx) */
+let tourActive = false;
+let deferredEntry: WhatsNewEntry | null = null;
 
 function lastSeenId(): string | null {
   try { return localStorage.getItem(LS_SEEN); } catch { return null; }
@@ -39,6 +46,8 @@ function fmtDateAR(iso: string): string {
 export function WhatsNewLayer() {
   const [entry, setEntry] = useState<WhatsNewEntry | null>(null);
   const [ready, setReady] = useState(false);
+  const entryRef = useRef<WhatsNewEntry | null>(null);
+  useEffect(() => { entryRef.current = entry; }, [entry]);
 
   // الأهلية: بعد أول تيك — نفس نمط flags (مفيش hydration mismatch)
   useEffect(() => {
@@ -54,8 +63,11 @@ export function WhatsNewLayer() {
 
     const showIfNew = () => {
       if (lastSeenId() !== latest.id) {
-        // مهلة صغيرة عشان التطبيق يستقر الأول
-        setTimeout(() => setEntry(latest), 1200);
+        // مهلة صغيرة عشان التطبيق يستقر الأول — والجولة شغّالة؟ يتأجل للبعد
+        setTimeout(() => {
+          if (tourActive) { deferredEntry = latest; return; }
+          setEntry(latest);
+        }, 1200);
       }
     };
     showIfNew();
@@ -64,6 +76,24 @@ export function WhatsNewLayer() {
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, [ready]);
+
+  // توافق الجولة: بدأت؟ الكارت المفتوح يتقفل مؤقتًا (من غير تعليم مقروء).
+  // خلصت/اتخطت؟ الكارت المؤجل بيفتح بعد مهلة قصيرة — واحدة ورا التانية.
+  useEffect(() => {
+    const onTourState = (e: Event) => {
+      const active = !!(e as CustomEvent<{ active?: boolean }>).detail?.active;
+      tourActive = active;
+      if (active) {
+        if (entryRef.current) { deferredEntry = entryRef.current; setEntry(null); }
+      } else if (deferredEntry && lastSeenId() !== deferredEntry.id) {
+        const p = deferredEntry;
+        deferredEntry = null;
+        setTimeout(() => setEntry(p), 800);
+      }
+    };
+    window.addEventListener(TOUR_STATE_EVENT, onTourState);
+    return () => window.removeEventListener(TOUR_STATE_EVENT, onTourState);
+  }, []);
 
   const dismiss = () => {
     if (entry) markSeen(entry.id);

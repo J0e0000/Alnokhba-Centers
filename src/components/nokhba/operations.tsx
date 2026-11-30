@@ -181,7 +181,7 @@ export function OperationsView({ setView }: {
                   <div className="flex flex-wrap gap-1.5">
                     {rs.slice(0, 6).map((s) => (
                       <span key={s.id} className="rounded-lg bg-muted/70 px-2 py-1 text-[10px] font-extrabold nk-num" dir="ltr">
-                        {s.startTime}
+                        {formatTime12(s.startTime)}
                       </span>
                     ))}
                     {rs.length > 6 && <span className="rounded-lg px-2 py-1 text-[10px] font-bold text-muted-foreground">+{rs.length - 6}</span>}

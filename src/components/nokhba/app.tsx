@@ -467,6 +467,10 @@ function AdminPortalShell({ user, onLogout, view, setView }: {
   }, []);
 
   useEffect(() => { load(); }, [load, reloadKey]);
+  // تغيير الشاشة → رجوع لأعلى: العنوان مايتقصش تحت الهيدر الثابت على الموبايل (2026-11-30)
+  useEffect(() => {
+    try { window.scrollTo({ top: 0 }); } catch { /* ignore */ }
+  }, [view]);
   useEffect(() => { applyCenterBranding(null); }, []);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);

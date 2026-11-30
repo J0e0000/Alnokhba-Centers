@@ -44,8 +44,11 @@ export const GET = handler(async (req: Request) => {
   if (groupId) where.registrations = { some: { groupId, status: "ACTIVE" } };
   if (gradeId) where.gradeId = gradeId;
 
-  const [total, students] = await Promise.all([
+  // activeCount منفصل عن total عشان الأرقام تبقى صادقة في الواجهة:
+  // total = كل الحالات (مش أساسي نشط)، والنشط بيظهر في الرئيسية — توحيد الأرقام (طلب 2026-11-30)
+  const [total, activeCount, students] = await Promise.all([
     db.student.count({ where }),
+    db.student.count({ where: { centerId: user.centerId, status: "ACTIVE" } }),
     db.student.findMany({
       where,
       // ترتيب ثابت (tiebreaker بالـ id) عشان الصفحات متتقلبش مع تواريخ متطابقة
@@ -66,6 +69,7 @@ export const GET = handler(async (req: Request) => {
 
   return ok({
     total,
+    activeCount,
     page,
     pageSize,
     students: students.map((s) => {

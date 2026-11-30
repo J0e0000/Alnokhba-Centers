@@ -189,8 +189,8 @@ export function CenterLanding({ site, preview = false }: { site: CenterSiteData;
               </span>
             )}
             <span className="leading-tight min-w-0">
-              <span className="block font-extrabold text-sm truncate nk-brand-text">{center.name}</span>
-              {profile.tagline ? <span className="block text-xs font-bold text-muted-foreground truncate">{profile.tagline}</span> : null}
+              <span className="block font-extrabold text-[13px] sm:text-sm line-clamp-2 leading-snug nk-brand-text">{center.name}</span>
+              {profile.tagline ? <span className="hidden sm:block text-xs font-bold text-muted-foreground truncate">{profile.tagline}</span> : null}
             </span>
           </a>
           <div className="flex items-center gap-2">
