@@ -3,7 +3,8 @@
  *  المصدر: اللوجو الرسمي — كحلي #0B1B4F · أزرق #2563EB · تركواز #10B981 */
 
 /** الهوية الرسمية الافتراضية — مصدر واحد للحقيقة (شاشة + طباعة + بورتال + أكاديميا + APIs). */
-export const BRAND_DEFAULTS = { primary: "#0B1B4F", secondary: "#2563EB", accent: "#10B981" } as const;
+/* الباليتة المعتمدة (2026-11-30): كحلي/دهبي/كريمي — واحدة للجميع، ألوان السنتر المخزنة ما بتتطبقش */
+export const BRAND_DEFAULTS = { primary: "#0B1F3A", secondary: "#3A5A8C", accent: "#8A6D2F" } as const;
 
 /** الشكل الأدنى اللي محرك الهوية بيقراه — البورتالات بتوصل نسخة مصغّرة من CenterInfo */
 export type BrandableCenter = {

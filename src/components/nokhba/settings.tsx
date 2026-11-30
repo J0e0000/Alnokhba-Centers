@@ -5,13 +5,13 @@ import { toast } from "sonner";
 import {
   Palette, MessageCircle, Users, ScrollText, Loader2, Save, Plus, Pencil, Trash2,
   ShieldCheck, Eye, Upload, Variable, Smartphone, SlidersHorizontal, ScanLine,
-  Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check,
+  Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check, Sun, Moon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser } from "./lib";
 import { applyUiColorTheme, normalizeUiColorTheme, type UiColorTheme } from "./skin";
 import { PasswordInput } from "./password-input";
-import { PageHeader, Chip, Loading, SectionCard, EmptyState } from "./shared";
+import { PageHeader, Chip, Loading, SectionCard, EmptyState, useNkMode, type NkMode } from "./shared";
 import { AttendanceTab } from "./settings-attendance";
 import { ModulesTab } from "./settings-modules";
 import { Field, inputCls } from "./students";
@@ -431,11 +431,10 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <ColorField label="اللون الأساسي" value={form.primaryColor} onChange={(v) => set("primaryColor", v)} />
-            <ColorField label="اللون الثاني" value={form.secondaryColor} onChange={(v) => set("secondaryColor", v)} />
-            <ColorField label="لون التمييز" value={form.accentColor ?? ""} optional onChange={(v) => set("accentColor", v || null)} />
-          </div>
+          {/* الألوان ثابتة من البراند الرسمي (كحلي/دهبي/كريمي) — طلب المالك 2026-11-30: مفيش أدوات لون للسنتر */}
+          <p className="text-xs font-bold text-muted-foreground bg-muted/60 border border-border rounded-xl px-3 py-2.5">
+            ألوان المنظومة ثابتة (كحلي ودهبي وكريمي) وبتظهر في الإيصالات ورسايل الواتساب والمطبوعات — تعديل الهوية بيكون بالاسم واللوجو والتليفون والعنوان.
+          </p>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="تليفون السنتر">
@@ -496,7 +495,7 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
             </div>
 
             <p className="text-[11px] text-muted-foreground font-semibold text-center leading-relaxed">
-              واجهة المنصة بهوية Orbit الموحدة، وألوان السنتر من هنا بتظهر في الإيصالات ورسايل الواتساب والمطبوعات.
+              واجهة المنصة بهوية النخبة الموحدة (كحلي ودهبي وكريمي)، والوضع الفاتح أو الداكن من «تفضيلاتي» فوق.
             </p>
           </div>
         </SectionCard>
@@ -1043,6 +1042,7 @@ function AuditTab() {
 // ============================= تفضيلاتي (spec §11) =============================
 
 function PersonalPrefsTab() {
+  const { mode, setMode: modeSetter } = useNkMode();
   const [language, setLanguage] = useState("ar");
   const [prefs, setPrefs] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
@@ -1076,14 +1076,25 @@ function PersonalPrefsTab() {
       <SectionCard title="تفضيلاتي الشخصية" icon={<SlidersHorizontal className="w-4 h-4" />}>
         <div className="space-y-3.5">
           <div>
-            <label className="text-xs font-bold block mb-1.5">هوية النظام</label>
-            <div className="rounded-xl border-2 py-2.5 px-3 border-border bg-card flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-[var(--orb-cyan)] shadow-[0_0_8px_var(--orb-cyan)] shrink-0" aria-hidden />
-              <span className="block text-xs font-extrabold">Orbit (المستقبلي: فضاء داكن + نيون)</span>
-              <span className="block text-[10px] font-bold text-muted-foreground ms-auto">هوية النظام الوحيدة</span>
+            <label className="text-xs font-bold block mb-1.5">المظهر — فاتح أو داكن (لكل جهاز)</label>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="اختيار المظهر">
+              {([["light", "فاتح", <Sun className="w-4 h-4" key="s" />], ["dark", "داكن", <Moon className="w-4 h-4" key="m" />]] as const).map(([m, label, icon]) => (
+                <button
+                  key={m}
+                  onClick={() => modeSetter(m as NkMode)}
+                  aria-pressed={mode === m}
+                  className={cn(
+                    "rounded-xl border-2 py-3 px-3 flex items-center justify-center gap-2 text-sm font-extrabold transition",
+                    mode === m ? "nk-brand-bg text-white border-transparent shadow" : "border-border bg-card hover:border-[var(--c-primary)]",
+                  )}
+                >
+                  {icon}
+                  {label}
+                </button>
+              ))}
             </div>
             <p className="text-[10.5px] font-bold text-muted-foreground mt-1.5">
-              «Orbit» هو شكل النظام المستقر، مبيتحولش. داكن دايمًا بنفس الوظائف بالظبط.
+              الهوية واحدة للجميع: كحلي ودهبي وكريمي من البراند الرسمي — والاختيار بين الفاتح والداكن بس، بيتحفظ على جهازك.
             </p>
           </div>
 

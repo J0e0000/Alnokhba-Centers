@@ -323,12 +323,12 @@ export function applyCenterBranding(center: BrandableCenter | null) {
     applyUiColorTheme(normalizeUiColorTheme(root.getAttribute("data-color")));
     return;
   }
-  // القيم القديمة من الداتابيز بترجع لهوية اللوجو قبل التطبيق
-  const c = normalizeCenterBranding(center);
-  // الافتراضي = هوية AlNokhba Management الرسمية (كحلي + أزرق + تركواز من البراند شيت)
-  const primary = c?.primaryColor || BRAND_DEFAULTS.primary;
-  const secondary = c?.secondaryColor || BRAND_DEFAULTS.secondary;
-  const accent = c?.accentColor || BRAND_DEFAULTS.accent;
+  // الباليتة المعتمدة (2026-11-30): ثابتة للجميع — ألوان السنتر المخزنة ما بتتطبقش
+  // (الهوية القابلة للتعديل: الاسم واللوجو والتليفون والعنوان — الألوان من البراند الرسمي بس)
+  normalizeCenterBranding(center);
+  const primary = BRAND_DEFAULTS.primary;
+  const secondary = BRAND_DEFAULTS.secondary;
+  const accent = BRAND_DEFAULTS.accent;
   root.style.setProperty("--primary", primary);
   root.style.setProperty("--ring", secondary);
   root.style.setProperty("--sidebar-primary", primary);
@@ -348,11 +348,11 @@ export function applyCenterBranding(center: BrandableCenter | null) {
 
 /** text color that stays readable on the brand color */
 export function readableOn(hex: string | null | undefined): string {
-  const h = (hex ?? "#0B1B4F").replace("#", "");
+  const h = (hex ?? "#0B1F3A").replace("#", "");
   if (h.length !== 6) return "#ffffff";
   const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.62 ? "#0B1B4F" : "#ffffff";
+  return lum > 0.62 ? "#0B1F3A" : "#ffffff";
 }
 
 // ============================= Misc =============================

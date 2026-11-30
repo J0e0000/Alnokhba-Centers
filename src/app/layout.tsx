@@ -94,7 +94,7 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const uiTheme = await getActiveUiTheme();
   const light = uiTheme === "white" || uiTheme === "classic";
-  const THEME_INIT = `try{var d=document.documentElement;d.setAttribute('data-theme','${uiTheme === "classic" ? "classic" : "orbit"}');d.setAttribute('data-color','${uiTheme}');d.setAttribute('data-mode','${light ? "light" : "dark"}');d.style.colorScheme='${light ? "light" : "dark"}';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','${UI_THEME_META[uiTheme]}')}catch(e){}`;
+  const THEME_INIT = `try{var d=document.documentElement;d.setAttribute('data-theme','${uiTheme === "classic" ? "classic" : "orbit"}');d.setAttribute('data-color','${uiTheme}');var pref=null;try{pref=localStorage.getItem('nk-mode')}catch(e){}var light=pref?pref==='light':${light ? "true" : "false"};d.setAttribute('data-mode',light?'light':'dark');d.style.colorScheme=light?'light':'dark';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',light?'${UI_THEME_META[uiTheme]}':'#0d131f')}catch(e){}`;
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>

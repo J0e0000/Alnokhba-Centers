@@ -194,6 +194,32 @@ export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
  *  اللوجو الرسمي، بيظهر في الدخول والبورتال والهيدر والأدمن.
  *  النسخ المباعة: لو الهوست تابع لسنتر مشتري، العلامة بتتحول لهوية السنتر
  *  (لوجو + اسم) تلقائيًا من /api/tenant/branding — المنصة بتفضل هويتها. */
+/* الوضع الفاتح/الداكن — خيار المظهر الوحيد (2026-11-30): تخزين محلي لكل جهاز + تطبيق فوري */
+export type NkMode = "light" | "dark";
+export function setNkMode(mode: NkMode) {
+  try {
+    localStorage.setItem("nk-mode", mode);
+    const d = document.documentElement;
+    d.setAttribute("data-mode", mode);
+    d.style.colorScheme = mode;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", mode === "dark" ? "#0d131f" : "#0B1F3A");
+  } catch { /* ignore */ }
+}
+export function useNkMode(): { mode: NkMode; setMode: (m: NkMode) => void; toggle: () => void } {
+  const [mode, setModeState] = useState<NkMode>("light");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("nk-mode") as NkMode | null;
+      const cur = (document.documentElement.getAttribute("data-mode") as NkMode) || "light";
+      setModeState(saved ?? cur);
+    } catch { /* ignore */ }
+  }, []);
+  const setMode = (m: NkMode) => { setModeState(m); setNkMode(m); };
+  const toggle = () => setMode(mode === "dark" ? "light" : "dark");
+  return { mode, setMode, toggle };
+}
+
 /* لوجو المنظومة المعتمد (2026-11-30): lockups جاهزة من ملفات البراند — SVG بنص محوّل outlines
    مفيش اعتماد على خطوط مثبتة. النسخة الفاتحة افتراضيًا والداكنة تتفتح مع data-mode="dark". */
 export function BrandLockup({ kind = "ar-horizontal", size = 34, label = "النخبة سنتر — AlNokhba Management" }: {

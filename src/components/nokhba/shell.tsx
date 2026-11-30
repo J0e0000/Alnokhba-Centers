@@ -7,13 +7,13 @@ import {
   Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
   CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2,
-  ConciergeBell, SearchCheck,
+  ConciergeBell, SearchCheck, Moon, Sun,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
 import { AlNokhbaMark } from "./shared";
-import { BrandLockup } from "./shared";
+import { BrandLockup, useNkMode } from "./shared";
 import { Tour } from "./tour";
 import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, tourScopeKey } from "@/lib/tour-state";
 import { HelpButton } from "./help";
@@ -213,6 +213,8 @@ export function AdminShell({
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStart, setTourStart] = useState(0);
   const tourScope = tourScopeKey("admin", user.id);
+  // المظهر: فاتح/داكن — خيار المظهر الوحيد (2026-11-30) — الزر السريع في الهيدر يوصل لكل شاشة
+  const { mode, toggle } = useNkMode();
   useEffect(() => {
     const t = setTimeout(() => {
       const automated = typeof navigator !== "undefined" && (navigator as Navigator & { webdriver?: boolean }).webdriver === true;
@@ -283,6 +285,9 @@ export function AdminShell({
               <span className="w-7 h-7 rounded-full nk-brand-grad text-white grid place-items-center text-[11px]">أد</span>
               {user.name}
             </span>
+            <Button variant="outline" size="icon" onClick={toggle} aria-label={mode === "dark" ? "الوضع الفاتح" : "الوضع الداكن"} aria-pressed={mode === "dark"} className="rounded-xl h-10 w-10 bg-card">
+              {mode === "dark" ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
+            </Button>
             <StaffNotificationsBell variant="admin" />
             <Button variant="outline" size="icon" onClick={logout} aria-label="تسجيل الخروج" className="rounded-xl h-10 w-10 bg-card">
               <LogOut className="w-4.5 h-4.5" />
