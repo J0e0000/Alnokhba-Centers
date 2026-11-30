@@ -12,6 +12,7 @@ import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser } from "./li
 import { applyUiColorTheme, normalizeUiColorTheme, type UiColorTheme } from "./skin";
 import { PasswordInput } from "./password-input";
 import { PageHeader, Chip, Loading, SectionCard, EmptyState, useNkMode, type NkMode } from "./shared";
+import { setLang } from "@/lib/lang";
 import { AttendanceTab } from "./settings-attendance";
 import { ModulesTab } from "./settings-modules";
 import { Field, inputCls } from "./students";
@@ -1099,10 +1100,10 @@ function PersonalPrefsTab() {
           </div>
 
           <div>
-            <label className="text-xs font-bold block mb-1.5">اللغة المفضلة (للتوسعات الجاية، الواجهة عربي حاليًا)</label>
+            <label className="text-xs font-bold block mb-1.5">اللغة — Language</label>
             <select
               value={language}
-              onChange={(e) => { setLanguage(e.target.value); void save(); }}
+              onChange={(e) => { setLanguage(e.target.value); setLang(e.target.value === "en" ? "en" : "ar", { persistServer: true }); }}
               className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm"
             >
               <option value="ar">العربية</option>

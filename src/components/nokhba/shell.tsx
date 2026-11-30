@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
 import { AlNokhbaMark } from "./shared";
 import { BrandLockup, useNkMode } from "./shared";
+import { t, useLang } from "@/lib/lang";
 import { Tour } from "./tour";
 import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, tourScopeKey } from "@/lib/tour-state";
 import { HelpButton } from "./help";
@@ -77,6 +78,32 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   teachrequests: <Inbox className="w-5 h-5" />,
   myschedule: <CalendarCheck2 className="w-5 h-5" />,
 };
+
+/* الإنجليزي — تقييم وقت الرسم عبر navLabel()/navShort() (اللغة بتتغير من غير reload) */
+const EN_NAV: Record<ViewId, string> = {
+  home: "Home", today: "Today", scan: "Attendance", reception: "Reception",
+  payments: "Payments", students: "Students", schedule: "Schedule", groups: "Groups",
+  books: "Books & codes", messages: "Messages", accounting: "Accounts", settings: "Settings",
+  emergency: "Emergency", approvals: "Approvals", teachers: "Teachers",
+  teachrequests: "Teacher requests", myschedule: "My schedule",
+};
+
+export function navLabel(v: ViewId | string): string {
+  return t(NAV_LABELS[v as ViewId] ?? (v as string), EN_NAV[v as ViewId] ?? NAV_LABELS[v as ViewId] ?? (v as string));
+}
+
+/* ليفل قصير إنجليزي لناف الموبايل */
+const EN_SHORT: Partial<Record<string, string>> = {
+  centers: "Centers", analytics: "Analytics", requests: "Requests", subscriptions: "Subs",
+  entitlements: "Sections", students: "Students", billing: "Billing", teams: "Teams",
+  backups: "Backups", system: "System", monitor: "Monitor",
+};
+
+export function navShort(v: ViewId | string): string {
+  const ar = ADMIN_SHORT_LABELS[v as AdminViewId] ?? NAV_LABELS[v as ViewId] ?? (v as string);
+  const en = EN_SHORT[v as string] ?? EN_NAV[v as ViewId] ?? ar;
+  return t(ar, en);
+}
 
 export const NAV_LABELS: Record<ViewId, string> = {
   home: "الرئيسية",
@@ -215,6 +242,7 @@ export function AdminShell({
   const tourScope = tourScopeKey("admin", user.id);
   // المظهر: فاتح/داكن — خيار المظهر الوحيد (2026-11-30) — الزر السريع في الهيدر يوصل لكل شاشة
   const { mode, toggle } = useNkMode();
+  useLang();
   useEffect(() => {
     const t = setTimeout(() => {
       const automated = typeof navigator !== "undefined" && (navigator as Navigator & { webdriver?: boolean }).webdriver === true;
@@ -285,11 +313,11 @@ export function AdminShell({
               <span className="w-7 h-7 rounded-full nk-brand-grad text-white grid place-items-center text-[11px]">أد</span>
               {user.name}
             </span>
-            <Button variant="outline" size="icon" onClick={toggle} aria-label={mode === "dark" ? "الوضع الفاتح" : "الوضع الداكن"} aria-pressed={mode === "dark"} className="rounded-xl h-10 w-10 bg-card">
+            <Button variant="outline" size="icon" onClick={toggle} aria-label={mode === "dark" ? t("الوضع الفاتح", "Light mode") : t("الوضع الداكن", "Dark mode")} aria-pressed={mode === "dark"} className="rounded-xl h-10 w-10 bg-card">
               {mode === "dark" ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
             </Button>
             <StaffNotificationsBell variant="admin" />
-            <Button variant="outline" size="icon" onClick={logout} aria-label="تسجيل الخروج" className="rounded-xl h-10 w-10 bg-card">
+            <Button variant="outline" size="icon" onClick={logout} aria-label={t("تسجيل الخروج", "Sign out")} className="rounded-xl h-10 w-10 bg-card">
               <LogOut className="w-4.5 h-4.5" />
             </Button>
           </div>
@@ -341,7 +369,7 @@ export function AdminShell({
         </main>
       </div>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 nk-bottom-nav print:hidden" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="التنقل">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 nk-bottom-nav print:hidden" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label={t("التنقل", "Navigation")}>
         <div className="grid grid-cols-5 h-16">
           {ADMIN_NAV.slice(0, 4).map((n) => (
             <button key={n.id} onClick={() => setView(n.id)}
@@ -353,7 +381,7 @@ export function AdminShell({
           <Sheet>
             <SheetTrigger className="flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-muted-foreground">
               <Menu className="w-5 h-5" />
-              <span>المزيد</span>
+              <span>{t("المزيد", "More")}</span>
             </SheetTrigger>
             <SheetContent side="bottom" className="rounded-t-3xl px-4 pb-8 pt-3">
               <SheetTitle className="text-start mb-2">القايمة</SheetTitle>
@@ -362,11 +390,11 @@ export function AdminShell({
                   <button key={n.id} data-tour={`nav-${n.id}`} onClick={() => setView(n.id)}
                     className="flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-bold bg-muted/60">
                     {n.icon}
-                    {n.label}
+                    {navLabel(n.id)}
                   </button>
                 ))}
                 <button onClick={logout} className="flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-bold text-rose-600 bg-rose-50">
-                  <LogOut className="w-5 h-5" /> تسجيل خروج
+                  <LogOut className="w-5 h-5" /> {t("تسجيل خروج", "Sign out")}
                 </button>
               </div>
             </SheetContent>
@@ -376,7 +404,7 @@ export function AdminShell({
 
       {/* الجولة + المساعدة */}
       <Tour steps={ADMIN_TOUR} open={tourOpen} initialStep={tourStart} onStepChange={(i) => { saveTourLocal(tourScope, { step: i }); pushTourProgress(user.id, tourScope, { step: i }); }} onClose={skipTour} onFinish={finishTour} onNavigate={(v) => setView(v as AdminViewId)} />
-      <HelpButton view={`admin-${view}`} viewLabel={`أدمن، ${ADMIN_NAV.find((n) => n.id === view)?.label ?? view}`} role="ADMIN" />
+      <HelpButton view={`admin-${view}`} viewLabel={`Admin · ${navShort(view)}`} role="ADMIN" />
     </div>
   );
 }
