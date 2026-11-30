@@ -435,7 +435,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   useEffect(() => {
     if (open) {
       setErrors({}); setStep("form"); setSaved(null); setQrDataUrl(null); setCopied(false);
-      setGradeInherited(false); setDroppedGroups(0);
+      setGradeInherited(false); setDroppedGroups(0); setGroupSearch("");
       setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "" });
       parentTouched.current = false;
       setTimeout(() => nameRef.current?.focus(), 150);
@@ -444,13 +444,19 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
 
   // المرحلة الافتراضية أول ما المراحل توصل، توفير خطوة (فلسفة «السريعة») من غير ما نمسح اختيار المستخدم
   useEffect(() => {
-    if (open) setForm((f) => ({ ...f, gradeId: f.gradeId || (academics?.grades[1]?.id ?? academics?.grades[0]?.id ?? "") }));
+    if (open) setForm((f) => ({ ...f, gradeId: f.gradeId || defaultGradeId(academics) }));
   }, [open, academics]);
 
   const gradeGroups = useMemo(
     () => academics?.groups.filter((g) => !form.gradeId || g.gradeId === form.gradeId) ?? [],
     [academics, form.gradeId]
   );
+  // بحث جوّه اختيار المجموعات (طلب المالك 2026-11-30 — سنترات بـ50+ مجموعة)
+  const [groupSearch, setGroupSearch] = useState("");
+  const groupSearchN = groupSearch.trim().toLowerCase();
+  const visibleGroups = groupSearchN
+    ? gradeGroups.filter((g) => `${g.subject} ${g.name} ${g.teacher ?? ""}`.toLowerCase().includes(groupSearchN))
+    : gradeGroups;
 
   function set(k: keyof typeof form, v: unknown) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -483,7 +489,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     setErrors((e) => ({ ...e, gradeId: "" }));
   }
 
-  async function save() {
+  async function save(next = false) {
     const errs: Record<string, string> = {};
     const name = form.name.trim();
     if (!name) errs.name = "اكتب اسم الطالب.";
@@ -519,12 +525,23 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
       setSaved(s);
       setStep("done");
       onCreated(s);
+      // «حفظ وتسجيل تالي» (طلب المالك 2026-11-30): المرحلة والمجموعات (والمدرسة) تبقى زي ما هي،
+      // الاسم والموبايلات بس بتتظبط للطالب الجديد — تسجيل ورقة كاملة بيبقى ضغطة واحدة
+      if (next) {
+        setForm((f) => ({ ...f, name: "", phone: "", parentName: "", parentPhone: "" }));
+        parentTouched.current = false;
+        setErrors({}); setSaved(null); setQrDataUrl(null); setCopied(false);
+        setGradeInherited(false); setDroppedGroups(0);
+        setStep("form");
+        toast.success(`اتسجّل ${s.name} — كود ${s.code}، جاهز للتالي`);
+        setTimeout(() => nameRef.current?.focus(), 100);
+      }
     } catch { /* toast shown */ } finally { setBusy(false); }
   }
 
   // «إضافة طالب تاني»، فورم نضيف من غير ما نقفل الدايلوج
   function addAnother() {
-    setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: academics?.grades[1]?.id ?? academics?.grades[0]?.id ?? "", school: "", groupIds: [], status: "ACTIVE", notes: "" });
+    setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: defaultGradeId(academics), school: "", groupIds: [], status: "ACTIVE", notes: "" });
     parentTouched.current = false;
     setErrors({}); setSaved(null); setQrDataUrl(null); setCopied(false);
     setGradeInherited(false); setDroppedGroups(0);
@@ -707,8 +724,22 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                   {gradeGroups.length === 0 ? (
                     <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">مفيش مجموعات للمرحلة دي، تسجل الطالب وتضيفه لمجموعة بعدين.</p>
                   ) : (
-                    <div className="grid sm:grid-cols-2 gap-2">
-                      {gradeGroups.map((g) => {
+                    <div className="space-y-2">
+                      {gradeGroups.length > 8 && (
+                        <input
+                          dir="rtl"
+                          className={cn(inputCls(false), "h-10 text-sm")}
+                          value={groupSearch}
+                          onChange={(e) => setGroupSearch(e.target.value)}
+                          placeholder="ابحث في المجموعات: مادة، اسم مجموعة، أو مدرس..."
+                          aria-label="بحث في المجموعات"
+                        />
+                      )}
+                      {visibleGroups.length === 0 ? (
+                        <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">مفيش مجموعة مطابقة للبحث «{groupSearch.trim()}».</p>
+                      ) : (
+                        <div className="grid sm:grid-cols-2 gap-2">
+                          {visibleGroups.map((g) => {
                         const checked = form.groupIds.includes(g.id);
                         return (
                           <button
@@ -730,6 +761,8 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                           </button>
                         );
                       })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </Field>
@@ -739,10 +772,15 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 </Field>
 
                 <div className="flex gap-2 pt-1">
-                  <button onClick={save} disabled={busy}
+                  <button onClick={() => save()} disabled={busy}
                     className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 shadow active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2">
                     {busy && <Loader2 className="w-4.5 h-4.5 animate-spin" />}
                     حفظ الطالب
+                  </button>
+                  <button onClick={() => save(true)} disabled={busy} title="نفس المرحلة والمجموعات، الاسم والموبايلات بس للطالب الجديد"
+                    className="rounded-xl border-2 border-[color:var(--c-primary)]/40 bg-card font-extrabold text-sm px-4 active:scale-[0.99] disabled:opacity-60 flex items-center gap-1.5 hover:border-[color:var(--c-primary)]/70 transition">
+                    <RotateCcw className="w-4 h-4 nk-brand-text" />
+                    حفظ وتسجيل تالي
                   </button>
                   <button onClick={onClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
                 </div>
@@ -898,6 +936,12 @@ const emptyQuickRow = (): QuickRow => ({ key: ++quickRowKey, name: "", phone: ""
 const digitsOnly = (s: string) => smartPhoneDigits(s);
 const isEgyptianMobile = (s: string) => /^01[0125]\d{8}$/.test(s);
 
+/* المرحلة الافتراضية الموحدة للفورمين (فردي + دفعة) — قاعدة واحدة في مكان واحد:
+   تاني مرحلة في القائمة (وسط السنتر عادةً) أو الأولى لو مفيش تانية. */
+function defaultGradeId(a: { grades: { id: string }[] } | null | undefined): string {
+  return a?.grades[1]?.id ?? a?.grades[0]?.id ?? "";
+}
+
 // لينك بورتال الطالب (بيشفّر اللينك الكامل مش التوكن الخام، زي StudentQrLinkModal)
 function buildPortalLink(qrToken: string): string {
   return typeof window === "undefined" ? "" : `${window.location.origin}/portal?qr=${qrToken}`;
@@ -956,10 +1000,10 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     setStep("edit"); setCreated([]); setPicked(new Set()); setLinkFilter("all");
   }, [open]);
 
-  // المرحلة الافتراضية أول ما المراحل توصل، من غير ما نمسح اختيار المستخدم
+  // المرحلة الافتراضية أول ما المراحل توصل، من غير ما نمسح اختيار المستخدم (نفس قاعدة الفورم الفردي)
   useEffect(() => {
     if (!open || !academics) return;
-    setGradeId((g) => g || (academics.grades[1]?.id ?? academics.grades[0]?.id ?? ""));
+    setGradeId((g) => g || defaultGradeId(academics));
   }, [open, academics]);
 
   const gradeGroups = useMemo(
@@ -1133,7 +1177,12 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto nk-scroll">
+      {/* العرض بـstyle مباشر (بيتغلب على max-w-[calc(100%-2rem)] الأساسي بشكل مضمون):
+          48rem على الديسكتوب عشان صفوف الدفعة (اسم + موبايلين) تتنفس، وcalc(100%-2rem) للموبايل */}
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto nk-scroll"
+        style={{ maxWidth: "min(48rem, calc(100% - 2rem))" }}
+      >
         {step === "result" ? (
           /* ============================================================
              شاشة النتيجة 🎉 (فكرة الريبو المرجعي spec 5-7 مدموجة مع لينك
@@ -1327,14 +1376,14 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
               </div>
             ) : (
               <div className="space-y-2">
-                <div className="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_32px] gap-2 px-1 text-[11px] font-bold text-muted-foreground">
+                <div className="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(160px,1.2fr)_minmax(160px,1.2fr)_minmax(0,1fr)_32px] gap-2 px-1 text-[11px] font-bold text-muted-foreground">
                   <span>اسم الطالب</span><span>موبايل الطالب</span><span>موبايل ولي الأمر</span><span>اسم ولي الأمر (أوتوماتيك)</span><span />
                 </div>
                 {rows.map((r, i) => {
                   const err = errs[r.key];
                   return (
                     <div key={r.key} className={cn(
-                      "grid gap-2 rounded-xl border-2 p-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_32px] sm:items-center transition",
+                      "grid gap-2 rounded-xl border-2 p-2 sm:grid-cols-[minmax(0,2fr)_minmax(160px,1.2fr)_minmax(160px,1.2fr)_minmax(0,1fr)_32px] sm:items-center transition",
                       err ? "border-rose-300 bg-rose-50/40 dark:bg-rose-950/40 dark:border-rose-700/60" : "border-border bg-card"
                     )}>
                       <input dir="rtl" className={cn(inputCls(false), "h-10 text-sm")} value={r.name}

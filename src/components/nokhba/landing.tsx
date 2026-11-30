@@ -11,10 +11,17 @@ import {
   MousePointerClick, Puzzle, CheckCircle2, Check,
 } from "lucide-react";
 import { api, type SessionUser } from "./lib";
-import { FAQ_ITEMS } from "@/lib/seo";
+import { FAQ_ITEMS, CONTACT_WHATSAPP, CONTACT_DEMO_MESSAGE, CONTACT_GENERAL_MESSAGE } from "@/lib/seo";
+import { toWaNumber } from "@/lib/wa-number";
 import { AlNokhbaMark } from "./shared";
 import { Voyage } from "./voyage";
 import { TrustMarquee } from "./trust-marquee";
+
+/* روابط واتساب التواصل — الرقم من ثابت واحد في lib/seo، والرسائل جاهزة مكتوبة.
+   (_external_) روابط خارجية تتفتح في تاب جديد مع noopener. */
+const WA_NUMBER = toWaNumber(CONTACT_WHATSAPP) ?? "";
+const WA_DEMO_URL = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(CONTACT_DEMO_MESSAGE)}`;
+const WA_CONTACT_URL = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(CONTACT_GENERAL_MESSAGE)}`;
 
 /* ============================================================
    صفحة الهبوط (Landing)، البوابة العامة لمنظومة AlNokhba Management.
@@ -191,7 +198,7 @@ export function LandingPage() {
               className="h-10 rounded-xl px-4 text-sm font-bold flex items-center gap-1.5 whitespace-nowrap border border-border bg-background text-foreground hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[color:var(--c-primary)]"
             >
               <LogIn className="w-4 h-4" />
-              <span className="hidden sm:inline">دخول</span>
+              <span>دخول</span>
             </Link>
             <Link
               href={session ? "/app" : "/login"}
@@ -251,9 +258,13 @@ export function LandingPage() {
                   <Zap className="w-5 h-5" />
                   {session ? "ادخل على نظامك" : "ابدأ دلوقتي، مجاني للتجربة"}
                 </Link>
-                <a href="#how" className="h-12 rounded-xl px-6 font-bold text-sm flex items-center gap-2 whitespace-nowrap border border-border bg-background hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition w-full sm:w-auto justify-center">
-                  <MonitorSmartphone className="w-4.5 h-4.5 nk-brand-text" />
-                  شوف فلسفة التشغيل
+                <a href={WA_DEMO_URL} target="_blank" rel="noopener noreferrer" className="h-12 rounded-xl px-6 font-extrabold text-sm flex items-center gap-2 whitespace-nowrap border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 hover:shadow-sm transition w-full sm:w-auto justify-center">
+                  <MessageCircle className="w-4.5 h-4.5 text-emerald-600" />
+                  اطلب ديمو
+                </a>
+                <a href={WA_CONTACT_URL} target="_blank" rel="noopener noreferrer" className="h-12 rounded-xl px-6 font-bold text-sm flex items-center gap-2 whitespace-nowrap border border-border bg-background hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition w-full sm:w-auto justify-center">
+                  <MessageCircle className="w-4.5 h-4.5 nk-brand-text" />
+                  تواصل معنا
                 </a>
               </div>
 
@@ -262,13 +273,17 @@ export function LandingPage() {
                 <span className="inline-flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 nk-brand-text" /> حضور في ثواني</span>
                 <span className="inline-flex items-center gap-1.5"><WifiOff className="w-3.5 h-3.5 nk-brand-text" /> وضع طوارئ أوفلاين</span>
                 <span className="inline-flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 nk-brand-text" /> بياناتك معزولة لكل سنتر</span>
+                <a href="#how" className="inline-flex items-center gap-1.5 hover:nk-brand-text transition">
+                  <MonitorSmartphone className="w-3.5 h-3.5 nk-brand-text" />
+                  شوف فلسفة التشغيل
+                </a>
               </div>
             </div>
 
             {/* موك-أب الداشبورد، من نفس لغة واجهة النظام الحقيقية
-                pb على الموبايل عشان الكارت العائم يبقى في فراغ مخصوص
+                pb على الموبايل والديسكتوب عشان الكارت العائم يفضل في فراغ مخصوص
                 بدل ما يغطي صفوف الجدول والتنبيه */}
-            <div className="relative pb-24 sm:pb-16 lg:pb-0" aria-hidden>
+            <div className="relative pb-24 sm:pb-16 lg:pb-24" aria-hidden>
               <div className="nk-card brand p-4 md:p-5 shadow-xl">
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2">
@@ -659,13 +674,15 @@ export function LandingPage() {
                 <LogIn className="w-5 h-5" />
                 {session ? "استكمال النظام" : "يلا نبدأ، دخول السنتر"}
               </Link>
-              <Link
-                href="/login"
+              <a
+                href={WA_CONTACT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="h-12 rounded-xl px-6 font-bold text-sm flex items-center gap-2 text-white/90 hover:text-white hover:bg-white/10 border border-white/30 transition w-full sm:w-auto justify-center"
               >
                 <MessageCircle className="w-4.5 h-4.5" />
                 تواصل معنا
-              </Link>
+              </a>
             </div>
             <p className="text-xs font-bold text-white/75 mt-4">
               الدخول التجريبي شغّال بحساب مدير تجريبي من شاشة الدخول، استكشف براحتك.
@@ -674,7 +691,7 @@ export function LandingPage() {
         </section>
 
         {/* ================= FOOTER ================= */}
-        <footer className="border-t border-border/70 py-8 mt-4">
+        <footer className="border-t border-border/70 py-8 pb-28 md:pb-8 mt-4">
           <div className="grid md:grid-cols-3 gap-6 items-start">
             <div className="flex flex-col gap-3">
               <AlNokhbaMark size={40} />
@@ -702,6 +719,20 @@ export function LandingPage() {
             <span className="flex items-center gap-1.5"><Calculator className="w-3.5 h-3.5" /> مبني لعمليات السنترات في مصر، بالعربي وبالمصري</span>
           </div>
         </footer>
+      </div>
+
+      {/* شريط تواصل عائم على الموبايل — طلب الديمو وواتساب في متناول الإبهام في أي حتة في الصفحة */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border/70 bg-card/95 backdrop-blur-md px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        <div className="flex gap-2">
+          <a href={WA_DEMO_URL} target="_blank" rel="noopener noreferrer" className="nk-btn-brand h-11 rounded-xl px-4 font-extrabold text-sm flex-1 flex items-center justify-center gap-1.5">
+            <Zap className="w-4 h-4" />
+            اطلب ديمو
+          </a>
+          <a href={WA_CONTACT_URL} target="_blank" rel="noopener noreferrer" className="h-11 rounded-xl px-4 font-bold text-sm flex-1 flex items-center justify-center gap-1.5 border border-border bg-background text-foreground">
+            <MessageCircle className="w-4 h-4 nk-brand-text" />
+            واتساب
+          </a>
+        </div>
       </div>
     </main>
   );
