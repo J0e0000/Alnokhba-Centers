@@ -136,8 +136,8 @@ html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); ou
 
 /* ===== AlNokhba Management brand theme — مستخرج من البراند شيت الرسمي =====
    المصدر: AlNokhba Management Brand System (palette الرسمية):
-   Navy var(--navy) · Blue #2563EB · Teal var(--gold) · Light Blue #E6F0FF.
-   الكحلي هو هوية الواجهة الأساسية، الأزرق درجة الحركة، والتركواز لمسة الإبراز.
+   Navy #0B1F3A · Gold #C9A24B · Cream #F6F1E4 — الدهبي عمره ما نص على أبيض/كريمي.
+   الكحلي هو هوية الواجهة الأساسية، والدهبي الصلب الغامق (#8a6d2f) للتعبئة بنص أبيض.
    Center branding overrides --primary / --c-primary at runtime. */
 :root {
   --radius: 1rem;
@@ -2933,50 +2933,50 @@ html[data-theme="orbit"] .nk-seg-active {
    ═══════════════════════════════════════════════════════════════════════════ */
 html[data-theme="classic"] {
   /* ===== الورق والحبر ===== */
-  --orb-space: #f5f6f8;        /* خلفية رمادي ورقي هادي */
+  --orb-space: #f6f2e7;        /* خلفية كريمي ورقي هادي */
   --orb-panel: #ffffff;        /* الكروت بيضاء */
-  --orb-panel-2: #f0f3f7;      /* أسطح ثانوية/hover */
+  --orb-panel-2: #f1ecdc;      /* أسطح ثانوية/hover */
   --orb-popover: #ffffff;
-  --orb-ink: #182542;          /* حبر كحلي غامق */
-  --orb-mut: #64748b;          /* نص ثانوي (4.8:1 على الأبيض) */
-  --orb-mut-strong: #47586e;   /* ثانوي مضبوط AA (7:1) */
-  --orb-line: #e4e9f0;         /* حدود شعرية */
-  --orb-line-strong: #ccd5e0;
-  --orb-input: #dde4ec;
-  --orb-input-strong: #9fb0c4;
+  --orb-ink: #1b2334;          /* حبر كحلي غامق */
+  --orb-mut: #6b6454;          /* نص ثانوي دافئ (5.3:1 على الأبيض) */
+  --orb-mut-strong: #554e3d;   /* ثانوي مضبوط AA (7:1) */
+  --orb-line: #e5dec8;         /* حدود شعرية دافئة */
+  --orb-line-strong: #d0c7a9;
+  --orb-input: #d9d1b6;
+  --orb-input-strong: #a89f83;
   --orb-danger: #dc2626;
   --orb-sky: #0369a1;
   --orb-white: var(--pure);
   --orb-on-accent: #ffffff;    /* حبر أبيض على التعبئة الكحلية */
 
   /* ===== الهوية: كحلي البراند + تركواز تنفيذي ===== */
-  --orb-blue: #0b1b4f;         /* أزرار وعناصر نشطة (أبيض عليه 12:1) */
-  --orb-blue-soft: #24345c;
-  --orb-blue-mid: #12295e;
-  --orb-cyan: #0d9488;         /* accent التركواز (أبيض عليه 4.8:1) */
-  --orb-cyan-soft: #0f766e;    /* تركواز نصي على الورق */
-  --orb-cyan-bright: #0c5d56;  /* أرقام وعناوين تركواز غامقة */
+  --orb-blue: #0b1f3a;         /* أزرار وعناصر نشطة (أبيض عليه 15:1) */
+  --orb-blue-soft: #1c3251;
+  --orb-blue-mid: #102a4e;
+  --orb-cyan: #8a6d2f;         /* accent الدهبي الصلب (أبيض عليه 5.3:1) */
+  --orb-cyan-soft: #7a5f28;    /* دهبي نصي على الورق (6.1:1) */
+  --orb-cyan-bright: #5f4a1e;  /* أرقام وعناوين دهبية غامقة */
   --orb-violet: #6d28d9;
   --orb-violet-soft: #4c1d95;
   --orb-indigo: #4f46e5;
   --orb-indigo-deep: #1e1b4b;
-  --orb-hero-a: #0b1b4f;
-  --orb-teal-deep: #0f766e;
-  --orb-navy-deep: #061233;
-  --orb-navy-soft: #24345c;
-  --orb-stat-a: #f8fafc;
-  --orb-stat-b: #f2f5f9;
-  --orb-stat-c: #edf1f6;
+  --orb-hero-a: #0b1f3a;
+  --orb-teal-deep: #7a5f28;
+  --orb-navy-deep: #061426;
+  --orb-navy-soft: #1c3251;
+  --orb-stat-a: #faf7ec;
+  --orb-stat-b: #f4efe0;
+  --orb-stat-c: #efe9d6;
 
   /* ===== إعادة توجيه Nova ===== */
-  --nv-navy: #0b1b4f;
-  --nv-navy-deep: #061233;
-  --nv-navy-mid: #12295e;
-  --nv-navy-soft: #24345c;
-  --nv-sage: #0d9488;
-  --nv-sage-surface: #e6f4f2;
-  --nv-sage-text: #0f766e;
-  --nv-sage-deep: #0c5d56;
+  --nv-navy: #0b1f3a;
+  --nv-navy-deep: #061426;
+  --nv-navy-mid: #102a4e;
+  --nv-navy-soft: #1c3251;
+  --nv-sage: #8a6d2f;
+  --nv-sage-surface: #f3ead3;
+  --nv-sage-text: #7a5f28;
+  --nv-sage-deep: #5f4a1e;
   --nv-bg: var(--orb-space);
   --nv-card: #ffffff;
   --nv-ink: var(--orb-ink);
@@ -2991,43 +2991,43 @@ html[data-theme="classic"] {
   --card-foreground: var(--orb-ink);
   --popover: #ffffff;
   --popover-foreground: var(--orb-ink);
-  --primary: #0b1b4f;
+  --primary: #0b1f3a;
   --primary-foreground: #ffffff;
-  --secondary: #eef2f7;
-  --secondary-foreground: #12295e;
-  --muted: #f0f3f7;
+  --secondary: #efe9d6;
+  --secondary-foreground: #102a4e;
+  --muted: #f0ebdb;
   --muted-foreground: var(--orb-mut-strong);
-  --accent: #e6f4f2;
-  --accent-foreground: #0c5d56;
+  --accent: #f3ead3;
+  --accent-foreground: #5f4a1e;
   --destructive: #dc2626;
   --border: var(--orb-line);
-  --input: #b9c5d3;
-  --ring: #0d9488;
+  --input: #c4b997;
+  --ring: #8a6d2f;
   --success: #059669;
   --warning: #b45309;
 
   /* ===== البراند والحسابات ===== */
-  --grad-a: #0b1b4f;
-  --grad-b: #12295e;
-  --c-primary: #0b1b4f;
-  --c-secondary: #1d4ed8;
-  --c-accent: #0d9488;
-  --c-primary-strong: #0b1b4f;
-  --c-secondary-strong: #1e3a8a;
+  --grad-a: #0b1f3a;
+  --grad-b: #102a4e;
+  --c-primary: #0b1f3a;
+  --c-secondary: #3a5a8c;
+  --c-accent: #8a6d2f;
+  --c-primary-strong: #0b1f3a;
+  --c-secondary-strong: #16345e;
   --c-accent-strong: #8a6d2f;
-  --c-primary-lift: #93a8d4;
-  --navy: #0b1b4f;
-  --navy-deep: #061233;
-  --navy-light: #1e3a8a;
-  --navy-mid: #12295e;
-  --navy-soft: #24345c;
-  --navy-100: #e6f0ff;
-  --navy-50: #f3f8ff;
-  --gold: #0d9488;
-  --gold-deep: #0f766e;
-  --gold-light: #059669;
-  --gold-100: #d1fae5;
-  --gold-50: #ecfdf5;
+  --c-primary-lift: #c2b691;
+  --navy: #0b1f3a;
+  --navy-deep: #061426;
+  --navy-light: #16406b;
+  --navy-mid: #102a4e;
+  --navy-soft: #1c3251;
+  --navy-100: #f2ecda;
+  --navy-50: #faf7ec;
+  --gold: #c9a24b;
+  --gold-deep: #8a6d2f;
+  --gold-light: #e0c68a;
+  --gold-100: #f3e8cd;
+  --gold-50: #faf6ea;
 
   /* ===== حالات — washes صلبة فاتحة مقروءة ===== */
   --nk-ok-strong: #047857;     --nk-ok-bg: #ecfdf5;     --nk-ok-border: #b5e8d2;
@@ -3039,11 +3039,11 @@ html[data-theme="classic"] {
   --ok-ink: #047857;
   --ok-solid: #059669;
   --info-solid: #0369a1;
-  --nk-gold-surface: #ecfdf5;
-  --chart-1: #0b1b4f;
-  --chart-2: #0d9488;
+  --nk-gold-surface: #f3e8cd;
+  --chart-1: #0b1f3a;
+  --chart-2: #8a6d2f;
   --chart-3: #b45309;
-  --chart-4: #1d4ed8;
+  --chart-4: #3a5a8c;
   --chart-5: #6d28d9;
 
   /* بسيط = زوايا أهدى */
@@ -3061,8 +3061,8 @@ html[data-theme="classic"] {
   color: var(--orb-ink);
   color-scheme: light;
 }
-html[data-theme="classic"] ::selection { background: color-mix(in srgb, #0d9488 22%, transparent); }
-html[data-theme="classic"] :focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
+html[data-theme="classic"] ::selection { background: color-mix(in srgb, #c9a24b 26%, transparent); }
+html[data-theme="classic"] :focus-visible { outline: 2px solid #8a6d2f; outline-offset: 2px; }
 
 /* ===== لمسات «بسيط» على العناصر المميزة (قواعد مش توكنز) ===== */
 /* الهيرو: كحلي صريح مسطح — من غير نقاط ولا شريط نيون */
