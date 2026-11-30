@@ -1,0 +1,22 @@
+THREE ITEMS DEPLOYED (push b9642e6, auto-build live):
+
+1) LOGO — applied exactly as approved, mark untouched (same paths, navy #0B1F3A + gold #C9A24B), no fonts bundled (outlines only):
+- public/brand/ holds all 11 vectors (en|ar - horizontal|stacked - light|dark, icon, icon-dark, icon-tile).
+- App header (AdminShell): Arabic horizontal lockup at 34px + kept the small role subline. Light/dark variants swap automatically.
+- Landing: navbar = Arabic horizontal lockup (38px), the «Management layer» card = Arabic horizontal-dark, footer = Arabic STACKED (46px) — stacked where there is room.
+- Login page: Arabic stacked lockup (52px) as the platform fallback; when the center has its own logo it still wins (identity that is not colour stays configurable).
+- Favicon + app icon: icon-tile.svg is now the primary SVG favicon (checked in the served HTML), and I regenerated favicon.png 64, icon-192, icon-512, icon-maskable-512 and apple-touch-icon from the tile PNG (4x source), all cache-busted ?v=3, manifest updated.
+- Nova shell + student portal platform-mark fallbacks now use icon-tile.svg; the AlNokhbaMark component fallback too.
+- Also fixed from your 12:46 note: the nova header subline keeps «بورتال المدير» on mobile and shows the product name only from sm up — no more ellipsis.
+
+2) FIXED PALETTE — controls removed, not hidden:
+- هوية السنتر: the three colour inputs (الأساسي/الثانوي/التمييز) are GONE, replaced by one line explaining the palette is fixed (كحلي/دهبي/كريمي) and identity is name/logo/phone/address.
+- Runtime: BRAND_DEFAULTS is now #0B1F3A / #3A5A8C / #8A6D2F and applyCenterBranding IGNORES stored center colours entirely — one palette for every center, even ones with old custom colours in the DB. Center name and logo still apply.
+
+3) DARK MODE — built, not just kept:
+- Full dark token block for the classic theme (html[data-theme=classic][data-mode=dark]): dark warm navy paper #0d131f, cream ink, gold as text only on dark (#e0c68a), focus ring + selection flipped.
+- THEME_INIT now honours a saved nk-mode from localStorage BEFORE first paint (no flash), default stays light.
+- Quick Sun/Moon toggle in the app header (aria-pressed, RTL-safe) — reaches every screen — plus a proper فاتح/داكن switcher in تفضيلاتي with per-device persistence and honest copy (Orbit/«داكن دائمًا» text replaced).
+- One design note: public gates (landing, login, student/teacher portals) are light-locked brand surfaces (data-scheme=light) — the toggle covers all app screens. If you want the gates dark too, say so and I extend the lock.
+
+Verified in the served CSS/HTML: dark selector + tokens present, svg favicon referenced, zero old-navy left, lockup swap rules in. I verify visually with your session on production next round. Starting the English locale now (B) — will report screens as they land.

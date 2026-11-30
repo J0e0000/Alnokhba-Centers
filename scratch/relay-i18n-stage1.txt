@@ -1,0 +1,11 @@
+ENGLISH LOCALE — STAGE 1 LIVE (push bd8dc15):
+
+The mechanism is on production and verified live:
+- New language layer: strings translate IN PLACE via t("عربي", "English") — no key indirection, nothing can go missing. Language stored per device (localStorage nk-lang), html lang+dir switches BEFORE first paint (no flash), synced to the account preference too. The تفضيلاتي language selector is now functional — "English (قريبًا)" is gone, selecting English flips the whole shell to dir=ltr instantly, no reload.
+- Verified on production just now: login page with nk-lang=en serves dir=ltr, "Sign in", "New center? Register your account".
+- Login screen: fully translated (form, labels, validation toast, demo/embedded warnings, signup dialog, links).
+- Shell: sidebar tabs, mobile tabs, bottom nav + «المزيد» sheet, More sheet, short labels, aria labels (sign out, navigation, mode toggle) — all bilingual at render time.
+- Logo follows the mode rule you approved: Arabic lockup in Arabic mode; when the English UI is active the header still shows the Arabic lockup — say the word when you want the English lockup wired to language mode (one line change, BrandLockup kind="en-horizontal" already supported).
+- Data the user typed (names, notes, slogans) is never translated; 12h format kept (ص/م in Arabic, AM/PM in English).
+
+REMAINING (I continue screen by screen, in your listed order): dashboard, students, teachers, sessions/attendance, payments+wallets, reception, reports, settings screens, toasts/validation across views, dialogs, print/PDF views, plus the portals. Each push is one or two screens; I report what landed. Nothing touched on al-nokhbba.vercel.app; no data changed.
