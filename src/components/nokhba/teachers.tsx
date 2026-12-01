@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { api, fmt, formatTime12, type SessionUser } from "./lib";
 import { PageHeader, Stat, MoneyStat, Chip, EmptyState, Loading } from "./shared";
+import { t, useLang } from "@/lib/lang";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 import { TeacherEnrollDialog } from "./teacher-enroll";
 
@@ -41,13 +42,14 @@ type TeachersData = {
 };
 
 function nextLabel(n: NextSession): string {
-  if (n.isToday) return "النهاردة";
-  if (n.inDays === 1) return "بكرة";
-  if (n.inDays === 7) return `${n.dayName} الجاي`;
+  if (n.isToday) return t("النهاردة", "Today");
+  if (n.inDays === 1) return t("بكرة", "Tomorrow");
+  if (n.inDays === 7) return `${n.dayName} ${t("الجاي", "next")}`;
   return n.dayName;
 }
 
 export function TeachersView({ user, singleTenant = false }: { user: SessionUser; /** نسخة السنتر: زرار تسجيل التلاميذ من كارت المدرس بيبان هنا بس */ singleTenant?: boolean }) {
+  useLang();
   const [data, setData] = useState<TeachersData | null>(null);
   const [q, setQ] = useState("");
   const isManager = user.role === "MANAGER";
@@ -80,17 +82,17 @@ export function TeachersView({ user, singleTenant = false }: { user: SessionUser
   return (
     <div className="space-y-4">
       <PageHeader
-        title="المدرسين"
-        subtitle="مين جاي إمتى، عدد الطلاب، ومستحقاته، كارت لكل مدرس"
+        title={t("المدرسين", "Teachers")}
+        subtitle={t("مين جاي إمتى، عدد الطلاب، ومستحقاته، كارت لكل مدرس", "Who comes when, student counts and payables — one card per teacher")}
       />
 
       {/* أرقام سريعة */}
       <div className={cn("grid gap-3", isManager ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3")}>
-        <Stat label="مدرس نشط" value={`${data.summary.active} من ${data.summary.total}`} />
-        <Stat label="حصص الأسبوع" value={data.summary.weeklySessions} />
-        <Stat label="طالب نشط" value={data.summary.studentsTaught ?? 0} />
+        <Stat label={t("مدرس نشط", "Active teachers")} value={`${data.summary.active} ${t("من", "of")} ${data.summary.total}`} />
+        <Stat label={t("حصص الأسبوع", "Weekly sessions")} value={data.summary.weeklySessions} />
+        <Stat label={t("طالب نشط", "Active students")} value={data.summary.studentsTaught ?? 0} />
         {isManager && (
-          <MoneyStat label="مستحقات معلقة" piastres={data.summary.pendingDues ?? 0} tone={((data.summary.pendingDues ?? 0) > 0) ? "warning" : "muted"} />
+          <MoneyStat label={t("مستحقات معلقة", "Pending payables")} piastres={data.summary.pendingDues ?? 0} tone={((data.summary.pendingDues ?? 0) > 0) ? "warning" : "muted"} />
         )}
       </div>
 
@@ -101,7 +103,7 @@ export function TeachersView({ user, singleTenant = false }: { user: SessionUser
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="دوّر على مدرس بالاسم أو المادة..."
+            placeholder={t("دوّر على مدرس بالاسم أو المادة...", "Search a teacher by name or subject...")}
             className="w-full h-12 rounded-xl border-2 border-input bg-card ps-10 pe-4 font-bold text-sm"
           />
         </div>
@@ -112,19 +114,19 @@ export function TeachersView({ user, singleTenant = false }: { user: SessionUser
         <div className="nk-card rounded-2xl">
           <EmptyState
             icon={<Presentation className="w-8 h-8" />}
-            title="مفيش مدرسين متسجلين"
-            hint="ضيف المدرسين من تاب «الحصص» ← «المجموعات» ← «المدرسين»"
+            title={t("مفيش مدرسين متسجلين", "No teachers registered")}
+            hint={t("ضيف المدرسين من تاب «الحصص» ← «المجموعات» ← «المدرسين»", "Add teachers from the Sessions tab ← Groups ← Teachers")}
           />
         </div>
       ) : filtered.length === 0 ? (
         <div className="nk-card rounded-2xl">
-          <EmptyState title={`مفيش نتايج لـ «${q}»`} hint="جرب اسم تاني" />
+          <EmptyState title={`${t("مفيش نتايج لـ", "No results for")} «${q}»`} hint={t("جرب اسم تاني", "Try another name")} />
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {filtered.map((t) => (
-            <TeacherCard key={t.id} t={t} isManager={isManager} centerName={user.center?.name ?? "السنتر"} onPaid={load}
-              canEnroll={canEnroll} onEnroll={() => setEnrollFor({ id: t.id, name: t.name })} />
+          {filtered.map((tc) => (
+            <TeacherCard key={tc.id} tc={tc} isManager={isManager} centerName={user.center?.name ?? t("السنتر", "the center")} onPaid={load}
+              canEnroll={canEnroll} onEnroll={() => setEnrollFor({ id: tc.id, name: tc.name })} />
           ))}
         </div>
       )}
@@ -143,8 +145,8 @@ export function TeachersView({ user, singleTenant = false }: { user: SessionUser
   );
 }
 
-function TeacherCard({ t, isManager, centerName, onPaid, canEnroll = false, onEnroll }: {
-  t: TeacherRow;
+function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onEnroll }: {
+  tc: TeacherRow;
   isManager: boolean;
   centerName: string;
   onPaid: () => void;
@@ -152,12 +154,13 @@ function TeacherCard({ t, isManager, centerName, onPaid, canEnroll = false, onEn
   canEnroll?: boolean;
   onEnroll?: () => void;
 }) {
-  const initials = t.name.split(" ").slice(0, 2).map((w) => w[0]).join("");
-  const waMessage = `السلام عليكم أ/ ${t.name}، معاك إدارة ${centerName}.`;
+  useLang();
+  const initials = tc.name.split(" ").slice(0, 2).map((w) => w[0]).join("");
+  const waMessage = `${t("السلام عليكم أ/", "Greetings, ")} ${tc.name}${t("، معاك إدارة", " — management of")} ${centerName}${t(".", "")}`;
 
   function openWa() {
-    if (!t.phone) return;
-    openWhatsAppHandoff(buildWaUrl(t.phone, waMessage));
+    if (!tc.phone) return;
+    openWhatsAppHandoff(buildWaUrl(tc.phone, waMessage));
   }
 
   return (
@@ -172,53 +175,53 @@ function TeacherCard({ t, isManager, centerName, onPaid, canEnroll = false, onEn
             "flex items-center gap-3 min-w-0 text-start rounded-xl",
             canEnroll && "cursor-pointer hover:bg-muted/40 -mx-1.5 px-1.5 py-1 transition",
           )}
-          aria-label={canEnroll ? `سجّل تلاميذ مع أ/ ${t.name}` : t.name}
+          aria-label={canEnroll ? `${t("سجّل تلاميذ مع", "Enroll students with")} ${tc.name}` : tc.name}
         >
           <span className="w-11 h-11 rounded-xl nk-brand-grad text-white grid place-items-center font-extrabold text-sm shrink-0">
             {initials}
           </span>
           <div className="min-w-0">
-            <h3 className="font-extrabold truncate">{t.name}</h3>
+            <h3 className="font-extrabold truncate">{tc.name}</h3>
             <p className="text-[11px] text-muted-foreground font-bold truncate">
-              {t.subjects.length > 0 ? t.subjects.join(" · ") : "لسه ملهوش مجموعات"}
+              {tc.subjects.length > 0 ? tc.subjects.join(" · ") : t("لسه ملهوش مجموعات", "No groups yet")}
             </p>
           </div>
         </button>
-        {!t.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-600 shrink-0 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">موقوف</Chip>}
+        {!tc.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-600 shrink-0 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">{t("موقوف", "Suspended")}</Chip>}
       </div>
 
       {/* الحصة الجاية، حضرتك جاي إمتى */}
-      {t.next ? (
+      {tc.next ? (
         <div className="rounded-xl nk-brand-bg-soft border nk-brand-border px-3.5 py-3 flex items-center gap-3">
           <span className="w-10 h-10 rounded-xl bg-background border border-border grid place-items-center shrink-0 nk-brand-text">
             <CalendarClock className="w-5 h-5" />
           </span>
           <div className="flex-1 min-w-0">
             <p className="font-extrabold text-sm nk-brand-text">
-              {nextLabel(t.next)} · <span className="nk-num" dir="ltr">{formatTime12(t.next.startTime)}</span>
-              {t.next.endTime ? <>-<span className="nk-num" dir="ltr">{formatTime12(t.next.endTime)}</span></> : null}
+              {nextLabel(tc.next)} · <span className="nk-num" dir="ltr">{formatTime12(tc.next.startTime)}</span>
+              {tc.next.endTime ? <>-<span className="nk-num" dir="ltr">{formatTime12(tc.next.endTime)}</span></> : null}
             </p>
             <p className="text-[11px] font-bold text-muted-foreground truncate">
-              {t.next.subject} · {t.next.grade} {t.next.groupName}{t.next.room ? ` · ${t.next.room}` : ""}
+              {tc.next.subject} · {tc.next.grade} {tc.next.groupName}{tc.next.room ? ` · ${tc.next.room}` : ""}
             </p>
           </div>
           {/* عدد الطلاب فيها كذا */}
           <span className="shrink-0 rounded-full bg-background border border-border px-3 py-1.5 text-xs font-extrabold nk-num flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-muted-foreground" />
-            {t.next.students}
+            {tc.next.students}
           </span>
         </div>
       ) : (
         <div className="rounded-xl border border-dashed border-border px-3.5 py-3 text-sm font-bold text-muted-foreground text-center">
-          مفيش حصص مجدولة ليه
+          {t("مفيش حصص مجدولة ليه", "No scheduled sessions")}
         </div>
       )}
 
       {/* أرقام سريعة */}
       <div className="flex flex-wrap gap-1.5">
-        <Chip>حصص الأسبوع: <b className="nk-num">{t.weeklySessions}</b></Chip>
-        <Chip>طلابه: <b className="nk-num">{t.totalStudents}</b></Chip>
-        {t.grades.length > 0 && <Chip className="max-w-full truncate">{t.grades.join("، ")}</Chip>}
+        <Chip>{t("حصص الأسبوع:", "Weekly sessions:")} <b className="nk-num">{tc.weeklySessions}</b></Chip>
+        <Chip>{t("طلابه:", "Their students:")} <b className="nk-num">{tc.totalStudents}</b></Chip>
+        {tc.grades.length > 0 && <Chip className="max-w-full truncate">{tc.grades.join(t("، ", ", "))}</Chip>}
       </div>
 
       {/* تسجيل تلاميذ جدد مع المدرس — نسخ السنترات بس (نفس صلاحية الإضافة الفردية) */}
@@ -228,23 +231,23 @@ function TeacherCard({ t, isManager, centerName, onPaid, canEnroll = false, onEn
           className="w-full h-11 rounded-xl nk-brand-bg text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow active:scale-[0.99] transition"
         >
           <UserPlus className="w-4.5 h-4.5" />
-          سجّل تلاميذ معه
+          {t("سجّل تلاميذ معه", "Enroll students with them")}
         </button>
       )}
 
       {/* المستحقات، للمدير بس */}
-      {isManager && t.payable != null && t.payable > 0 && (
-        <PayRow teacherId={t.id} payable={t.payable} onDone={onPaid} />
+      {isManager && tc.payable != null && tc.payable > 0 && (
+        <PayRow teacherId={tc.id} payable={tc.payable} onDone={onPaid} />
       )}
-      {isManager && t.payable != null && t.payable <= 0 && (
+      {isManager && tc.payable != null && tc.payable <= 0 && (
         <div className="text-[11px] font-bold text-muted-foreground flex items-center gap-1.5">
-          <Banknote className="w-3.5 h-3.5" /> مستحقاته مصروفة خلاص
+          <Banknote className="w-3.5 h-3.5" /> {t("مستحقاته مصروفة خلاص", "Payables fully settled")}
         </div>
       )}
 
       {/* أزرار التواصل، واتساب بضغطة */}
       <div className="flex gap-2 pt-0.5">
-        {t.phone ? (
+        {tc.phone ? (
           <>
             <button
               onClick={openWa}
@@ -255,18 +258,18 @@ function TeacherCard({ t, isManager, centerName, onPaid, canEnroll = false, onEn
                 color: "color-mix(in srgb, var(--whatsapp) 82%, white)",
               }}
             >
-              <MessageCircle className="w-4.5 h-4.5" /> واتساب
+              <MessageCircle className="w-4.5 h-4.5" /> {t("واتساب", "WhatsApp")}
             </button>
             <a
-              href={`tel:${t.phone}`}
-              aria-label={`اتصال بـ ${t.name}`}
+              href={`tel:${tc.phone}`}
+              aria-label={`${t("اتصال بـ", "Call")} ${tc.name}`}
               className="w-11 h-11 rounded-xl border-2 border-border bg-background grid place-items-center text-foreground hover:bg-muted active:scale-[0.98] transition shrink-0"
             >
               <Phone className="w-4.5 h-4.5" />
             </a>
           </>
         ) : (
-          <span className="text-[11px] font-bold text-muted-foreground">مفيش رقم موبايل مسجل، ضيفه من المجموعات</span>
+          <span className="text-[11px] font-bold text-muted-foreground">{t("مفيش رقم موبايل مسجل، ضيفه من المجموعات", "No mobile number saved — add one from groups")}</span>
         )}
       </div>
     </div>
@@ -283,13 +286,13 @@ function PayRow({ teacherId, payable, onDone }: {
   async function pay() {
     const v = parseFloat(amount);
     if (!isFinite(v) || v <= 0) {
-      toast.error("اكتب مبلغ صح.");
+      toast.error(t("اكتب مبلغ صح.", "Enter a valid amount."));
       return;
     }
     setBusy(true);
     try {
       await api("/api/accounting", { method: "POST", body: { action: "pay-teacher", teacherId, amount: v } });
-      toast.success("تم صرف المستحقات.");
+      toast.success(t("تم صرف المستحقات.", "Payables paid out."));
       onDone();
     } catch { /* toast */ } finally { setBusy(false); }
   }
@@ -297,13 +300,13 @@ function PayRow({ teacherId, payable, onDone }: {
   return (
     <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-2.5 flex items-center gap-2 flex-wrap">
       <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 shrink-0">
-        له <b className="nk-num">{fmt(payable)}</b> ج
+        {t("له", "Due")} <b className="nk-num">{fmt(payable)}</b> {t("ج", "EGP")}
       </span>
       <input
         dir="ltr" inputMode="decimal"
         value={amount}
         onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
-        aria-label="مبلغ الصرف بالجنيه"
+        aria-label={t("مبلغ الصرف بالجنيه", "Payout amount in EGP")}
         className="flex-1 min-w-[5rem] h-9 rounded-lg border-2 border-input bg-card px-2 text-center font-extrabold text-sm nk-num"
       />
       <button
@@ -311,7 +314,7 @@ function PayRow({ teacherId, payable, onDone }: {
         disabled={busy || !amount}
         className="nk-brand-bg text-white font-extrabold rounded-lg px-3.5 py-2 text-xs shadow disabled:opacity-50 flex items-center gap-1.5 shrink-0 active:scale-[0.98] transition"
       >
-        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Banknote className="w-3.5 h-3.5" />} صرف
+        {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Banknote className="w-3.5 h-3.5" />} {t("صرف", "Pay out")}
       </button>
     </div>
   );
