@@ -186,6 +186,25 @@ export function tabOfView(view: ViewId, role: "MANAGER" | "RECEPTIONIST" | "TEAC
   return tabsForRole(role).find((t) => t.subs.includes(view)) ?? null;
 }
 
+/** ليفل التاب بالكامل — تقييم وقت الرسم (اللغة بتتغير من غير reload) */
+export function navTabLabel(id: TabId): string {
+  const en: Record<TabId, string> = {
+    dashboard: "Home", today: "Today", classes: "Sessions", people: "People",
+    finance: "Finance", teachers: "Teachers", settings: "Settings",
+  };
+  const ar = TABS.find((t) => t.id === id)?.label ?? id;
+  return t(ar, en[id] ?? ar);
+}
+
+/** ليفل التاب القصير لناف الموبايل */
+export function navTabShort(id: TabId): string {
+  const en: Record<TabId, string> = {
+    dashboard: "Home", today: "Today", classes: "Sessions", people: "People",
+    finance: "Finance", teachers: "Teachers", settings: "Settings",
+  };
+  return t(TAB_SHORT_LABELS[id] ?? id, en[id] ?? id);
+}
+
 /** خريطة الشاشة ← قسم المنتج المسؤول عنها، عشان إخفاء الأقسام المقفولة للحساب */
 export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").ModuleKey>> = {
   scan: "attendance",

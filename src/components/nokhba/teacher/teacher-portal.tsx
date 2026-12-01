@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { normalizeDigits, formatTime12, formatDateAR } from "@/lib/normalize";
 import { applyCenterBranding } from "../lib";
-import { AlNokhbaMark } from "../shared";
+import { AlNokhbaMark, BrandLockup } from "../shared";
 import { Tour } from "../tour";
 import { loadTourLocal, saveTourLocal, tourScopeKey } from "@/lib/tour-state";
 import { HelpButton } from "../help";
@@ -158,7 +158,7 @@ export function TeacherPortalApp() {
     return (
       <main data-scheme="light" className="min-h-screen grid place-items-center bg-background">
         <div className="flex flex-col items-center gap-4">
-          <AlNokhbaMark size={52} />
+          <BrandLockup kind="ar-horizontal" size={40} />
           <span className="w-7 h-7 rounded-full border-[3px] border-[var(--c-primary)] border-t-transparent animate-spin" />
         </div>
       </main>
@@ -169,7 +169,7 @@ export function TeacherPortalApp() {
     return (
       <main data-scheme="light" className="min-h-screen grid place-items-center bg-background p-6">
         <div className="nk-card rounded-3xl p-8 max-w-sm w-full text-center space-y-4">
-          <AlNokhbaMark size={44} />
+          <BrandLockup kind="ar-horizontal" size={40} />
           <h1 className="text-lg font-extrabold nk-brand-text">النت واقع مؤقتًا</h1>
           <p className="text-sm text-muted-foreground font-semibold leading-relaxed">
             مش قدرنا نوصل للسيرفر دلوقتي، بياناتك محفوظة ولسه مسجّل داخل.
@@ -216,14 +216,14 @@ export function TeacherPortalApp() {
               ) : (
                 <span className="w-9 h-9 rounded-xl bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
                   { }
-                  <img src="/logo.png?v=2" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
+                  <img src="/brand/alnokhba-mgmt-icon-tile.svg" alt="" className="w-full h-full object-contain p-[6%]" draggable={false} />
                 </span>
               )}
               {/* النسخ المباعة: لوجو النخبة جنب لوجو السنتر وبينهم خط فاصل */}
               {t.center.coBrand && (
                 <>
                   <span className="w-px h-6 bg-border" aria-hidden />
-                  <img src="/alnokhba-mark.png?v=1" alt="AlNokhba" className="w-8 h-8 rounded-lg object-contain bg-card border border-border p-[5%]" draggable={false} />
+                  <img src="/brand/alnokhba-mgmt-icon-tile.svg" alt="AlNokhba" className="w-8 h-8 rounded-lg object-contain bg-card border border-border p-[5%]" draggable={false} />
                 </>
               )}
             </span>
@@ -328,7 +328,7 @@ function TeacherLogin({ onSuccess }: { onSuccess: () => void }) {
 
       <div className="w-full max-w-sm z-10">
         <div className="flex flex-col items-center gap-3 mb-6 text-center">
-          <AlNokhbaMark size={56} />
+          <BrandLockup kind="ar-stacked" size={52} />
           <div>
             <h1 className="text-2xl font-extrabold mt-1">بورتال المدرس</h1>
             <p className="text-sm text-muted-foreground mt-1">موبايلك + كودك، وبيتفتح على طول</p>

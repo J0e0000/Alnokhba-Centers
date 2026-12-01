@@ -12,11 +12,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  CalendarClock, Users, Search, Loader2, Banknote, Phone, MessageCircle, Presentation, UserPlus,
+  CalendarClock, Users, Search, Loader2, Banknote, Phone, MessageCircle, Presentation, UserPlus, RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, formatTime12, type SessionUser } from "./lib";
-import { PageHeader, Stat, MoneyStat, Chip, EmptyState, Loading } from "./shared";
+import { PageHeader, Stat, MoneyStat, Chip, EmptyState, CardsSkeleton } from "./shared";
 import { t, useLang } from "@/lib/lang";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 import { TeacherEnrollDialog } from "./teacher-enroll";
@@ -29,6 +29,8 @@ type NextSession = {
 
 type TeacherRow = {
   id: string; name: string; phone: string | null; isActive: boolean;
+  /** كود بورتال المدرس — للمدير بس */
+  loginCode?: string;
   subjects: string[]; grades: string[]; groups: string[];
   weeklySessions: number; totalStudents: number;
   next: NextSession | null;
@@ -77,7 +79,7 @@ export function TeachersView({ user, singleTenant = false }: { user: SessionUser
     );
   }, [data, q]);
 
-  if (!data) return <Loading />;
+  if (!data) return <CardsSkeleton count={4} />;
 
   return (
     <div className="space-y-4">
@@ -155,7 +157,25 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
   onEnroll?: () => void;
 }) {
   useLang();
+  const [regenBusy, setRegenBusy] = useState(false);
   const initials = tc.name.split(" ").slice(0, 2).map((w) => w[0]).join("");
+
+  // إعادة توليد كود بورتال المدرس — للمدير بس، السيرفر بيسجّلها في التدقيق
+  async function regenCode() {
+    if (regenBusy) return;
+    setRegenBusy(true);
+    try {
+      const d = await api<{ loginCode?: string }>("/api/academics", {
+        method: "PATCH",
+        body: { type: "teacher", id: tc.id, regenCode: true },
+      });
+      if (d?.loginCode) {
+        toast.success(`${t("الكود الجديد:", "New code:")} ${d.loginCode} — ${t("بعته للمدرس على موبايله أو استخدمه في تسجيل الدخول", "send it to the teacher or use it at sign-in")}`);
+        onPaid();
+      }
+    } catch { /* toast */ }
+    finally { setRegenBusy(false); }
+  }
   const waMessage = `${t("السلام عليكم أ/", "Greetings, ")} ${tc.name}${t("، معاك إدارة", " — management of")} ${centerName}${t(".", "")}`;
 
   function openWa() {
@@ -167,15 +187,12 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
     <div className="nk-card rounded-2xl p-4 space-y-3">
       {/* الاسم + الحالة — الضغط على اسم المدرس بيفتح تسجيل التلاميذ (نسخ السنترات) */}
       <div className="flex items-start justify-between gap-2">
+        {canEnroll ? (
         <button
           type="button"
-          onClick={canEnroll ? onEnroll : undefined}
-          disabled={!canEnroll}
-          className={cn(
-            "flex items-center gap-3 min-w-0 text-start rounded-xl",
-            canEnroll && "cursor-pointer hover:bg-muted/40 -mx-1.5 px-1.5 py-1 transition",
-          )}
-          aria-label={canEnroll ? `${t("سجّل تلاميذ مع", "Enroll students with")} ${tc.name}` : tc.name}
+          onClick={onEnroll}
+          className="flex items-center gap-3 min-w-0 text-start rounded-xl cursor-pointer hover:bg-muted/40 -mx-1.5 px-1.5 py-1 transition"
+          aria-label={`${t("سجّل تلاميذ مع", "Enroll students with")} ${tc.name}`}
         >
           <span className="w-11 h-11 rounded-xl nk-brand-grad text-white grid place-items-center font-extrabold text-sm shrink-0">
             {initials}
@@ -187,6 +204,19 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
             </p>
           </div>
         </button>
+        ) : (
+        <div className="flex items-center gap-3 min-w-0 text-start">
+          <span className="w-11 h-11 rounded-xl nk-brand-grad text-white grid place-items-center font-extrabold text-sm shrink-0">
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-extrabold truncate">{tc.name}</h3>
+            <p className="text-[11px] text-muted-foreground font-bold truncate">
+              {tc.subjects.length > 0 ? tc.subjects.join(" · ") : t("لسه ملهوش مجموعات", "No groups yet")}
+            </p>
+          </div>
+        </div>
+        )}
         {!tc.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-600 shrink-0 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">{t("موقوف", "Suspended")}</Chip>}
       </div>
 
@@ -236,6 +266,24 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
       )}
 
       {/* المستحقات، للمدير بس */}
+      {isManager && tc.loginCode ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
+          <span className="text-[11.5px] font-bold text-muted-foreground min-w-0">
+            {t("كود بورتال المدرس:", "Teacher portal code:")}{" "}
+            <b className="nk-num text-foreground tracking-widest">{tc.loginCode}</b>
+          </span>
+          <button
+            type="button"
+            onClick={regenCode}
+            disabled={regenBusy}
+            className="shrink-0 rounded-lg border border-border bg-card px-2.5 py-1 text-[10.5px] font-extrabold flex items-center gap-1 active:scale-[0.97] transition disabled:opacity-50"
+            title={t("إعادة توليد الكود، الكود القديم يبطل فورًا", "Regenerate the code — the old one stops working immediately")}
+          >
+            {regenBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+            {t("كود جديد", "New code")}
+          </button>
+        </div>
+      ) : null}
       {isManager && tc.payable != null && tc.payable > 0 && (
         <PayRow teacherId={tc.id} payable={tc.payable} onDone={onPaid} />
       )}

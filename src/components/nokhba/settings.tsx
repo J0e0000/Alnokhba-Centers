@@ -1107,7 +1107,7 @@ function PersonalPrefsTab() {
               className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm"
             >
               <option value="ar">العربية</option>
-              <option value="en">English (قريبًا)</option>
+              <option value="en">English</option>
             </select>
           </div>
 

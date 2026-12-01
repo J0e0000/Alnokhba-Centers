@@ -98,6 +98,8 @@ export const GET = handler(async () => {
       id: t.id,
       name: t.name,
       phone: t.phone,
+      // كود بورتال المدرس — للمدير بس (بيصرف وأكواد الدخول بيانات حساسة)
+      ...(isManager ? { loginCode: t.loginCode } : {}),
       isActive: t.isActive,
       subjects,
       grades,

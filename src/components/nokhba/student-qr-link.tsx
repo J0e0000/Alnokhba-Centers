@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, Check, QrCode, Loader2, MessageCircle, Download, ShieldCheck } from "lucide-react";
+import { Copy, Check, QrCode, Loader2, MessageCircle, Download, ShieldCheck, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
@@ -182,6 +182,15 @@ export function StudentQrLinkModal({
               <Download className="w-4 h-4" /> حفظ الكود
             </button>
           </div>
+
+          {/* معاينة فورية: افتح بورتال الطالب من هنا — نفس اللينك اللي بيوصله */}
+          <button
+            onClick={() => { if (portalLink) window.open(portalLink, "_blank", "noopener"); }}
+            disabled={!portalLink}
+            className="h-11 rounded-xl border-2 border-[var(--c-primary)] nk-brand-text bg-card font-extrabold text-xs flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-40"
+          >
+            <ExternalLink className="w-4 h-4" /> افتح بورتال الطالب دلوقتي
+          </button>
 
           <p className="text-[10px] font-bold text-muted-foreground flex items-start gap-1.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
             <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />

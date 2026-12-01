@@ -13,11 +13,12 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus,
+  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus, Moon, Sun,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "../lib";
+import { useNkMode } from "../shared";
 import { QuickRegisterDialog } from "../quick-register";
 import { Tour } from "../tour";
 import { HelpButton } from "../help";
@@ -32,9 +33,11 @@ const AgentDock = dynamic(() => import("../agent").then((m) => m.AgentDock), { l
 import { UndoRedoButtons } from "../undo-buttons";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import {
-  NAV_ICONS, NAV_LABELS, VIEW_TO_MODULE, VIEW_TO_PERM,
-  tabsForRole, type ViewId,
+  NAV_ICONS, VIEW_TO_MODULE, VIEW_TO_PERM,
+  tabsForRole, navLabel, navTabLabel, navTabShort,
+  type ViewId,
 } from "../shell";
+import { t, useLang } from "@/lib/lang";
 
 /* نفس خريطة التسخين، التبديل لحظي */
 const VIEW_PREFETCH: Record<string, string> = {
@@ -50,18 +53,6 @@ const VIEW_PREFETCH: Record<string, string> = {
   teachers: "/api/teachers",
   accounting: "/api/accounting",
 };
-
-/** IA الجديدة، تقسيم تعليمي/إداري بدل التابات المسطحة */
-const NOVA_GROUPS: { label: string; views: ViewId[] }[] = [
-  { label: "التشغيل", views: ["home", "today", "scan", "schedule", "myschedule", "emergency"] },
-  { label: "الأشخاص", views: ["teachers", "teachrequests", "students", "groups"] },
-  { label: "المالية", views: ["payments", "accounting", "books"] },
-  { label: "التواصل", views: ["messages", "approvals"] },
-  { label: "النظام", views: ["settings"] },
-];
-
-/** أولوية الناف السفلي في الموبايل، أهم شاشات تشغيلية + المزيد */
-const MOBILE_PRIORITY: ViewId[] = ["home", "today", "scan", "payments", "students"];
 
 export function NovaShell({
   user,
@@ -80,6 +71,7 @@ export function NovaShell({
 }) {
   const role = user.role === "MANAGER" ? "MANAGER" : user.role === "TEACHER" ? "TEACHER" : "RECEPTIONIST";
   const center = user.center!;
+  const { mode, toggle } = useNkMode();
 
   // تركيب زكي بعد ما الشل يهدى (idle) — الـ chunk بتاعه بينزل وقت الفراغ مش مع أول رسم
   // زكي مقفول للحساب/النسخة (ai_agent = false) → مبيتركّبش أصلًا — ولا chunk ولا واجهة.
@@ -106,14 +98,15 @@ export function NovaShell({
     };
   }, [zakiModuleOn]);
 
-  /* فلترة الشاشات، أدوار + صلاحيات دقيقة + أقسام الحساب */
+  useLang();
+  /* التابات الجديدة (IA موحدة من shell.tsx) + فلترة صلاحيات دقيقة + أقسام الحساب */
+  const roleTabs = useMemo(() => tabsForRole(role), [role]);
   const groups = useMemo(() => {
-    const allowed = new Set(tabsForRole(role).flatMap((t) => t.subs));
-    return NOVA_GROUPS
-      .map((g) => ({
-        ...g,
-        views: g.views.filter((v) => {
-          if (!allowed.has(v)) return false;
+    return roleTabs
+      .map((tab) => ({
+        id: tab.id,
+        icon: tab.icon,
+        views: tab.subs.filter((v) => {
           const perm = VIEW_TO_PERM[v];
           if (perm && !userCan(user, perm)) return false;
           const mod = VIEW_TO_MODULE[v];
@@ -121,7 +114,7 @@ export function NovaShell({
         }),
       }))
       .filter((g) => g.views.length > 0);
-  }, [role, userModules, user]);
+  }, [roleTabs, userModules, user]);
 
   const flatViews = useMemo(() => groups.flatMap((g) => g.views), [groups]);
 
@@ -235,6 +228,10 @@ export function NovaShell({
     const step = loadTourLocal(tourScope)?.step ?? 0;
     saveTourLocal(tourScope, { step, snooze: true });
   };
+  // حالة الجولة الحية — كارت «وصل تحديث جديد» بيتأجل لحد ما الجولة تخلص (واحدة ورا التانية)
+  useEffect(() => {
+    try { window.dispatchEvent(new CustomEvent("nk-tour-state", { detail: { active: tourOpen } })); } catch { /* ignore */ }
+  }, [tourOpen]);
 
   /* ===== بانر الدعم الفني ===== */
   const support = user.support ?? null;
@@ -256,7 +253,7 @@ export function NovaShell({
     window.location.reload();
   }
 
-  const currentLabel = NAV_LABELS[view] ?? "";
+  const currentLabel = navLabel(view);
 
   /* ===== التسجيل السريع من أي شاشة — ضغطة تفتح الدايلوج وضغطة حفظ =====
      زرار دايم في الهيدر (مدير/استقبال بس — المدرس مبيعيش طلاب).
@@ -270,9 +267,9 @@ export function NovaShell({
     window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
   }, []);
 
-  /* عناصر الناف السفلي: الأهم أولاً + الباقي في «المزيد» */
-  const mobileMain = useMemo(() => MOBILE_PRIORITY.filter((v) => flatViews.includes(v)).slice(0, 4), [flatViews]);
-  const mobileRest = useMemo(() => flatViews.filter((v) => !mobileMain.includes(v)), [flatViews, mobileMain]);
+  /* الشريط السفلي: أول 4 تابات من نفس بنية السايدبار + «المزيد» بالباقي مقسّم */
+  const mobileTabs = useMemo(() => groups.slice(0, 4), [groups]);
+  const moreTabs = useMemo(() => groups.slice(4), [groups]);
 
   const initials = useMemo(() => user.name.split(" ").slice(0, 2).map((w) => w[0]).join(""), [user.name]);
 
@@ -288,7 +285,7 @@ export function NovaShell({
       aria-current={view === v ? "page" : undefined}
     >
       <span className="shrink-0 [&>svg]:w-[18px] [&>svg]:h-[18px]">{NAV_ICONS[v]}</span>
-      <span className="truncate">{NAV_LABELS[v]}</span>
+      <span className="truncate">{navLabel(v)}</span>
       {!compact && <span className="nv-nav-mark" aria-hidden />}
     </button>
   );
@@ -372,7 +369,17 @@ export function NovaShell({
             </button>
             <UndoRedoButtons />
             <StaffNotificationsBell variant="center" />
-            {/* ثيم Orbit داكن دايمًا، مبدّل الوضع/التصميم ملهمش وجود هنا */}
+            {/* مبدّل الوضع الداكن/الفاتح — لكل جهاز، نفس مبدّل بورتال الأدمن */}
+            <button
+              type="button"
+              onClick={toggle}
+              className="nv-icon-btn"
+              aria-label={mode === "dark" ? t("الوضع الفاتح", "Light mode") : t("الوضع الداكن", "Dark mode")}
+              aria-pressed={mode === "dark"}
+              title={mode === "dark" ? t("الوضع الفاتح", "Light mode") : t("الوضع الداكن", "Dark mode")}
+            >
+              {mode === "dark" ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
+            </button>
             <span className="hidden md:flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 text-xs font-bold">
               <span className="w-6 h-6 rounded-full nk-brand-grad text-white grid place-items-center text-[10px]">{initials}</span>
               <span className="max-w-[9rem] truncate">{user.name}</span>
@@ -392,8 +399,8 @@ export function NovaShell({
         >
           <nav className="flex flex-col gap-3 p-3 flex-1">
             {groups.map((g) => (
-              <div key={g.label} className="grid gap-0.5">
-                <span className="nv-nav-group px-2 pb-0.5">{g.label}</span>
+              <div key={g.id} className="grid gap-0.5">
+                <span className="nv-nav-group px-2 pb-0.5">{navTabLabel(g.id)}</span>
                 {g.views.map((v) => <NavItem key={v} v={v} />)}
               </div>
             ))}
@@ -473,17 +480,17 @@ export function NovaShell({
         aria-label="التنقل الرئيسي"
       >
         <div className="grid grid-cols-5">
-          {mobileMain.map((v) => (
+          {mobileTabs.map((g) => (
             <button
-              key={v}
+              key={g.id}
               className="nv-mobile-item"
-              data-active={view === v}
-              data-tour={`nav-${v}`}
-              onClick={() => go(v)}
-              aria-current={view === v ? "page" : undefined}
+              data-active={g.views.includes(view)}
+              data-tour={`nav-${g.views[0]}`}
+              onClick={() => go(g.views[0])}
+              aria-current={g.views.includes(view) ? "page" : undefined}
             >
-              <span className="grid place-items-center shrink-0 [&>svg]:w-5 [&>svg]:h-5">{NAV_ICONS[v]}</span>
-              <span className="leading-none whitespace-nowrap">{NAV_LABELS[v]}</span>
+              <span className="grid place-items-center shrink-0 [&>svg]:w-5 [&>svg]:h-5">{g.icon}</span>
+              <span className="leading-none whitespace-nowrap">{navTabShort(g.id)}</span>
               <span className="nv-mob-dot" aria-hidden />
             </button>
           ))}
@@ -491,22 +498,27 @@ export function NovaShell({
             <SheetTrigger
               className={cn(
                 "nv-mobile-item",
-                mobileRest.includes(view) && "text-foreground font-extrabold",
+                moreTabs.some((g) => g.views.includes(view)) && "text-foreground font-extrabold",
               )}
             >
               <MoreHorizontal className="w-5 h-5 shrink-0" />
-              <span className="leading-none">المزيد</span>
+              <span className="leading-none">{t("المزيد", "More")}</span>
               <span className="nv-mob-dot" aria-hidden />
             </SheetTrigger>
             <SheetContent side="bottom" className="rounded-t-3xl px-4 pb-8 pt-3">
               <div className="flex items-center justify-between mb-2">
-                <SheetTitle className="text-start">كل الشاشات</SheetTitle>
-                <button onClick={() => setMoreOpen(false)} className="nv-icon-btn !w-8 !h-8" aria-label="إغلاق">
+                <SheetTitle className="text-start">{t("كل الشاشات", "All screens")}</SheetTitle>
+                <button onClick={() => setMoreOpen(false)} className="nv-icon-btn !w-8 !h-8" aria-label={t("إغلاق", "Close")}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <div className="grid gap-2 max-h-[60vh] overflow-y-auto nk-scroll">
-                {mobileRest.map((v) => <NavItem key={v} v={v} compact />)}
+                {moreTabs.map((g) => (
+                  <div key={g.id} className="grid gap-0.5">
+                    <span className="nv-nav-group px-2 pb-0.5">{navTabLabel(g.id)}</span>
+                    {g.views.map((v) => <NavItem key={v} v={v} compact />)}
+                  </div>
+                ))}
               </div>
             </SheetContent>
           </Sheet>
