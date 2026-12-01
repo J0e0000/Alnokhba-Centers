@@ -94,3 +94,4 @@ scripts/.vercel-refresh
 # Vercel OAuth tokens (device flow) — أعسر ما تتنشر أبدًا
 .vercel_tokens*
 .vercel_device*
+scripts/e2e/shots/
