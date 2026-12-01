@@ -6,7 +6,7 @@ import {
   UserPlus, Users, Phone, ChevronLeft, X, Loader2, GraduationCap, BookOpen,
   CheckSquare, Square, Printer, XCircle, Layers, MessageSquareText,
   Plus, Trash2, ClipboardPaste, Copy, Check, Download, MessageCircle,
-  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info,
+  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info, Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl, smartPhoneDigits } from "@/lib/normalize";
@@ -16,6 +16,7 @@ import { ContactActions } from "./contact-actions";
 import { t, useLang } from "@/lib/lang";
 import { StudentSearchBar } from "./student-search";
 import { StudentCardPrint } from "./cards";
+import { StudentQrLinkModal } from "./student-qr-link";
 import { SmartPhoneInput } from "./smart-phone-input";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 import { SendQueueModal, type ReportStudent } from "./session-report";
@@ -26,6 +27,8 @@ import {
 type StudentRow = {
   id: string; code: string; name: string; phone: string | null; parentPhone: string | null;
   grade: string | null; status: string; subjects: string[]; balance: number;
+  /** توكن بورتال الطالب — اللينك بيفتح البورتال من غير تسجيل دخول */
+  qrToken?: string;
 };
 
 /** ليفل حالة الطالب بالعربي من lib + إنجليزي هنا — تقييم وقت الرسم */
@@ -56,6 +59,8 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [cardIds, setCardIds] = useState<string[] | null>(null);
+  // بوابة الطالب: مودال QR/اللينك من كارت الطالب مباشرة
+  const [qrStudent, setQrStudent] = useState<StudentRow | null>(null);
 
   // open the add-dialog when the parent signals (render-time adjustment)
   const [prevOpenNew, setPrevOpenNew] = useState(openNew);
@@ -305,6 +310,40 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                     <ContactActions target={s} size="sm" />
                   </div>
                 )}
+                {/* بوابة الطالب: QR + نسخ اللينك — اللينك بيفتح البورتال مسجّل من غير دخول */}
+                {s.qrToken && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center justify-between gap-2 border-t border-border/50 pt-2"
+                  >
+                    <span className="text-[10px] font-bold text-muted-foreground">{t("بوابة الطالب", "Student portal")}</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => setQrStudent(s)}
+                        title={t("لينك البورتال + QR", "Portal link + QR")}
+                        aria-label={t("لينك البورتال + QR", "Portal link + QR")}
+                        className="w-8 h-8 rounded-lg border border-border bg-card grid place-items-center text-muted-foreground hover:nk-brand-text active:scale-95 transition"
+                      >
+                        <QrCode className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(`${window.location.origin}/portal?qr=${s.qrToken}`);
+                            toast.success(`${t("لينك", "Link for")} ${s.name.split(/\s+/)[0]} ${t("اتنسخ — بيفتح البورتال من غير تسجيل دخول", "copied — opens the portal without sign-in")}`);
+                          } catch {
+                            toast.error(t("المتصفح منع النسخ، استخدم زر QR", "The browser blocked copying — use the QR button"));
+                          }
+                        }}
+                        title={t("نسخ لينك البورتال", "Copy portal link")}
+                        aria-label={t("نسخ لينك البورتال", "Copy portal link")}
+                        className="w-8 h-8 rounded-lg border border-border bg-card grid place-items-center text-muted-foreground hover:nk-brand-text active:scale-95 transition"
+                      >
+                        <Link2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {s.subjects.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {s.subjects.slice(0, 3).map((sub, i) => (
@@ -372,6 +411,20 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
       />
 
       <StudentCardPrint open={!!cardIds} onClose={() => setCardIds(null)} studentIds={cardIds ?? []} center={user.center} />
+
+      {/* مودال بوابة الطالب من كارت القايمة */}
+      {qrStudent && (
+        <StudentQrLinkModal
+          open
+          onOpenChange={(v) => { if (!v) setQrStudent(null); }}
+          student={{
+            name: qrStudent.name, code: qrStudent.code,
+            phone: qrStudent.phone, parentPhone: qrStudent.parentPhone,
+            qrToken: qrStudent.qrToken ?? "",
+          }}
+          centerName={user.center?.name ?? ""}
+        />
+      )}
 
       <StudentFormDialog
         open={showAdd}

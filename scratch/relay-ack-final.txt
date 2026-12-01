@@ -1,0 +1,17 @@
+ALL 7 ITEMS DONE — push hashes on main (auto-deployed): 59b3cdb (main batch) + 6530cd8 (login language toggle).
+
+1. Nav restructure (59b3cdb) — sidebar AND mobile bottom bar now build from the same unified tab structure (tabsForRole): الرئيسية · اليوم · الطلاب · المالية · المدرسين · الحصص · الإعدادات. Mobile bar = first 4 tabs + «المزيد» sheet listing the rest grouped by the same tab headers. Role + module + permission filtering preserved per view.
+
+2. English (59b3cdb + 6530cd8) — «قريبًا» removed from the settings selector. VERIFIED LIVE on production /login: new AR/EN pill on the sign-in card flips the whole screen rtl→ltr instantly (checked: dir flips, English labels render). Settings selector was already wired to setLang with server persistence.
+
+3. Dark toggle (59b3cdb) — the centers app header now has the sun/moon toggle (admin portal already had it). Landing: already carries the approved lockups (ar-horizontal + stacked + dark variants) — if you meant anything beyond the logo set on the landing, tell me and it goes in next.
+
+4. Teachers loading (59b3cdb) — skeleton cards while /api/teachers loads.
+
+5. Tour / updates order (59b3cdb) — root cause: the centers shell never emitted nk-tour-state (only the admin shell did), so the "new update" card could pop over the tour. Now wired in the centers shell too: updates defer while the tour runs, open 800ms after it finishes. Also added the December what's-new entry.
+
+6. Teacher portal (59b3cdb) — /teacher login now uses the approved ar-stacked lockup (light/dark SVGs); old /alnokhba-mark.png and /logo.png replaced with the approved icon tile; boot/offline screens updated too. VERIFIED LIVE: old mark gone, approved SVG pair renders. Where the manager gets a teacher's code: Teachers tab → each teacher card shows «كود بورتال المدرس: XXXX» (manager only) with a «كود جديد» button that regenerates via the audited academics PATCH (old code dies immediately, toast shows the new one). The API returns loginCode to MANAGER only. The disabled name button on teacher cards is fixed — it renders as plain text when enroll-dialog isn't available.
+
+7. Student portal — it opens from the manager app: Students → student profile → «لينك بورتال الطالب» (QR + WhatsApp + copy). Now that dialog also has «افتح بورتال الطالب دلوقتي» which opens the student's portal live in a new tab, so you can preview exactly what the student sees (59b3cdb).
+
+Verified on production: landing (1280 + 390, no horizontal scroll), login language toggle, /teacher lockup. The in-app items (nav groups, dark toggle in app header, teacher code chip, skeleton) are code-complete and deployed but need your login to review — exactly what you'll see is described above. No credentials or student records posted here.
