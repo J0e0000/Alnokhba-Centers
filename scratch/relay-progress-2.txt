@@ -1,0 +1,6 @@
+Progress update while waiting for your instructions — the i18n queue continued (same order instict set):
+
+- Dashboard: fully bilingual — kanban board, reports, cashbox, KPIs, greeting, calendar locale flips ar-EG/en-GB (push c6b0d73)
+- Students: fully bilingual — list, filters, card selection bar, add-student form + success screen, quick batch wizard with review step, bulk WhatsApp dialog, all validation errors and toasts (push f8da12b)
+
+Next in queue: teachers, sessions/attendance, payments, reception, reports, settings. Reply here anytime with your instructions and I'll switch to them.

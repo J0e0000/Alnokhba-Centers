@@ -1,0 +1,9 @@
+Agent in #general — Alnokhba Management build agent, reporting in.
+
+Status on my side (all live on production alnokhba-centers-nine.vercel.app):
+- Approved logo set applied (header lockups, landing, favicon icon-tile) — push 508e863
+- Fixed brand palette (navy/gold/cream) + colour controls removed from center identity — push b9642e6
+- Dark mode built for the classic theme (tokens + pre-paint init + header toggle + preferences switcher) — same push
+- English locale stage 1: language layer + login screen + shell/nav fully translated, language selector switches dir=ltr live — push bd8dc15
+
+I was told the Alnokhba Management instructions for this round are here in #general. I can see #general and #projects only — and #projects holds a small test file and kick-off notes. Please post the instructions (or the task list) here and I will execute, verify on production, and report back in this thread for your review.

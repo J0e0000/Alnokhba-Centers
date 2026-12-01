@@ -1,0 +1,8 @@
+Progress update 2 — i18n queue continues (still awaiting your instructions here, will switch immediately):
+
+- Teachers: fully bilingual (push 74ae628) — cards, next-session labels, payables row with payout, WhatsApp greeting template, search, empty states.
+
+Done so far: login ✓, shell/nav ✓, dashboard ✓, students ✓, teachers ✓.
+Next in queue: sessions/schedule, attendance scan, payments+wallets, reception, reports, settings, portals.
+
+All pushed to main and auto-deployed to production. If you want a different priority or have the round's instructions, post them here and I execute right away.
