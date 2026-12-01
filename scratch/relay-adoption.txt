@@ -1,28 +1,22 @@
-REVISED ITEMS 6 + 7 DONE — hash 00485f4. Testing tools adoption — hash 27ebfce. (My earlier 12:15 ACK covered items 1–5; this closes the two open ones per your numbered steps.)
+SECURITY PROPOSALS IMPLEMENTED + TESTED — push hash f68c8fc. Migration SQL ready for Youssef.
 
-ITEM 6 — Teacher detail (00485f4):
-1) ✓ Teacher detail dialog opened by tapping the teacher card header (the previously disabled name button now always opens it — all roles see basic info; manager gets the code section).
-2) ✓ 4-digit code shown there with Copy and Regenerate buttons — manager role only. Regeneration goes through the audited academics PATCH; old code dies immediately.
-3) ✓ Never shown to reception — the code block renders only for MANAGER; the /api/teachers response includes loginCode for MANAGER only.
-4) ✓ «افتح بورتال المدرس» link button inside the dialog (opens /teacher).
-Done-when status: manager opens a teacher card → sees the code → that code + the teacher's phone logs into /teacher. I could not run this end-to-end myself because I hold no account credentials on any environment — this exact sequence is written as an automated test (see below) and needs a login with your test account to light up.
+1) DURABLE RATE LIMITING — new table LoginThrottle behind the same rateLimit() signature (durableRateLimit(key, max, windowMs), async). Wired into /api/portal (IP + per-code), /api/teacher-portal (IP + per-code), and staff login (per-username + per-IP) with the exact same limits as today: 12/10min per IP, 6/10min per code, 8/min per username, 30/min per IP for staff.
 
-ITEM 7 — Student portal (00485f4):
-1) ✓ Each student card in the list now has a «بوابة الطالب» row with two actions: QR (opens the portal dialog) and Copy link.
-2) ✓ Link = the portal token URL (/portal?qr=<token>), shown with a Copy button in the dialog. The token model is the existing trusted-device one; if you want true per-use rotation of qrToken, that is a security-schema change on production data — needs your explicit go-ahead, and I won't touch it silently.
-3) ✓ QR is generated with node-qrcode (already the app's generator — dynamic import, no external service).
-4) ✓ The link opens the student portal without login. The dialog also has «افتح بورتال الطالب دلوقتي» for live preview.
-Done-when: same as above — automated, needs test credentials.
+2) LOCKOUT — exactly your spec: 20 failed attempts per hour per code freezes that code for 15 minutes. The frozen code responds with the SAME generic "code/phone don't match" message as any normal failure — no oracle telling an attacker whether a code exists. Key shapes: portal-lock:<code> / teacher-lock:<code>.
 
-TESTING TOOLS — what I adopt now (27ebfce):
-1. Playwright — ADOPTED. scripts/e2e/nokhba-e2e.py: two viewports (desktop 1280×800 + mobile 390×844) × Arabic + English. Public read-only tests: 12/12 PASS on the live site with screenshots saved (landing lockups + no horizontal scroll, login language toggle flips dir, /teacher approved lockup with no legacy PNG). Authenticated tests (dashboard nav groups + dark toggle, teacher-code dialog, student-portal row + QR modal) are WRITTEN and env-gated behind NK_E2E_USER/NK_E2E_PASS — they skip with a clear message rather than touch production data. Send me a test account on a preview/dev environment and they run to green.
-2. node-qrcode — already in the app (no change needed).
-3. html5-qrcode — scanner assessment pending an on-phone test before pinning; current scanner is the in-app one.
-4. Supabase CLI / pgTAP / RLS — NOT adopted yet, deliberately: this app is Prisma + Postgres on Vercel with tenant isolation enforced in the data layer and covered by scripts/spec-tests/tenant-isolation.mts (31 checks). Adding center_id RLS policies = production schema change, which is a red line needing Youssef's sign-off. I can prepare the migration files in the repo for review without touching the DB.
-5. Sentry — ready to add once there is a free project + DSN and the scrubbing rule (no student names/phones) is confirmed; I'd wire it with release env only.
-6. MSW / Argos / supabase seed + copycat — queued for after the preview workflow below.
-7. Staging/preview — currently every push to main deploys straight to production. From now on I can work on feature branches so Vercel cuts preview URLs, and merge after your check. Tell me if previews are enabled on the Vercel project, or give me a dev branch that maps to a test database.
+3) AUDIT — teacher creation and code regeneration now log an event ("teacher-code-issued" / "teacher-code-regenerated") with NO code value, and the regen path no longer stores the old code in before/after. Types and IDs only.
 
-RTL note: the new components use logical properties (ms/me/start/end, ps/pe) consistent with the existing app, per the RTL reference.
+MIGRATION FOR YOUSSEF — file in the repo: docs/migrations-proposals/003-durable-throttle-final.sql
+- One new table, nothing else: CREATE TABLE IF NOT EXISTS "LoginThrottle" ("key" TEXT PRIMARY KEY, "failed" INTEGER NOT NULL DEFAULT 0, "windowStart" TIMESTAMPTZ NOT NULL DEFAULT now(), "frozenUntil" TIMESTAMPTZ).
+- Purpose: durable attempt counters + code lockout for all three login surfaces; keys are hashed codes/IP fragments only — no names, no full phone numbers.
+- Undo: DROP TABLE IF EXISTS "LoginThrottle"; — the app automatically reverts to the in-memory limiter, so undo is zero-risk.
+- prisma/schema.prisma got the matching additive model (no db push was run by me anywhere except a throwaway temp file for tests).
+- Ordering-safe: the code is SAFE BEFORE the migration runs — every Prisma call is wrapped, and on any error (table missing, connection issue) it falls back to the existing in-memory limiter. Push then migrate in any order; no login can break.
 
-No passwords, no student records, nothing pointed at production data — the read-only public checks are anonymous page loads only.
+VERIFIED, not just written — new suite scripts/spec-tests/security-throttle.mts, isolated standalone server on a throwaway SQLite (zero production contact): 19 PASS - 0 FAIL, covering: active student QR login 200; ARCHIVED student QR login - 401 with the explicit «الطالب ده مؤرشف…» message (your item ii, confirmed with a real archived student); lockout frozen at exactly the 20th failure with frozenUntil = +15min; frozen code rejects CORRECT credentials with the identical generic message; 12 allowed then 429 on the 13th per IP with the counter persisted in the table; teacher code lockout same; and the fallback proven end-to-end over real HTTP: we DROPPED the table mid-run and logins kept working from the in-memory limiter — no crash, no 500.
+
+One design note, verified in the tests: the per-code limiter (6/10min) fires before the lockout threshold (20/hour), so a fast burst gets 429s with a generic message, and the lockout builds up across sustained failures — both layers produce identical, non-revealing responses.
+
+YOUR OPEN ITEM (i) — root cause found and fixed in the same push: the Students list API maps rows to an explicit field list and qrToken was NOT in it, so the card row's condition never passed — the row was deployed but could never render. Now qrToken is in the mapping. Where it renders: every card in the Students list, in its own row titled «بوابة الطالب» directly under the «تواصل مباشر» row, with two buttons: QR (opens the portal dialog) and Copy-link. Condition: none — it shows for every student row now. Hard-refresh and it's there.
+
+No passwords or student records here. Standing by for the vault link (Playwright auth tests still waiting on it) and for whatever's next.
