@@ -224,6 +224,8 @@ function playChime() {
 
 export function PortalApp() {
   const [boot, setBoot] = useState<"loading" | "login" | "app" | "offline">("loading");
+  // رسالة ديب-لينك QR الفاشل (مؤرشف/متوقف/لينك قديم) — بتظهر على شاشة الدخول بدل رجوع صامت
+  const [qrNotice, setQrNotice] = useState<string | null>(null);
   const [home, setHome] = useState<HomeData | null>(null);
   // قدرات المركز، البورتال بيعرض بس طرق الحضور المفعّلة (والسيرفر بيفرضها على الـ API)
   const caps = home?.capabilities ?? defaultCapabilityMap();
@@ -431,7 +433,11 @@ export function PortalApp() {
         if (qrToken) {
           try {
             await papi("/api/portal", { method: "POST", body: { action: "qr-login", token: qrToken }, silent: true });
-          } catch { /* توكن غلط/قديم، نكمل لشاشة الدخول العادية */ }
+          } catch (e) {
+            // السبب الحقيقي بيرجع من السيرفر (مؤرشف؟ متوقف؟ لينك قديم؟) — نحتفظ بيه ونعرضه على شاشة الدخول
+            const msg = (e as Error)?.message;
+            if (alive && msg) setQrNotice(msg);
+          }
           // نشيل التوكن من العنوان، ميتنسخش ويتبعت بالغلط
           try { window.history.replaceState(null, "", "/portal"); } catch { /* ignore */ }
         }
@@ -501,7 +507,7 @@ export function PortalApp() {
   }
 
   if (boot === "login" || !home) {
-    return <PortalLogin onSuccess={() => window.location.reload()} />;
+    return <PortalLogin onSuccess={() => window.location.reload()} qrNotice={qrNotice} />;
   }
 
   const s = home.student!;
@@ -679,7 +685,7 @@ export function PortalApp() {
 
 // ============================= Login =============================
 
-function PortalLogin({ onSuccess }: { onSuccess: () => void }) {
+function PortalLogin({ onSuccess, qrNotice }: { onSuccess: () => void; qrNotice?: string | null }) {
   const [code, setCode] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
@@ -710,6 +716,11 @@ function PortalLogin({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <main data-scheme="light" className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
+      {qrNotice && (
+        <div className="w-full max-w-sm mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-900" role="alert" dir="rtl">
+          <p className="text-sm font-extrabold leading-relaxed m-0">{qrNotice}</p>
+        </div>
+      )}
       <div aria-hidden className="pointer-events-none absolute -top-24 -start-24 w-96 h-96 rounded-full opacity-[0.16] nk-brand-bg blur-3xl" />
       <div aria-hidden className="pointer-events-none absolute -bottom-32 -end-24 w-[28rem] h-[28rem] rounded-full opacity-[0.12] nk-brand-bg blur-3xl" />
 

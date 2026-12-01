@@ -396,7 +396,8 @@ function TeacherLogin({ onSuccess }: { onSuccess: () => void }) {
 
 function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefresh: () => void; refreshing: boolean }) {
   const t = data.teacher!;
-  const first = t.name.replace(/^أ\.\s*/, "").split(" ")[0];
+  // الاسم كامل بعد شيل بادئة «أ.» أو «أ/» — الأول كنا بناخد أول كلمة فكان بيطلع «أهلاً يا أ/» لو الاسم مبدوء ببادئة
+  const greetName = t.name.replace(/^(أ[./]|أستاذ[./]?)\s*/, "").trim() || t.name.trim() || "المدرس";
   const st = data.stats;
   const nl = data.nextLesson;
 
@@ -405,7 +406,7 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
       {/* greeting */}
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-2xl font-extrabold">أهلاً يا <span className="nk-brand-text">{first}</span></h2>
+          <h2 className="text-2xl font-extrabold">أهلاً يا <span className="nk-brand-text">{greetName}</span></h2>
           <p className="text-sm text-muted-foreground font-bold mt-0.5">بورتال المدرس، {t.center.name}</p>
         </div>
         <button

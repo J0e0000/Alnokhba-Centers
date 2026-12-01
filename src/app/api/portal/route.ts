@@ -97,7 +97,19 @@ export const POST = handler(async (req: Request) => {
       where: { qrToken: token, status: "ACTIVE", center: { status: "ACTIVE" } },
       select: { id: true },
     });
-    if (!student) throw new ApiError("اللينك ده مش شغال — ممكن الطالب يكون متوقف أو اللينك قديم. كلّم الاستقبال.", 401);
+    if (!student) {
+      // التوكن صحيح الشكل بس مفيش طالب نشط بيه: لو الطالب موجود أصلًا (مؤرشف/موقوف/سنتر مقفول) نقول ده بالاسم،
+      // عشان ولي الأمر ميتلخبطش بين «اللينك غلط» و«الطالب مؤرشف» (ملاحظة الإنتاج 2026-12-01)
+      const dead = await db.student.findFirst({ where: { qrToken: token }, select: { status: true, center: { select: { status: true } } } });
+      if (dead) {
+        if (dead.center?.status && dead.center.status !== "ACTIVE") {
+          throw new ApiError("السنتر متوقف مؤقتًا، فالبورتال مقفول حاليًا. كلّم الاستقبال.", 401);
+        }
+        if (dead.status === "GRADUATED") throw new ApiError("الطالب ده متخرج، فاللينك مش شغال تاني. شكرًا له ولسه فاكرينه.", 401);
+        throw new ApiError("الطالب ده مؤرشف أو متوقف حاليًا، فاللينك مش شغال. كلّم الاستقبال لإعادة تفعيله.", 401);
+      }
+      throw new ApiError("اللينك ده مش شغال — ممكن الطالب يكون متوقف أو اللينك قديم. كلّم الاستقبال.", 401);
+    }
     await createPortalSession(student.id);
     return ok({ ok: true });
   }

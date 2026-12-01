@@ -80,7 +80,7 @@ export function StudentProfileView({ user, studentId, onBack }: {
             {/* «خليني اقدر ابعت qr link زرار واضح»، طلب المالك: زرار واحد واضح يفتح اللينك والـ QR والإرسال */}
             <button onClick={() => setQrLinkOpen(true)} title="لينك بورتال الطالب، QR + إرسال واتساب + نسخ"
               className="nk-brand-bg text-white font-extrabold rounded-xl px-3.5 py-2.5 shadow flex items-center gap-1.5 text-sm active:scale-[0.98]">
-              <QrCode className="w-4 h-4" /> لينك QR
+              <QrCode className="w-4 h-4" /> لينك بورتال الطالب
             </button>
             <button onClick={() => setCardOpen(true)} className="border border-border bg-card font-extrabold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm active:scale-[0.98]">
               <Printer className="w-4 h-4" /> الكارت
