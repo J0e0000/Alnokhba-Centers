@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LogIn, ShieldCheck, UserRound, KeyRound, Smartphone, GraduationCap, Briefcase, ArrowRight, UserPlus, Loader2 } from "lucide-react";
+import { LogIn, ShieldCheck, UserRound, KeyRound, Smartphone, GraduationCap, Briefcase, ArrowRight, UserPlus, Loader2, Languages } from "lucide-react";
 import { api, normalizeDigits, type SessionUser } from "./lib";
 import { BrandLockup } from "./shared";
-import { initLang, t, useLang } from "@/lib/lang";
+import { getLang, initLang, setLang, t, useLang } from "@/lib/lang";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -98,6 +98,19 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
               {tenant ? (tenant.slogan || t("بوابة دخول فريق السنتر", "Center team sign-in portal")) : t("نظام تشغيل السنترات: حضور وحسابات من غير وجع دماغ", "The centers operating system: attendance and money, zero headache")}
             </p>
           </div>
+        </div>
+
+        {/* مبدّل اللغة AR/EN — بيقلب الشاشة فورًا ويحفظ على الجهاز */}
+        <div className="flex justify-center mb-4">
+          <button
+            type="button"
+            onClick={() => setLang(getLang() === "en" ? "ar" : "en")}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-extrabold text-muted-foreground hover:text-foreground transition active:scale-[0.97]"
+            aria-label={getLang() === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}
+          >
+            <Languages className="w-3.5 h-3.5" />
+            {getLang() === "en" ? "العربية" : "English"}
+          </button>
         </div>
 
         {/* ===== تحذير الإطار المدمج ===== */}
