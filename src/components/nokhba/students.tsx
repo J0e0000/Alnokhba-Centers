@@ -13,6 +13,7 @@ import { formatPhoneIntl, smartPhoneDigits } from "@/lib/normalize";
 import { api, fmt, normalizeDigits, prefetchApi, STUDENT_STATUS, userCan, type SessionUser } from "./lib";
 import { PageHeader, Chip, BalanceChip, EmptyState, Loading, CardsSkeleton } from "./shared";
 import { ContactActions } from "./contact-actions";
+import { t, useLang } from "@/lib/lang";
 import { StudentSearchBar } from "./student-search";
 import { StudentCardPrint } from "./cards";
 import { SmartPhoneInput } from "./smart-phone-input";
@@ -27,12 +28,20 @@ type StudentRow = {
   grade: string | null; status: string; subjects: string[]; balance: number;
 };
 
+/** ليفل حالة الطالب بالعربي من lib + إنجليزي هنا — تقييم وقت الرسم */
+function statusLabel(status: string): string {
+  const en: Record<string, string> = { ACTIVE: t("شغال", "Active"), PAUSED: t("متوقف", "Paused"), ARCHIVED: t("مؤرشف", "Archived") };
+  const ar = STUDENT_STATUS[status]?.label ?? status;
+  return t(ar, en[ar] ?? ar);
+}
+
 export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }: {
   user: SessionUser;
   openNew?: boolean;
   onOpenNewConsumed: () => void;
   onOpenProfile: (id: string) => void;
 }) {
+  useLang();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   // فلاتر المرحلة والمجموعة (فكرة الريبو المرجعي، مدموجة مع مجموعات النخبة)
@@ -85,18 +94,18 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set((data?.students ?? []).map((s) => s.id)));
   const exitSelect = () => { setSelectMode(false); setSelected(new Set()); };
   const printSelected = () => {
-    if (selected.size === 0) { toast.error("اختار طالب على الأقل."); return; }
+    if (selected.size === 0) { toast.error(t("اختار طالب على الأقل.", "Pick at least one student.")); return; }
     setCardIds([...selected]);
   };
   // نسخ أرقام المحددين، للواتساب/البرودكاست بإجراء صريح من المستخدم
   const copySelectedPhones = async () => {
     const phones = rows.filter((s) => selected.has(s.id)).map((s) => s.phone).filter(Boolean) as string[];
-    if (phones.length === 0) { toast.error("مفيش أرقام موبايل للمحددين دول."); return; }
+    if (phones.length === 0) { toast.error(t("مفيش أرقام موبايل للمحددين دول.", "No mobile numbers among the selected students.")); return; }
     try {
       await navigator.clipboard.writeText(phones.join(", "));
-      toast.success(`${phones.length} رقم اتنسخوا، الصقهم في واتساب أو أي مكان.`);
+      toast.success(`${phones.length} ${t("رقم اتنسخوا، الصقهم في واتساب أو أي مكان.", "numbers copied — paste them into WhatsApp or anywhere.")}`);
     } catch {
-      toast.error("المتصفح منع النسخ، انسخ الأرقام يدوي من كارت الطالب.");
+      toast.error(t("المتصفح منع النسخ، انسخ الأرقام يدوي من كارت الطالب.", "The browser blocked copying — copy the numbers manually from the student card."));
     }
   };
   // رسالة واتساب للمحددين (نقل من المنصة الأساسية: اكتب مرة → تخصص لكل طالب → إرسال يدوي)
@@ -118,9 +127,9 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
   return (
     <div className="space-y-4">
       <PageHeader
-        title="الطلاب"
+        title={t("الطلاب", "Students")}
         subtitle={data
-          ? `${data.activeCount ?? "—"} طالب نشط · ${data.total} مسجل بكل الحالات (نشط + مؤرشف)`
+          ? `${data.activeCount ?? "—"} ${t("طالب نشط", "active students")} · ${data.total} ${t("مسجل بكل الحالات (نشط + مؤرشف)", "registered in all statuses (active + archived)")}`
           : undefined}
         action={
           <div className="flex gap-2">
@@ -131,11 +140,11 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                   onClick={() => setShowAdd(true)}
                   className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
                 >
-                  <UserPlus className="w-4.5 h-4.5" /> إضافة طالب
+                  <UserPlus className="w-4.5 h-4.5" /> {t("إضافة طالب", "Add student")}
                 </button>
                 <button
                   onClick={() => setShowBulk(true)}
-                  title="تاب واحدة سريعة: صف لكل طالب، الاسم ورقمين والدفعة كلها تُسجل مرة واحدة"
+                  title={t("تاب واحدة سريعة: صف لكل طالب، الاسم ورقمين والدفعة كلها تُسجل مرة واحدة", "One fast tab: a row per student — name, two numbers, the whole batch saved at once")}
                   className="bg-card border-border border font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98]"
                 >
                   <Layers className="w-4.5 h-4.5 nk-brand-text" /> إضافة دفعية
@@ -149,7 +158,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 selectMode ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border"
               )}
             >
-              <CheckSquare className="w-4.5 h-4.5" /> {selectMode ? "خروج من التحديد" : "تحديد الكروت"}
+              <CheckSquare className="w-4.5 h-4.5" /> {selectMode ? t("خروج من التحديد", "Exit selection") : t("تحديد الكروت", "Select cards")}
             </button>
           </div>
         }
@@ -160,15 +169,15 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           value={q}
           onChange={setQ}
           onPick={(s) => onOpenProfile(s.id)}
-          placeholder="ابحث بالاسم أو الكود أو الموبايل، اختار من النتايج على طول..."
+          placeholder={t("ابحث بالاسم أو الكود أو الموبايل، اختار من النتايج على طول...", "Search by name, code or mobile — pick straight from results...")}
           className="flex-1"
         />
         <div className="flex gap-1.5 overflow-x-auto nk-scroll">
           {[
-            { id: "", label: "الكل" },
-            { id: "ACTIVE", label: "شغال" },
-            { id: "PAUSED", label: "متوقف" },
-            { id: "ARCHIVED", label: "مؤرشف" },
+            { id: "", label: t("الكل", "All") },
+            { id: "ACTIVE", label: t("شغال", "Active") },
+            { id: "PAUSED", label: t("متوقف", "Paused") },
+            { id: "ARCHIVED", label: t("مؤرشف", "Archived") },
           ].map((f) => (
             <button
               key={f.id}
@@ -196,7 +205,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 !gradeId ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground"
               )}
             >
-              <GraduationCap className="w-3.5 h-3.5" /> كل المراحل
+              <GraduationCap className="w-3.5 h-3.5" /> {t("كل المراحل", "All grades")}
             </button>
             {academics!.grades.map((g) => (
               <button
@@ -217,7 +226,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
               onChange={(e) => setGroupId(e.target.value)}
               className="h-10 shrink-0 rounded-full border border-border bg-card px-3.5 text-xs font-bold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-56"
             >
-              <option value="">كل المجموعات</option>
+              <option value="">{t("كل المجموعات", "All groups")}</option>
               {academics!.groups.filter((g) => !gradeId || g.gradeId === gradeId).map((g) => (
                 <option key={g.id} value={g.id}>{g.subject}، {g.name}</option>
               ))}
@@ -232,16 +241,16 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
         <div className="nk-card rounded-2xl">
           <EmptyState
             icon={<ShieldCheck className="w-8 h-8" />}
-            title="عرض الطلاب مقفول لحسابك"
-            hint="الحساب ده مش معاه صلاحية «عرض الطلاب»، كلّم المدير يوزّها من إدارة الموظفين."
+            title={t("عرض الطلاب مقفول لحسابك", "Student list is locked for your account")}
+            hint={t("الحساب ده مش معاه صلاحية «عرض الطلاب»، كلّم المدير يوزّها من إدارة الموظفين.", "This account lacks the «view students» permission — ask the manager to grant it from staff management.")}
           />
         </div>
       ) : !data || data.students.length === 0 ? (
         <div className="nk-card rounded-2xl">
           <EmptyState
             icon={<Users className="w-8 h-8" />}
-            title="مفيش طلاب بالمواصفات دي"
-            hint={q ? `مفيش نتيجة للبحث: "${q}"، جرب الاسم الأول بس أو الكود.` : "ابدأ بإضافة أول طالب في السنتر."}
+            title={t("مفيش طلاب بالمواصفات دي", "No students match")}
+            hint={q ? `${t("مفيش نتيجة للبحث:", "No results for:")} "${q}"${t("، جرب الاسم الأول بس أو الكود.", " — try the first name or the code.")}` : t("ابدأ بإضافة أول طالب في السنتر.", "Start by adding the center's first student.")}
           />
         </div>
       ) : (
@@ -274,16 +283,16 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                     <div className="min-w-0">
                       <h3 className="font-extrabold text-sm truncate">{s.name}</h3>
                       <p className="text-xs text-muted-foreground font-semibold">
-                        كود <span className="nk-num">{s.code}</span>{s.grade ? ` · ${s.grade}` : ""}
+                        {t("كود", "Code")} <span className="nk-num">{s.code}</span>{s.grade ? ` · ${s.grade}` : ""}
                       </p>
                     </div>
                   </div>
-                  <span className={cn("text-[10px] font-bold rounded-full border px-2 py-0.5 shrink-0", STUDENT_STATUS[s.status]?.cls)}>{STUDENT_STATUS[s.status]?.label}</span>
+                  <span className={cn("text-[10px] font-bold rounded-full border px-2 py-0.5 shrink-0", STUDENT_STATUS[s.status]?.cls)}>{statusLabel(s.status)}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <BalanceChip balance={s.balance} />
                   <span className="flex items-center gap-1 text-[11px] text-muted-foreground font-semibold">
-                    {s.phone ? <><Phone className="w-3 h-3" /> <span className="nk-num" dir="ltr">{formatPhoneIntl(s.phone)}</span></> : <>{s.subjects.length} مادة</>}
+                    {s.phone ? <><Phone className="w-3 h-3" /> <span className="nk-num" dir="ltr">{formatPhoneIntl(s.phone)}</span></> : <>{s.subjects.length} {t("مادة", "subjects")}</>}
                   </span>
                 </div>
                 {/* تواصل مباشر: اتصال/واتساب للطالب + ولي الأمر (spec §2) */}
@@ -292,7 +301,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                     onClick={(e) => e.stopPropagation()}
                     className="flex items-center justify-between gap-2 border-t border-border/50 pt-2"
                   >
-                    <span className="text-[10px] font-bold text-muted-foreground">تواصل مباشر</span>
+                    <span className="text-[10px] font-bold text-muted-foreground">{t("تواصل مباشر", "Direct contact")}</span>
                     <ContactActions target={s} size="sm" />
                   </div>
                 )}
@@ -316,10 +325,10 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           <div className="nk-glass rounded-2xl border border-border shadow-lg p-3 flex items-center gap-2">
             <button onClick={toggleAll} className="flex items-center gap-2 font-bold text-sm px-2.5 py-2 rounded-xl hover:bg-muted/50">
               {allSelected ? <CheckSquare className="w-4.5 h-4.5 nk-brand-text" /> : <Square className="w-4.5 h-4.5 text-muted-foreground" />}
-              {allSelected ? "إلغاء الكل" : "الكل"}
+              {allSelected ? t("إلغاء الكل", "Clear all") : t("الكل", "All")}
             </button>
             <span className="font-extrabold text-sm flex-1 text-center">
-              {selected.size > 0 ? `${selected.size} طالب محدد` : "اختار الطلاب"}
+              {selected.size > 0 ? `${selected.size} ${t("طالب محدد", "students selected")}` : t("اختار الطلاب", "Select students")}
             </span>
             {user.role === "ADMIN" && (
               <button
@@ -327,26 +336,26 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 disabled={selected.size === 0}
                 className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98] disabled:opacity-50"
               >
-                <Printer className="w-4.5 h-4.5" /> طباعة الكروت
+                <Printer className="w-4.5 h-4.5" /> {t("طباعة الكروت", "Print cards")}
               </button>
             )}
             <button
               onClick={copySelectedPhones}
               disabled={selected.size === 0}
-              title="انسخ أرقام المحددين للواتساب/البرودكاست، الإرسال بإيدك انت"
+              title={t("انسخ أرقام المحددين للواتساب/البرودكاست، الإرسال بإيدك انت", "Copy selected numbers for WhatsApp/broadcast — you send them yourself")}
               className="rounded-xl px-4 py-2.5 font-extrabold text-sm border border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,var(--dark-mix-base))] bg-card nk-brand-text flex items-center gap-2 active:scale-[0.98] disabled:opacity-50"
             >
-              <MessageSquareText className="w-4.5 h-4.5" /> نسخ الأرقام
+              <MessageSquareText className="w-4.5 h-4.5" /> {t("نسخ الأرقام", "Copy numbers")}
             </button>
             <button
               onClick={() => { if (selected.size === 0) { toast.error("اختار طالب على الأقل."); return; } setBulkMsgOpen(true); }}
               disabled={selected.size === 0}
-              title="اكتب الرسالة مرة واحدة، بتتخصص باسم كل طالب"
+              title={t("اكتب الرسالة مرة واحدة، بتتخصص باسم كل طالب", "Write the message once — it personalises with each student's name")}
               className="rounded-xl px-4 py-2.5 font-extrabold text-sm border border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,var(--dark-mix-base))] bg-card nk-brand-text flex items-center gap-2 active:scale-[0.98] disabled:opacity-50"
             >
-              <MessageCircle className="w-4.5 h-4.5" /> رسالة
+              <MessageCircle className="w-4.5 h-4.5" /> {t("رسالة", "Message")}
             </button>
-            <button onClick={exitSelect} className="rounded-xl border border-border bg-card p-2.5 text-muted-foreground hover:bg-muted/50" title="إلغاء">
+            <button onClick={exitSelect} className="rounded-xl border border-border bg-card p-2.5 text-muted-foreground hover:bg-muted/50" title={t("إلغاء", "Cancel")}>
               <XCircle className="w-5 h-5" />
             </button>
           </div>
@@ -369,7 +378,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
         onClose={() => { setShowAdd(false); onOpenNewConsumed(); }}
         onCreated={(s) => {
           setReloadKey((k) => k + 1);
-          toast.success(`تم تسجيل ${s.name}، كود ${s.code} · لينك البورتال جاهز تحت 👇`);
+          toast.success(`${t("تم تسجيل", "Registered")} ${s.name}${t("، كود", ", code")} ${s.code} · ${t("لينك البورتال جاهز تحت 👇", "portal link ready below 👇")}`);
         }}
         onOpenProfile={(id) => { setShowAdd(false); onOpenNewConsumed(); onOpenProfile(id); }}
         user={user}
@@ -382,7 +391,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
         onSaved={(count) => {
           setShowBulk(false);
           setReloadKey((k) => k + 1);
-          toast.success(`تم تسجيل ${count} طالب في دفعة واحدة، اطبع كروتهم من وضع التحديد.`);
+          toast.success(`${t("تم تسجيل", "Registered")} ${count} ${t("طالب في دفعة واحدة، اطبع كروتهم من وضع التحديد.", "students in one batch — print their cards from selection mode.")}`);
         }}
       />
     </div>
@@ -412,6 +421,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   onOpenProfile: (id: string) => void;
   user: SessionUser;
 }) {
+  useLang();
   const academics = useAcademics();
   const [step, setStep] = useState<"form" | "done">("form");
   const [saved, setSaved] = useState<{ id: string; code: string; name: string; qrToken: string; phone: string; parentPhone: string } | null>(null);
@@ -494,20 +504,20 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   async function save(next = false) {
     const errs: Record<string, string> = {};
     const name = form.name.trim();
-    if (!name) errs.name = "اكتب اسم الطالب.";
-    else if (name.replace(/\s/g, "").length < 6) errs.name = "الاسم قصير، اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).";
+    if (!name) errs.name = t("اكتب اسم الطالب.", "Enter the student's name.");
+    else if (name.replace(/\s/g, "").length < 6) errs.name = t("الاسم قصير، اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).", "Name too short — write the full name (3 names, e.g. Ahmed Mohamed Ali).");
     const phone = normalizeDigits(form.phone);
-    if (!phone) errs.phone = "اكتب موبايل الطالب.";
-    else if (!/^01[0125]\d{8}$/.test(phone)) errs.phone = "الموبايل لازم 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.";
-    if (!form.parentName.trim()) errs.parentName = "اكتب اسم ولي الأمر.";
+    if (!phone) errs.phone = t("اكتب موبايل الطالب.", "Enter the student's mobile.");
+    else if (!/^01[0125]\d{8}$/.test(phone)) errs.phone = t("الموبايل لازم 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.", "Mobile must be 11 digits starting with 010, 011, 012 or 015.");
+    if (!form.parentName.trim()) errs.parentName = t("اكتب اسم ولي الأمر.", "Enter the guardian's name.");
     const pphone = normalizeDigits(form.parentPhone);
-    if (!pphone) errs.parentPhone = "اكتب موبايل ولي الأمر.";
-    else if (!/^01[0125]\d{8}$/.test(pphone)) errs.parentPhone = "موبايل ولي الأمر لازم 11 رقم ويبدأ بـ 010/011/012/015.";
-    if (!form.gradeId) errs.gradeId = "اختار مرحلة الطالب.";
+    if (!pphone) errs.parentPhone = t("اكتب موبايل ولي الأمر.", "Enter the guardian's mobile.");
+    else if (!/^01[0125]\d{8}$/.test(pphone)) errs.parentPhone = t("موبايل ولي الأمر لازم 11 رقم ويبدأ بـ 010/011/012/015.", "Guardian mobile must be 11 digits starting with 010/011/012/015.");
+    if (!form.gradeId) errs.gradeId = t("اختار مرحلة الطالب.", "Pick the student's grade.");
 
     setErrors(errs);
     if (Object.keys(errs).length) {
-      toast.error("في بيانات ناقصة أو غلط، بص على اللي بالأحمر.");
+      toast.error(t("في بيانات ناقصة أو غلط، بص على اللي بالأحمر.", "Some fields are missing or wrong — check the red ones."));
       firstErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -535,7 +545,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
         setErrors({}); setSaved(null); setQrDataUrl(null); setCopied(false);
         setGradeInherited(false); setDroppedGroups(0);
         setStep("form");
-        toast.success(`اتسجّل ${s.name} — كود ${s.code}، جاهز للتالي`);
+        toast.success(`${t("اتسجّل", "Saved")} ${s.name} — ${t("كود", "code")} ${s.code}${t("، جاهز للتالي", ", ready for the next")}`);
         setTimeout(() => nameRef.current?.focus(), 100);
       }
     } catch { /* toast shown */ } finally { setBusy(false); }
@@ -588,12 +598,12 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
         document.execCommand("copy");
         document.body.removeChild(ta);
       } catch {
-        if (!silent) toast.error("انسخ اللينك يدويًا من الصندوق");
+        if (!silent) toast.error(t("انسخ اللينك يدويًا من الصندوق", "Copy the link manually from the box"));
         return;
       }
     }
     setCopied(true);
-    if (!silent) toast.success("لينك الطالب اتنسخ، ابعتله في أي مكان");
+    if (!silent) toast.success(t("لينك الطالب اتنسخ، ابعتله في أي مكان", "Student link copied — send it anywhere"));
     setTimeout(() => setCopied(false), 2500);
   }
 
@@ -601,10 +611,10 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     if (!portalLink || !saved || sending) return;
     const firstName = saved.name.trim().split(/\s+/)[0] ?? saved.name;
     const msg = [
-      `أهلًا ${firstName}،`,
-      `ده لينك بورتالك في ${user.center?.name || "السنتر"}، بيفتح من غير تسجيل دخول:`,
+      `${t("أهلًا", "Hello")} ${firstName},`,
+      `${t("ده لينك بورتالك في", "Here is your portal link at")} ${user.center?.name || t("السنتر", "the center")}${t("، بيفتح من غير تسجيل دخول:", " — it opens without signing in:")}`,
       portalLink,
-      "احتفظ باللينك ده، رصيدك وجدولك كلهم فيه في أي وقت.",
+      t("احتفظ باللينك ده، رصيدك وجدولك كلهم فيه في أي وقت.", "Keep this link — your balance and schedule are always in it."),
     ].join("\n");
     const target = saved.phone || saved.parentPhone || "";
     setSending(true);
@@ -614,7 +624,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
         : openWhatsAppHandoff(`https://wa.me/?text=${encodeURIComponent(msg)}`);
       if (!ok) {
         void copyLink(true);
-        toast.info("واتساب اتقفل من المتصفح، نسخنا اللينك، الصقه في الشات");
+        toast.info(t("واتساب اتقفل من المتصفح، نسخنا اللينك، الصقه في الشات", "WhatsApp was blocked by the browser — we copied the link, paste it in the chat"));
       }
     } finally { setSending(false); }
   }
@@ -633,12 +643,12 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
         {step === "form" ? (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><UserPlus className="w-5 h-5 nk-brand-text" /> إضافة طالب جديد</DialogTitle>
+              <DialogTitle className="flex items-center gap-2"><UserPlus className="w-5 h-5 nk-brand-text" /> {t("إضافة طالب جديد", "Add a new student")}</DialogTitle>
             </DialogHeader>
 
-            {!academics ? <Loading label="جاري تحميل المراحل والمجموعات..." /> : (
+            {!academics ? <Loading label={t("جاري تحميل المراحل والمجموعات...", "Loading grades and groups...")} /> : (
               <div className="space-y-3.5">
-                <Field label="اسم الطالب بالكامل" required error={errors.name} ref={errors.name ? firstErrorRef : undefined}>
+                <Field label={t("اسم الطالب بالكامل", "Student full name")} required error={errors.name} ref={errors.name ? firstErrorRef : undefined}>
                   <input
                     ref={nameRef}
                     className={inputCls(!!errors.name)}
@@ -655,23 +665,23 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                       }
                       setErrors((e) => ({ ...e, name: "" }));
                     }}
-                    placeholder="أحمد محمد عبد العزيز"
+                    placeholder={t("أحمد محمد عبد العزيز", "Ahmed Mohamed Abdelaziz")}
                   />
                 </Field>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="موبايل الطالب" required error={errors.phone} ref={errors.phone ? firstErrorRef : undefined}>
+                  <Field label={t("موبايل الطالب", "Student mobile")} required error={errors.phone} ref={errors.phone ? firstErrorRef : undefined}>
                     <>
                       <SmartPhoneInput value={form.phone} hasError={!!errors.phone} onChange={(v) => set("phone", v)} />
                       <WaHint phone={form.phone} error={!!errors.phone} />
                     </>
                   </Field>
                   <Field
-                    label="اسم ولي الأمر"
+                    label={t("اسم ولي الأمر", "Guardian name")}
                     required
                     error={errors.parentName}
                     ref={errors.parentName ? firstErrorRef : undefined}
-                    hint={!parentTouched.current && form.parentName ? "استنتجناه من اسم الطالب، عدّله لو مختلف" : undefined}
+                    hint={!parentTouched.current && form.parentName ? t("استنتجناه من اسم الطالب، عدّله لو مختلف", "Inferred from the student's name — edit it if different") : undefined}
                   >
                     <input
                       className={inputCls(!!errors.parentName)}
@@ -682,21 +692,21 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                         parentTouched.current = v.trim().length > 0;
                         set("parentName", v);
                       }}
-                      placeholder="محمد عبد العزيز"
+                      placeholder={t("محمد عبد العزيز", "Mohamed Abdelaziz")}
                     />
                   </Field>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="موبايل ولي الأمر" required error={errors.parentPhone} ref={errors.parentPhone ? firstErrorRef : undefined}>
+                  <Field label={t("موبايل ولي الأمر", "Guardian mobile")} required error={errors.parentPhone} ref={errors.parentPhone ? firstErrorRef : undefined}>
                     <>
                       <SmartPhoneInput value={form.parentPhone} hasError={!!errors.parentPhone} onChange={(v) => set("parentPhone", v)} />
                       <WaHint phone={form.parentPhone} error={!!errors.parentPhone} />
                     </>
                   </Field>
-                  <Field label="المرحلة الدراسية" required error={errors.gradeId} ref={errors.gradeId ? firstErrorRef : undefined}>
+                  <Field label={t("المرحلة الدراسية", "Grade")} required error={errors.gradeId} ref={errors.gradeId ? firstErrorRef : undefined}>
                     <select className={inputCls(!!errors.gradeId)} value={form.gradeId} onChange={(e) => changeGrade(e.target.value)}>
-                      <option value="">اختار المرحلة...</option>
+                      <option value="">{t("اختار المرحلة...", "Pick a grade...")}</option>
                       {academics.grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </select>
                   </Field>
@@ -705,26 +715,26 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 {gradeInherited && (
                   <p className="text-[11px] font-bold rounded-xl px-3 py-2 bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300 flex items-start gap-1.5">
                     <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    المرحلة اتحددت أوتوماتيك من المجموعة، المجموعة هي المرجع (فكرة الريبو المرجعي). عدّلها لو محتاج.
+                    {t("المرحلة اتحددت أوتوماتيك من المجموعة، المجموعة هي المرجع (فكرة الريبو المرجعي). عدّلها لو محتاج.", "The grade was set automatically from the group — the group is the reference. Edit it if needed.")}
                   </p>
                 )}
                 {droppedGroups > 0 && (
                   <p className="text-[11px] font-bold rounded-xl px-3 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 flex items-start gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    {droppedGroups} مجموعة من اللي اخترتهم لا ينتموا للمرحلة الجديدة، فاترفضوا تلقائيًا عشان مرحلة الطالب تفضل سليمة.
+                    {droppedGroups} {t("مجموعة من اللي اخترتهم لا ينتموا للمرحلة الجديدة، فاترفضوا تلقائيًا عشان مرحلة الطالب تفضل سليمة.", "selected group(s) don't belong to the new grade and were dropped automatically to keep the student's grade clean.")}
                   </p>
                 )}
 
-                <Field label="المدرسة (اختياري)">
-                  <input className={inputCls(false)} value={form.school} onChange={(e) => set("school", e.target.value)} placeholder="مدرسة السلام الثانوية" />
+                <Field label={t("المدرسة (اختياري)", "School (optional)")}>
+                  <input className={inputCls(false)} value={form.school} onChange={(e) => set("school", e.target.value)} placeholder={t("مدرسة السلام الثانوية", "Al-Salam Secondary School")} />
                 </Field>
 
                 <Field
-                  label="المجموعات والمواد"
-                  hint={form.gradeId ? "اختار المجموعات اللي الطالب هيحضرها، ممكن أكتر من واحدة" : "اختار المرحلة الأول عشان تشوف المجموعات المتوافقة، أو اختار أي مجموعة وهنحدد مرحلتها تلقائي"}
+                  label={t("المجموعات والمواد", "Groups & subjects")}
+                  hint={form.gradeId ? t("اختار المجموعات اللي الطالب هيحضرها، ممكن أكتر من واحدة", "Pick the groups this student attends — more than one is fine") : t("اختار المرحلة الأول عشان تشوف المجموعات المتوافقة، أو اختار أي مجموعة وهنحدد مرحلتها تلقائي", "Pick a grade first to see compatible groups — or pick any group and we set the grade automatically")}
                 >
                   {gradeGroups.length === 0 ? (
-                    <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">مفيش مجموعات للمرحلة دي، تسجل الطالب وتضيفه لمجموعة بعدين.</p>
+                    <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">{t("مفيش مجموعات للمرحلة دي، تسجل الطالب وتضيفه لمجموعة بعدين.", "No groups for this grade — register the student and add them to a group later.")}</p>
                   ) : (
                     <div className="space-y-2">
                       {gradeGroups.length > 8 && (
@@ -733,12 +743,12 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                           className={cn(inputCls(false), "h-10 text-sm")}
                           value={groupSearch}
                           onChange={(e) => setGroupSearch(e.target.value)}
-                          placeholder="ابحث في المجموعات: مادة، اسم مجموعة، أو مدرس..."
-                          aria-label="بحث في المجموعات"
+                          placeholder={t("ابحث في المجموعات: مادة، اسم مجموعة، أو مدرس...", "Search groups: subject, group name, or teacher...")}
+                          aria-label={t("بحث في المجموعات", "Search groups")}
                         />
                       )}
                       {visibleGroups.length === 0 ? (
-                        <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">مفيش مجموعة مطابقة للبحث «{groupSearch.trim()}».</p>
+                        <p className="text-xs text-muted-foreground font-semibold bg-muted/50 rounded-xl px-3 py-2.5">{t("مفيش مجموعة مطابقة للبحث", "No group matches")} «{groupSearch.trim()}».</p>
                       ) : (
                         <div className="grid sm:grid-cols-2 gap-2">
                           {visibleGroups.map((g) => {
@@ -758,7 +768,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                               {checked && <span className="nk-brand-bg text-white w-5 h-5 rounded-full grid place-items-center text-xs shrink-0">✓</span>}
                             </span>
                             <span className="block text-[11px] text-muted-foreground font-bold mt-1">
-                              {g.teacher ?? "بدون مدرس"}، الحصة {fmt(g.price)} ج، للمدرس {g.teacherPercent}%
+                              {g.teacher ?? t("بدون مدرس", "No teacher")}{t("، الحصة", ", session")} {fmt(g.price)} {t("ج", "EGP")}{t("، للمدرس", ", teacher")} {g.teacherPercent}%
                             </span>
                           </button>
                         );
@@ -769,25 +779,25 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                   )}
                 </Field>
 
-                <Field label="ملاحظات (اختياري)">
-                  <textarea className={cn(inputCls(false), "min-h-[64px] resize-none")} value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="أي ملاحظة عن الطالب..." />
+                <Field label={t("ملاحظات (اختياري)", "Notes (optional)")}>
+                  <textarea className={cn(inputCls(false), "min-h-[64px] resize-none")} value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder={t("أي ملاحظة عن الطالب...", "Any note about the student...")} />
                 </Field>
 
                 <div className="flex gap-2 pt-1">
                   <button onClick={() => save()} disabled={busy}
                     className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 shadow active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2">
                     {busy && <Loader2 className="w-4.5 h-4.5 animate-spin" />}
-                    حفظ الطالب
+                    {t("حفظ الطالب", "Save student")}
                   </button>
-                  <button onClick={() => save(true)} disabled={busy} title="نفس المرحلة والمجموعات، الاسم والموبايلات بس للطالب الجديد"
+                  <button onClick={() => save(true)} disabled={busy} title={t("نفس المرحلة والمجموعات، الاسم والموبايلات بس للطالب الجديد", "Same grade and groups — only the name and mobiles change for the next student")}
                     className="rounded-xl border-2 border-[color:var(--c-primary)]/40 bg-card font-extrabold text-sm px-4 active:scale-[0.99] disabled:opacity-60 flex items-center gap-1.5 hover:border-[color:var(--c-primary)]/70 transition">
                     <RotateCcw className="w-4 h-4 nk-brand-text" />
-                    حفظ وتسجيل تالي
+                    {t("حفظ وتسجيل تالي", "Save & add next")}
                   </button>
-                  <button onClick={onClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+                  <button onClick={onClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5">{t("إلغاء", "Cancel")}</button>
                 </div>
                 <p className="text-[11px] text-muted-foreground font-semibold text-center">
-                  الكود (5 أرقام) بيتولد أوتوماتيك، وبعد الحفظ لينك البورتال و QR بيبقوا جاهزين بضغطة
+                  {t("الكود (5 أرقام) بيتولد أوتوماتيك، وبعد الحفظ لينك البورتال و QR بيبقوا جاهزين بضغطة", "The 5-digit code is generated automatically — after saving, the portal link and QR are one tap away")}
                 </p>
               </div>
             )}
@@ -802,9 +812,9 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
               <span className="inline-grid place-items-center w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
                 <PartyPopper className="w-7 h-7" />
               </span>
-              <h3 className="font-black text-base m-0">اتسجّل {saved.name.split(/\s+/)[0]} بنجاح!</h3>
+              <h3 className="font-black text-base m-0">{t("اتسجّل", "Saved")} {saved.name.split(/\s+/)[0]} {t("بنجاح!", "successfully!")}</h3>
               <p className="text-xs text-muted-foreground font-bold m-0">
-                كود <span className="nk-num">{saved.code}</span> · لينك البورتال والـ QR جاهزين دلوقتي، ابعتهم في أي وقت
+                {t("كود", "Code")} <span className="nk-num">{saved.code}</span> · {t("لينك البورتال والـ QR جاهزين دلوقتي، ابعتهم في أي وقت", "portal link and QR are ready now — send them anytime")}
               </p>
             </div>
 
@@ -815,14 +825,14 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                   <Loader2 className="w-6 h-6 animate-spin" />
                 </div>
               ) : qrDataUrl ? (
-                <img src={qrDataUrl} alt={`QR بورتال، ${saved.name}`} className="w-52 h-52 rounded-xl" />
+                <img src={qrDataUrl} alt={`Portal QR, ${saved.name}`} className="w-52 h-52 rounded-xl" />
               ) : (
                 <div className="h-52 grid place-items-center text-muted-foreground">
                   <QrCode className="w-10 h-10" />
                 </div>
               )}
               <p className="text-[10px] font-bold text-muted-foreground mt-2">
-                الطالب أو ولي الأمر يمسح الكود بكاميرا الموبايل، البورتال بيفتح مسجّل على طول
+                {t("الطالب أو ولي الأمر يمسح الكود بكاميرا الموبايل، البورتال بيفتح مسجّل على طول", "The student or guardian scans the code with a phone camera — the portal opens signed-in")}
               </p>
             </div>
 
@@ -837,7 +847,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
               />
               <button
                 onClick={() => copyLink()}
-                aria-label="نسخ اللينك"
+                aria-label={t("نسخ اللينك", "Copy link")}
                 className="shrink-0 w-9 h-9 rounded-lg nk-brand-bg text-white grid place-items-center active:scale-95 transition"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -850,14 +860,14 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 disabled={sending}
                 className="h-11 rounded-xl bg-[var(--whatsapp)] text-white font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition disabled:opacity-50"
               >
-                <MessageCircle className="w-4 h-4" /> ابعت واتساب
+                <MessageCircle className="w-4 h-4" /> {t("ابعت واتساب", "Send on WhatsApp")}
               </button>
               <button
                 onClick={downloadQr}
                 disabled={!qrDataUrl}
                 className="h-11 rounded-xl border-2 border-border bg-card font-extrabold text-xs flex flex-col items-center justify-center gap-0.5 active:scale-[0.98] transition disabled:opacity-40"
               >
-                <Download className="w-4 h-4" /> حفظ الكود
+                <Download className="w-4 h-4" /> {t("حفظ الكود", "Save QR")}
               </button>
             </div>
 
@@ -866,19 +876,19 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 onClick={() => onOpenProfile(saved.id)}
                 className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3 shadow active:scale-[0.99] flex items-center justify-center gap-2"
               >
-                <ChevronLeft className="w-4.5 h-4.5" /> افتح صفحة الطالب، اطبع كارته
+                <ChevronLeft className="w-4.5 h-4.5" /> {t("افتح صفحة الطالب، اطبع كارته", "Open the student page — print their card")}
               </button>
               <button
                 onClick={addAnother}
                 className="w-full rounded-xl border border-border bg-card font-extrabold py-3 flex items-center justify-center gap-2 active:scale-[0.99] hover:bg-muted/50 transition"
               >
-                <RotateCcw className="w-4 h-4 nk-brand-text" /> إضافة طالب تاني
+                <RotateCcw className="w-4 h-4 nk-brand-text" /> {t("إضافة طالب تاني", "Add another student")}
               </button>
             </div>
 
             <p className="text-[10px] font-bold text-muted-foreground flex items-start gap-1.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
               <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              اللينك ده هو دخول الطالب للبورتال، سيبه معاه هو أو ولي أمره بس، زي كارته بالظبط.
+              {t("اللينك ده هو دخول الطالب للبورتال، سيبه معاه هو أو ولي أمره بس، زي كارته بالظبط.", "This link is the student's portal access — give it only to them or their guardian, exactly like their card.")}
             </p>
           </div>
         ) : null}
@@ -952,10 +962,10 @@ function buildPortalLink(qrToken: string): string {
 function buildPortalMessage(name: string, link: string, centerName: string | null): string {
   const first = name.trim().split(/\s+/)[0] ?? name;
   return [
-    `أهلًا ${first}،`,
-    `ده لينك بورتالك في ${centerName || "السنتر"}، بيفتح من غير تسجيل دخول:`,
+    `${t("أهلًا", "Hello")} ${first},`,
+    `${t("ده لينك بورتالك في", "Here is your portal link at")} ${centerName || t("السنتر", "the center")}${t("، بيفتح من غير تسجيل دخول:", " — it opens without signing in:")}`,
     link,
-    "احتفظ باللينك ده، رصيدك وجدولك كلهم فيه في أي وقت.",
+    t("احتفظ باللينك ده، رصيدك وجدولك كلهم فيه في أي وقت.", "Keep this link — your balance and schedule are always in it."),
   ].join("\n");
 }
 // نسخ احتياطي (المتصفحات القديمة)، نفس fallback StudentQrLinkModal
@@ -977,6 +987,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
   onSaved: (count: number) => void;
   centerName: string | null;
 }) {
+  useLang();
   const academics = useAcademics();
   // wizard: edit → review → saving → result (فكرة الريبو المرجعي)
   const [step, setStep] = useState<"edit" | "review" | "saving" | "result">("edit");
@@ -1047,12 +1058,12 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     filled.forEach((r, i) => {
       const no = i + 1;
       const name = r.name.trim();
-      if (name.replace(/\s/g, "").length < 6) { e[r.key] = `صف ${no}: الاسم قصير، اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).`; return; }
+      if (name.replace(/\s/g, "").length < 6) { e[r.key] = `${t("صف", "Row")} ${no}: ${t("الاسم قصير، اكتب الاسم كامل (3 أسماء زي: أحمد محمد علي).", "name too short — write the full name (3 names, e.g. Ahmed Mohamed Ali).")}`; return; }
       const ph = digitsOnly(r.phone);
       const pp = digitsOnly(r.parentPhone);
-      if (!ph && !pp) { e[r.key] = `صف ${no}: اكتب رقم موبايل واحد على الأقل (طالب أو ولي أمر).`; return; }
-      if (ph && !isEgyptianMobile(ph)) { e[r.key] = `صف ${no}: موبايل الطالب لازم 11 رقم يبدأ بـ 010/011/012/015.`; return; }
-      if (pp && !isEgyptianMobile(pp)) { e[r.key] = `صف ${no}: موبايل ولي الأمر لازم 11 رقم يبدأ بـ 010/011/012/015.`; return; }
+      if (!ph && !pp) { e[r.key] = `${t("صف", "Row")} ${no}: ${t("اكتب رقم موبايل واحد على الأقل (طالب أو ولي أمر).", "enter at least one mobile number (student or guardian).")}`; return; }
+      if (ph && !isEgyptianMobile(ph)) { e[r.key] = `${t("صف", "Row")} ${no}: ${t("موبايل الطالب لازم 11 رقم يبدأ بـ 010/011/012/015.", "student mobile must be 11 digits starting with 010/011/012/015.")}`; return; }
+      if (pp && !isEgyptianMobile(pp)) { e[r.key] = `${t("صف", "Row")} ${no}: ${t("موبايل ولي الأمر لازم 11 رقم يبدأ بـ 010/011/012/015.", "guardian mobile must be 11 digits starting with 010/011/012/015.")}`; return; }
     });
     setErrs(e);
     return Object.keys(e).length === 0;
@@ -1060,8 +1071,8 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
 
   // خطوة ٢: تحقق من الكل → مراجعة (التحقق قبل الحفظ، فكرة الريبو المرجعي)
   function goReview() {
-    if (filled.length === 0) { toast.error("اكتب طالب واحد على الأقل، صف لكل طالب."); return; }
-    if (!validate()) { toast.error("في صفوف فيها بيانات ناقصة أو غلط، اتصححها الأول."); return; }
+    if (filled.length === 0) { toast.error(t("اكتب طالب واحد على الأقل، صف لكل طالب.", "Write at least one student — a row per student.")); return; }
+    if (!validate()) { toast.error(t("في صفوف فيها بيانات ناقصة أو غلط، اتصححها الأول.", "Some rows have missing or wrong data — fix them first.")); return; }
     setStep("review");
   }
 
@@ -1097,7 +1108,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
         const e: Record<number, string> = {};
         for (const re of data.errors) {
           const target = payload[re.row - 1];
-          if (target) e[target.key] = `صف ${re.row}: ${re.message}`;
+          if (target) e[target.key] = `${t("صف", "Row")} ${re.row}: ${re.message}`;
         }
         setErrs(e);
       }
@@ -1125,19 +1136,19 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     const ok = openWhatsAppHandoff(buildWaUrl(s.phone, msg));
     if (!ok) {
       void copyText(`${s.name}\n${msg}`);
-      toast.info("واتساب اتقفل من المتصفح، نسخنا رسالة الطالب، الصقها في الشات");
+      toast.info(t("واتساب اتقفل من المتصفح، نسخنا رسالة الطالب، الصقها في الشات", "WhatsApp was blocked by the browser — we copied the student's message, paste it in the chat"));
     }
   }
 
   // نسخ رسائل المحددين، الإرسال بإيدك انت، مفيش حاجة بتتبعت تلقائي أبدًا
   async function copyPickedMessages() {
-    if (!pickedReady.length) { toast.error("اختار طلاب عندهم رقم موبايل الأول."); return; }
+    if (!pickedReady.length) { toast.error(t("اختار طلاب عندهم رقم موبايل الأول.", "Select students that have a mobile number first.")); return; }
     const allText = pickedReady
       .map((s) => `${s.name}\n${buildPortalMessage(s.name, buildPortalLink(s.qrToken), centerName)}`)
       .join("\n\n———\n\n");
     const ok = await copyText(allText);
-    if (ok) toast.success(`رسايل ${pickedReady.length} طالب اتنسخت، الصقها في واتساب.`);
-    else toast.error("المتصفح منع النسخ، انسخ كل رسالة لوحدها.");
+    if (ok) toast.success(`${t("رسايل", "Messages for")} ${pickedReady.length} ${t("طالب اتنسخت، الصقها في واتساب.", "students copied — paste them into WhatsApp.")}`);
+    else toast.error(t("المتصفح منع النسخ، انسخ كل رسالة لوحدها.", "The browser blocked copying — copy each message separately."));
   }
 
   // خلاص → onSaved بيقفل وبيحدّث القائمة (شغّال من زرار خلاص وX برضه)
@@ -1171,7 +1182,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
       }
       return r;
     }).filter((r) => r.name.length > 0);
-    if (parsed.length === 0) { toast.error("مفيش سطور مفهومة، اتأكد إن كل سطر فيه اسم على الأقل."); return; }
+    if (parsed.length === 0) { toast.error(t("مفيش سطور مفهومة، اتأكد إن كل سطر فيه اسم على الأقل.", "No readable lines — make sure each line has at least a name.")); return; }
     setRows(parsed.slice(0, 100));
     setErrs({});
     setPasteMode(false);
@@ -1195,17 +1206,17 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
               <span className="inline-grid place-items-center w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 mx-auto">
                 <PartyPopper className="w-7 h-7" />
               </span>
-              <h3 className="text-base font-black m-0">تم تسجيل {created.length} طالب بنجاح!</h3>
+              <h3 className="text-base font-black m-0">{t("تم تسجيل", "Registered")} {created.length} {t("طالب بنجاح!", "students successfully!")}</h3>
               <p className="text-xs text-muted-foreground font-bold m-0 mt-1">
-                لينك بورتال جاهز لكل طالب تحت، اختار مين يستلمه. مفيش حاجة اتبعتت تلقائي أبدًا.
+                {t("لينك بورتال جاهز لكل طالب تحت، اختار مين يستلمه. مفيش حاجة اتبعتت تلقائي أبدًا.", "A ready portal link for every student below — pick who receives it. Nothing was sent automatically.")}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
               {([
-                ["all", `الكل (${created.length})`],
-                ["phone", `عندهم رقم (${phoneCount})`],
-                ["nophone", `من غير رقم (${created.length - phoneCount})`],
+                ["all", `${t("الكل", "All")} (${created.length})`],
+                ["phone", `${t("عندهم رقم", "With number")} (${phoneCount})`],
+                ["nophone", `${t("من غير رقم", "Without number")} (${created.length - phoneCount})`],
               ] as const).map(([key, label]) => (
                 <button key={key} onClick={() => setLinkFilter(key)}
                   className={cn("rounded-full border px-3 py-1.5 text-xs font-bold transition",
@@ -1215,7 +1226,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
               ))}
               <button onClick={() => setPicked(new Set(visibleCreated.filter((s) => s.phone).map((s) => s.id)))}
                 className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold text-muted-foreground">
-                <CheckSquare className="w-3.5 h-3.5 inline me-1" /> تحديد الظاهرين
+                <CheckSquare className="w-3.5 h-3.5 inline me-1" /> {t("تحديد الظاهرين", "Select visible")}
               </button>
             </div>
 
@@ -1232,29 +1243,29 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-extrabold truncate m-0">{s.name}</p>
                       <p className="text-[11px] font-bold text-muted-foreground m-0">
-                        كود <span className="nk-num">{s.code}</span>
-                        {s.phone ? <> · <span className="nk-num" dir="ltr">{formatPhoneIntl(s.phone)}</span></> : " · مفيش رقم واتساب صحيح"}
+                        {t("كود", "Code")} <span className="nk-num">{s.code}</span>
+                        {s.phone ? <> · <span className="nk-num" dir="ltr">{formatPhoneIntl(s.phone)}</span></> : ` · ${t("مفيش رقم واتساب صحيح", "no valid WhatsApp number")}`}
                       </p>
                     </div>
                     {s.phone ? (
                       <span className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => sendOne(s)} title="ابعت لينك البورتال واتساب"
+                        <button onClick={() => sendOne(s)} title={t("ابعت لينك البورتال واتساب", "Send the portal link on WhatsApp")}
                           className="w-9 h-9 rounded-lg bg-[var(--whatsapp)] text-white grid place-items-center active:scale-95 transition">
                           <MessageCircle className="w-4 h-4" />
                         </button>
                         <button
                           onClick={async () => {
                             const ok = await copyText(`${s.name}\n${buildPortalMessage(s.name, buildPortalLink(s.qrToken), centerName)}`);
-                            if (ok) toast.success(`رسالة ${s.name.split(/\s+/)[0]} اتنسخت`);
-                            else toast.error("المتصفح منع النسخ");
+                            if (ok) toast.success(`${t("رسالة", "Message for")} ${s.name.split(/\s+/)[0]} ${t("اتنسخت", "copied")}`);
+                            else toast.error(t("المتصفح منع النسخ", "The browser blocked copying"));
                           }}
-                          title="نسخ رسالة الطالب"
+                          title={t("نسخ رسالة الطالب", "Copy the student's message")}
                           className="w-9 h-9 rounded-lg border border-border bg-background grid place-items-center text-muted-foreground active:scale-95 transition">
                           <Copy className="w-4 h-4" />
                         </button>
                       </span>
                     ) : (
-                      <span className="text-[10px] font-bold text-muted-foreground border border-border rounded-full px-2 py-1 shrink-0">بلا رقم</span>
+                      <span className="text-[10px] font-bold text-muted-foreground border border-border rounded-full px-2 py-1 shrink-0">{t("بلا رقم", "No number")}</span>
                     )}
                   </div>
                 );
@@ -1264,7 +1275,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
             {/* معاينة رسالة أول طالب محدد (سياق قبل النسخ، فكرة الريبو المرجعي) */}
             {pickedReady[0] && (
               <div className="rounded-xl p-3 text-[11px] leading-6 whitespace-pre-line bg-muted/50 border border-border">
-                <b className="block mb-1 text-[10px] text-muted-foreground">معاينة رسالة {pickedReady[0].name.split(/\s+/)[0]}:</b>
+                <b className="block mb-1 text-[10px] text-muted-foreground">{t("معاينة رسالة", "Message preview for")} {pickedReady[0].name.split(/\s+/)[0]}:</b>
                 {buildPortalMessage(pickedReady[0].name, buildPortalLink(pickedReady[0].qrToken), centerName)}
               </div>
             )}
@@ -1272,16 +1283,16 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
               <button onClick={() => void copyPickedMessages()} disabled={pickedReady.length === 0}
                 className="flex-1 min-w-36 rounded-xl border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,white)] dark:border-[color-mix(in_srgb,var(--c-primary)_57%,var(--dark-mix-base))] bg-card nk-brand-text font-extrabold py-3 flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50">
-                <Copy className="w-4.5 h-4.5" /> نسخ رسائل المحدد ({pickedReady.length})
+                <Copy className="w-4.5 h-4.5" /> {t("نسخ رسائل المحدد", "Copy selected messages")} ({pickedReady.length})
               </button>
               <button onClick={() => finish()}
                 className="flex-1 min-w-36 nk-brand-bg text-white rounded-xl py-3 font-extrabold flex items-center justify-center gap-2 shadow active:scale-[0.98]">
-                <Check className="w-4.5 h-4.5" /> خلاص، تمام
+                <Check className="w-4.5 h-4.5" /> {t("خلاص، تمام", "Done")}
               </button>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground m-0 flex items-start gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              الإرسال بإيدك انت: زرار الواتساب بيفتح شات الطالب والرسالة جاهزة، ولينك كل طالب بيتفتح من غير تسجيل دخول.
+              {t("الإرسال بإيدك انت: زرار الواتساب بيفتح شات الطالب والرسالة جاهزة، ولينك كل طالب بيتفتح من غير تسجيل دخول.", "You send everything yourself: the WhatsApp button opens the student's chat with the message ready, and every link opens without signing in.")}
             </p>
           </div>
         ) : (
@@ -1290,27 +1301,27 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
              ============================================================ */
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><Layers className="w-5 h-5 nk-brand-text" /> إضافة دفعة سريعة</DialogTitle>
+              <DialogTitle className="flex items-center gap-2"><Layers className="w-5 h-5 nk-brand-text" /> {t("إضافة دفعة سريعة", "Quick batch add")}</DialogTitle>
             </DialogHeader>
 
             <p className="text-[12px] font-bold text-muted-foreground leading-relaxed">
-              {step === "edit" && "صف لكل طالب: الاسم + موبايل الطالب + موبايل ولي الأمر، رقم واحد كفاية لو التاني فاضي. وبعد التعبئة اضغط «تحقق من الكل» تراجع قبل الحفظ."}
-              {step === "review" && "كل الصفوف سليمة ✓، بص على الملخص واضغط «احفظ الجميع». أي خطأ على السيرفر هيرجعك للتعديل من غير ما حاجة تتسجل."}
+              {step === "edit" && t("صف لكل طالب: الاسم + موبايل الطالب + موبايل ولي الأمر، رقم واحد كفاية لو التاني فاضي. وبعد التعبئة اضغط «تحقق من الكل» تراجع قبل الحفظ.", "A row per student: name + student mobile + guardian mobile — one number is enough if the other is empty. When done, press «Check all» to review before saving.")}
+              {step === "review" && t("كل الصفوف سليمة ✓، بص على الملخص واضغط «احفظ الجميع». أي خطأ على السيرفر هيرجعك للتعديل من غير ما حاجة تتسجل.", "All rows are valid ✓ — review the summary and press «Save all». Any server error brings you back to editing without saving anything.")}
             </p>
 
             {step === "edit" && (
               <>
                 {/* المرحلة والمجموعات، مرة واحدة للدفعة كلها بدل سؤال كل صف */}
                 <div className="grid sm:grid-cols-2 gap-3">
-                  <Field label="المرحلة الدراسية (للدفعة كلها)">
+                  <Field label={t("المرحلة الدراسية (للدفعة كلها)", "Grade (for the whole batch)")}>
                     <select className={inputCls(false)} value={gradeId} onChange={(e) => { setGradeId(e.target.value); setGroupIds([]); }}>
-                      <option value="">بدون مرحلة، تقدر تضيفها بعدين</option>
+                      <option value="">{t("بدون مرحلة، تقدر تضيفها بعدين", "No grade — you can add it later")}</option>
                       {(academics?.grades ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </select>
                   </Field>
                 </div>
                 {gradeId && gradeGroups.length > 0 && (
-                  <Field label="المجموعات (اختياري، كل الطلبة هيتسجلوا فيها)">
+                  <Field label={t("المجموعات (اختياري، كل الطلبة هيتسجلوا فيها)", "Groups (optional — all students join them)")}>
                     <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto nk-scroll">
                       {gradeGroups.map((g) => {
                         const on = groupIds.includes(g.id);
@@ -1334,10 +1345,10 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
             {step === "review" && (
               <div className="rounded-2xl border-2 border-dashed border-border bg-muted/30 p-3 space-y-2">
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold">
-                  <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 nk-brand-text" /> {filled.length} طالب</span>
-                  <span className="flex items-center gap-1"><GraduationCap className="w-3.5 h-3.5 nk-brand-text" /> {gradeName || "من غير مرحلة"}</span>
-                  {groupIds.length > 0 && <span className="flex items-center gap-1"><BookOpen className="w-3.5 h-3.5 nk-brand-text" /> {groupIds.length} مجموعة</span>}
-                  <span className="flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5 nk-brand-text" /> {filled.filter((r) => digitsOnly(r.phone)).length} عندهم رقم طالب</span>
+                  <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 nk-brand-text" /> {filled.length} {t("طالب", "students")}</span>
+                  <span className="flex items-center gap-1"><GraduationCap className="w-3.5 h-3.5 nk-brand-text" /> {gradeName || t("من غير مرحلة", "no grade")}</span>
+                  {groupIds.length > 0 && <span className="flex items-center gap-1"><BookOpen className="w-3.5 h-3.5 nk-brand-text" /> {groupIds.length} {t("مجموعة", "groups")}</span>}
+                  <span className="flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5 nk-brand-text" /> {filled.filter((r) => digitsOnly(r.phone)).length} {t("عندهم رقم طالب", "have student number")}</span>
                 </div>
                 <div className="max-h-40 overflow-y-auto nk-scroll grid gap-1">
                   {filled.map((r, i) => (
@@ -1353,7 +1364,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
             {step === "saving" && (
               <div className="py-10 grid place-items-center gap-2 text-muted-foreground">
                 <Loader2 className="w-7 h-7 animate-spin nk-brand-text" />
-                <p className="text-sm font-extrabold">جاري حفظ الجميع، ثواني...</p>
+                <p className="text-sm font-extrabold">{t("جاري حفظ الجميع، ثواني...", "Saving everyone, a few seconds...")}</p>
               </div>
             )}
 
@@ -1369,17 +1380,17 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-muted-foreground">
-                    سطر لكل طالب، الفواصل: فاصلة / تاب / |، والصيغة القديمة (باسم ولي الأمر) بتتفهم لوحدها.
+                    {t("سطر لكل طالب، الفواصل: فاصلة / تاب / |، والصيغة القديمة (باسم ولي الأمر) بتتفهم لوحدها.", "One line per student — separators: comma / tab / |. The old format (with guardian name) is understood automatically.")}
                   </span>
                   <button onClick={applyPaste} className="nk-brand-bg text-white rounded-xl px-4 py-2.5 font-extrabold text-sm shrink-0 active:scale-[0.98]">
-                    املأ الصفوف
+                    {t("املأ الصفوف", "Fill rows")}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="space-y-2">
                 <div className="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(160px,1.2fr)_minmax(160px,1.2fr)_minmax(0,1fr)_32px] gap-2 px-1 text-[11px] font-bold text-muted-foreground">
-                  <span>اسم الطالب</span><span>موبايل الطالب</span><span>موبايل ولي الأمر</span><span>اسم ولي الأمر (أوتوماتيك)</span><span />
+                  <span>{t("اسم الطالب", "Student name")}</span><span>{t("موبايل الطالب", "Student mobile")}</span><span>{t("موبايل ولي الأمر", "Guardian mobile")}</span><span>{t("اسم ولي الأمر (أوتوماتيك)", "Guardian name (automatic)")}</span><span />
                 </div>
                 {rows.map((r, i) => {
                   const err = errs[r.key];
@@ -1390,7 +1401,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                     )}>
                       <input dir="rtl" className={cn(inputCls(false), "h-10 text-sm")} value={r.name}
                         onChange={(e) => setName(r, e.target.value)}
-                        placeholder={`صف ${i + 1}، اسم الطالب بالكامل`} />
+                        placeholder={`${t("صف", "Row")} ${i + 1}${t("، اسم الطالب بالكامل", ", student full name")}`} />
                       <SmartPhoneInput className="h-10 [&>input]:h-10 [&>input]:text-sm" value={r.phone}
                         onChange={(v) => patch(r.key, { phone: v })} placeholder="01xxxxxxxxx" />
                       <SmartPhoneInput className="h-10 [&>input]:h-10 [&>input]:text-sm" value={r.parentPhone}
@@ -1398,8 +1409,8 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                       <input dir="rtl" className={cn(inputCls(false), "h-10 text-sm hidden sm:block", !r.parentTouched && r.parentName && "text-muted-foreground")}
                         value={r.parentName}
                         onChange={(e) => patch(r.key, { parentName: e.target.value, parentTouched: e.target.value.trim().length > 0 })}
-                        placeholder="بيتكتب لوحده" />
-                      <button onClick={() => removeRow(r.key)} title="شيل الصف"
+                        placeholder={t("بيتكتب لوحده", "Filled automatically")} />
+                      <button onClick={() => removeRow(r.key)} title={t("شيل الصف", "Remove row")}
                         className="justify-self-end sm:justify-self-center rounded-lg p-1.5 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 transition">
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1409,11 +1420,11 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <button onClick={addRow} disabled={rows.length >= 100}
                     className="rounded-xl border border-border bg-card px-3.5 py-2.5 font-extrabold text-sm flex items-center gap-1.5 active:scale-[0.98] disabled:opacity-50">
-                    <Plus className="w-4 h-4 nk-brand-text" /> صف جديد
+                    <Plus className="w-4 h-4 nk-brand-text" /> {t("صف جديد", "New row")}
                   </button>
                   <button onClick={() => { setPasteMode(true); }}
                     className="text-[12px] font-extrabold text-muted-foreground underline underline-offset-4 flex items-center gap-1 hover:text-foreground transition">
-                    <ClipboardPaste className="w-3.5 h-3.5" /> عندك قايمة جاهزة؟ الصقها هنا
+                    <ClipboardPaste className="w-3.5 h-3.5" /> {t("عندك قايمة جاهزة؟ الصقها هنا", "Have a ready list? Paste it here")}
                   </button>
                 </div>
               </div>
@@ -1431,17 +1442,17 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
             {step !== "saving" && (
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[12px] font-extrabold text-muted-foreground nk-num">
-                  {step === "edit" && `${filled.length} طالب جاهزين للتسجيل${rows.length > filled.length ? ` (${rows.length - filled.length} فاضيين)` : ""}`}
-                  {step === "review" && `جاهزين للحفظ: ${filled.length} طالب`}
+                  {step === "edit" && `${filled.length} ${t("طالب جاهزين للتسجيل", "students ready to register")}${rows.length > filled.length ? ` (${rows.length - filled.length} ${t("فاضيين", "empty")})` : ""}`}
+                  {step === "review" && `${t("جاهزين للحفظ:", "Ready to save:")} ${filled.length} ${t("طالب", "students")}`}
                 </span>
                 <div className="flex items-center gap-2">
                   {step === "edit" ? (
                     <button onClick={onClose} disabled={busy} className="rounded-xl border border-border bg-card px-4 py-2.5 font-extrabold text-sm">
-                      إلغاء
+                      {t("إلغاء", "Cancel")}
                     </button>
                   ) : (
                     <button onClick={() => setStep("edit")} disabled={busy} className="rounded-xl border border-border bg-card px-4 py-2.5 font-extrabold text-sm">
-                      رجوع للتعديل
+                      {t("رجوع للتعديل", "Back to editing")}
                     </button>
                   )}
                   {step === "edit" ? (
@@ -1450,7 +1461,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                       disabled={busy || filled.length === 0}
                       className="nk-brand-bg text-white rounded-xl px-5 py-2.5 font-extrabold text-sm shadow active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
                     >
-                      <CheckSquare className="w-4 h-4" /> تحقق من الكل ({filled.length})
+                      <CheckSquare className="w-4 h-4" /> {t("تحقق من الكل", "Check all")} ({filled.length})
                     </button>
                   ) : (
                     <button
@@ -1458,7 +1469,7 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
                       disabled={busy}
                       className="nk-brand-bg text-white rounded-xl px-5 py-2.5 font-extrabold text-sm shadow active:scale-[0.98] disabled:opacity-50 flex items-center gap-2"
                     >
-                      {busy && <Loader2 className="w-4 h-4 animate-spin" />} احفظ الجميع ({filled.length})
+                      {busy && <Loader2 className="w-4 h-4 animate-spin" />} {t("احفظ الجميع", "Save all")} ({filled.length})
                     </button>
                   )}
                 </div>
@@ -1482,21 +1493,22 @@ function BulkMessageDialog({ open, onClose, rows, centerName }: {
   rows: { id: string; name: string; code: string; phone: string | null }[];
   centerName: string;
 }) {
+  useLang();
   const [text, setText] = useState("");
   const [queue, setQueue] = useState<ReportStudent[] | null>(null);
 
   const withPhone = rows.filter((r) => r.phone && r.phone.trim());
   const preview = text
-    .replaceAll("{studentName}", withPhone[0]?.name ?? "اسم الطالب")
-    .replaceAll("{code}", withPhone[0]?.code ?? "الكود")
+    .replaceAll("{studentName}", withPhone[0]?.name ?? t("اسم الطالب", "Student name"))
+    .replaceAll("{code}", withPhone[0]?.code ?? t("الكود", "Code"))
     .replaceAll("{center}", centerName);
 
   const start = () => {
-    if (text.trim().length < 2) { toast.error("اكتب الرسالة الأول."); return; }
-    if (withPhone.length === 0) { toast.error("المحددين دول مفيش فيهم رقم موبايل."); return; }
+    if (text.trim().length < 2) { toast.error(t("اكتب الرسالة الأول.", "Write the message first.")); return; }
+    if (withPhone.length === 0) { toast.error(t("المحددين دول مفيش فيهم رقم موبايل.", "None of the selected students has a mobile number.")); return; }
     const items: ReportStudent[] = withPhone.map((r) => ({
       studentId: r.id, name: r.name, code: r.code,
-      statusType: "present", statusLabel: "محدد",
+      statusType: "present", statusLabel: t("محدد", "Selected"),
       phone: r.phone,
     }));
     setQueue(items);
@@ -1519,19 +1531,19 @@ function BulkMessageDialog({ open, onClose, rows, centerName }: {
     <Dialog open={open} onOpenChange={(v) => (!v ? onClose() : undefined)}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><MessageCircle className="w-5 h-5 nk-brand-text" /> رسالة واتساب، {rows.length} طالب</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><MessageCircle className="w-5 h-5 nk-brand-text" /> {t("رسالة واتساب", "WhatsApp message")}{t("،", " — ")}{rows.length} {t("طالب", "students")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label htmlFor="bulk-msg" className="text-sm font-bold">
-              الرسالة، بتتخصص لكل طالب تلقائيًا
+              {t("الرسالة، بتتخصص لكل طالب تلقائيًا", "The message — personalised for each student automatically")}
             </label>
             <textarea
               id="bulk-msg"
               value={text}
               onChange={(e) => setText(e.target.value)}
               className="w-full min-h-[110px] rounded-xl border-2 border-input bg-card px-3.5 py-2.5 font-semibold text-sm resize-none"
-              placeholder={"مثلاً:\nتنبيه لـ {studentName}، الحصة بكرة الساعة 5. 🌟\n{center}"}
+              placeholder={t("مثلاً:\nتنبيه لـ {studentName}، الحصة بكرة الساعة 5. 🌟\n{center}", "e.g.:\nReminder for {studentName}, tomorrow's session at 5. 🌟\n{center}")}
             />
             <div className="flex flex-wrap gap-1.5">
               {["{studentName}", "{code}", "{center}"].map((v) => (
@@ -1541,20 +1553,20 @@ function BulkMessageDialog({ open, onClose, rows, centerName }: {
           </div>
           {text.trim() && (
             <div>
-              <p className="text-[11px] font-extrabold text-muted-foreground mb-1.5">معاينة (لأول طالب عنده رقم):</p>
+              <p className="text-[11px] font-extrabold text-muted-foreground mb-1.5">{t("معاينة (لأول طالب عنده رقم):", "Preview (first student with a number):")}</p>
               <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 p-3.5 whitespace-pre-wrap text-[13px] leading-relaxed font-semibold">
                 {preview}
               </div>
             </div>
           )}
           <p className="text-[11px] font-bold text-muted-foreground">
-            {withPhone.length} من {rows.length} عندهم رقم، الإرسال يدوي واحد واحد عبر واتساب، ومفيش حاجة بتتبعت تلقائيًا.
+            {withPhone.length} {t("من", "of")} {rows.length} {t("عندهم رقم، الإرسال يدوي واحد واحد عبر واتساب، ومفيش حاجة بتتبعت تلقائيًا.", "have numbers — sending is manual, one by one via WhatsApp. Nothing is sent automatically.")}
           </p>
           <div className="flex gap-2">
             <button onClick={start} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3 shadow active:scale-[0.99]">
-              متابعة، تجهيز {withPhone.length} رسالة
+              {t("متابعة، تجهيز", "Continue — prepare")} {withPhone.length} {t("رسالة", "messages")}
             </button>
-            <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+            <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">{t("إلغاء", "Cancel")}</button>
           </div>
         </div>
       </DialogContent>
