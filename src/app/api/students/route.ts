@@ -80,6 +80,9 @@ export const GET = handler(async (req: Request) => {
         name: s.name,
         phone: s.phone,
         parentPhone: s.parentPhone,
+        // توكن بورتال الطالب — صف «بوابة الطالب» في كارت القايمة بيعتمد عليه
+        // (ملاحظة الإنتاج 2026-12-01: كان ناقص من الـmapping فالصف مكانش بيظهر أبدًا)
+        qrToken: s.qrToken,
         grade: s.grade?.name ?? null,
         status: s.status,
         subjects: s.registrations.map((r) => r.group.subject.name),

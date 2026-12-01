@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import { ApiError, rateLimit } from "@/lib/auth";
+import { ApiError, rateLimit, durableRateLimit, lockoutCheck, lockoutRecord, lockoutClear } from "@/lib/auth";
 import { todayStr } from "@/lib/normalize";
 import { studentPortalQrUrl, clientIpOf } from "@/lib/req-origin";
 import { studentBalance } from "@/lib/finance";
@@ -90,7 +90,7 @@ export const POST = handler(async (req: Request) => {
   // نفس سقف الـ rate-limit بتاع الدخول العادي — مفيش سماح إضافي للـ brute force.
   if (body.action === "qr-login") {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-    rateLimit(`portal-login:${ip}`, 12, 600_000);
+    await durableRateLimit(`portal-login:${ip}`, 12, 600_000);
     const token = String(body.token ?? "").trim().toLowerCase();
     if (!/^[0-9a-f]{32,64}$/.test(token)) throw new ApiError("اللينك ده مش شكله لينك طالب — اتأكد منه وجرب تاني.", 401);
     const student = await db.student.findFirst({
@@ -105,8 +105,8 @@ export const POST = handler(async (req: Request) => {
         if (dead.center?.status && dead.center.status !== "ACTIVE") {
           throw new ApiError("السنتر متوقف مؤقتًا، فالبورتال مقفول حاليًا. كلّم الاستقبال.", 401);
         }
-        if (dead.status === "GRADUATED") throw new ApiError("الطالب ده متخرج، فاللينك مش شغال تاني. شكرًا له ولسه فاكرينه.", 401);
-        throw new ApiError("الطالب ده مؤرشف أو متوقف حاليًا، فاللينك مش شغال. كلّم الاستقبال لإعادة تفعيله.", 401);
+        if (dead.status === "PAUSED") throw new ApiError("الطالب ده متوقف مؤقتًا، فاللينك مش شغال. كلّم الاستقبال لإعادة تفعيله.", 401);
+        throw new ApiError("الطالب ده مؤرشف، فاللينك مش شغال. كلّم الاستقبال لو محتاجينه يرجع.", 401);
       }
       throw new ApiError("اللينك ده مش شغال — ممكن الطالب يكون متوقف أو اللينك قديم. كلّم الاستقبال.", 401);
     }
@@ -119,12 +119,22 @@ export const POST = handler(async (req: Request) => {
   // rate-limit مزدوج: 12 محاولة/10 دقايق لكل IP + 6 محاولات/10 دقايق لكل كود
   // (تانيًا بيحمي حساب مستهدف لو المهاجم بدّل IPs)
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  rateLimit(`portal-login:${ip}`, 12, 600_000);
+  await durableRateLimit(`portal-login:${ip}`, 12, 600_000);
   const codeKey = String(body.code ?? "").replace(/\D/g, "").slice(-5);
-  if (codeKey) rateLimit(`portal-login-code:${codeKey}`, 6, 600_000);
+  if (codeKey) await durableRateLimit(`portal-login-code:${codeKey}`, 6, 600_000);
+
+  // قفل الكود بعد فشل متكرر (20 فشل/ساعة → تجميد 15 دقيقة، موافقة المالك 2026-12-01).
+  // الكود المتجمّد بيرد بنفس رسالة فشل التحقق العادية — مفيش أي تمييز بينه وبين كود غلط.
+  const lockKey = codeKey ? `portal-lock:${codeKey}` : "";
+  const STUDENT_FAIL_MSG = "الكود أو رقم الموبايل مش متطابقين — تأكد منهم وجرب تاني.";
+  if (lockKey && (await lockoutCheck(lockKey))) throw new ApiError(STUDENT_FAIL_MSG, 401);
 
   const result = await verifyStudentLogin(String(body.code ?? ""), String(body.phone ?? ""));
-  if (!result.ok) throw new ApiError(result.error, 401);
+  if (!result.ok) {
+    if (lockKey) await lockoutRecord(lockKey);
+    throw new ApiError(result.error, 401);
+  }
+  if (lockKey) await lockoutClear(lockKey);
 
   await createPortalSession(result.studentId);
   return ok({ ok: true });

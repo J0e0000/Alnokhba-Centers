@@ -187,7 +187,8 @@ export const POST = handler(async (req: Request) => {
     const teacher = await db.teacher.create({
       data: { centerId: user.centerId, name, phone: cleanRaw(String(body.phone ?? "")) || null, loginCode },
     });
-    await logAudit({ user, action: AUDIT.TEACHER_CREATED, entity: "TEACHER", entityId: teacher.id, after: { name, loginCode } });
+    // التدقيق أنواع وIDs بس — الكود نفسه عمره ما يتسجل (موافقة المالك 2026-12-01)
+    await logAudit({ user, action: AUDIT.TEACHER_CREATED, entity: "TEACHER", entityId: teacher.id, after: { event: "teacher-code-issued" } });
     return ok({ teacher: { id: teacher.id, loginCode } }, { status: 201 });
   }
 
@@ -290,7 +291,8 @@ export const PATCH = handler(async (req: Request) => {
       data.loginCode = await generateTeacherCode(user.centerId);
     }
     await db.teacher.update({ where: { id }, data: data as never });
-    await logAudit({ user, action: AUDIT.GROUP_UPDATED, entity: "TEACHER", entityId: id, before: { name: teacher.name, loginCode: teacher.loginCode }, after: data });
+    // التدقيق أنواع وIDs بس — الكود القديم والجديد عمرهما ما يتسجلوا
+    await logAudit({ user, action: AUDIT.GROUP_UPDATED, entity: "TEACHER", entityId: id, after: data.loginCode ? { event: "teacher-code-regenerated" } : data });
     return ok({ ok: true, loginCode: (data.loginCode as string) ?? teacher.loginCode });
   }
 

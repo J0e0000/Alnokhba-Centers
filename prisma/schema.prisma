@@ -1616,3 +1616,15 @@ model TenantDomain {
 
   @@index([centerId])
 }
+
+// ============================= SECURITY =============================
+
+// عدّاد محاولات الدخول الفاشلة + القفل الدائم (موافقة المالك 2026-12-01).
+// مفتاح واحد لكل هدف: portal-lock:<كود> / teacher-lock:<كود> / portal-login:<ip>...
+// الكود بيتعامل مع غياب الجدول بـfallback للذاكرة — مفيش كراش قبل الـmigration.
+model LoginThrottle {
+  key         String    @id
+  failed      Int       @default(0)
+  windowStart DateTime  @default(now())
+  frozenUntil DateTime?
+}

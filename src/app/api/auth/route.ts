@@ -1,9 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import {
-  createSession, destroySession, getSessionUser, verifyPassword, rateLimit, ApiError,
-  hashPassword, endSupportSession,
-} from "@/lib/auth";
+import { createSession, destroySession, getSessionUser, verifyPassword, rateLimit, ApiError, hashPassword, endSupportSession, durableRateLimit } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits } from "@/lib/normalize";
 import { notifyAdmins } from "@/lib/staff-notify";
@@ -127,10 +124,10 @@ export const POST = handler(async (req: Request) => {
   const password = String(body.password ?? "");
 
   if (!username || !password) throw new ApiError("اكتب اسم المستخدم وكلمة السر.", 400);
-  rateLimit(`login:${username}`, 8, 60_000);
+  await durableRateLimit(`login:${username}`, 8, 60_000);
   // حدود لكل IP — تكفي ضد تبديل أسماء المستخدمين (تدقيق المرحلة 2 — #5)
   const __ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 40) || (req.headers.get("x-real-ip") ?? "unknown");
-  rateLimit(`login-ip:${__ip}`, 30, 60_000);
+  await durableRateLimit(`login-ip:${__ip}`, 30, 60_000);
 
   const user = await db.user.findUnique({
     where: { username },

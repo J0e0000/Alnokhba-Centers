@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import { ApiError, rateLimit } from "@/lib/auth";
+import { ApiError, rateLimit, durableRateLimit, lockoutCheck, lockoutRecord, lockoutClear } from "@/lib/auth";
 import { todayStr, dayNameAR } from "@/lib/normalize";
 import { isSingleTenantMode } from "@/lib/tenant";
 import {
@@ -138,12 +138,21 @@ export const POST = handler(async (req: Request) => {
 
   // rate-limit مزدوج: 12 محاولة/10 دقايق لكل IP + 6 محاولات/10 دقايق لكل كود
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  rateLimit(`teacher-portal-login:${ip}`, 12, 600_000);
+  await durableRateLimit(`teacher-portal-login:${ip}`, 12, 600_000);
   const codeKey = String(body.code ?? "").replace(/\D/g, "").slice(-4);
-  if (codeKey) rateLimit(`teacher-login-code:${codeKey}`, 6, 600_000);
+  if (codeKey) await durableRateLimit(`teacher-login-code:${codeKey}`, 6, 600_000);
+
+  // قفل كود المدرس بعد فشل متكرر — نفس رسالة الفشل العادية (مفيش كاشف وجود)
+  const lockKey = codeKey ? `teacher-lock:${codeKey}` : "";
+  const TEACHER_FAIL_MSG = "الموبايل أو الكود مش متطابقين — تأكد منهم وجرب تاني.";
+  if (lockKey && (await lockoutCheck(lockKey))) throw new ApiError(TEACHER_FAIL_MSG, 401);
 
   const result = await verifyTeacherLogin(String(body.phone ?? ""), String(body.code ?? ""));
-  if (!result.ok) throw new ApiError(result.error, 401);
+  if (!result.ok) {
+    if (lockKey) await lockoutRecord(lockKey);
+    throw new ApiError(result.error, 401);
+  }
+  if (lockKey) await lockoutClear(lockKey);
 
   await createTeacherSession(result.teacherId);
   return ok({ ok: true });
