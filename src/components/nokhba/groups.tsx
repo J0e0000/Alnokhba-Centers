@@ -377,6 +377,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
   });
 
   async function save() {
+    if (busy) return; // حماية من الضغطة المزدوجة قبل ما الـdisabled يلحق يمسك — duplicate سهل يتعمل (طلب 3/12)
     setBusy(true);
     try {
       const body: Record<string, unknown> = { type: mode, name: form.name.trim() };

@@ -20,9 +20,19 @@ const LS_SEEN = "nk_whats_new_seen_v1";
 const OPEN_EVENT = "nk-whats-new-open";
 const TOUR_STATE_EVENT = "nk-tour-state";
 
-/* حالة الجولة الحية — بتتحدّث من حدث nk-tour-state (shell.tsx) */
+/* حالة الجولة الحية — بتتحدّث من حدث nk-tour-state (shell.tsx)
+   decided: الجولة «حسمت» (فتحت أو قررت ما تفتحش) — الكارت التلقائي بيستنى القرار ده
+   بدل مهلة ثابتة تضرب في سباق فتش السيرفر (ترتيب الجولة أولاً — طلب 3/12) */
 let tourActive = false;
+let tourDecided = false;
+let decidedWaiters: (() => void)[] = [];
 let deferredEntry: WhatsNewEntry | null = null;
+
+/** ينفّذ فورًا لو الجولة حسمت، وإلا بيستنى القرار (مع مهلة أمان عند المنادي) */
+function whenTourDecided(cb: () => void) {
+  if (tourDecided) cb();
+  else decidedWaiters.push(cb);
+}
 
 function lastSeenId(): string | null {
   try { return localStorage.getItem(LS_SEEN); } catch { return null; }
@@ -63,11 +73,17 @@ export function WhatsNewLayer() {
 
     const showIfNew = () => {
       if (lastSeenId() !== latest.id) {
-        // مهلة صغيرة عشان التطبيق يستقر الأول — والجولة شغّالة؟ يتأجل للبعد
-        setTimeout(() => {
+        // بيستنى قرار الجولة (فتحت/ما فتحتش) بحد أقصى 4 ثواني أمان —
+        // لو الجولة شغّالة: يتأجل ويفتح بعدها (واحدة ورا التانية)
+        let fired = false;
+        const fire = () => {
+          if (fired) return;
+          fired = true;
           if (tourActive) { deferredEntry = latest; return; }
           setEntry(latest);
-        }, 1200);
+        };
+        whenTourDecided(fire);
+        setTimeout(fire, 4000);
       }
     };
     showIfNew();
@@ -81,8 +97,15 @@ export function WhatsNewLayer() {
   // خلصت/اتخطت؟ الكارت المؤجل بيفتح بعد مهلة قصيرة — واحدة ورا التانية.
   useEffect(() => {
     const onTourState = (e: Event) => {
-      const active = !!(e as CustomEvent<{ active?: boolean }>).detail?.active;
+      const detail = (e as CustomEvent<{ active?: boolean; decided?: boolean }>).detail ?? {};
+      const active = !!detail.active;
       tourActive = active;
+      if (detail.decided && !tourDecided) {
+        tourDecided = true;
+        const waiters = decidedWaiters;
+        decidedWaiters = [];
+        waiters.forEach((w) => w());
+      }
       if (active) {
         if (entryRef.current) { deferredEntry = entryRef.current; setEntry(null); }
       } else if (deferredEntry && lastSeenId() !== deferredEntry.id) {

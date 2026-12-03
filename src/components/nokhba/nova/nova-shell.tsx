@@ -10,7 +10,7 @@
      (بنستورد tabsForRole و VIEW_TO_MODULE و VIEW_TO_PERM من shell.tsx).
    ===================================================================== */
 
-import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus, Moon, Sun,
@@ -186,22 +186,27 @@ export function NovaShell({
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStart, setTourStart] = useState(0);
   const tourScope = tourScopeKey("center", user.id);
+  /* قرار الجولة (فتحت/ما فتحتش) — كارت التحديثات بيستناه بدل مهلة ثابتة */
+  const dispatchTourDecided = (active: boolean) => {
+    try { window.dispatchEvent(new CustomEvent("nk-tour-state", { detail: { active, decided: true } })); } catch { /* ignore */ }
+  };
   useEffect(() => {
     const t = setTimeout(() => {
       const automated = typeof navigator !== "undefined" && (navigator as Navigator & { webdriver?: boolean }).webdriver === true;
-      if (automated) return;
+      if (automated) { dispatchTourDecided(false); return; }
       const local = loadTourLocal(tourScope);
-      if (local?.done || local?.snooze) return; // خلّصها أو مخطيها على الجهاز ده — مفيش فتح تلقائي
+      if (local?.done || local?.snooze) { dispatchTourDecided(false); return; } // خلّصها أو مخطيها على الجهاز ده — مفيش فتح تلقائي
       // الجهاز مش شايفها خلصت → اسأل السيرفر (خلصها من جهاز تاني؟)
       void startServerToursFetch(user.id).then((tours) => {
         const server = tours?.[tourScope];
-        if (server?.done) { saveTourLocal(tourScope, { done: true }); return; }
+        if (server?.done) { saveTourLocal(tourScope, { done: true }); dispatchTourDecided(false); return; }
         // استكمال: في خطوة محفوظة → افتح من عندها، وإلا من الأول
         const step = Math.max(local?.step ?? 0, server?.step ?? 0);
         setTourStart(step);
         setTourOpen(true);
-        if (step > 0) toast.info("مكملين جولتك من حيث وقفت — تقدر تخطيها في أي وقت");
-      });
+        dispatchTourDecided(true);
+        if (step > 0) toast.info(t("مكملين جولتك من حيث وقفت — تقدر تخطيها في أي وقت", "Resuming your tour where you left off — skip anytime"));
+      }).catch(() => dispatchTourDecided(false));
     }, 700);
     return () => clearTimeout(t);
   }, [tourScope, user.id]);
@@ -229,8 +234,16 @@ export function NovaShell({
     saveTourLocal(tourScope, { step, snooze: true });
   };
   // حالة الجولة الحية — كارت «وصل تحديث جديد» بيتأجل لحد ما الجولة تخلص (واحدة ورا التانية)
+  // المونت المبدئي مش قرار — decided بتجي من مسارات القرار أو من تغيّر فعلي في حالة الجولة
+  const tourOpenPrev = useRef<boolean | null>(null);
   useEffect(() => {
-    try { window.dispatchEvent(new CustomEvent("nk-tour-state", { detail: { active: tourOpen } })); } catch { /* ignore */ }
+    const first = tourOpenPrev.current === null;
+    const changed = !first && tourOpenPrev.current !== tourOpen;
+    tourOpenPrev.current = tourOpen;
+    if (first) return;
+    if (changed || tourOpen) {
+      try { window.dispatchEvent(new CustomEvent("nk-tour-state", { detail: { active: tourOpen, decided: true } })); } catch { /* ignore */ }
+    }
   }, [tourOpen]);
 
   /* ===== بانر الدعم الفني ===== */
@@ -332,7 +345,8 @@ export function NovaShell({
             )}
             <div className="min-w-0 leading-tight">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-[12.5px] md:text-[15px] line-clamp-2 leading-snug nk-brand-text">{center.name}</h1>
+                {/* موبايل: الاسم كامل بيلف مش بيتقطع — من sm: سطرين بحد أقصى (طلب 3/12) */}
+                <h1 className="font-extrabold text-[12.5px] md:text-[15px] line-clamp-none sm:line-clamp-2 leading-snug nk-brand-text">{center.name}</h1>
                 <span className="nv-chip hidden sm:inline-flex" title="ثيم الألوان الحالي">{skinChip}</span>
               </div>
               <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate min-w-0">

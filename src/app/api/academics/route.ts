@@ -80,7 +80,12 @@ export const GET = handler(async (req: Request) => {
       where,
       include: {
         subject: true, grade: true, teacher: true,
-        _count: { select: { students: true, schedules: true } },
+        // عدّاد الطلاب النشط فعلًا: تسجيل بحالة ACTIVE لطالب مش مؤرشف/موقوف —
+        // توحيد الأرقام مع الرئيسية وصفحة الطلاب (طلب 3/12: عدّادات متسقة + إصلاح off-by-one)
+        _count: { select: {
+          schedules: true,
+          students: { where: { status: "ACTIVE", student: { status: "ACTIVE" } } },
+        } },
       },
       orderBy,
     }),
