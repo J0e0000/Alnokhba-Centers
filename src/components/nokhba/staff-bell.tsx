@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap, Inbox, CalendarCheck2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api } from "./lib";
+import { t } from "@/lib/lang";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
@@ -115,7 +116,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
         <Button
           variant="outline"
           size="icon"
-          aria-label={unread > 0 ? `الإشعارات، ${unread} غير مقروء` : "الإشعارات"}
+          aria-label={unread > 0 ? t("الإشعارات", `Notifications, ${unread} unread`) : t("الإشعارات", "Notifications")}
           className="relative rounded-xl h-10 w-10 border-border bg-card"
           data-tour="staff-bell"
         >

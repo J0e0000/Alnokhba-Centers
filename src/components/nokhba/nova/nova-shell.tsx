@@ -178,7 +178,7 @@ export function NovaShell({
 
   async function logout() {
     try { await api("/api/auth", { method: "DELETE" }); } catch { /* ignore */ }
-    toast.success("تم تسجيل الخروج، سلام!");
+    toast.success(t("تم تسجيل الخروج، سلام!", "Logged out — see you soon!"));
     onLogout();
   }
 
@@ -273,7 +273,7 @@ export function NovaShell({
 
   const initials = useMemo(() => user.name.split(" ").slice(0, 2).map((w) => w[0]).join(""), [user.name]);
 
-  const roleLabel = role === "MANAGER" ? "بورتال المدير" : role === "TEACHER" ? "بورتال المدرس" : "شاشة الاستقبال";
+  const roleLabel = role === "MANAGER" ? t("بورتال المدير", "Manager Portal") : role === "TEACHER" ? t("بورتال المدرس", "Teacher Portal") : t("شاشة الاستقبال", "Reception Screen");
 
   const NavItem = ({ v, compact }: { v: ViewId; compact?: boolean }) => (
     <button
@@ -350,11 +350,11 @@ export function NovaShell({
                 data-tour="quick-register"
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl h-9 px-3 md:px-3.5 text-[12.5px] font-extrabold text-white transition active:scale-[0.97] shadow-sm"
                 style={{ background: "var(--nv-navy)" }}
-                aria-label="تسجيل طالب جديد"
-                title="تسجيل طالب جديد — ضغطتين"
+                aria-label={t("تسجيل طالب جديد", "Register new student")}
+                title={t("تسجيل طالب جديد — ضغطتين", "Register new student — two clicks")}
               >
                 <UserPlus className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">طالب جديد</span>
+                <span className="hidden sm:inline">{t("طالب جديد", "New student")}</span>
               </button>
             )}
             {/* بحث سريع، نفس اختصار Ctrl+K */}
@@ -362,8 +362,8 @@ export function NovaShell({
               type="button"
               onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))}
               className="nv-icon-btn nv-hide-mobile"
-              aria-label="بحث سريع (Ctrl+K)"
-              title="بحث سريع، Ctrl+K"
+              aria-label={t("بحث سريع (Ctrl+K)", "Quick search (Ctrl+K)")}
+              title={t("بحث سريع، Ctrl+K", "Quick search, Ctrl+K")}
             >
               <Search className="w-4 h-4" />
             </button>
@@ -384,7 +384,7 @@ export function NovaShell({
               <span className="w-6 h-6 rounded-full nk-brand-grad text-white grid place-items-center text-[10px]">{initials}</span>
               <span className="max-w-[9rem] truncate">{user.name}</span>
             </span>
-            <button onClick={logout} className="nv-icon-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج">
+            <button onClick={logout} className="nv-icon-btn" aria-label={t("تسجيل الخروج", "Log out")} title={t("تسجيل الخروج", "Log out")}>
               <LogOut className="w-4 h-4" />
             </button>
           </div>

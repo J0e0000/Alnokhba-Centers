@@ -4,17 +4,24 @@ import { ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fmt } from "./lib";
 import { useTenantBrand } from "./tenant-brand";
+import { t, useLang } from "@/lib/lang";
+import { EN_PAGE_TITLES, EN_PAGE_SUBTITLES, EN_SECTION_TITLES, EN_STAT_LABELS, enOr } from "@/lib/ui-dict";
 
+/* الطبقة المشتركة بتسأل قاموس الإنجليزي بالعنوان العربي نفسه —
+   اللي مش في القاموس بيفضل زي ما هو (فشل صامت آمن)، والتحديث فوري مع useLang. */
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+  useLang();
+  const tt = t(title, enOr(title, EN_PAGE_TITLES));
+  const ts = subtitle ? t(subtitle, enOr(subtitle, EN_PAGE_SUBTITLES)) : undefined;
   return (
     /* نفس هيرو الرئيسية (لغة نموذج الطوارئ): عنوان أسود ثقيل + بوابة نيفي/تيل + وصف —
        موبايل: العنوان فوق والأزرار تحته، ديسك توب: جنب بعض. */
     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3 mb-4 md:mb-5">
       <div className="min-w-0">
-        <h1 data-tour="view-header" className="text-xl sm:text-2xl font-black tracking-tight leading-snug">{title}</h1>
+        <h1 data-tour="view-header" className="text-xl sm:text-2xl font-black tracking-tight leading-snug">{tt}</h1>
         {/* بوابة الطوارئ، قطعتين تيل/نيفي زي الرئيسية */}
         <div className="nk2-gate" aria-hidden />
-        {subtitle && <p className="text-sm font-bold text-muted-foreground mt-1">{subtitle}</p>}
+        {ts && <p className="text-sm font-bold text-muted-foreground mt-1">{ts}</p>}
       </div>
       {action && (
         <div className="nk-page-actions shrink-0 max-w-full">
@@ -30,12 +37,14 @@ export function Stat({
 }: {
   label: string; value: ReactNode; hint?: ReactNode; tone?: "default" | "brand" | "success" | "warning" | "danger" | "muted"; icon?: ReactNode; large?: boolean;
 }) {
+  useLang();
+  const tl = t(label, enOr(label, EN_STAT_LABELS));
   /* بلاطة نيفي (لغة الرئيسية/الطوارئ)، نفس شكل nk2-stat بالظبط */
   if (tone === "brand") {
     return (
       <div className="nk2-stat">
         <div className="flex items-center justify-between gap-2">
-          <small>{label}</small>
+          <small>{tl}</small>
           {icon && <span className="text-white/90">{icon}</span>}
         </div>
         <strong className={large ? "!text-2xl md:!text-3xl" : undefined}>{value}</strong>
@@ -53,7 +62,7 @@ export function Stat({
   return (
     <div className={cn("rounded-2xl border p-4 flex flex-col gap-1", tones[tone])}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs md:text-[13px] font-semibold text-muted-foreground">{label}</span>
+        <span className="text-xs md:text-[13px] font-semibold text-muted-foreground">{tl}</span>
         {icon && <span className="text-muted-foreground/70">{icon}</span>}
       </div>
       <span className={cn("nk-num font-extrabold", large ? "text-2xl md:text-3xl" : "text-lg md:text-xl")}>{value}</span>
@@ -158,11 +167,13 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 export function SectionCard({ title, icon, action, children, className }: { title?: string; icon?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  useLang();
+  const tt = title ? t(title, enOr(title, EN_SECTION_TITLES)) : title;
   /* كارت الطوارئ: شريط علوي متدرج (تيل→نيفي) + عنوان جوه الكارت، نفس لغة الرئيسية.
      nk2-card بيجي padding مدمج فبنلغيه ونتحكم في الفراغ يدويًا. */
   return (
     <section className={cn("nk2-card !p-0 overflow-hidden", className)}>
-      {(title || action) && (
+      {(tt || action) && (
         <header className="flex items-center justify-between gap-2 px-4 pt-4 pb-2.5">
           <h2 className="nk2-sec-title flex items-center gap-2">
             {icon && (
@@ -170,12 +181,12 @@ export function SectionCard({ title, icon, action, children, className }: { titl
                 {icon}
               </span>
             )}
-            <span className="min-w-0">{title}</span>
+            <span className="min-w-0">{tt}</span>
           </h2>
           {action}
         </header>
       )}
-      <div className={cn("p-4", title && "pt-2.5")}>{children}</div>
+      <div className={cn("p-4", tt && "pt-2.5")}>{children}</div>
     </section>
   );
 }
