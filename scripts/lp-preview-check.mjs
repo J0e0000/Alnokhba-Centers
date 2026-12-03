@@ -6,8 +6,8 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "fs";
 
-const BASE = "http://localhost:3117";
-const OUT = "/tmp/lp-shots";
+const BASE = process.env.LP_BASE || "http://localhost:3117";
+const OUT = process.env.LP_OUT || "/tmp/lp-shots";
 mkdirSync(OUT, { recursive: true });
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "PASS" : "FAIL"} — ${name}${detail ? " | " + detail : ""}`); };
@@ -108,6 +108,14 @@ const rstate = await rp.evaluate(() => {
 check("reduced-motion: كل رسايل الواتساب ظاهرة", rstate.msgs >= 3, `msgs=${rstate.msgs}`);
 check("reduced-motion: الأنيميشن مطفي", rstate.anim === "none", `anim=${rstate.anim}`);
 
+/* noindex على الإنتاج */
+if (process.env.LP_BASE) {
+  const res = await fetch(BASE + "/landing-preview");
+  const html = await res.text();
+  const xr = res.headers.get("x-robots-tag") || "";
+  const meta = html.match(/<meta[^>]*name=["']robots["'][^>]*content=["']([^"']*)["']/i)?.[1] || "";
+  check("noindex (meta/X-Robots-Tag)", /noindex/i.test(meta) || /noindex/i.test(xr), `meta=${meta || "-"} x-robots=${xr || "-"}`);
+}
 const pass = results.filter(Boolean).length;
 console.log(`\nالنتيجة: ${pass}/${results.length} PASS — السكريينشوتات في ${OUT}`);
 await browser.close();
