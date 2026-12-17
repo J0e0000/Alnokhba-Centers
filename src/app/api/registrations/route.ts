@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireManager, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { syncRegistrations } from "@/lib/registrations";
+import { syncRegistrations, type SyncOutcome } from "@/lib/registrations";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export const GET = handler(async (req: Request) => {
   const nosync = url.searchParams.get("nosync") === "1";
 
   // المزامنة التلقائية: أول ما الإدارة تبقى متاحة بتسحب المعلّق من الطابور السحابي
-  let sync = null;
+  let sync: SyncOutcome | null = null;
   if (!nosync) {
     sync = await syncRegistrations(user.centerId, user);
   }

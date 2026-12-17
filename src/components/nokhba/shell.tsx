@@ -7,8 +7,7 @@ import {
   Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
   CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2,
-  ConciergeBell, SearchCheck, Moon, Sun,
-} from "lucide-react";
+  ConciergeBell, SearchCheck, Moon, Sun, DoorOpen, Link2,  } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
@@ -55,7 +54,8 @@ export type ViewId =
   | "home" | "today" | "scan" | "reception" | "payments" | "students" | "schedule"
   | "groups" | "books" | "messages" | "accounting" | "settings"
   | "emergency" | "approvals" | "teachers"
-  | "teachrequests" | "myschedule";
+  | "teachrequests" | "myschedule"
+  | "expenses" | "private" | "reglink";
 
 export type TabId = "dashboard" | "today" | "classes" | "people" | "finance" | "teachers" | "settings";
 
@@ -77,6 +77,9 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   teachers: <Presentation className="w-5 h-5" />,
   teachrequests: <Inbox className="w-5 h-5" />,
   myschedule: <CalendarCheck2 className="w-5 h-5" />,
+  expenses: <Receipt className="w-5 h-5" />,
+  private: <DoorOpen className="w-5 h-5" />,
+  reglink: <Link2 className="w-5 h-5" />,
 };
 
 /* الإنجليزي — تقييم وقت الرسم عبر navLabel()/navShort() (اللغة بتتغير من غير reload) */
@@ -86,6 +89,7 @@ const EN_NAV: Record<ViewId, string> = {
   books: "Books & codes", messages: "Messages", accounting: "Accounts", settings: "Settings",
   emergency: "Emergency", approvals: "Approvals", teachers: "Teachers",
   teachrequests: "Teacher requests", myschedule: "My schedule",
+  expenses: "Expenses", private: "Private sessions", reglink: "Self registration",
 };
 
 export function navLabel(v: ViewId | string): string {
@@ -123,6 +127,9 @@ export const NAV_LABELS: Record<ViewId, string> = {
   teachers: "المدرسين",
   teachrequests: "طلبات المدرسين",
   myschedule: "جدولي",
+  expenses: "المصروفات",
+  private: "الجلسات الخاصة",
+  reglink: "التسجيل الذاتي",
 };
 
 type TabDef = { id: TabId; label: string; icon: ReactNode; subs: ViewId[] };
@@ -156,12 +163,12 @@ const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
 
 const TABS: TabDef[] = [
   { id: "dashboard", label: "الرئيسية", icon: <LayoutDashboard className="w-5 h-5" />, subs: ["home"] },
-  { id: "today", label: "اليوم", icon: <CalendarClock className="w-5 h-5" />, subs: ["today", "scan", "reception", "approvals", "emergency"] },
+  { id: "today", label: "اليوم", icon: <CalendarClock className="w-5 h-5" />, subs: ["today", "scan", "reception", "approvals", "emergency", "private"] },
   { id: "people", label: "الطلاب", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
-  { id: "finance", label: "المالية", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "books"] },
+  { id: "finance", label: "المالية", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "expenses", "books"] },
   { id: "teachers", label: "المدرسين", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachrequests"] },
   { id: "classes", label: "الحصص", icon: <Layers className="w-5 h-5" />, subs: ["schedule", "myschedule", "groups"] },
-  { id: "settings", label: "الإعدادات", icon: <Settings className="w-5 h-5" />, subs: ["settings"] },
+  { id: "settings", label: "الإعدادات", icon: <Settings className="w-5 h-5" />, subs: ["settings", "reglink"] },
 ];
 
 /** الوظائف المسموحة لكل دور، نفس قواعد النظام القديم بالظبط
@@ -169,7 +176,7 @@ const TABS: TabDef[] = [
  *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد */
 const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
   MANAGER: TABS.flatMap((t) => t.subs),
-  RECEPTIONIST: ["home", "today", "scan", "reception", "students", "payments", "books", "messages", "schedule", "teachers", "teachrequests"],
+  RECEPTIONIST: ["home", "today", "scan", "reception", "students", "payments", "books", "messages", "schedule", "teachers", "teachrequests", "expenses", "private"],
   // المدرس: home + جدوله + جدولي + طلباته (السيرفر بيفرض ملكية كل حاجة)
   TEACHER: ["home", "schedule", "messages", "myschedule"],
 };
@@ -222,7 +229,11 @@ export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").Modu
  *  السيرفر بيفحص دايمًا، ده بس عشان الناف ميوعدش بلينك هيترفض منه.
  *  المدير عنده كل الصلاحيات فمايتأثرش، والاستقبال الافتراضي فيه VIEW_REPORTS أصلاً.
  *  التقارير ادمجت جوه شاشة الحسابات — نفس صلاحية VIEW_REPORTS بتفحص على مستوى التاب. */
-export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {};
+export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {
+  // عرض فقط — الفحص الفعلي على السيرفر دايمًا
+  expenses: "VIEW_REPORTS", // إضافة المصروف بصلاحية ADD_EXPENSE — العرض للجميع بصلاحية التقارير
+  private: "START_SESSION", // فتح/قفل الجلسات الخاصة — العرض للمدرس مش موجود أصلًا في الناف
+};
 // ============================= Admin shell =============================
 
 export type AdminViewId = "centers" | "subscriptions" | "analytics" | "students" | "billing" | "system" | "monitor" | "teams" | "backups" | "requests" | "entitlements" | "seo";

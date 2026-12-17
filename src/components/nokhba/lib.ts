@@ -189,6 +189,8 @@ export const ATTENDANCE_LABEL: Record<string, string> = {
 export const EXPENSE_LABEL: Record<string, string> = {
   RENT: "إيجار",
   ELECTRICITY: "كهرباء",
+  WATER: "مياه",
+  CLEANING: "نظافة",
   SALARIES: "مرتبات",
   MAINTENANCE: "صيانة",
   SUPPLIES: "مستلزمات",

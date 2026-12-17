@@ -119,7 +119,7 @@ export async function expectedCash(centerId: string, date: string): Promise<{
     }),
     db.expense.aggregate({
       _sum: { amount: true },
-      where: { centerId, date },
+      where: { centerId, date, deletedAt: null }, // الحذف الناعم — المحذوف مش فلوس خارجة
     }),
     db.teacherSettlement.aggregate({
       _sum: { amount: true },

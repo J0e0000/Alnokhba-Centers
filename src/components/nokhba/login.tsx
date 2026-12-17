@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { LogIn, ShieldCheck, UserRound, KeyRound, Smartphone, GraduationCap, Briefcase, ArrowRight, UserPlus, Loader2, Languages } from "lucide-react";
 import { api, normalizeDigits, type SessionUser } from "./lib";
 import { BrandLockup } from "./shared";
+import { SelfRegistrationForm } from "./self-registration-form";
 import { getLang, initLang, setLang, t, useLang } from "@/lib/lang";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import {
@@ -29,6 +30,15 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
   const [embedded, setEmbedded] = useState(false);
   // وضع تجريبي مؤقت (Vercel من غير قاعدة بيانات)؟، نحذّر صريح بدل «دخول وخروج» غامض
   const [dbDemo, setDbDemo] = useState(false);
+  // تسجيل ذاتي — ?reg=<توكن السنتر> يقلّب نفس الصفحة لفورم تسجيل الطالب
+  // (اللينك/الـQR بتاع السنتر بيفتح الفورم هنا — مفيش صفحة منفصلة)
+  const [regToken, setRegToken] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get("reg") ?? "";
+      setRegToken(/^[0-9a-f]{16,64}$/i.test(v) ? v.toLowerCase() : null);
+    } catch { /* ignore */ }
+  }, []);
   useEffect(() => {
     try { setEmbedded(window.self !== window.top); } catch { setEmbedded(true); }
   }, []);
@@ -75,6 +85,21 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
     } finally {
       setBusy(false);
     }
+  }
+
+  // ===== فورم التسجيل الذاتي على نفس الصفحة (?reg=<توكن>) =====
+  if (regToken) {
+    return (
+      <main data-scheme="light" className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden nk-safe-top">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -start-24 w-96 h-96 rounded-full opacity-[0.14] nk-brand-bg blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -end-24 w-[28rem] h-[28rem] rounded-full opacity-[0.10] nk-brand-bg blur-3xl" />
+        <div className="w-full max-w-md z-10">
+          <SelfRegistrationForm token={regToken} onBackToLogin={() => {
+            try { window.location.search = ""; } catch { window.location.href = "/login"; }
+          }} />
+        </div>
+      </main>
+    );
   }
 
   return (

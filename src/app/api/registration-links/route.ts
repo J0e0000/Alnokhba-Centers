@@ -93,10 +93,11 @@ export const PATCH = handler(async (req: Request) => {
   });
   if (!link) throw new ApiError("اللينك ده مش موجود.", 404);
 
-  const data: { isActive?: boolean; label?: string; revokedAt?: Date | null } = {};
+  const data: { isActive?: boolean; label?: string } = {};
   if (typeof body.isActive === "boolean") {
+    // الإيقاف المؤقت بس مش إبطال نهائي: revokedAt بيتبقى للتجديد فقط —
+    // اللينك الموقوف بيرد 403 «التسجيل مقفول» مش 404 «مش موجود»
     data.isActive = body.isActive;
-    data.revokedAt = body.isActive ? null : new Date();
   }
   const newLabel = String(body.label ?? "").trim().slice(0, 60);
   if (newLabel) data.label = newLabel;

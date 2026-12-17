@@ -56,7 +56,7 @@ export const POST = handler(async (req: Request) => {
         student: { centerId: teacher.centerId, status: "ACTIVE" },
         group: { teacherId: teacher.id },
       },
-      include: { student: { select: { id: true, name: true } }, group: { select: { name: true } } },
+      include: { student: { select: { id: true, name: true } }, group: { select: { id: true, name: true } } },
     });
     if (!reg) throw new ApiError("الطالب ده مش من طلابك — اختار من مجموعاتك بس.", 403);
     studentId = reg.student.id;

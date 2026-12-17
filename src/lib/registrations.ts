@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { generateStudentCode, generateQrToken, ApiError } from "@/lib/auth";
+import { generateStudentCode, generateQrToken, ApiError, type SessionUser } from "@/lib/auth";
 import { assertStudentQuotaTx } from "@/lib/entitlements";
 import { logAudit, AUDIT } from "@/lib/audit";
 
@@ -24,12 +24,8 @@ import { logAudit, AUDIT } from "@/lib/audit";
    والمحاولة الفاشلة بتتسجل (syncAttempts/lastError) وتترجع تاني.
 ============================================================ */
 
-export type RegistrationSyncActor = {
-  id: string;
-  name: string;
-  centerId?: string | null;
-  support?: { byAdminName: string; targetName: string; reason: string; supportId: string } | null;
-};
+/** الممثل للمزامنة — نفس شكل جلسة الموظف (SessionUser) عشان logAudit يقبه زي أي عملية موظف */
+export type RegistrationSyncActor = SessionUser;
 
 export type SyncOutcome = {
   processed: number; // صفوف اتقفلت بنجاح (SYNCED + SKIPPED_DUPLICATE)

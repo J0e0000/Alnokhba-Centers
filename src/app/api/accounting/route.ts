@@ -18,13 +18,14 @@ export const GET = handler(async (req: Request) => {
 
   let expensesData: Record<string, unknown> | undefined;
   if (section === "expenses" || section === "all") {
+    // الحذف ناعم — المحذوف مش بيتحسب ولا بيتعرض (السجل التعريفي في AuditLog)
     const expenses = await db.expense.findMany({
-      where: { centerId: user.centerId },
+      where: { centerId: user.centerId, deletedAt: null },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: 100,
     });
     const monthStart = today.slice(0, 8) + "01";
-    const monthTotal = await db.expense.aggregate({ _sum: { amount: true }, where: { centerId: user.centerId, date: { gte: monthStart, lte: today } } });
+    const monthTotal = await db.expense.aggregate({ _sum: { amount: true }, where: { centerId: user.centerId, deletedAt: null, date: { gte: monthStart, lte: today } } });
     if (section === "expenses") {
       return ok({ expenses, monthTotal: monthTotal._sum.amount ?? 0 });
     }

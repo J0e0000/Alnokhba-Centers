@@ -175,7 +175,7 @@ export const GET = handler(async () => {
     db.attendance.count({ where: { centerId, session: { date: today }, status: { in: ["PRESENT", "LATE"] } } }),
     db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: { gte: dayStart, lte: dayEnd } }, select: { amount: true, createdAt: true } }),
     db.sessionInstance.aggregate({ _sum: { totalRevenue: true, teacherShare: true, centerShare: true }, where: { centerId, status: "CLOSED", date: { gte: startOfMonth, lte: today } } }),
-    db.expense.aggregate({ _sum: { amount: true }, where: { centerId, date: { gte: startOfMonth, lte: today } } }),
+    db.expense.aggregate({ _sum: { amount: true }, where: { centerId, deletedAt: null, date: { gte: startOfMonth, lte: today } } }),
     db.teacherSettlement.aggregate({ _sum: { amount: true }, where: { centerId, type: "EARNED", date: { gte: startOfMonth, lte: today } } }),
     // استعلام واحد groupBy بالنويع بدل full-scan اتنين (CHARGE + الكل) — نص الحمل بالظبط
     db.studentTransaction.groupBy({ by: ["type"], _sum: { amount: true }, where: { centerId } }),

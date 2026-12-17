@@ -1,0 +1,260 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { CheckCircle2, Loader2, ShieldCheck, UserPlus, School, XCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { normalizeDigits } from "./lib";
+import { BrandLockup } from "./shared";
+
+/* ============================================================
+   فورم التسجيل الذاتي — يظهر جوه صفحة الدخول نفسها لما اللينك
+   يحمل توكن السنتر (/login?reg=<token>) — نفس الصفحة، مش صفحة منفصلة.
+   ------------------------------------------------------------
+   - بيشتغل 24/7 من السحابة حتى لو جهاز السنتر مقفول: التسجيل بيتخزن
+     في طابور التسجيل السحابي والمزامنة بتتم أول ما الإدارة تتاح.
+   - لازم موبايل ولي الأمر (موبايل الطالب اختياري) — نفس قواعد
+     تسجيل الموظفين على السيرفر.
+   - honeypot مخفي ضد البوتات + rate limit على السيرفر لكل IP.
+   - بعد الإرسال الطالب يشوف كوده المبدئي في نفس اللحظة.
+============================================================ */
+
+type CenterInfo = {
+  isActive: boolean;
+  center: {
+    name: string; slogan: string | null; status: string;
+    primaryColor: string; secondaryColor: string; accentColor: string | null;
+    logo: string | null;
+  };
+  grades: string[];
+};
+
+type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string };
+
+const inputBase =
+  "w-full h-12 rounded-xl border border-input bg-card px-4 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition";
+
+export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; onBackToLogin: () => void }) {
+  const [info, setInfo] = useState<CenterInfo | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState("");
+  const [form, setForm] = useState({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "" });
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<SubmitResult | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/public/registration?t=${encodeURIComponent(token)}`);
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j?.center) {
+        setLoadState("error");
+        setLoadError(j?.error ?? "رابط التسجيل مش صحيح — اطلب اللينك من السنتر تاني.");
+        return;
+      }
+      setInfo(j as CenterInfo);
+      setLoadState("ready");
+    } catch {
+      setLoadState("error");
+      setLoadError("مفيش اتصال — اتأكد من النت وجرب تاني.");
+    }
+  }, [token]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    const name = form.name.replace(/\s+/g, " ").trim();
+    if (name.length < 5) { toast.error("اكتب اسم الطالب الكامل (3 أسماء على الأقل)."); return; }
+    if (!normalizeDigits(form.parentPhone).replace(/\D/g, "")) { toast.error("اكتب موبايل ولي الأمر — مطلوب."); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/public/registration", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, ...form, name }),
+      });
+      const j = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(j?.error ?? "التسجيل ماعجّش — جرب تاني.");
+        return;
+      }
+      setResult(j as SubmitResult);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      toast.error("مفيش اتصال — اتأكد من النت وجرب تاني، وبياناتك مش هتضيع.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ============================= الحالات =============================
+  if (loadState === "loading") {
+    return (
+      <div className="nk-glass rounded-3xl p-8 flex flex-col items-center gap-3">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <p className="text-sm font-bold text-muted-foreground">جاري فتح رابط التسجيل...</p>
+      </div>
+    );
+  }
+
+  if (loadState === "error") {
+    return (
+      <div className="nk-glass rounded-3xl p-8 text-center space-y-4">
+        <XCircle className="w-10 h-10 text-rose-500 mx-auto" />
+        <h1 className="text-lg font-extrabold">الرابط مش شغال</h1>
+        <p className="text-sm font-bold text-muted-foreground leading-relaxed">{loadError}</p>
+        <button onClick={() => void load()} className="nk-btn-brand w-full h-11 rounded-xl font-extrabold text-sm">
+          جرب تاني
+        </button>
+        <button onClick={onBackToLogin} className="text-xs font-bold text-muted-foreground underline">
+          دخول فريق السنتر
+        </button>
+      </div>
+    );
+  }
+
+  // ============================= نتيجة التسجيل =============================
+  if (result) {
+    const existing = result.status === "existing";
+    return (
+      <div className="nk-glass rounded-3xl p-6 text-center space-y-4">
+        <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+        <div>
+          <h1 className="text-xl font-extrabold nk-brand-text">
+            {existing ? "الطالب ده مسجل عندنا بالفعل ✅" : "التسجيل وصل للسنتر ✅"}
+          </h1>
+          <p className="text-sm font-bold text-muted-foreground mt-1 leading-relaxed">
+            {existing
+              ? "ده نفس التسجيل اللي اتبعت قبل كده — ده كوده، ومفيش تسجيل مكرر."
+              : `أهلاً بـ${result.name} في ${result.centerName}! التسجيل اتسجل في طابور السنتر، والإدارة هتأكده أول ما تفتح النظام.`}
+          </p>
+        </div>
+        <div className="rounded-2xl border-2 border-dashed border-[color-mix(in_srgb,var(--c-primary)_40%,white)] bg-card px-4 py-4">
+          <p className="text-[11px] font-extrabold text-muted-foreground">كود الطالب</p>
+          <p className="text-4xl font-black tracking-widest nk-brand-text nk-num mt-1" dir="ltr">{result.code}</p>
+          <p className="text-[10px] font-bold text-muted-foreground mt-2 leading-relaxed">
+            احفظ الكود ده — هتحتاجه في بورتال الطالب وبطاقة الحضور. (الكود مبدئي وبيتأكد مع الإدارة)
+          </p>
+        </div>
+        <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
+          أي مشكلة أو تعديل؟ كلّم إدارة السنتر مباشرة — بيانات التسجيل موجودة عندهم.
+        </p>
+        <button
+          onClick={() => { setResult(null); setForm({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "" }); }}
+          className="text-xs font-bold text-muted-foreground underline"
+        >
+          تسجيل طالب تاني
+        </button>
+      </div>
+    );
+  }
+
+  // ============================= الفورم =============================
+  const c = info!.center;
+  const closed = !info!.isActive || c.status !== "ACTIVE";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col items-center gap-2 text-center">
+        {c.logo ? (
+          <img src={c.logo} alt={"شعار " + c.name} className="h-12 w-auto max-w-[160px] object-contain rounded-lg" />
+        ) : (
+          <BrandLockup kind="ar-stacked" size={44} />
+        )}
+        <h1 className="text-xl font-extrabold nk-brand-text">{c.name}</h1>
+        <p className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
+          <School className="w-3.5 h-3.5" /> {c.slogan || "تسجيل طالب جديد"}
+        </p>
+      </div>
+
+      {closed ? (
+        <div className="nk-glass rounded-3xl p-8 text-center space-y-3">
+          <XCircle className="w-10 h-10 text-amber-500 mx-auto" />
+          <h2 className="text-lg font-extrabold">التسجيل مقفول حاليًا</h2>
+          <p className="text-sm font-bold text-muted-foreground leading-relaxed">
+            إدارة السنتر قفلت التسجيل من الرابط ده مؤقتًا — كلّمهم لو محتاج تسجيل.
+          </p>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="nk-glass rounded-3xl p-6 space-y-4">
+          <div className="rounded-xl bg-muted/50 px-3.5 py-2.5 flex items-start gap-2 text-[11px] font-bold text-muted-foreground leading-relaxed">
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 nk-brand-text" />
+            بيانات التسجيل بتوصل إدارة السنتر مباشرة — ومش بتتشارك مع أي حد تاني.
+          </div>
+
+          <label className="block space-y-1.5">
+            <span className="text-sm font-bold">اسم الطالب الكامل <span className="text-rose-500">*</span></span>
+            <input className={inputBase} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder="مثال: أحمد محمد علي" maxLength={120} required />
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-bold">موبايل ولي الأمر <span className="text-rose-500">*</span></span>
+              <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.parentPhone}
+                onChange={(e) => setForm((f) => ({ ...f, parentPhone: e.target.value }))}
+                placeholder="01xxxxxxxxx" maxLength={15} required />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-bold">موبايل الطالب (اختياري)</span>
+              <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.studentPhone}
+                onChange={(e) => setForm((f) => ({ ...f, studentPhone: e.target.value }))}
+                placeholder="01xxxxxxxxx" maxLength={15} />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-bold">اسم ولي الأمر (اختياري)</span>
+              <input className={inputBase} value={form.parentName}
+                onChange={(e) => setForm((f) => ({ ...f, parentName: e.target.value }))} maxLength={80} />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-bold">المرحلة الدراسية {info!.grades.length > 0 ? "" : "(اختياري)"}</span>
+              {info!.grades.length > 0 ? (
+                <select className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}>
+                  <option value="">اختار المرحلة...</option>
+                  {info!.grades.map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+              ) : (
+                <input className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}
+                  placeholder="مثال: الصف الثالث الإعدادي" maxLength={60} />
+              )}
+            </label>
+          </div>
+
+          <label className="block space-y-1.5">
+            <span className="text-sm font-bold">المدرسة (اختياري)</span>
+            <input className={inputBase} value={form.school} onChange={(e) => setForm((f) => ({ ...f, school: e.target.value }))}
+              maxLength={80} placeholder="مدرسة السلام الثانوية" />
+          </label>
+
+          <label className="block space-y-1.5">
+            <span className="text-sm font-bold">ملاحظة للإدارة (اختياري)</span>
+            <textarea className="w-full min-h-[70px] rounded-xl border border-input bg-card px-4 py-3 font-semibold text-sm resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+              maxLength={200} placeholder="مثال: محتاجين مجموعة يوم السبت" />
+          </label>
+
+          {/* honeypot — مخفي تمامًا عن البشر؛ أي قيمة = بوت والسيرفر يتجاهله */}
+          <input type="text" name="website" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))}
+            tabIndex={-1} autoComplete="off" aria-hidden="true"
+            className="absolute opacity-0 pointer-events-none h-0 w-0" />
+
+          <button type="submit" disabled={busy}
+            className="nk-btn-brand w-full h-13 min-h-12 rounded-xl font-extrabold text-base flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-60">
+            {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <UserPlus className="w-5 h-5" />}
+            {busy ? "جاري التسجيل..." : "تسجيل الطالب"}
+          </button>
+          <p className="text-[10px] font-bold text-muted-foreground text-center leading-relaxed">
+            بعد التسجيل هتشوف كود الطالب فورًا — التأكيد النهائي من إدارة السنتر.
+          </p>
+        </form>
+      )}
+
+      <button onClick={onBackToLogin} className="mx-auto flex items-center gap-1.5 text-xs font-bold text-muted-foreground underline">
+        دخول فريق السنتر
+      </button>
+    </div>
+  );
+}

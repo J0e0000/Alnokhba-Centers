@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import {
   MessageSquareText, Loader2, Plus, Send, SkipForward, XCircle, Megaphone, MessageCircle,
   RotateCcw, Copy, Check, StopCircle, Users, AlertTriangle, RefreshCw, CheckCheck,
-  Pencil, ShieldCheck, Timer, FileText,
+  Pencil, ShieldCheck, Timer, FileText, Inbox,
 } from "lucide-react";
 import { api, type SessionUser } from "./lib";
 import { PageHeader, EmptyState, Loading } from "./shared";
 import { openWhatsAppHandoff } from "./wa";
 import { AnnouncementsView } from "./announcements";
+import { TeacherMessagesSection } from "./teacher-messages";
 import { cn } from "@/lib/utils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
@@ -25,7 +26,7 @@ import {
    - طابور رسائل واتساب لولياء الأمور
 ============================================================ */
 
-type MessagesSection = "portal" | "whatsapp";
+type MessagesSection = "portal" | "whatsapp" | "teachers";
 
 export function MessagesView({ user }: { user: SessionUser }) {
   const [section, setSection] = useState<MessagesSection>("portal");
@@ -38,6 +39,10 @@ export function MessagesView({ user }: { user: SessionUser }) {
     : [
         { id: "portal", label: "إعلانات البورتال", icon: <Megaphone className="w-4 h-4" aria-hidden="true" /> },
         { id: "whatsapp", label: "رسائل واتساب", icon: <MessageCircle className="w-4 h-4" aria-hidden="true" /> },
+        // رسائل المدرسين لأولياء الأمور — طابور موافقة المدير (المواصفة: مفيش إرسال مباشر من المدرس)
+        ...(user.role === "MANAGER"
+          ? [{ id: "teachers" as MessagesSection, label: "رسائل المدرسين", icon: <Inbox className="w-4 h-4" aria-hidden="true" /> }]
+          : []),
       ];
 
   return (
@@ -66,7 +71,9 @@ export function MessagesView({ user }: { user: SessionUser }) {
 
       {section === "portal"
         ? <AnnouncementsView user={user} embedded />
-        : <MessageQueueView user={user} embedded />}
+        : section === "teachers"
+          ? <TeacherMessagesSection user={user} />
+          : <MessageQueueView user={user} embedded />}
     </div>
   );
 }

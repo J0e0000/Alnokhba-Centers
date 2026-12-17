@@ -59,6 +59,9 @@ const ApprovalsView = dynamic(() => import("./approvals").then((m) => m.Approval
 const TeacherSchedulesView = dynamic(() => import("./teacher-schedules").then((m) => m.TeacherSchedulesView), { loading: () => <ViewLoading /> });
 const TeacherRequestsView = dynamic(() => import("./teacher-requests").then((m) => m.TeacherRequestsView), { loading: () => <ViewLoading /> });
 const TeacherMyScheduleView = dynamic(() => import("./teacher-my-schedule").then((m) => m.TeacherMyScheduleView), { loading: () => <ViewLoading /> });
+const ExpensesView = dynamic(() => import("./expenses-view").then((m) => m.ExpensesView), { loading: () => <ViewLoading /> });
+const PrivateSessionsView = dynamic(() => import("./private-sessions-view").then((m) => m.PrivateSessionsView), { loading: () => <ViewLoading /> });
+const RegistrationManagerView = dynamic(() => import("./self-registration").then((m) => m.RegistrationManagerView), { loading: () => <ViewLoading /> });
 
 /* ═══ شاشات مدموجة (جولة تبسيط الصفحات) ═══
    الجداول: المجموعات + جدول المدرسين في شاشة واحدة (كانت teachersched منفصلة)
@@ -414,6 +417,15 @@ export function App() {
         break;
       case "approvals":
         content = <ApprovalsView user={user} />;
+        break;
+      case "expenses":
+        content = <ExpensesView user={user} />;
+        break;
+      case "private":
+        content = <PrivateSessionsView />;
+        break;
+      case "reglink":
+        content = <RegistrationManagerView user={user} />;
         break;
       case "teachrequests":
         content = <TeacherRequestsView user={user} />;

@@ -257,6 +257,7 @@ model Group {
   sessions       SessionInstance[]
   schedules      ScheduleSlot[]
   exemptions     Exemption[]
+  teacherMessages TeacherMessage[] // رسائل المدرس المستهدفة بالمجموعة (بموافقة المدير)
 
   @@index([centerId])
 }
@@ -612,6 +613,7 @@ model Expense {
   date      String // YYYY-MM-DD
   note      String?
   createdBy String
+  createdByName String? // اسم مضاف المصروف (denormalized للعرض) — للصفوف القديمة null
   createdAt DateTime @default(now())
   // مسار تدقيق التعديل والحذف (spec: audit trail for edits and deletions) —
   // التعديل بيسجل قبل/بعد في AuditLog، والحذف ناعم (deletedAt) عشان السجل التاريخي يعيش
@@ -1677,6 +1679,7 @@ model RegistrationLink {
   createdAt     DateTime  @default(now())
   revokedAt     DateTime? // يتسجل عند التجديد/الإلغاء النهائي
   center        Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  submissions   RegistrationSubmission[]
 
   @@index([centerId, isActive])
   @@index([centerId, createdAt])
@@ -1707,7 +1710,7 @@ model RegistrationSubmission {
   school       String?
   note         String?
   // ===== الحالة =====
-  status       String    @default("PENDING") // PENDING | SYNCED | SKIPPED_DUPLICATE | REJECTED
+  status       String    @default("PENDING") // PENDING | SYNCING (عابر جوه معاملة) | SYNCED | SKIPPED_DUPLICATE | REJECTED
   submittedAt  DateTime  @default(now())
   submitIp     String?   // إشارة تدقيق للإساءة (مش هوية)
   // ===== المزامنة (idempotent sync) =====
@@ -1720,6 +1723,7 @@ model RegistrationSubmission {
   studentCode  String?   // الكود الفعلي بعد المزامنة (لو اختلف عن المحجوز)
   center       Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
   student      Student?  @relation("RegistrationStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  link         RegistrationLink? @relation(fields: [linkId], references: [id], onDelete: SetNull)
 
   @@index([centerId, status, submittedAt])
   @@index([status, syncAttempts])
@@ -1756,6 +1760,7 @@ model TeacherMessage {
   center         Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
   teacher        Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   student        Student?  @relation(fields: [studentId], references: [id])
+  group          Group?    @relation(fields: [groupId], references: [id])
 
   @@unique([centerId, seq])
   @@index([centerId, status, requestedAt])

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   Home, CalendarDays, Users, LogOut, LogIn, UserRound, Smartphone,
   Clock, MapPin, GraduationCap, BadgeCheck, Loader2, RefreshCw, Send,
-  KeyRound, MessageSquareText,
+  KeyRound, MessageSquareText, DoorClosed, Users2, CheckCheck, Hourglass, XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, formatTime12, formatDateAR } from "@/lib/normalize";
@@ -247,7 +247,7 @@ export function TeacherPortalApp() {
         <div key={tab} className="nk-anim-view">
           {tab === "home" && <TeacherHome data={home} onRefresh={doRefresh} refreshing={refreshing} />}
           {tab === "schedule" && <TeacherSchedule />}
-          {tab === "message" && <TeacherMessage teacherName={t.name} />}
+          {tab === "message" && <TeacherMessages teacherName={t.name} />}
         </div>
       </main>
 
@@ -437,6 +437,9 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
         </div>
       </section>
 
+      {/* الجلسات الخاصة — تسجيل عدد الحضور الكلي فقط (مفيش أسماء ولا طلاب فرديين) */}
+      <PrivateSessionCard />
+
       {/* أقرب حصة */}
       {nl && (
         <section className="nk-card nk-anim-lift rounded-2xl p-4">
@@ -603,9 +606,208 @@ function TeacherSchedule() {
   );
 }
 
-// ============================= Message (رسالة للإدارة) =============================
+// ============================= رسايل — لأولياء الأمور (بموافقة الإدارة) + للإدارة =============================
 
-function TeacherMessage({ teacherName }: { teacherName: string }) {
+const TM_STATUS: Record<string, { label: string; cls: string; icon: React.ReactNode }> = {
+  PENDING: { label: "بانتظار موافقة الإدارة", cls: "bg-amber-50 border-amber-200 text-amber-700", icon: <Hourglass className="w-3 h-3" /> },
+  APPROVING: { label: "جاري الاعتماد", cls: "bg-muted text-muted-foreground", icon: <Loader2 className="w-3 h-3 animate-spin" /> },
+  APPROVED: { label: "معتمدة — بتنرسل", cls: "bg-sky-50 border-sky-200 text-sky-700", icon: <Send className="w-3 h-3" /> },
+  DELIVERED: { label: "اتسلمت", cls: "bg-emerald-50 border-emerald-200 text-emerald-700", icon: <CheckCheck className="w-3 h-3" /> },
+  PARTIAL: { label: "اتسلمت لجزء من المستلمين", cls: "bg-emerald-50 border-emerald-200 text-emerald-700", icon: <CheckCheck className="w-3 h-3" /> },
+  FAILED: { label: "فشل الإرسال", cls: "bg-rose-50 border-rose-200 text-rose-700", icon: <XCircle className="w-3 h-3" /> },
+  REJECTED: { label: "مرفوضة", cls: "bg-rose-50 border-rose-200 text-rose-700", icon: <XCircle className="w-3 h-3" /> },
+};
+
+type MyGroup = { id: string; name: string; subject: string; gradeName: string; students: { id: string; name: string; code: string }[] };
+type MyMessage = {
+  id: string; number: string; status: string; text: string;
+  recipientCount: number; deliveredCount: number; requestedAt: string;
+  reviewNote: string | null; target: string;
+};
+
+function TeacherMessages({ teacherName }: { teacherName: string }) {
+  const [section, setSection] = useState<"parents" | "staff">("parents");
+  return (
+    <div className="space-y-3 nk-anim-view">
+      <div>
+        <h2 className="text-lg font-extrabold px-1">رسايل</h2>
+        <p className="text-[11px] font-bold text-muted-foreground px-1 mt-0.5">
+          رسايل لأولياء الأمور بتعدي من موافقة الإدارة الأول، ورسايل الإدارة بتوصلها فورًا.
+        </p>
+      </div>
+      <div className="flex gap-2 p-1.5 rounded-2xl border border-border bg-card w-fit max-w-full overflow-x-auto">
+        {([
+          { id: "parents", label: "لأولياء الأمور", icon: <Users2 className="w-4 h-4" /> },
+          { id: "staff", label: "للإدارة", icon: <MessageSquareText className="w-4 h-4" /> },
+        ] as const).map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setSection(c.id)}
+            className={cn(
+              "rounded-xl px-4 py-2.5 text-xs font-extrabold whitespace-nowrap transition active:scale-[0.98]",
+              section === c.id ? "nk-brand-bg text-white shadow" : "text-muted-foreground hover:bg-muted",
+            )}
+          >
+            <span className="me-1 inline-flex">{c.icon}</span>{c.label}
+          </button>
+        ))}
+      </div>
+      {section === "parents" ? <ParentsMessages teacherName={teacherName} /> : <StaffMessage teacherName={teacherName} />}
+    </div>
+  );
+}
+
+/** رسالة لأولياء الأمور — بتتعمل PENDING والمدير هو اللي بيعتمد/يرفض */
+function ParentsMessages({ teacherName }: { teacherName: string }) {
+  const [groups, setGroups] = useState<MyGroup[] | null>(null);
+  const [targetType, setTargetType] = useState<"group" | "student">("group");
+  const [groupId, setGroupId] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [messages, setMessages] = useState<MyMessage[] | null>(null);
+
+  const loadMine = useCallback(async () => {
+    try {
+      const r = await tapi<{ messages: MyMessage[] }>("/api/teacher-portal/message-students", { silent: true });
+      setMessages(r.messages);
+    } catch { /* silent */ }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await tapi<{ groups: MyGroup[] }>("/api/teacher-portal/students", { silent: true });
+        setGroups(r.groups);
+        if (r.groups[0]) setGroupId(r.groups[0].id);
+      } catch { /* silent */ }
+      void loadMine();
+    })();
+  }, [loadMine]);
+
+  const selected = groups?.find((g) => g.id === groupId);
+
+  async function send() {
+    const t = text.trim();
+    if (t.length < 3) { toast.error("اكتب نص الرسالة الأول (3 حروف على الأقل)."); return; }
+    if (!groupId) { toast.error("اختار المجموعة الأول."); return; }
+    if (targetType === "student" && !studentId) { toast.error("اختار الطالب."); return; }
+    setBusy(true);
+    try {
+      const r = await tapi<{ message: { number: string } }>("/api/teacher-portal/message-students", {
+        method: "POST",
+        body: { targetType, groupId, studentId: targetType === "student" ? studentId : undefined, text: t },
+      });
+      toast.success(`الرسالة ${r.message.number} بعتت للموافقة — الإدارة هتراجعها قبل الإرسال.`);
+      setText("");
+      setStudentId("");
+      void loadMine();
+    } catch { /* toast shown */ } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="space-y-3">
+      <section className="nk-card rounded-2xl p-4 space-y-3">
+        <div className="flex gap-2 p-1 rounded-xl border border-border bg-muted/50 w-fit">
+          {([
+            { id: "group", label: "المجموعة كلها" },
+            { id: "student", label: "طالب واحد" },
+          ] as const).map((c) => (
+            <button key={c.id} onClick={() => setTargetType(c.id)}
+              className={cn(
+                "rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition",
+                targetType === c.id ? "nk-brand-bg text-white" : "text-muted-foreground hover:bg-muted",
+              )}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        {groups === null ? (
+          <LoadingBlock />
+        ) : groups.length === 0 ? (
+          <p className="text-xs font-bold text-muted-foreground">مفيش مجموعات مخصصة ليك — كلّم الإدارة.</p>
+        ) : (
+          <>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-extrabold text-muted-foreground">المجموعة</span>
+              <select value={groupId} onChange={(e) => { setGroupId(e.target.value); setStudentId(""); }}
+                className="w-full h-11 rounded-xl border border-border bg-card px-3 text-sm font-semibold">
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>{g.name}{g.subject ? ` — ${g.subject}` : ""} ({g.students.length} طالب)</option>
+                ))}
+              </select>
+            </label>
+            {targetType === "student" && (
+              <label className="block space-y-1">
+                <span className="text-[11px] font-extrabold text-muted-foreground">الطالب</span>
+                <select value={studentId} onChange={(e) => setStudentId(e.target.value)}
+                  className="w-full h-11 rounded-xl border border-border bg-card px-3 text-sm font-semibold">
+                  <option value="">اختار الطالب...</option>
+                  {(selected?.students ?? []).map((st) => (
+                    <option key={st.id} value={st.id}>{st.name} (كود {st.code})</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
+        )}
+
+        <textarea
+          className="w-full min-h-[120px] rounded-xl border border-border bg-card px-3.5 py-3 text-sm font-semibold resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder="اكتب رسالتك لأولياء الأمور... (مثال: الحصة بتاعة بكرة معداة ساعة)"
+          value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} disabled={busy}
+        />
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold text-muted-foreground nk-num">{text.length}/1000</span>
+          <button onClick={send} disabled={busy || text.trim().length < 3 || !groupId}
+            className="nk-btn-brand h-11 rounded-xl font-extrabold px-6 flex items-center justify-center gap-2 shadow active:scale-[0.99] disabled:opacity-50">
+            {busy ? <Loader2 className="w-4.5 h-4.5 animate-spin" /> : <Send className="w-4.5 h-4.5" />}
+            {busy ? "جاري الإرسال..." : "إرسال للموافقة"}
+          </button>
+        </div>
+        <p className="text-[10px] font-bold text-muted-foreground leading-relaxed">
+          الرسالة بتفضل في طابور الموافقات — الإدارة (المدير) بس هو اللي بيقدر يبعتها، ومفيش رقم موبايل بيظهر ليك.
+        </p>
+      </section>
+
+      {messages !== null && messages.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-xs font-extrabold text-muted-foreground px-1">رسايلي وحالتها</h3>
+          {messages.map((m) => {
+            const st = TM_STATUS[m.status] ?? TM_STATUS.PENDING;
+            return (
+              <div key={m.id} className="nk-card rounded-2xl p-3.5 space-y-1.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-bold text-muted-foreground nk-num">{m.number}</span>
+                  <span className={cn("text-[10px] font-extrabold rounded-full border px-2.5 py-1 inline-flex items-center gap-1", st.cls)}>
+                    {st.icon}{st.label}
+                  </span>
+                  <span className="ms-auto text-[10px] font-bold text-muted-foreground">{m.target}</span>
+                </div>
+                <p className="text-xs font-semibold whitespace-pre-wrap">{m.text}</p>
+                {m.status === "REJECTED" && m.reviewNote && (
+                  <p className="text-[11px] font-bold text-rose-600">سبب الرفض: {m.reviewNote}</p>
+                )}
+                {m.recipientCount > 0 && m.status !== "REJECTED" && (
+                  <p className="text-[10px] font-bold text-muted-foreground">
+                    {m.recipientCount} مستلم{m.deliveredCount > 0 ? ` — اترسل لـ ${m.deliveredCount}` : ""}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+      <p className="text-[10px] font-bold text-muted-foreground text-center px-4 leading-relaxed">
+        من {teacherName} — قناة الرسايل للطلاب من الإدارة بس، الطالب مش بيبعت رسايل للمدرسين.
+      </p>
+    </div>
+  );
+}
+
+/** رسالة للإدارة — زي ما كانت: بتوصل المدير والاستقبال فورًا */
+function StaffMessage({ teacherName }: { teacherName: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentCount, setSentCount] = useState(0);
@@ -626,23 +828,12 @@ function TeacherMessage({ teacherName }: { teacherName: string }) {
   }
 
   return (
-    <div className="space-y-3 nk-anim-view">
-      <div>
-        <h2 className="text-lg font-extrabold px-1">رسالة للإدارة</h2>
-        <p className="text-[11px] font-bold text-muted-foreground px-1 mt-0.5">
-          من {teacherName}، الرسالة بتوصل للمدير والاستقبال فورًا مع إشعار.
-        </p>
-      </div>
-
+    <div className="space-y-3">
       <section className="nk-card rounded-2xl p-4 space-y-3">
         <textarea
           className="w-full min-h-[140px] rounded-xl border border-border bg-card px-3.5 py-3 text-sm font-semibold resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          placeholder="اكتب رسالتك هنا... (مثال: الحصة بتاعة بكرة معداة ساعة، أو محتاج تأجيل حصة المجموعة A)"
-          value={text}
-          maxLength={1000}
-          onChange={(e) => setText(e.target.value)}
-          disabled={busy}
-          autoFocus
+          placeholder="اكتب رسالتك للإدارة هنا... (مثال: محتاج تأجيل حصة المجموعة A)"
+          value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} disabled={busy}
         />
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-bold text-muted-foreground nk-num">{text.length}/1000</span>
@@ -656,16 +847,88 @@ function TeacherMessage({ teacherName }: { teacherName: string }) {
           </button>
         </div>
       </section>
-
       {sentCount > 0 && (
         <p className="text-[11px] font-bold text-emerald-700 text-center">
           بعت {sentCount} رسالة النهاردة، الإدارة هترد عليك لو في رد.
         </p>
       )}
       <p className="text-[10px] font-bold text-muted-foreground text-center px-4 leading-relaxed">
-        الرسائل دي للإدارة، لو عايز تبلغ أولياء الأمور بحاجة، كلّم الإدارة وهي هتبلغهم من الرسائل الرسمية.
+        من {teacherName} — الرسالة بتوصل للمدير والاستقبال فورًا مع إشعار.
       </p>
     </div>
+  );
+}
+
+// ============================= الجلسة الخاصة — تسجيل عدد الحضور الكلي =============================
+
+type ActivePrivate = {
+  id: string; date: string; startTime: string; endTime: string | null;
+  room: string | null; attendanceCount: number | null; countUpdatedAt: string | null;
+};
+
+function PrivateSessionCard() {
+  const [sessions, setSessions] = useState<ActivePrivate[] | null>(null);
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await tapi<{ sessions: ActivePrivate[] }>("/api/teacher-portal/private-session", { silent: true });
+      setSessions(r.sessions);
+      setCounts(Object.fromEntries(r.sessions.map((s) => [s.id, s.attendanceCount === null ? "" : String(s.attendanceCount)])));
+    } catch { setSessions([]); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  if (sessions === null || sessions.length === 0) return null;
+
+  async function saveCount(s: ActivePrivate) {
+    const raw = (counts[s.id] ?? "").trim();
+    const n = Number(normalizeDigits(raw));
+    if (!raw || !Number.isFinite(n) || n < 0 || n > 500) {
+      toast.error("اكتب عدد الحضور — رقم من 0 لـ 500.");
+      return;
+    }
+    setBusy(s.id);
+    try {
+      await tapi("/api/teacher-portal/private-session", { method: "PATCH", body: { sessionId: s.id, attendanceCount: n } });
+      toast.success("عدد الحضور اتسجل ✅");
+      void load();
+    } catch { /* toast shown */ } finally { setBusy(null); }
+  }
+
+  return (
+    <section className="space-y-2">
+      {sessions.map((s) => (
+        <div key={s.id} className="nk-card rounded-2xl p-4 space-y-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-extrabold rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+              <DoorClosed className="w-3 h-3" /> جلسة خاصة شغالة
+            </span>
+            {s.room && <span className="text-[11px] font-bold text-muted-foreground">قاعة {s.room}</span>}
+            <span className="text-[11px] font-bold text-muted-foreground ms-auto">{formatDateAR(s.date)} · {formatTime12(s.startTime)}</span>
+          </div>
+          <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
+            سجّل عدد الحضور الكلي بس — ممنوع تسجيل أسماء أو طلاب فرديين في الجلسات الخاصة.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              inputMode="numeric" placeholder="عدد الحضور" value={counts[s.id] ?? ""}
+              onChange={(e) => setCounts((c) => ({ ...c, [s.id]: e.target.value }))}
+              className="flex-1 h-11 rounded-xl border border-border bg-card px-3 text-sm font-extrabold text-center nk-num"
+            />
+            <button onClick={() => saveCount(s)} disabled={busy === s.id}
+              className="nk-btn-brand h-11 rounded-xl font-extrabold px-5 flex items-center justify-center gap-2 shadow active:scale-[0.99] disabled:opacity-50">
+              {busy === s.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCheck className="w-4 h-4" />} تسجيل
+            </button>
+          </div>
+          {s.attendanceCount !== null && (
+            <p className="text-[10px] font-bold text-emerald-700 nk-num">مسجل حاليًا: {s.attendanceCount} حاضر</p>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 

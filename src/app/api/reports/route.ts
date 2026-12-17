@@ -193,35 +193,44 @@ export const GET = handler(async (req: Request) => {
     case "weekly":
     case "monthly": {
       title = type === "daily" ? "التقرير اليومي" : type === "weekly" ? "التقرير الأسبوعي" : "التقرير الشهري";
-      const [sessions, payments, expenses, payouts] = await Promise.all([
+      const [sessions, payments, expenses, payouts, privateSessions] = await Promise.all([
         db.sessionInstance.findMany({ where: sessionWhere, select: { date: true, totalRevenue: true, teacherShare: true, centerShare: true, presentCount: true } }),
         db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: cairoRange(from, to) }, select: { amount: true, createdAt: true } }),
-        db.expense.findMany({ where: { centerId, date: { gte: from, lte: to } }, select: { amount: true, date: true } }),
+        db.expense.findMany({ where: { centerId, deletedAt: null, date: { gte: from, lte: to } }, select: { amount: true, date: true } }),
         db.teacherSettlement.findMany({ where: { centerId, type: "PAID", date: { gte: from, lte: to } }, select: { amount: true, date: true } }),
+        // الجلسات الخاصة — تشغيل بره الحضور الفردي: العدد والحضور الكلي فقط (بدون أي PII)
+        db.privateSession.findMany({ where: { centerId, status: { in: ["ACTIVE", "CLOSED"] }, date: { gte: from, lte: to } }, select: { date: true, attendanceCount: true } }),
       ]);
-      const byDate = new Map<string, { revenue: number; teacher: number; center: number; collected: number; expenses: number; payouts: number; present: number }>();
+      const byDate = new Map<string, { revenue: number; teacher: number; center: number; collected: number; expenses: number; payouts: number; present: number; privateCount: number; privatePresent: number }>();
       for (const s of sessions) {
-        const d = byDate.get(s.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0 };
+        const d = byDate.get(s.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
         d.revenue += s.totalRevenue ?? 0; d.teacher += s.teacherShare ?? 0; d.center += s.centerShare ?? 0; d.present += s.presentCount ?? 0;
         byDate.set(s.date, d);
+      }
+      for (const ps of privateSessions) {
+        const d = byDate.get(ps.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
+        d.privateCount += 1; d.privatePresent += ps.attendanceCount ?? 0;
+        byDate.set(ps.date, d);
       }
       for (const p of payments) {
         if (!inCairoRange(p.createdAt, from, to)) continue;
         const d = cairoDateStr(p.createdAt);
-        const e = byDate.get(d) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0 };
+        const e = byDate.get(d) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
         e.collected += p.amount; byDate.set(d, e);
       }
       for (const e of expenses) {
-        const d = byDate.get(e.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0 };
+        const d = byDate.get(e.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
         d.expenses += e.amount; byDate.set(e.date, d);
       }
       for (const p of payouts) {
-        const d = byDate.get(p.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0 };
+        const d = byDate.get(p.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
         d.payouts += Math.abs(p.amount); byDate.set(p.date, d);
       }
       columns = [
         { key: "date", label: "اليوم", type: "date" },
         { key: "present", label: "الحضور", type: "number" },
+        { key: "privateCount", label: "جلسات خاصة", type: "number" },
+        { key: "privatePresent", label: "حضور الخاصة", type: "number" },
         { key: "revenue", label: "إيراد الحصص", type: "money" },
         { key: "teacher", label: "نصيب المدرسين", type: "money" },
         { key: "center", label: "نصيب السنتر", type: "money" },
@@ -231,11 +240,13 @@ export const GET = handler(async (req: Request) => {
         { key: "net", label: "صافي السنتر", type: "money" },
       ];
       rows = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => ({
-        date, present: d.present, revenue: d.revenue, teacher: d.teacher, center: d.center,
+        date, present: d.present, privateCount: d.privateCount, privatePresent: d.privatePresent,
+        revenue: d.revenue, teacher: d.teacher, center: d.center,
         collected: d.collected, expenses: d.expenses, payouts: d.payouts, net: d.center - d.expenses,
       }));
       totals = rows.reduce<Record<string, number>>((acc, r) => ({
-        present: (acc.present ?? 0) + Number(r.present), revenue: (acc.revenue ?? 0) + Number(r.revenue),
+        present: (acc.present ?? 0) + Number(r.present), privateCount: (acc.privateCount ?? 0) + Number(r.privateCount),
+        privatePresent: (acc.privatePresent ?? 0) + Number(r.privatePresent), revenue: (acc.revenue ?? 0) + Number(r.revenue),
         teacher: (acc.teacher ?? 0) + Number(r.teacher), center: (acc.center ?? 0) + Number(r.center),
         collected: (acc.collected ?? 0) + Number(r.collected), expenses: (acc.expenses ?? 0) + Number(r.expenses),
         payouts: (acc.payouts ?? 0) + Number(r.payouts), net: (acc.net ?? 0) + Number(r.net),
