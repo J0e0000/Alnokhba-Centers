@@ -108,6 +108,11 @@ model Center {
   checkInAttempts          CheckInAttempt[]
   domains                  TenantDomain[]
   exemptions               Exemption[]
+  // ===== الإدارة — موجة الميزات الجديدة (Registration / Teacher messages / Private sessions) =====
+  registrationLinks        RegistrationLink[]
+  registrationSubmissions  RegistrationSubmission[]
+  teacherMessages          TeacherMessage[]
+  privateSessions          PrivateSession[]
 }
 
 model User {
@@ -205,6 +210,10 @@ model Teacher {
   groups         Group[]
   settlements    TeacherSettlement[]
   portalSessions TeacherPortalSession[]
+  // رسائل المدرس لأولياء الأمور (تعتمد من المدير قبل الإرسال — Teacher Messages Approval)
+  teacherMessages TeacherMessage[]
+  // الجلسات الخاصة (خصوصية: مدرس + قاعة مستأجرة — بدون تسجيل طلاب فردي)
+  privateSessions PrivateSession[]
   // حساب الموظف المرتبط بالمدرس ده (1:1 اختياري — داشبورد المدرس في التطبيق الرئيسي)
   staffAccount   User?
 
@@ -341,6 +350,10 @@ model Student {
   pushSubs             PushSubscription[]
   trustedDevice        TrustedDeviceBinding?
   exemptions           Exemption[]
+  // تسجيلات الطوارئ المزامنة — مفتاح عكسي من طابور التسجيل الذاتي (RegistrationSubmission)
+  registrationSubmission RegistrationSubmission? @relation("RegistrationStudent")
+  // رسائل المدرس المعتمدة لهولي أمر الطالب (رسائل مدرسين بموافقة المدير)
+  teacherMessages TeacherMessage[]
 
   @@unique([centerId, code])
   @@index([centerId, name])
@@ -594,12 +607,20 @@ model Exemption {
 model Expense {
   id        String   @id @default(cuid())
   centerId  String
-  category  String // RENT | ELECTRICITY | SALARIES | MAINTENANCE | SUPPLIES | OTHER
+  category  String // RENT | ELECTRICITY | WATER | CLEANING | SALARIES | MAINTENANCE | SUPPLIES | OTHER
   amount    Int // piastres
   date      String // YYYY-MM-DD
   note      String?
   createdBy String
   createdAt DateTime @default(now())
+  // مسار تدقيق التعديل والحذف (spec: audit trail for edits and deletions) —
+  // التعديل بيسجل قبل/بعد في AuditLog، والحذف ناعم (deletedAt) عشان السجل التاريخي يعيش
+  updatedAt    DateTime @updatedAt
+  updatedById  String?
+  updatedByName String?
+  deletedAt    DateTime?
+  deletedById  String?
+  deletedByName String?
   center    Center   @relation(fields: [centerId], references: [id])
 
   @@index([centerId, date])
@@ -1621,4 +1642,156 @@ model TenantDomain {
   center            Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
   @@index([centerId])
+}
+
+// ============================= SECURITY =============================
+
+// عدّاد محاولات الدخول الفاشلة + القفل الدائم (موافقة المالك 2026-12-01).
+// مفتاح واحد لكل هدف: portal-lock:<كود> / teacher-lock:<كود> / portal-login:<ip>...
+// الكود بيتعامل مع غياب الجدول بـfallback للذاكرة — مفيش كراش قبل الـmigration.
+model LoginThrottle {
+  key         String    @id
+  failed      Int       @default(0)
+  windowStart DateTime  @default(now())
+  frozenUntil DateTime?
+}
+
+// ###########################################################################
+// ============ MANAGEMENT WAVE — تسجيل ذاتي / رسائل مدرسين / جلسات خاصة ======
+// ###########################################################################
+
+// ============================= REGISTRATION LINKS (روابط التسجيل الذاتي) =============================
+// كل سنتر يبني لينك تسجيل خاص بيه (+ QR) — الطالب/ولي الأمر يفتح اللينك من موبايله
+// ويسجّل نفسه حتى لو جهاز السنتر مقفول. اللينك opaque token (مفيش centerId في الرابط)
+// والتوكن هو اللي بيحل للسنتر سيرفريًا — مفيش أي بيانات مستأجرين في الـ URL.
+// التوليد/الإيقاف/التجديد قرار مدير (rotate = توكن جديد + قفل القديم).
+model RegistrationLink {
+  id            String    @id @default(cuid())
+  centerId      String
+  token         String    @unique // opaque random hex — هو اللي بيتشفر في QR وبينحط في الرابط
+  label         String    @default("لينك التسجيل") // اسم عرضي ("لينك سبتمبر")
+  isActive      Boolean   @default(true) // الإيقاف = رفض أي تسجيل جديد فورًا (القديم محفوظ)
+  useCount      Int       @default(0) // عدد التسجيلات الواردة عبر اللينك ده
+  createdById   String
+  createdByName String
+  createdAt     DateTime  @default(now())
+  revokedAt     DateTime? // يتسجل عند التجديد/الإلغاء النهائي
+  center        Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, isActive])
+  @@index([centerId, createdAt])
+}
+
+// ============================= REGISTRATION SUBMISSIONS (طابور التسجيل السحابي) =============================
+// التسجيل الوارد من اللينك العام بيتخزن هنا أولًا (cloud queue) — بيشتغل 24/7 حتى لو
+// جهاز السنتر مقفول، لأن القاعدة هي نفسها قاعدة المنصة السحابية (Supabase Postgres).
+// لما الإدارة (جهاز السنتر) تبقى متاحة، المزامنة بتتحول كل submission لطالب حقيقي
+// في Student — **idempotent بالتصميم**:
+//   1. idemKey فريد (centerId + الاسم الكامل + موبايل ولي الأمر) — إعادة الإرسال بترجع
+//      نفس الـsubmission بدل صف جديد (منع تكرار التسجيل).
+//   2. studentId @unique — أول مزامنة ناجحة بتقفل الصف على الطالب المتعمل، وأي retry
+//      بعد كده بيرجع نفس الطالب (مفيش إنشاء تاني حتى لو المزامنة قاطعت ورجعت).
+//   3. الكود محجوز وقت الإرسال (reservedCode) — الطالب شايف كوده فورًا، والمزامنة
+//      بتعيد استخدام المحجوز (لو اتضرب بصراع أكواد نادر، بتولّد بديل وتسجّل السبب).
+model RegistrationSubmission {
+  id           String    @id @default(cuid())
+  centerId     String
+  linkId       String?   // اللينك اللي جه منه (لو اتمسح نعمله SetNull — السجل يعيش)
+  idemKey      String    @unique // centerId:nama|parentPhone — منع تكرار التسجيل على مستوى الداتابيز
+  // ===== بيانات الطالب المرسلة (validated at submit) =====
+  name         String
+  studentPhone String?
+  parentName   String?
+  parentPhone  String
+  gradeName    String?   // نص حر من مراحل السنتر (اختياري)
+  school       String?
+  note         String?
+  // ===== الحالة =====
+  status       String    @default("PENDING") // PENDING | SYNCED | SKIPPED_DUPLICATE | REJECTED
+  submittedAt  DateTime  @default(now())
+  submitIp     String?   // إشارة تدقيق للإساءة (مش هوية)
+  // ===== المزامنة (idempotent sync) =====
+  reservedCode String    // كود الطالب المحجوز وقت الإرسال — بيتبني عليه Student.code عند المزامنة
+  syncAttempts Int       @default(0)
+  lastSyncAt   DateTime?
+  lastError    String?
+  syncedAt     DateTime?
+  studentId    String?   @unique // مايتلغيش — قفل idempotency على مستوى الداتابيز
+  studentCode  String?   // الكود الفعلي بعد المزامنة (لو اختلف عن المحجوز)
+  center       Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student      Student?  @relation("RegistrationStudent", fields: [studentId], references: [id], onDelete: SetNull)
+
+  @@index([centerId, status, submittedAt])
+  @@index([status, syncAttempts])
+}
+
+// ============================= TEACHER MESSAGES (رسائل المدرس لأولياء الأمور — بموافقة المدير) =============================
+// المدرس يجهّز رسالة لطلابه (طالب محدد أو مجموعة كاملة) → طابور PENDING → المدير يعتمد/يرفض
+// → المعتمد بس بيتحول لطابور إرسال واتساب الحالي (MessageQueueItem) — إعادة استخدام كاملة
+// للبنية الحالية ومفيش ممر إرسال جديد. الطلب والاعتماد والتحضير كلهم مسجلين بتدقيق.
+// ممنوع إرسال مرتين: dedupeKey فريد + قفل حالة (APPROVED مرة واحدة).
+// ملاحظة أمنية: الطلاب **مفيش عندهم أي قناة مراسلة** — البورتال بتاعهم استقبال فقط
+// (إشعارات/إعلانات من السنتر) ومفيش أي endpoint بيقبل رسالة من طالب لمدرس.
+model TeacherMessage {
+  id             String    @id @default(cuid())
+  centerId       String
+  seq            Int // تسلسل لكل سنتر للعرض TM-000001 — بيتولد جوه معاملة
+  teacherId      String
+  teacherName    String    // denormalized للعرض
+  studentId      String?   // هدف مباشر: طالب واحد (null لو مجموعة)
+  groupId        String?   // هدف: كل طلاب المجموعة النشطين
+  messageText    String
+  recipientCount Int       @default(0) // عدد المستلمين المحسومين وقت الاعتماد
+  status         String    @default("PENDING") // PENDING | APPROVED | REJECTED | DELIVERED | PARTIAL | CANCELLED
+  requestedAt    DateTime  @default(now())
+  reviewedById   String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  reviewNote     String?   // سبب الرفض/ملاحظة الاعتماد — بيوصله للمدرس
+  // التسليم — عبر طابور الرسائل الحالي (WA handoff): batchId بيربط بالـMessageQueueItem
+  batchId        String?
+  deliveredCount Int       @default(0) // عدد الرسائل SENT من الطابور — بيتحدث عند قراءة الحالة
+  deliveredAt    DateTime?
+  dedupeKey      String    @unique // centerId:teacherMsg:<id> — ضد الإرسال المزدوج
+  center         Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  teacher        Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  student        Student?  @relation(fields: [studentId], references: [id])
+
+  @@unique([centerId, seq])
+  @@index([centerId, status, requestedAt])
+  @@index([centerId, teacherId, status])
+}
+
+// ============================= PRIVATE SESSIONS (الجلسات الخاصة) =============================
+// جلسة مستأجرة: الكاشير يفتحها (مدرس + قاعة) ويقفلها، والمدرس يسجل **عدد الحضور الكلي فقط**
+// — ممنوع تسجيل طلاب فرديين ومفيش أسماء/أكواد/تليفونات. الجلسات دي بره نظام الحضور
+// الفردي تمامًا (مفيش Attendance ولا CHARGE)، وبتظهر في تقارير التشغيل الجدولية.
+model PrivateSession {
+  id             String    @id @default(cuid())
+  centerId       String
+  teacherId      String
+  teacherName    String    // denormalized
+  roomId         String?   // قاعة مستأجرة من قاعات السنتر
+  room           String?   // snapshot لاسم القاعة (لو القاعة اتمسحت السجل يعيش)
+  date           String    // YYYY-MM-DD
+  startTime      String    // "17:00"
+  endTime        String?   // يتحدد عند القفل (اختياري وقت الفتح)
+  status         String    @default("ACTIVE") // ACTIVE | CLOSED | CANCELLED
+  // عدد الحضور الكلي — تسجيله للمدرس فقط (من بورتاله)، بيتحدث أكثر من مرة لحد القفل
+  attendanceCount Int?
+  countUpdatedAt DateTime?
+  countUpdatedByName String?
+  openedById     String
+  openedByName   String
+  closedById     String?
+  closedByName   String?
+  closedAt       DateTime?
+  cancelReason   String?
+  notes          String?
+  createdAt      DateTime  @default(now())
+  center         Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  teacher        Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, date])
+  @@index([centerId, status])
 }

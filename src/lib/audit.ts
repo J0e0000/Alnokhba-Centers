@@ -187,4 +187,20 @@ export const AUDIT = {
   TR_APPROVED: "اعتماد طلب مدرس",
   TR_REJECTED: "رفض طلب مدرس",
   TR_OVERRIDE: "تجاوز تحذير في اعتماد طلب مدرس",
+
+  // ===== موجة الإدارة — تسجيل ذاتي / رسائل مدرسين / جلسات خاصة / مصروفات =====
+  REGISTRATION_LINK_CREATED: "إنشاء رابط تسجيل ذاتي",
+  REGISTRATION_LINK_UPDATED: "تعديل رابط تسجيل ذاتي (إيقاف/تجديد)",
+  REGISTRATION_SUBMITTED: "تسجيل ذاتي وارد من رابط عام",
+  REGISTRATION_SYNCED: "مزامنة تسجيلات واردة مع قاعدة الطلاب",
+  REGISTRATION_SUBMISSION_REJECTED: "رفض تسجيل ذاتي وارد",
+  TM_SUBMITTED: "رسالة مدرس بانتظار الموافقة",
+  TM_APPROVED: "اعتماد رسالة مدرس",
+  TM_REJECTED: "رفض رسالة مدرس",
+  PRIVATE_SESSION_OPENED: "فتح جلسة خاصة",
+  PRIVATE_SESSION_CLOSED: "قفل جلسة خاصة",
+  PRIVATE_SESSION_CANCELLED: "إلغاء جلسة خاصة",
+  PRIVATE_SESSION_COUNT_SET: "تحديث عدد حضور جلسة خاصة",
+  EXPENSE_EDITED: "تعديل مصروف",
+  EXPENSE_DELETED: "حذف مصروف",
 } as const;

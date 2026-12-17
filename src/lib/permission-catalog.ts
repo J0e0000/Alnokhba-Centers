@@ -15,7 +15,8 @@ export type PermissionId =
   | "START_SESSION" | "END_SESSION" | "CANCEL_SESSION" | "REQUEST_SESSION_CANCELLATION"
   | "EDIT_ATTENDANCE" | "EDIT_STUDENT" | "ADD_STUDENT" | "EDIT_GROUP"
   | "VIEW_REPORTS" | "EXPORT_REPORTS"
-  | "ARCHIVE_STUDENT" | "REQUEST_STUDENT_CANCEL";
+  | "ARCHIVE_STUDENT" | "REQUEST_STUDENT_CANCEL"
+  | "ADD_EXPENSE" | "EDIT_EXPENSE";
 
 export type PermissionGroup = "core" | "financial" | "sessions" | "students" | "reports";
 
@@ -45,6 +46,8 @@ export const PERMISSION_CATALOG: Record<PermissionId, { label: string; desc: str
   EXPORT_REPORTS: { label: "تصدير التقارير", desc: "ينزّل التقارير CSV/Excel", group: "reports", sensitive: true },
   ARCHIVE_STUDENT: { label: "أرشفة طالب فوري", desc: "يؤرشف/يوقف طالب من غير موافقة", group: "students", sensitive: true },
   REQUEST_STUDENT_CANCEL: { label: "طلب أرشفة طالب", desc: "يبعت طلب أرشفة/إيقاف طالب للمدير", group: "students", sensitive: true },
+  ADD_EXPENSE: { label: "إضافة مصروف", desc: "يسجّل مصروف جديد (كهرباء/مياه/صيانة...)", group: "financial", sensitive: false },
+  EDIT_EXPENSE: { label: "تعديل/حذف مصروف", desc: "يعدّل أو يحذف مصروف مسجل — بيتسجل في سجل العمليات", group: "financial", sensitive: true },
 };
 
 export const PERMISSION_IDS = Object.keys(PERMISSION_CATALOG) as PermissionId[];
@@ -64,7 +67,7 @@ export const SENSITIVE_PERMISSIONS = PERMISSION_IDS.filter((p) => PERMISSION_CAT
 export const RECEPTIONIST_DEFAULT: PermissionId[] = [
   "VIEW_STUDENTS", "SEARCH_STUDENTS", "VIEW_STUDENT_FINANCIAL_STATUS",
   "RECORD_PAYMENT", "START_SESSION", "END_SESSION", "EDIT_ATTENDANCE",
-  "EDIT_STUDENT", "VIEW_REPORTS",
+  "EDIT_STUDENT", "VIEW_REPORTS", "ADD_EXPENSE",
   "REQUEST_REFUND", "REQUEST_ADJUSTMENT", "REQUEST_SESSION_CANCELLATION",
   "REQUEST_CANCELLATION", "REQUEST_STUDENT_CANCEL",
 ];
