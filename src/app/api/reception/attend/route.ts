@@ -31,9 +31,13 @@ type AttendBody = {
    * دفع مدموج في نفس العملية الذرية (حضور + دفعة = عملية واحدة):
    * amount = المبلغ الإجمالي بالجنيه، wallet = الجزء المدفوع من محفظة C بالجنيه
    * (بيتقص على الرصيد المتاح — الباقي كاش تلقائيًا، مفيش سؤال «الباقي فين»).
+   * surplusTo = «الباقي يروح فين» لو الكاش المدفوع أكبر من المستحق:
+   *   "WALLET" (الافتراضي) → بيتسجل كله والزيادة credit في محفظة الطالب.
+   *   "CHANGE" → بيتسجل اللي يغطي تحميل النهاردة + أي دين قديم بس، والزيادة
+   *     بترد للولي كاش فكًّا (change في الرد — بدون أي تسجيل مالي ليها).
    * طالب واحد + هدف واحد بس — الدفع المدموج مع الدفعة/الأكتر مرفوض.
    */
-  pay?: { amount?: number | string; wallet?: number | string } | null;
+  pay?: { amount?: number | string; wallet?: number | string; surplusTo?: "WALLET" | "CHANGE" } | null;
   idemKey?: string;
   method?: "MANUAL" | "QR_SCAN";
 };
@@ -252,6 +256,7 @@ export const POST = handler(async (req: Request) => {
   // قبل فحوص التعارض — فشل سريع بدل شغل تعارض لدفع هيترفض أصلًا
   let payPi = 0;
   let walletWanted = 0;
+  let surplusTo: "WALLET" | "CHANGE" = "WALLET";
   if (body.pay != null) {
     if (!hasPermission(user, "RECORD_PAYMENT")) {
       throw new ApiError("تسجيل الدفعات محتاج صلاحية «تسجيل الدفعات» — كلّم المدير.", 403);
@@ -263,6 +268,8 @@ export const POST = handler(async (req: Request) => {
     payPi = toPiastres(egp);
     // القص الذكي: محفظة أكبر من المبلغ بتتقص على المبلغ — مفيش أسئلة ولا رفض
     walletWanted = Math.max(0, Math.min(toPiastres(Number(body.pay.wallet ?? 0) || 0), payPi));
+    // «الباقي يروح فين» — محفظة الطالب (الافتراضي) أو رد كاش فكّّ للولي
+    surplusTo = body.pay.surplusTo === "CHANGE" ? "CHANGE" : "WALLET";
     if (ids.length !== 1 || resolved.length !== 1) {
       throw new ApiError("الدفعة المدموجة لطالب واحد في حصة واحدة — سجّل الحضور من غير دفعة للأكتر.", 400);
     }
@@ -315,6 +322,10 @@ export const POST = handler(async (req: Request) => {
   /** ناتج الدفعة المدموجة — المبالغ بالبياستر (سالبة مش هتحصل هنا: دفع دايمًا موجب) */
   type PayOutcome = {
     amount: number; walletUsed: number; cash: number;
+    /** الكاش اللي بيرد للولي فكًّا (surplusTo=CHANGE فقط — بدون تسجيل) */
+    change: number;
+    /** المستحق الفعلي: تحميل النهاردة + أي دين قديم — اللي فوقه change */
+    needed: number;
     receipt: { id: string; number: string } | null;
     balanceAfter: number | null; replay: boolean;
   };
@@ -611,7 +622,7 @@ export const POST = handler(async (req: Request) => {
           include: { receipt: { select: { id: true, number: true } } },
         });
         if (replay) {
-          payResult = { amount: payPi, walletUsed: 0, cash: 0, receipt: replay.receipt, balanceAfter: null, replay: true };
+          payResult = { amount: payPi, walletUsed: 0, cash: 0, change: 0, needed: 0, receipt: replay.receipt, balanceAfter: null, replay: true };
         } else {
           const agg = await tx.studentTransaction.aggregate({ where: { studentId: st.id }, _sum: { amount: true } });
           const before = agg._sum.amount ?? 0;
@@ -623,7 +634,18 @@ export const POST = handler(async (req: Request) => {
           const chargeNow = firstResult && !firstResult.alreadyAttended && !firstResult.corrected ? firstResult.charged : 0;
           const available = Math.max(before + chargeNow, 0);
           const walletUsed = Math.min(walletWanted, available, payPi);
-          const cash = payPi - walletUsed;
+          // ── «الباقي يروح فين» ──
+          // المستحق (needed) = تحميل النهاردة + تسديد أي دين قديم (رصيد سالب قبل تحميل النهاردة).
+          // WALLET (الافتراضي): كل الكاش بيتسجل والزيادة credit محفظة.
+          // CHANGE: بيتسجل اللي يغطي المستحق بس (بعد المحفظة)، والزيادة بترد للولي نقدًا بدون تسجيل.
+          const preCharge = before + chargeNow; // رصيد الطالب قبل تحميل حصة النهاردة
+          const debt = Math.max(0, -preCharge);
+          const needed = chargeNow + debt;
+          const cashWanted = payPi - walletUsed;
+          const cash = surplusTo === "CHANGE"
+            ? Math.min(cashWanted, Math.max(0, needed - walletUsed))
+            : cashWanted;
+          const change = cashWanted - cash;
           let walletTxnId: string | null = null;
           if (walletUsed > 0) {
             const wTxn = await tx.studentTransaction.create({
@@ -677,7 +699,7 @@ export const POST = handler(async (req: Request) => {
               after: { student: st.name, type: "PAYMENT", amount: walletUsed, method: "WALLET", combinedWithAttendance: true },
             });
           }
-          payResult = { amount: payPi, walletUsed, cash, receipt, balanceAfter: before + cash, replay: false };
+          payResult = { amount: payPi, walletUsed, cash, change, needed, receipt, balanceAfter: before + cash, replay: false };
         }
       }
     }, { timeout: 20000, maxWait: 10000 });

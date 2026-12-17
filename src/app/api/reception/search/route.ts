@@ -279,8 +279,11 @@ export const GET = handler(async (req: Request) => {
   // rec_auto_group مقفولة → حتى الحصة الفريدة بتتعرض للاختيار اليدوي (مفيش تحديد تلقائي)
   if (kind === "UNIQUE" && !caps.rec_auto_group.enabled) kind = "MULTIPLE";
 
-  // الرصيد بيتجيب فقط لما فيه حصة مستهدفة (قرار تسجيل) — تقليل تعريض بيانات مالية
-  const balance = kind === "UNIQUE" ? await studentBalance(student.id) : null;
+  // الرصيد بيتجيب فقط لما فيه حصة مستهدفة (قرار تسجيل) — تقليل تعريض بيانات مالية.
+  // ?balance=1 → دايمًا مع وجود طالب محدد: لشاشة «دفع كام؟» المبسطة — بصلاحية المالية بس.
+  const wantBalance = kind === "UNIQUE"
+    || (url.searchParams.get("balance") === "1" && hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS"));
+  const balance = wantBalance ? await studentBalance(student.id) : null;
 
   return ok({
     kind,

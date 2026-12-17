@@ -13,6 +13,7 @@ import { api, formatTime12, formatTimeRange12, todayStr, type SessionUser } from
 import { useOnlineStatus } from "./pwa";
 import { QrCameraScanner } from "./qr-scanner";
 import { QuickRegisterDialog } from "./quick-register";
+import { ReceptionQuickFlow } from "./reception-quick-flow";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -36,16 +37,16 @@ type FiltersData = {
   groups: { id: string; name: string; room: string | null; sessionPrice: number; gradeId: string; subjectId: string; teacherId: string | null }[];
 };
 
-type RosterRow = {
+export type RosterRow = {
   studentId: string; name: string; code: string; studentStatus: string;
   attendanceId: string | null; attStatus: string | null; attDisplay: string | null; charged: number | null;
   checkInAt: string | null; checkoutAt: string | null; recordedBy: string | null;
   payState: PayState; payDue: number | null; payPaid: number | null;
 };
 
-type CardStats = { total: number; present: number; late: number; excused: number; absent: number; unmarked: number };
+export type CardStats = { total: number; present: number; late: number; excused: number; absent: number; unmarked: number };
 
-type Features = {
+export type Features = {
   autoDetect: boolean; autoOpen: boolean; autoGroup: boolean; smartSuggest: boolean;
   quickRegister: boolean; multiGroup: boolean;
   walkin: boolean; walkinMode: "ASK" | "ONCE" | "PERMANENT"; walkinApproval: boolean; walkinCharge: boolean;
@@ -54,7 +55,7 @@ type Features = {
   canSeeAmounts: boolean; canRecordPayment: boolean; canEditAttendance: boolean; canStartSession: boolean;
 };
 
-type Card = {
+export type Card = {
   kind: "SESSION" | "SLOT";
   id: string; sessionId: string | null; scheduleSlotId: string | null;
   groupId: string; groupName: string; subject: string; subjectId: string | null;
@@ -69,7 +70,7 @@ type Card = {
   roster: RosterRow[];
 };
 
-type SearchOption = {
+export type SearchOption = {
   kind: "SESSION" | "SLOT"; id: string; sessionId: string | null; scheduleSlotId: string | null;
   groupId: string; groupName: string; subject: string; grade: string; teacher: string | null;
   startTime: string; endTime: string; room: string | null; price: number; status: string; phase?: string;
@@ -79,7 +80,7 @@ type SearchOption = {
   adhoc?: boolean; groupTargetId?: string;
 };
 
-type SearchResult = {
+export type SearchResult = {
   kind: "EMPTY" | "NEW" | "AMBIGUOUS" | "UNIQUE" | "MULTIPLE" | "NOT_ENROLLED" | "NONE_TODAY" | "DONE_TODAY" | "SUGGESTIONS";
   student?: { id: string; name: string; code: string; gradeName: string | null; status: string };
   option?: SearchOption;
@@ -94,13 +95,13 @@ type SearchResult = {
 };
 
 /** ناتج الدفعة المدموجة من attend — المبالغ بالبياستر */
-type PayOutcomeUI = {
+export type PayOutcomeUI = {
   amount: number; walletUsed: number; cash: number;
   receipt: { id: string; number: string } | null;
   balanceAfter: number | null; replay: boolean;
 };
 /** مسودة الدفع المدموج — حالة مشتركة بين نتيجة البحث وحوار الزائر */
-type PayDraft = { amount: string; useWallet: boolean };
+export type PayDraft = { amount: string; useWallet: boolean };
 
 // §8: العرض القياسي بدون تصنيف «متأخر» — حاضر/غائب/بعذر/لم يُسجل بس
 const STATUSES: ReceptionStatus[] = ["PRESENT", "EXCUSED", "ABSENT"];
@@ -183,6 +184,9 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   const [multiChecked, setMultiChecked] = useState<Set<string>>(new Set());
   const [chosenStatus, setChosenStatus] = useState<ReceptionStatus>("PRESENT");
   const [quickReg, setQuickReg] = useState<{ preset?: { name?: string; gradeId?: string; groupId?: string }; target?: { sessionId?: string; scheduleSlotId?: string; label?: string } } | null>(null);
+  // «بداية التسجيل» — الوضع المبسط: الشاشة dim وكروت الحصص ورا مقبولة بالنقر لتحديد «داخل فين»
+  const [quickFlowOpen, setQuickFlowOpen] = useState(false);
+  const [quickFlowTarget, setQuickFlowTarget] = useState<Card | null>(null);
   const [notEnrolled, setNotEnrolled] = useState<SearchResult | null>(null);
   const [lastDone, setLastDone] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -358,6 +362,8 @@ export function ReceptionView({ user }: { user: SessionUser }) {
 
   // ── فتح الحصة بحماية نقرتين (§5): أول نقرة تحدد الكارت — الثانية خلال 3.5 ثانية تفتح التفاصيل
   const onCardClick = useCallback((c: Card) => {
+    // وضع «بداية التسجيل» شغال؟ النقرة على أي كارت حصة = بقت هي مكان تسجيل الطالب
+    if (quickFlowOpen) { setQuickFlowTarget(c); return; }
     const now = Date.now();
     if (lastClickRef.current.id === c.id && now - lastClickRef.current.at < 3500) {
       setSelectedId(c.id);
@@ -367,7 +373,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
       lastClickRef.current = { id: c.id, at: now };
       setSelectedId(c.id);
     }
-  }, []);
+  }, [quickFlowOpen]);
 
   // الدروب يفضل محدث مع الكروت (بعد أي عملية أو polling)
   useEffect(() => {
@@ -541,6 +547,15 @@ export function ReceptionView({ user }: { user: SessionUser }) {
             </ul>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => { setQuickFlowTarget(null); setQuickFlowOpen(true); }}
+          className="shrink-0 h-13 rounded-2xl nk-brand-bg text-white font-extrabold px-4 flex flex-col items-center justify-center gap-0.5 shadow active:scale-[0.98]"
+          aria-label="بداية تسجيل طالب — الوضع المبسط"
+        >
+          <Zap className="w-5 h-5" />
+          <span className="text-[10px] font-bold">بداية التسجيل</span>
+        </button>
         <button
           type="button"
           onClick={() => setScannerOpen(true)}
@@ -868,6 +883,18 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           }}
         />
       )}
+
+      {/* «بداية التسجيل» — الوضع المبسط لأي حد يستخدمه: اسم → داخل فين → دفع كام → الباقي فين */}
+      <ReceptionQuickFlow
+        open={quickFlowOpen}
+        onClose={() => { setQuickFlowOpen(false); setQuickFlowTarget(null); }}
+        user={user}
+        features={features}
+        targetCard={quickFlowTarget}
+        onConsumeTargetCard={() => setQuickFlowTarget(null)}
+        onAfterAttend={(sids) => { for (const sid of sids) void refreshCard(sid); }}
+        onOpenQuickRegister={(name) => setQuickReg(name ? { preset: { name } } : null)}
+      />
 
       {/* تفاصيل الحصة (§6) — بتتفتح بنقرة ثانية متعمدة أو زر «فتح الحصة» */}
       {drawerCard && (
