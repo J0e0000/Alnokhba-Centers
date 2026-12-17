@@ -846,6 +846,18 @@ body.nk-lightbox-open .nk-help-fab {
 .nk-scroll::-webkit-scrollbar-thumb { background: var(--scrollbar-ink-soft); border-radius: 999px; }
 .nk-scroll::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-ink); }
 
+/* ===== «بداية التسجيل» — الكارت الكاملة =====
+   موبايل: full-screen sheet — ديسكتوب: كارت كاملة بارتفاع الشاشة (بحد 760px) */
+.nk-sheet-full {
+  height: 100dvh;
+}
+@media (min-width: 640px) {
+  .nk-sheet-full {
+    height: min(760px, calc(100dvh - 3rem));
+  }
+}
+
+
 /* ===== Status colors (scan flow) ===== */
 .nk-green {
   background: linear-gradient(150deg, var(--green-wash), var(--green-wash-2));
