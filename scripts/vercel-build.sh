@@ -46,9 +46,13 @@ case "$DATABASE_URL" in
     if [ "$push_ok" = "1" ]; then
       echo "── db push: schema in sync ✓"
     else
-      echo "── db push: FAILED after 3 attempts (build continues)."
-      echo "   Sync manually via the SESSION pooler — see docs/PRODUCTION-DB.md."
-      echo "   NOTE: entitlement reads fail-safe to full-plan mode until synced."
+      echo "── db push: FAILED after 3 attempts — ABORTING the deploy (exit 1)."
+      echo "   ليه؟ كود جديد على سكيما قديمة = انفصام (حصل فعلًا: Expense.createdByName"
+      echo "   مش موجودة → كل شاشات الحسابات/المصروفات 500). النشر القديم بيفضل شغال"
+      echo "   ومتسق مع السكيما بدل ما ينكسر."
+      echo "   الحل: مزامنة يدوية عبر SESSION pooler — docs/PRODUCTION-DB.md — وبعدها"
+      echo "   أعد النشر."
+      exit 1
     fi
     ;;
   *)
