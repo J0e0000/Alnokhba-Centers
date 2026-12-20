@@ -95,3 +95,11 @@ scripts/.vercel-refresh
 .vercel_tokens*
 .vercel_device*
 scripts/e2e/shots/
+
+# قيم اتصال القاعدة ومفاتيح Supabase — سرية دايمًا
+scripts/.dburl
+scripts/.dbhost
+scripts/.dbref
+scripts/.supabase_keys
+scratch/pvsecret.txt
+scratch/devflow_backup.json
