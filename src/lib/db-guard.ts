@@ -91,6 +91,23 @@ async function runGuard(): Promise<boolean> {
           console.log("[db-guard] العمود SessionInstance.firstAttendanceAt اتضاف لقاعدة الإنتاج ✅");
         }
 
+        // ── 1-ب) عمود موجة الإدارة (عطل 2026-12-20): Expense.createdByName
+        // مش موجودة في قاعدة الإنتاج → كل شاشات الحسابات/المصروفات بترمي
+        // «column does not exist». نفس النمط: فحص information_schema + إضافة
+        // idempotent (العمود nullable — الصفوف القديمة تفضل null والواجهة بتتعامل معها).
+        const expRes = await tx.$queryRawUnsafe<{ exists: boolean }[]>(
+          `SELECT EXISTS (
+             SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'Expense' AND column_name = 'createdByName'
+           ) AS "exists"`,
+        );
+        if (!expRes[0]?.exists) {
+          await tx.$executeRawUnsafe(
+            `ALTER TABLE "Expense" ADD COLUMN IF NOT EXISTS "createdByName" TEXT`,
+          );
+          console.log("[db-guard] العمود Expense.createdByName اتضاف لقاعدة الإنتاج ✅");
+        }
+
         // ── 2) ازدواج تاريخي على (date, scheduleId)؟ الأقدم يفضل، الأحدث يتفصلل ──
         const dupRes = await tx.$queryRawUnsafe<{ c: bigint }[]>(
           `SELECT count(*) AS c FROM (
