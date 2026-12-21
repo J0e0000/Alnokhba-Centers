@@ -1,0 +1,214 @@
+{
+ "results": [
+  {
+   "n": 1,
+   "area": "CHECKIN",
+   "name": "fixed device reused by 2nd student → DEVICE_LOCKED",
+   "status": "FAIL",
+   "detail": "first={\"error\":\"معرّف الجهاز ناقص — حدّث الصفحة وجرب تاني.\"} second={\"error\":\"معرّف الجهاز ناقص — حدّث الصفحة وجرب تاني.\"}"
+  },
+  {
+   "n": 2,
+   "area": "PORTAL",
+   "name": "login wrong phone → 401",
+   "status": "PASS",
+   "detail": "status=401 body={\"error\":\"الكود أو رقم الموبايل مش متطابقين — تأكد منهم وجرب تاني.\"}"
+  },
+  {
+   "n": 3,
+   "area": "PORTAL",
+   "name": "login wrong code → 401",
+   "status": "PASS",
+   "detail": "status=401"
+  },
+  {
+   "n": 4,
+   "area": "PORTAL",
+   "name": "login valid (code 20000 + own phone) → session cookie",
+   "status": "PASS",
+   "detail": "status=200 cookie=set body={\"ok\":true}"
+  },
+  {
+   "n": 5,
+   "area": "PORTAL",
+   "name": "portal home: student identity + QR + balance",
+   "status": "PASS",
+   "detail": "status=200 name=طالب QA 20000 code=20000 balance=44400 unread=9 qrTokenLen=29"
+  },
+  {
+   "n": 6,
+   "area": "PORTAL",
+   "name": "portal home: nextLesson + progress + capabilities present",
+   "status": "PASS",
+   "detail": "nextLesson={\"date\":\"2026-12-21\",\"dayName\":\"النهاردة\",\"startTime\":\"22:30\",\"endTime\":\"23:10\",\"subject\":\"فيزياء\",\"groupName\":\"ف1 — فيزياء\",\"gradeName\":\"أو progress={\"sessionsAttended\":7,\"sessionsTotal\":7,\"attendanceRate\":100} caps=name_attendance,static_qr,dynamic_qr,student_self_scan,staff_qr_checkin,fingerprint"
+  },
+  {
+   "n": 7,
+   "area": "PORTAL",
+   "name": "portal home: balance is object with signed value (credit/outstanding)",
+   "status": "WARN",
+   "detail": "balance=44400"
+  },
+  {
+   "n": 8,
+   "area": "PORTAL",
+   "name": "qr-login with student's own QR token → session",
+   "status": "FAIL",
+   "detail": "status=401 body={\"error\":\"اللينك ده مش شكله لينك طالب — اتأكد منه وجرب تاني.\"}"
+  },
+  {
+   "n": 9,
+   "area": "PORTAL",
+   "name": "qr-login unknown token → 401",
+   "status": "PASS",
+   "detail": "status=401 body={\"error\":\"اللينك ده مش شغال — ممكن الطالب يكون متوقف أو اللينك قديم. كلّم الاستقبال.\"}"
+  },
+  {
+   "n": 10,
+   "area": "PORTAL",
+   "name": "GET /api/portal/notifications",
+   "status": "PASS",
+   "detail": "status=200 keys=student,unread,notifications count=-"
+  },
+  {
+   "n": 11,
+   "area": "PORTAL",
+   "name": "GET /api/portal/announcements",
+   "status": "PASS",
+   "detail": "status=200 keys=student,announcements count=-"
+  },
+  {
+   "n": 12,
+   "area": "PORTAL",
+   "name": "GET /api/portal/schedule",
+   "status": "PASS",
+   "detail": "status=200 keys=student,today,week,nextLesson,subjects,empty count=-"
+  },
+  {
+   "n": 13,
+   "area": "PORTAL",
+   "name": "GET /api/portal/assignments",
+   "status": "FAIL",
+   "detail": "status=500 keys=error count=-"
+  },
+  {
+   "n": 14,
+   "area": "PORTAL",
+   "name": "GET /api/portal/exams",
+   "status": "FAIL",
+   "detail": "status=500 keys=error count=-"
+  },
+  {
+   "n": 15,
+   "area": "PORTAL",
+   "name": "GET /api/portal/quizzes",
+   "status": "FAIL",
+   "detail": "status=500 keys=error count=-"
+  },
+  {
+   "n": 16,
+   "area": "PORTAL",
+   "name": "notification types visible to student",
+   "status": "PASS",
+   "detail": "count=9 types=ATTENDANCE,REFUND,PAYMENT,ADJUSTMENT sample={\"t\":\"ATTENDANCE\",\"title\":\"تم تسجيل حضورك ✅\",\"body\":\"حصة فيزياء — 2026-12-21 23:30 — حضورك اتحسب بنجاح. بالتوفيق!\"}"
+  },
+  {
+   "n": 17,
+   "area": "BOOKS",
+   "name": "GET /api/books (cashier) — inventory",
+   "status": "FAIL",
+   "detail": "status=200 count=0 first=undefined"
+  },
+  {
+   "n": 18,
+   "area": "CODES",
+   "name": "GET /api/codes — types + sales",
+   "status": "PASS",
+   "detail": "status=200 types=0 first=undefined"
+  },
+  {
+   "n": 19,
+   "area": "BOOKS",
+   "name": "restricted cashier /api/books access",
+   "status": "PASS",
+   "detail": "status=200 body={\"books\":[],\"sales\":[],\"stats\":{\"soldTodayQty\":0,\"soldTodayTotal\":0,\"inventoryValue\":0,\"lowStock\":0,\"lowStockList\":[],\"t"
+  },
+  {
+   "n": 20,
+   "area": "PAY",
+   "name": "POST /api/payments collect 50 EGP → numbered receipt",
+   "status": "PASS",
+   "detail": "status=200 body={\"txn\":{\"id\":\"cmxwvinh300xjvlwonf7fckch\",\"amount\":5000,\"type\":\"PAYMENT\",\"method\":\"CASH\"},\"receipt\":{\"id\":\"cmxwvinh400xlvlwoh6mvoo18\",\"number\":\"RC-002020\"},\"before\":44400,\"after\":49400,\"balance\":49400,"
+  },
+  {
+   "n": 21,
+   "area": "PAY",
+   "name": "GET /api/receipts printable receipt (number, seq, balances)",
+   "status": "PASS",
+   "detail": "status=200 number=RC-002020 amount=5000 before/after=44400/49400"
+  },
+  {
+   "n": 22,
+   "area": "PAY",
+   "name": "second payment different idemKey → accepted (2 receipts)",
+   "status": "PASS",
+   "detail": "status=200"
+  },
+  {
+   "n": 23,
+   "area": "REFUND",
+   "name": "cancel refund-fixture session (20000 had paid attendance) — balance before 54400",
+   "status": "FAIL",
+   "detail": "status=400 body={\"error\":\"لازم تكتب سبب إلغاء الحصة (بيتحفظ في سجل العمليات).\"}"
+  },
+  {
+   "n": 24,
+   "area": "REFUND",
+   "name": "wallet after cancel 54400 → 54400 (refund restores charge)",
+   "status": "FAIL",
+   "detail": "delta=0"
+  },
+  {
+   "n": 25,
+   "area": "REFUND",
+   "name": "parent sees refund/cancellation notification in portal",
+   "status": "PASS",
+   "detail": "sample={\"t\":\"REFUND\",\"title\":\"استرداد فلوس\",\"body\":\"اتعمل لك استرداد بمبلغ 1 ج — 1 ج نقدًا.\"}"
+  },
+  {
+   "n": 26,
+   "area": "REFUND",
+   "name": "ledger shows refund transaction",
+   "status": "PASS",
+   "detail": "last4=PAYMENT:5000: | PAYMENT:5000: | CHARGE:-10000:حصة فيزياء (QR الحصة — حضور عام) | CHARGE:-10000:حصة فيزياء (QR الحصة — حضور عام)"
+  },
+  {
+   "n": 27,
+   "area": "REFUND",
+   "name": "portal schedule reflects cancelled session (no ghost lesson)",
+   "status": "PASS",
+   "detail": "status=200 keys=student,today,week,nextLesson,subjects,empty"
+  },
+  {
+   "n": 28,
+   "area": "SEC",
+   "name": "portal login durable rate limit → 429",
+   "status": "PASS",
+   "detail": "429 at attempt #13 body={\"error\":\"محاولات كتير قوي — استنى شوية وجرب تاني.\"}"
+  },
+  {
+   "n": 29,
+   "area": "PORTAL",
+   "name": "logout destroys session",
+   "status": "PASS",
+   "detail": "status=200"
+  },
+  {
+   "n": 30,
+   "area": "PORTAL",
+   "name": "portal after logout → student:null",
+   "status": "PASS",
+   "detail": "status=200 student=null"
+  }
+ ]
+}

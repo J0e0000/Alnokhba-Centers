@@ -1,0 +1,496 @@
+[
+ {
+  "name": "page /",
+  "method": "GET",
+  "path": "/",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": "html 126337B"
+ },
+ {
+  "name": "page /login",
+  "method": "GET",
+  "path": "/login",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": "html 24267B"
+ },
+ {
+  "name": "page /staff-screen",
+  "method": "GET",
+  "path": "/staff-screen",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": "html 19876B"
+ },
+ {
+  "name": "dashboard",
+  "method": "GET",
+  "path": "/api/dashboard",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "today",
+   "sessions",
+   "plannedSessions",
+   "centerName",
+   "role",
+   "opsSummary",
+   "quickStats",
+   "stats",
+   "cash",
+   "teacherPayables",
+   "subscription",
+   "alerts"
+  ]
+ },
+ {
+  "name": "dashboard?today",
+  "method": "GET",
+  "path": "/api/dashboard?range=today",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "today",
+   "sessions",
+   "plannedSessions",
+   "centerName",
+   "role",
+   "opsSummary",
+   "quickStats",
+   "stats",
+   "cash",
+   "teacherPayables",
+   "subscription",
+   "alerts"
+  ]
+ },
+ {
+  "name": "students list",
+  "method": "GET",
+  "path": "/api/students?pageSize=5",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "total",
+   "activeCount",
+   "page",
+   "pageSize",
+   "students"
+  ]
+ },
+ {
+  "name": "students search",
+  "method": "GET",
+  "path": "/api/students?q=20000",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "total",
+   "activeCount",
+   "page",
+   "pageSize",
+   "students"
+  ]
+ },
+ {
+  "name": "payments list",
+  "method": "GET",
+  "path": "/api/payments",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "total",
+   "page",
+   "pageSize",
+   "totalPaid",
+   "payments"
+  ]
+ },
+ {
+  "name": "schedule",
+  "method": "GET",
+  "path": "/api/schedule",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "days",
+   "conflicts",
+   "rooms",
+   "groups"
+  ]
+ },
+ {
+  "name": "groups",
+  "method": "GET",
+  "path": "/api/groups",
+  "status": 404,
+  "expect": 200,
+  "ok": false,
+  "keys": [
+   "_nonjson"
+  ]
+ },
+ {
+  "name": "teachers",
+  "method": "GET",
+  "path": "/api/teachers",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "today",
+   "teachers",
+   "summary"
+  ]
+ },
+ {
+  "name": "books",
+  "method": "GET",
+  "path": "/api/books",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "books",
+   "sales",
+   "stats"
+  ]
+ },
+ {
+  "name": "teacher-messages",
+  "method": "GET",
+  "path": "/api/teacher-messages",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "pendingCount",
+   "messages"
+  ]
+ },
+ {
+  "name": "accounting",
+  "method": "GET",
+  "path": "/api/accounting",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "expenses",
+   "monthTotal",
+   "opening",
+   "cashIn",
+   "cashOut",
+   "expensesTotal",
+   "teacherPayouts",
+   "refunds",
+   "expected",
+   "cashDay",
+   "movements",
+   "settlements"
+  ]
+ },
+ {
+  "name": "settings",
+  "method": "GET",
+  "path": "/api/settings",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "uiTheme",
+   "branding",
+   "whatsappAlerts",
+   "agentLlm",
+   "agentStt"
+  ]
+ },
+ {
+  "name": "approvals",
+  "method": "GET",
+  "path": "/api/approvals",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "isManager",
+   "pendingCount",
+   "requests"
+  ]
+ },
+ {
+  "name": "approvals mine",
+  "method": "GET",
+  "path": "/api/approvals?scope=mine",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "isManager",
+   "pendingCount",
+   "requests"
+  ]
+ },
+ {
+  "name": "expenses",
+  "method": "GET",
+  "path": "/api/expenses",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "date",
+   "from",
+   "to",
+   "expenses",
+   "dayTotal",
+   "dayCount",
+   "monthTotal",
+   "monthByCategory"
+  ]
+ },
+ {
+  "name": "private-sessions",
+  "method": "GET",
+  "path": "/api/private-sessions",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "sessions",
+   "teachers",
+   "rooms",
+   "date",
+   "days"
+  ]
+ },
+ {
+  "name": "reglink",
+  "method": "GET",
+  "path": "/api/registration-links",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "links"
+  ]
+ },
+ {
+  "name": "teachrequests",
+  "method": "GET",
+  "path": "/api/teacher-requests?status=PENDING",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "requests",
+   "pending"
+  ]
+ },
+ {
+  "name": "registrations",
+  "method": "GET",
+  "path": "/api/registrations",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "submissions",
+   "counts",
+   "pending",
+   "synced",
+   "duplicates",
+   "rejected",
+   "lastSync"
+  ]
+ },
+ {
+  "name": "reports",
+  "method": "GET",
+  "path": "/api/reports",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "type",
+   "title",
+   "from",
+   "to",
+   "columns",
+   "rows",
+   "totals",
+   "statCards",
+   "generatedAt",
+   "centerName"
+  ]
+ },
+ {
+  "name": "staff",
+  "method": "GET",
+  "path": "/api/staff",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "staff",
+   "centerModules"
+  ]
+ },
+ {
+  "name": "sessions",
+  "method": "GET",
+  "path": "/api/sessions",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "date",
+   "sessions",
+   "suggestions"
+  ]
+ },
+ {
+  "name": "rooms",
+  "method": "GET",
+  "path": "/api/rooms",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "rooms"
+  ]
+ },
+ {
+  "name": "queue",
+  "method": "GET",
+  "path": "/api/queue",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "batch",
+   "stats",
+   "safety",
+   "current",
+   "items"
+  ]
+ },
+ {
+  "name": "today",
+  "method": "GET",
+  "path": "/api/today",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "today",
+   "now",
+   "kpis",
+   "nextSession",
+   "sessions"
+  ]
+ },
+ {
+  "name": "codes",
+  "method": "GET",
+  "path": "/api/codes?report=today",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "report"
+  ]
+ },
+ {
+  "name": "lookup",
+  "method": "GET",
+  "path": "/api/lookup?q=20000",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "students"
+  ]
+ },
+ {
+  "name": "refunds summary",
+  "method": "GET",
+  "path": "/api/refunds?summary=1",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "totals",
+   "refunds"
+  ]
+ },
+ {
+  "name": "refunds list",
+  "method": "GET",
+  "path": "/api/refunds",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "totals",
+   "refunds"
+  ]
+ },
+ {
+  "name": "refunds lecture preview",
+  "method": "GET",
+  "path": "/api/refunds/lecture",
+  "status": 404,
+  "expect": 200,
+  "ok": false,
+  "keys": [
+   "error"
+  ]
+ },
+ {
+  "name": "exemptions",
+  "method": "GET",
+  "path": "/api/exemptions",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "exemptions"
+  ]
+ },
+ {
+  "name": "announcements",
+  "method": "GET",
+  "path": "/api/announcements",
+  "status": 200,
+  "expect": 200,
+  "ok": true,
+  "keys": [
+   "announcements",
+   "audienceOptions",
+   "publisherScope",
+   "limits"
+  ]
+ },
+ {
+  "name": "notifications",
+  "method": "GET",
+  "path": "/api/notifications",
+  "status": 404,
+  "expect": 200,
+  "ok": false,
+  "keys": [
+   "_nonjson"
+  ]
+ }
+]

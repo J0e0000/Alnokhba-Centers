@@ -1,0 +1,148 @@
+{
+ "checks": [
+  {
+   "name": "poor token auth works",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "user": "qa-rec-poor-9f04bcd3"
+   }
+  },
+  {
+   "name": "approvals list 200 + isManager",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "isManager": true,
+    "pendingCount": 0,
+    "total": 0
+   }
+  },
+  {
+   "name": "poor approvals?scope=mine 200",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "count": 0
+   }
+  },
+  {
+   "name": "poor REFUND request created",
+   "ok": true,
+   "detail": {
+    "status": 201,
+    "body": "{\"request\": {\"id\": \"cmxwv6xqj004bvlwox2pq15cw\", \"number\": \"AR-000001\", \"type\": \"REFUND\", \"typeLabel\": \"استرداد فلوس\"}, \"message\": \"تم إرسال الطلب للمدير (AR-000001) — هتوصلك نتيجته فور اتخاذ القرار.\"}"
+   }
+  },
+  {
+   "name": "poor ADJUSTMENT request created",
+   "ok": true,
+   "detail": {
+    "status": 201,
+    "body": "{\"request\": {\"id\": \"cmxwv6xqw004mvlworpepbkmg\", \"number\": \"AR-000002\", \"type\": \"ADJUSTMENT\", \"typeLabel\": \"تسوية رصيد\"}, \"message\": \"تم إرسال الطلب للمدير (AR-000002) — هتوصلك نتيجته فور اتخاذ القرار.\"}"
+   }
+  },
+  {
+   "name": "negative REFUND amount → 400",
+   "ok": true,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"مبلغ الاسترداد لازم يكون أكبر من صفر.\"}"
+   }
+  },
+  {
+   "name": "manager approve ADJUSTMENT",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "body": "{\"ok\": true, \"status\": \"APPROVED\", \"executedTxnId\": \"cmxwv6xrl004xvlwovscyjzpx\", \"note\": \"اعتماد تسوية الاختبار\"}"
+   }
+  },
+  {
+   "name": "ADJUSTMENT executedTxnId present",
+   "ok": true,
+   "detail": {
+    "executedTxnId": "cmxwv6xrl004xvlwovscyjzpx"
+   }
+  },
+  {
+   "name": "balance increased by 500 EGP after ADJUSTMENT",
+   "ok": false,
+   "detail": {
+    "before": 15000,
+    "after": 65000,
+    "delta": 50000
+   }
+  },
+  {
+   "name": "double approve → 409",
+   "ok": true,
+   "detail": {
+    "status": 409,
+    "body": "{\"error\": \"الطلب ده اتقرر فيه خلاص — مينفعش يتقرر مرتين.\"}"
+   }
+  },
+  {
+   "name": "manager approve REFUND",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "body": "{\"ok\": true, \"status\": \"APPROVED\", \"executedTxnId\": \"cmxwv6xsh0055vlwo6cqa5wcr\", \"note\": \"اعتماد استرداد الاختبار\"}"
+   }
+  },
+  {
+   "name": "REFUND executedTxnId present",
+   "ok": true,
+   "detail": {
+    "executedTxnId": "cmxwv6xsh0055vlwo6cqa5wcr"
+   }
+  },
+  {
+   "name": "Refund row created for approval",
+   "ok": true,
+   "detail": {
+    "refunds_total": 7,
+    "matched": "[{\"id\": \"cmxwv6xsh0057vlwoal5wjyso\", \"amount\": 500, \"cashAmount\": 500, \"walletAmount\": 0, \"policy\": \"SINGLE\", \"status\": \"COMPLETED\", \"origTxnId\": null, \"sessionId\": null, \"approvalId\": \"cmxwv6xqj004bvlwox2pq15cw\", \"reason\": \"استرداد فلوس بقرار المدير — AR-000001 — السبب: اختبار استرداد من الكاشير ال"
+   }
+  },
+  {
+   "name": "reject with short note → 400",
+   "ok": true,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"اكتب سبب الرفض (3 حروف على الأقل) — عشان الموظف يفهم.\"}"
+   }
+  },
+  {
+   "name": "reject with valid note → 200 REJECTED",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "body": "{\"ok\": true, \"status\": \"REJECTED\"}"
+   }
+  },
+  {
+   "name": "unknown approval type → 400",
+   "ok": true,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"نوع الطلب ده مش معروف.\"}"
+   }
+  },
+  {
+   "name": "requester cancel own → 200 CANCELLED",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "body": "{\"ok\": true, \"status\": \"CANCELLED\"}"
+   }
+  }
+ ],
+ "pending_types": [],
+ "refund_student": {
+  "id": "cmxwusxvm002tvlkhmxc5q9mn",
+  "name": "طالب QA 20000",
+  "balance": "computed-150EGP"
+ },
+ "refund_rows_total_after_approval": 7
+}

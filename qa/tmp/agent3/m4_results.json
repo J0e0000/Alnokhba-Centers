@@ -1,0 +1,1321 @@
+{
+ "checks": [
+  {
+   "name": "GET refunds summary (manager)",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "totals": "{\"COMPLETED\": {\"count\": 7, \"amount\": 8000, \"cash\": 8000, \"wallet\": 0}, \"PARTIAL_COUNT\": 3}"
+   }
+  },
+  {
+   "name": "POST refund split cash10+wallet5",
+   "ok": true,
+   "detail": {
+    "status": 201,
+    "body": "{\"refund\": {\"id\": \"cmxwv9eyv006jvlwomkd6b3n6\", \"amount\": 1500, \"cashAmount\": 1000, \"walletAmount\": 500, \"replayed\": false, \"status\": \"COMPLETED\"}, \"before\": -30000, \"after\": -31000, \"balance\": -31000, \"message\": \"تم الاسترداد: 10 ج نقدًا + 5 ج رصيد\"}"
+   }
+  },
+  {
+   "name": "wallet part only changes balance? (cash part -10EGP expected, wallet record-only)",
+   "ok": true,
+   "detail": {
+    "bal_before": -30000,
+    "bal_after": -31000,
+    "expected_drop_piastres": 1000
+   }
+  },
+  {
+   "name": "idempotency replay returns same refund",
+   "ok": true,
+   "detail": {
+    "status": 201,
+    "first": null,
+    "replay": null
+   }
+  },
+  {
+   "name": "over-refund (46+5 > 60 remaining 45) → 409",
+   "ok": true,
+   "detail": {
+    "status": 409,
+    "body": "{\"error\": \"المبلغ بيتجاوز القابل للاسترداد (المتبقي 4500 قرش).\"}"
+   }
+  },
+  {
+   "name": "cumulative refund to full original (45) OK",
+   "ok": true,
+   "detail": {
+    "status": 201,
+    "body": "{\"refund\": {\"id\": \"cmxwv9f08006vvlwolabaozq0\", \"amount\": 4500, \"cashAmount\": 4500, \"walletAmount\": 0, \"replayed\": false, \"status\": \"COMPLETED\"}, \"before\": -31000, \"after\": -35500, \"balance\": -35500, \"message\": \"تم الاسترداد: 45 ج نقدًا\"}"
+   }
+  },
+  {
+   "name": "refund after exhaustion → 409",
+   "ok": true,
+   "detail": {
+    "status": 409,
+    "body": "{\"error\": \"المبلغ بيتجاوز القابل للاسترداد (المتبقي 0 قرش).\"}"
+   }
+  },
+  {
+   "name": "negative cashEgp → 400",
+   "ok": true,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"المبالغ لازم أرقام موجبة.\"}"
+   }
+  },
+  {
+   "name": "free-form cash > balance → 400",
+   "ok": true,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"الرصيد الحالي (0 ج) مش كفاية لاسترداد نقدي بالمبلغ ده — الاسترداد النقدي بيخصم من الرصيد.\"}"
+   }
+  },
+  {
+   "name": "CSV export as manager",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "content-type": "text/csv; charset=utf-8",
+    "bytes": 1217,
+    "head": "﻿RF_ID,DATE,STUDENT_CODE,STUDENT,AMOUNT_EGP,CASH_EGP,WALLET_EGP,POLICY,STATUS,BY\ncmxwv9f08006vvlwolabaozq0,2026-12-21,20724,\"طالب QA 20724\",45.00,45.00,0.00,SINGLE,COMPLETED,\"مدير QA الر�"
+   }
+  },
+  {
+   "name": "CSV export as receptionist → 403",
+   "ok": true,
+   "detail": {
+    "status": 403,
+    "body": "{\"error\":\"العملية دي للمدير بس — الموظف مالهوش صلاحية عليها.\"}"
+   }
+  },
+  {
+   "name": "summary COMPLETED matches DB (count+amount)",
+   "ok": true,
+   "detail": {
+    "api": {
+     "count": 9,
+     "amount": 14000,
+     "cash": 13500,
+     "wallet": 500
+    },
+    "db": {
+     "count": 9,
+     "amount": 14000,
+     "cash": 13500,
+     "wallet": 500
+    }
+   }
+  },
+  {
+   "name": "attend 4 students on S2",
+   "ok": false,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"حدد الحصة المطلوبة.\"}"
+   }
+  },
+  {
+   "name": "GET lecture preview policy A",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "rows": 30,
+    "sample": "{\"studentId\": \"cmxwusxvw009rvlkhp8feszj3\", \"studentName\": \"طالب QA 20250\", \"studentCode\": \"20250\", \"paid\": 0, \"charged\": 15000, \"cash\": 0, \"wallet\": 0, \"chargeVoid\": true}"
+   }
+  },
+  {
+   "name": "GET lecture preview policy C 50%",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "rows": 30,
+    "sample": "{\"studentId\": \"cmxwusxvw009rvlkhp8feszj3\", \"studentName\": \"طالب QA 20250\", \"studentCode\": \"20250\", \"paid\": 0, \"charged\": 15000, \"cash\": 0, \"wallet\": 0, \"chargeVoid\": true}"
+   }
+  },
+  {
+   "name": "policy E without capability → 400",
+   "ok": true,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"سياسة «بدون استرداد» مش مفعلة للسنتر — فعّلها من إعدادات القدرات أولًا.\"}"
+   }
+  },
+  {
+   "name": "POST lecture cancel policy C",
+   "ok": false,
+   "detail": {
+    "status": 201,
+    "body": "{\"ok\": true, \"cancelled\": true, \"policy\": \"C\", \"studentsAffected\": 30, \"totals\": {\"cash\": 0, \"wallet\": 0}, \"refunds\": [{\"studentId\": \"cmxwusxvw009rvlkhp8feszj3\", \"refundId\": \"cmxwv9f440073vlwoioi2yev2\", \"amount\": 0, \"cash\": 0, \"wallet\": 0, \"replayed\": false}, {\"studentId\": \"cmxwusxvw009svlkhs90qcbjf\", \"refundId\": \"cmxwv9f460077vlwot3mnsk4x\", \"amount\": 0, \"cash\": 0, \"wallet\": 0, \"replayed\": false}, {\"studentId\": \"cmxwusxvw009tvlkh5ihe9u34\", \"refundId\": \"cmxwv9f49007bvlwoudecq3ca\", \"amount\": 0, \"cash\": 0, \"wallet\": 0, \"replayed\": false}, {\"studentId\": \"cmxwusxvw009uvlkhpw2lvg8k\", \"refundId\": \"cm"
+   }
+  },
+  {
+   "name": "session S2 now CANCELLED",
+   "ok": true,
+   "detail": {
+    "s2": "{\"id\": \"cmxwusxzg01yavlkh0vcbdwv9\", \"startTime\": \"16:00\", \"endTime\": \"17:30\", \"room\": null, \"status\": \"CANCELLED\", \"subject\": \"رياضيات\", \"grade\": \"تالتة ثانوي\", \"groupName\": \"ر1 — رياضيات\", \"teacher\":"
+   }
+  },
+  {
+   "name": "per-student Refund rows for S2 (4)",
+   "ok": true,
+   "detail": {
+    "count": 30,
+    "policies": [
+     "LECTURE_C"
+    ],
+    "statuses": [
+     "COMPLETED"
+    ]
+   }
+  },
+  {
+   "name": "re-cancel non-OPEN session → 409",
+   "ok": true,
+   "detail": {
+    "status": 409,
+    "body": "{\"error\": \"الحصة مش مفتوحة — الإلغاء للمفتوحة بس (409).\"}"
+   }
+  },
+  {
+   "name": "charge-void txns created for S2 charges",
+   "ok": false,
+   "detail": {
+    "void_txn_count": 0
+   }
+  },
+  {
+   "name": "poor receptionist POST /api/refunds → 403",
+   "ok": true,
+   "detail": {
+    "status": 403,
+    "body": "{\"error\": \"الاسترداد المباشر محتاج صلاحية «استرداد الدفعات» — أو قدّم طلب موافقة من ملف الطالب.\"}"
+   }
+  }
+ ],
+ "baseline_totals": {
+  "COMPLETED": {
+   "count": 7,
+   "amount": 8000,
+   "cash": 8000,
+   "wallet": 0
+  },
+  "PARTIAL_COUNT": 3
+ },
+ "split_refund": {
+  "refund": {
+   "id": "cmxwv9eyv006jvlwomkd6b3n6",
+   "amount": 1500,
+   "cashAmount": 1000,
+   "walletAmount": 500,
+   "replayed": false,
+   "status": "COMPLETED"
+  },
+  "before": -30000,
+  "after": -31000,
+  "balance": -31000,
+  "message": "تم الاسترداد: 10 ج نقدًا + 5 ج رصيد"
+ },
+ "preview_A": [
+  {
+   "studentId": "cmxwusxvw009rvlkhp8feszj3",
+   "studentName": "طالب QA 20250",
+   "studentCode": "20250",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009svlkhs90qcbjf",
+   "studentName": "طالب QA 20251",
+   "studentCode": "20251",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009tvlkh5ihe9u34",
+   "studentName": "طالب QA 20252",
+   "studentCode": "20252",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009uvlkhpw2lvg8k",
+   "studentName": "طالب QA 20253",
+   "studentCode": "20253",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009vvlkh71q26msy",
+   "studentName": "طالب QA 20254",
+   "studentCode": "20254",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009wvlkhkvb872s1",
+   "studentName": "طالب QA 20255",
+   "studentCode": "20255",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009xvlkhnnqmiovq",
+   "studentName": "طالب QA 20256",
+   "studentCode": "20256",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009yvlkh2r2ui1kj",
+   "studentName": "طالب QA 20257",
+   "studentCode": "20257",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009zvlkhkhi1vq0f",
+   "studentName": "طالب QA 20258",
+   "studentCode": "20258",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a0vlkh032g4e9n",
+   "studentName": "طالب QA 20259",
+   "studentCode": "20259",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a1vlkhikwwlgm8",
+   "studentName": "طالب QA 20260",
+   "studentCode": "20260",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a2vlkhiwaq9jzt",
+   "studentName": "طالب QA 20261",
+   "studentCode": "20261",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a3vlkhcj9temba",
+   "studentName": "طالب QA 20262",
+   "studentCode": "20262",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a4vlkhzqs22kks",
+   "studentName": "طالب QA 20263",
+   "studentCode": "20263",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a5vlkhj3t77jjm",
+   "studentName": "طالب QA 20264",
+   "studentCode": "20264",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a6vlkhv0011lmw",
+   "studentName": "طالب QA 20265",
+   "studentCode": "20265",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a7vlkhyai08hgq",
+   "studentName": "طالب QA 20266",
+   "studentCode": "20266",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a8vlkho3qfvac3",
+   "studentName": "طالب QA 20267",
+   "studentCode": "20267",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a9vlkhi17lfuxx",
+   "studentName": "طالب QA 20268",
+   "studentCode": "20268",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00aavlkhv45oqsyy",
+   "studentName": "طالب QA 20269",
+   "studentCode": "20269",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00abvlkh5k0t4alt",
+   "studentName": "طالب QA 20270",
+   "studentCode": "20270",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00acvlkhrercav0m",
+   "studentName": "طالب QA 20271",
+   "studentCode": "20271",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00advlkhal2yycin",
+   "studentName": "طالب QA 20272",
+   "studentCode": "20272",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00aevlkho9w1n7a1",
+   "studentName": "طالب QA 20273",
+   "studentCode": "20273",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00afvlkhh08s9107",
+   "studentName": "طالب QA 20274",
+   "studentCode": "20274",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00agvlkhkmkcgez7",
+   "studentName": "طالب QA 20275",
+   "studentCode": "20275",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00ahvlkh577gj091",
+   "studentName": "طالب QA 20276",
+   "studentCode": "20276",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00aivlkhmararj0m",
+   "studentName": "طالب QA 20277",
+   "studentCode": "20277",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00ajvlkhshrtu4nn",
+   "studentName": "طالب QA 20278",
+   "studentCode": "20278",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00akvlkhkddmq4mt",
+   "studentName": "طالب QA 20279",
+   "studentCode": "20279",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  }
+ ],
+ "preview_C": [
+  {
+   "studentId": "cmxwusxvw009rvlkhp8feszj3",
+   "studentName": "طالب QA 20250",
+   "studentCode": "20250",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009svlkhs90qcbjf",
+   "studentName": "طالب QA 20251",
+   "studentCode": "20251",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009tvlkh5ihe9u34",
+   "studentName": "طالب QA 20252",
+   "studentCode": "20252",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009uvlkhpw2lvg8k",
+   "studentName": "طالب QA 20253",
+   "studentCode": "20253",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009vvlkh71q26msy",
+   "studentName": "طالب QA 20254",
+   "studentCode": "20254",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009wvlkhkvb872s1",
+   "studentName": "طالب QA 20255",
+   "studentCode": "20255",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009xvlkhnnqmiovq",
+   "studentName": "طالب QA 20256",
+   "studentCode": "20256",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009yvlkh2r2ui1kj",
+   "studentName": "طالب QA 20257",
+   "studentCode": "20257",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw009zvlkhkhi1vq0f",
+   "studentName": "طالب QA 20258",
+   "studentCode": "20258",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a0vlkh032g4e9n",
+   "studentName": "طالب QA 20259",
+   "studentCode": "20259",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a1vlkhikwwlgm8",
+   "studentName": "طالب QA 20260",
+   "studentCode": "20260",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a2vlkhiwaq9jzt",
+   "studentName": "طالب QA 20261",
+   "studentCode": "20261",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a3vlkhcj9temba",
+   "studentName": "طالب QA 20262",
+   "studentCode": "20262",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvw00a4vlkhzqs22kks",
+   "studentName": "طالب QA 20263",
+   "studentCode": "20263",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a5vlkhj3t77jjm",
+   "studentName": "طالب QA 20264",
+   "studentCode": "20264",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a6vlkhv0011lmw",
+   "studentName": "طالب QA 20265",
+   "studentCode": "20265",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a7vlkhyai08hgq",
+   "studentName": "طالب QA 20266",
+   "studentCode": "20266",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a8vlkho3qfvac3",
+   "studentName": "طالب QA 20267",
+   "studentCode": "20267",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00a9vlkhi17lfuxx",
+   "studentName": "طالب QA 20268",
+   "studentCode": "20268",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00aavlkhv45oqsyy",
+   "studentName": "طالب QA 20269",
+   "studentCode": "20269",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00abvlkh5k0t4alt",
+   "studentName": "طالب QA 20270",
+   "studentCode": "20270",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00acvlkhrercav0m",
+   "studentName": "طالب QA 20271",
+   "studentCode": "20271",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00advlkhal2yycin",
+   "studentName": "طالب QA 20272",
+   "studentCode": "20272",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00aevlkho9w1n7a1",
+   "studentName": "طالب QA 20273",
+   "studentCode": "20273",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00afvlkhh08s9107",
+   "studentName": "طالب QA 20274",
+   "studentCode": "20274",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00agvlkhkmkcgez7",
+   "studentName": "طالب QA 20275",
+   "studentCode": "20275",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00ahvlkh577gj091",
+   "studentName": "طالب QA 20276",
+   "studentCode": "20276",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00aivlkhmararj0m",
+   "studentName": "طالب QA 20277",
+   "studentCode": "20277",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00ajvlkhshrtu4nn",
+   "studentName": "طالب QA 20278",
+   "studentCode": "20278",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  },
+  {
+   "studentId": "cmxwusxvx00akvlkhkddmq4mt",
+   "studentName": "طالب QA 20279",
+   "studentCode": "20279",
+   "paid": 0,
+   "charged": 15000,
+   "cash": 0,
+   "wallet": 0,
+   "chargeVoid": true
+  }
+ ],
+ "lecture_C_result": {
+  "ok": true,
+  "cancelled": true,
+  "policy": "C",
+  "studentsAffected": 30,
+  "totals": {
+   "cash": 0,
+   "wallet": 0
+  },
+  "refunds": [
+   {
+    "studentId": "cmxwusxvw009rvlkhp8feszj3",
+    "refundId": "cmxwv9f440073vlwoioi2yev2",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009svlkhs90qcbjf",
+    "refundId": "cmxwv9f460077vlwot3mnsk4x",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009tvlkh5ihe9u34",
+    "refundId": "cmxwv9f49007bvlwoudecq3ca",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009uvlkhpw2lvg8k",
+    "refundId": "cmxwv9f4b007fvlwo29p86niv",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009vvlkh71q26msy",
+    "refundId": "cmxwv9f4c007jvlwolytkwgke",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009wvlkhkvb872s1",
+    "refundId": "cmxwv9f4f007nvlwopj2w88cw",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009xvlkhnnqmiovq",
+    "refundId": "cmxwv9f4h007rvlwowwue3xz3",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009yvlkh2r2ui1kj",
+    "refundId": "cmxwv9f4i007vvlwokhy1qmgz",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw009zvlkhkhi1vq0f",
+    "refundId": "cmxwv9f4k007zvlwowdddnptf",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw00a0vlkh032g4e9n",
+    "refundId": "cmxwv9f4l0083vlwo8jqhgp6o",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw00a1vlkhikwwlgm8",
+    "refundId": "cmxwv9f4q0087vlwo7nmmzb3l",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw00a2vlkhiwaq9jzt",
+    "refundId": "cmxwv9f4t008bvlwox532d0q6",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw00a3vlkhcj9temba",
+    "refundId": "cmxwv9f4v008fvlwod27kvcge",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvw00a4vlkhzqs22kks",
+    "refundId": "cmxwv9f4w008jvlwotq7ob54r",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00a5vlkhj3t77jjm",
+    "refundId": "cmxwv9f4y008nvlwouwpxymeq",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00a6vlkhv0011lmw",
+    "refundId": "cmxwv9f51008rvlwo590i4uxm",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00a7vlkhyai08hgq",
+    "refundId": "cmxwv9f52008vvlwo68v6h9xx",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00a8vlkho3qfvac3",
+    "refundId": "cmxwv9f54008zvlwocywlhw51",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00a9vlkhi17lfuxx",
+    "refundId": "cmxwv9f560093vlwospfw0gwh",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00aavlkhv45oqsyy",
+    "refundId": "cmxwv9f580097vlwocfmo1f7s",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00abvlkh5k0t4alt",
+    "refundId": "cmxwv9f59009bvlwoiex3qtqe",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00acvlkhrercav0m",
+    "refundId": "cmxwv9f5b009fvlwo1ji6eqgr",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00advlkhal2yycin",
+    "refundId": "cmxwv9f5c009jvlwopxlz5lpx",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00aevlkho9w1n7a1",
+    "refundId": "cmxwv9f5p009nvlwoe12h6c7f",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00afvlkhh08s9107",
+    "refundId": "cmxwv9f5r009rvlwoldijlhqj",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00agvlkhkmkcgez7",
+    "refundId": "cmxwv9f5t009vvlwob0mqchiu",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00ahvlkh577gj091",
+    "refundId": "cmxwv9f5u009zvlwoxnxsdtmo",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00aivlkhmararj0m",
+    "refundId": "cmxwv9f5w00a3vlwo9eukh4mc",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00ajvlkhshrtu4nn",
+    "refundId": "cmxwv9f5z00a7vlwoi6vavkfq",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   },
+   {
+    "studentId": "cmxwusxvx00akvlkhkddmq4mt",
+    "refundId": "cmxwv9f6100abvlwo998w969f",
+    "amount": 0,
+    "cash": 0,
+    "wallet": 0,
+    "replayed": false
+   }
+  ],
+  "message": "الحصة اتلغت — 30 طالب مستحق: 0 ج نقدًا + 0 ج رصيد."
+ },
+ "s2_refund_rows": [
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f440075vlwovukvettl"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f470079vlwo9eku345i"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f49007dvlwohrmr0yax"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4b007hvlwo55ers2kr"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4c007lvlwo4wwvmht0"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4g007pvlwoqosckyd4"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4h007tvlwonlgav8f1"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4j007xvlwodd7jmm4c"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4k0081vlwo1h16aa20"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4m0085vlwou6r64baa"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4q0089vlwonx0rkp43"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4t008dvlwog2p4etqp"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4v008hvlwoznq1sm34"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4x008lvlwoy98f9mqx"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f4y008pvlwo1pi7a9mt"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f51008tvlwo8kz3sub0"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f53008xvlwo7ygpviyi"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f550091vlwohmh6evby"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f570095vlwokmylrxwo"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f580099vlwoeb5858d1"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5a009dvlwov67p61kv"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5b009hvlwomoo86vgs"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5d009lvlwoo9r6a3lx"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5q009pvlwo45u19rix"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5r009tvlwobte2qpgp"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5t009xvlwokqlhow7h"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5v00a1vlwoo5ijb0od"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5w00a5vlwo1u2wagzz"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f5z00a9vlwo136bagv4"
+  },
+  {
+   "policy": "LECTURE_C",
+   "status": "COMPLETED",
+   "amount": 0,
+   "cashAmount": 0,
+   "walletAmount": 0,
+   "chargeVoidTxnId": "cmxwv9f6200advlwot8ve5kkk"
+  }
+ ]
+}

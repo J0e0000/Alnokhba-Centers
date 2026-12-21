@@ -1,0 +1,872 @@
+{
+  "tokens": {
+    "mgr": "7af939d4a3a09dfed83816077385ca4b783094a0b2b117d8b79ed4bd88d15fda",
+    "recRich": "09f750dfc4536e474ad0551a8956bfb57de12fa8224dc43ec8acafaf05ce753c",
+    "teach1": "392d0ca4244e24ca55de04d2f12a652c546425a1f8352c7721f8c0474f26cdbf",
+    "recPoor": "f8fcf094380f6cd0330df45c93bcb25b2102089171077630",
+    "admin": "641e1a4641f21fd25b8620e813acae30ed7ce236fc490494df39790f56c64332",
+    "mgr2": null
+  },
+  "matrix": {
+    "mgr": {
+      "POST /api/payments": {
+        "status": 400,
+        "err": "المبلغ لازم يكون أكبر من صفر."
+      },
+      "POST /api/refunds": {
+        "status": 400,
+        "err": "اختار الطالب الأول."
+      },
+      "PATCH /api/refunds": {
+        "status": 404,
+        "err": "الاسترداد مش موجود في سنترك."
+      },
+      "POST /api/refunds/lecture": {
+        "status": 400,
+        "err": "حدد الحصة المطلوب إلغاؤها."
+      },
+      "POST /api/reconcile": {
+        "status": 200,
+        "err": ""
+      },
+      "PATCH /api/staff": {
+        "status": 404,
+        "err": "الموظف ده مش موجود."
+      },
+      "GET /api/staff": {
+        "status": 200,
+        "err": ""
+      },
+      "POST /api/academics": {
+        "status": 400,
+        "err": "فيه مجموعة من الترتيب المتبعت مش موجودة في السنتر."
+      },
+      "PATCH /api/center/capabilities": {
+        "status": 400,
+        "err": "مفيش تغييرات — حدّد الميزات اللي هتتعدل."
+      },
+      "GET /api/audit": {
+        "status": 200,
+        "err": ""
+      },
+      "POST /api/expenses": {
+        "status": 422,
+        "err": "اكتب مبلغ صحيح أكبر من صفر."
+      },
+      "GET /api/accounting": {
+        "status": 200,
+        "err": ""
+      },
+      "GET /api/admin": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/analytics": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/backup": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/payments": {
+        "status": 200,
+        "err": ""
+      }
+    },
+    "recRich": {
+      "POST /api/payments": {
+        "status": 400,
+        "err": "المبلغ لازم يكون أكبر من صفر."
+      },
+      "POST /api/refunds": {
+        "status": 400,
+        "err": "اختار الطالب الأول."
+      },
+      "PATCH /api/refunds": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/refunds/lecture": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/reconcile": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "PATCH /api/staff": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/staff": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/academics": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "PATCH /api/center/capabilities": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/audit": {
+        "status": 403,
+        "err": "سجل العمليات للمدير بس."
+      },
+      "POST /api/expenses": {
+        "status": 422,
+        "err": "اكتب مبلغ صحيح أكبر من صفر."
+      },
+      "GET /api/accounting": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/admin": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/analytics": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/backup": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/payments": {
+        "status": 200,
+        "err": ""
+      }
+    },
+    "teach1": {
+      "POST /api/payments": {
+        "status": 403,
+        "err": "تسجيل الدفعات محتاج صلاحية «تسجيل الدفعات» — كلم مدير السنتر."
+      },
+      "POST /api/refunds": {
+        "status": 403,
+        "err": "الاسترداد المباشر محتاج صلاحية «استرداد الدفعات» — أو قدّم طلب موافقة من ملف الط"
+      },
+      "PATCH /api/refunds": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/refunds/lecture": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/reconcile": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "PATCH /api/staff": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/staff": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/academics": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "PATCH /api/center/capabilities": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/audit": {
+        "status": 403,
+        "err": "سجل العمليات للمدير بس."
+      },
+      "POST /api/expenses": {
+        "status": 403,
+        "err": "المصروفات من إدارة السنتر."
+      },
+      "GET /api/accounting": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/admin": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/analytics": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/backup": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/payments": {
+        "status": 200,
+        "err": ""
+      }
+    },
+    "recPoor": {
+      "POST /api/payments": {
+        "status": 400,
+        "err": "المبلغ لازم يكون أكبر من صفر."
+      },
+      "POST /api/refunds": {
+        "status": 403,
+        "err": "الاسترداد المباشر محتاج صلاحية «استرداد الدفعات» — أو قدّم طلب موافقة من ملف الط"
+      },
+      "PATCH /api/refunds": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/refunds/lecture": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/reconcile": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "PATCH /api/staff": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/staff": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "POST /api/academics": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "PATCH /api/center/capabilities": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/audit": {
+        "status": 403,
+        "err": "سجل العمليات للمدير بس."
+      },
+      "POST /api/expenses": {
+        "status": 422,
+        "err": "اكتب مبلغ صحيح أكبر من صفر."
+      },
+      "GET /api/accounting": {
+        "status": 403,
+        "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+      },
+      "GET /api/admin": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/analytics": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/admin/backup": {
+        "status": 403,
+        "err": "البورتال ده لأدمن AlNokhba Management بس."
+      },
+      "GET /api/payments": {
+        "status": 200,
+        "err": ""
+      }
+    },
+    "admin": {
+      "POST /api/payments": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "POST /api/refunds": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "PATCH /api/refunds": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "POST /api/refunds/lecture": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "POST /api/reconcile": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "PATCH /api/staff": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "GET /api/staff": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "POST /api/academics": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "PATCH /api/center/capabilities": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "GET /api/audit": {
+        "status": 200,
+        "err": ""
+      },
+      "POST /api/expenses": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "GET /api/accounting": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      },
+      "GET /api/admin": {
+        "status": 200,
+        "err": ""
+      },
+      "GET /api/admin/analytics": {
+        "status": 200,
+        "err": ""
+      },
+      "GET /api/admin/backup": {
+        "status": 200,
+        "err": ""
+      },
+      "GET /api/payments": {
+        "status": 403,
+        "err": "الحساب ده مش مرتبط بسنتر."
+      }
+    },
+    "mgr2": {
+      "POST /api/payments": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "POST /api/refunds": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "PATCH /api/refunds": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "POST /api/refunds/lecture": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "POST /api/reconcile": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "PATCH /api/staff": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "GET /api/staff": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "POST /api/academics": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "PATCH /api/center/capabilities": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "GET /api/audit": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "POST /api/expenses": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "GET /api/accounting": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "GET /api/admin": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "GET /api/admin/analytics": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "GET /api/admin/backup": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      },
+      "GET /api/payments": {
+        "status": 401,
+        "err": "لازم تسجل دخول الأول."
+      }
+    }
+  },
+  "results": [
+    {
+      "name": "ADMIN_LOGIN",
+      "status": 200
+    },
+    {
+      "name": "MGR2_SUPPORT_SESSION",
+      "status": 200,
+      "gotToken": false,
+      "supportId": "cmxwv9ny600d5vlwo36ryrnkw"
+    },
+    {
+      "support": false
+    },
+    {
+      "name": "MATRIX",
+      "matrix": {
+        "mgr": {
+          "POST /api/payments": {
+            "status": 400,
+            "err": "المبلغ لازم يكون أكبر من صفر."
+          },
+          "POST /api/refunds": {
+            "status": 400,
+            "err": "اختار الطالب الأول."
+          },
+          "PATCH /api/refunds": {
+            "status": 404,
+            "err": "الاسترداد مش موجود في سنترك."
+          },
+          "POST /api/refunds/lecture": {
+            "status": 400,
+            "err": "حدد الحصة المطلوب إلغاؤها."
+          },
+          "POST /api/reconcile": {
+            "status": 200,
+            "err": ""
+          },
+          "PATCH /api/staff": {
+            "status": 404,
+            "err": "الموظف ده مش موجود."
+          },
+          "GET /api/staff": {
+            "status": 200,
+            "err": ""
+          },
+          "POST /api/academics": {
+            "status": 400,
+            "err": "فيه مجموعة من الترتيب المتبعت مش موجودة في السنتر."
+          },
+          "PATCH /api/center/capabilities": {
+            "status": 400,
+            "err": "مفيش تغييرات — حدّد الميزات اللي هتتعدل."
+          },
+          "GET /api/audit": {
+            "status": 200,
+            "err": ""
+          },
+          "POST /api/expenses": {
+            "status": 422,
+            "err": "اكتب مبلغ صحيح أكبر من صفر."
+          },
+          "GET /api/accounting": {
+            "status": 200,
+            "err": ""
+          },
+          "GET /api/admin": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/analytics": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/backup": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/payments": {
+            "status": 200,
+            "err": ""
+          }
+        },
+        "recRich": {
+          "POST /api/payments": {
+            "status": 400,
+            "err": "المبلغ لازم يكون أكبر من صفر."
+          },
+          "POST /api/refunds": {
+            "status": 400,
+            "err": "اختار الطالب الأول."
+          },
+          "PATCH /api/refunds": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/refunds/lecture": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/reconcile": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "PATCH /api/staff": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/staff": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/academics": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "PATCH /api/center/capabilities": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/audit": {
+            "status": 403,
+            "err": "سجل العمليات للمدير بس."
+          },
+          "POST /api/expenses": {
+            "status": 422,
+            "err": "اكتب مبلغ صحيح أكبر من صفر."
+          },
+          "GET /api/accounting": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/admin": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/analytics": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/backup": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/payments": {
+            "status": 200,
+            "err": ""
+          }
+        },
+        "teach1": {
+          "POST /api/payments": {
+            "status": 403,
+            "err": "تسجيل الدفعات محتاج صلاحية «تسجيل الدفعات» — كلم مدير السنتر."
+          },
+          "POST /api/refunds": {
+            "status": 403,
+            "err": "الاسترداد المباشر محتاج صلاحية «استرداد الدفعات» — أو قدّم طلب موافقة من ملف الط"
+          },
+          "PATCH /api/refunds": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/refunds/lecture": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/reconcile": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "PATCH /api/staff": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/staff": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/academics": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "PATCH /api/center/capabilities": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/audit": {
+            "status": 403,
+            "err": "سجل العمليات للمدير بس."
+          },
+          "POST /api/expenses": {
+            "status": 403,
+            "err": "المصروفات من إدارة السنتر."
+          },
+          "GET /api/accounting": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/admin": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/analytics": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/backup": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/payments": {
+            "status": 200,
+            "err": ""
+          }
+        },
+        "recPoor": {
+          "POST /api/payments": {
+            "status": 400,
+            "err": "المبلغ لازم يكون أكبر من صفر."
+          },
+          "POST /api/refunds": {
+            "status": 403,
+            "err": "الاسترداد المباشر محتاج صلاحية «استرداد الدفعات» — أو قدّم طلب موافقة من ملف الط"
+          },
+          "PATCH /api/refunds": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/refunds/lecture": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/reconcile": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "PATCH /api/staff": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/staff": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "POST /api/academics": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "PATCH /api/center/capabilities": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/audit": {
+            "status": 403,
+            "err": "سجل العمليات للمدير بس."
+          },
+          "POST /api/expenses": {
+            "status": 422,
+            "err": "اكتب مبلغ صحيح أكبر من صفر."
+          },
+          "GET /api/accounting": {
+            "status": 403,
+            "err": "العملية دي للمدير بس — الموظف مالهوش صلاحية عليها."
+          },
+          "GET /api/admin": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/analytics": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/admin/backup": {
+            "status": 403,
+            "err": "البورتال ده لأدمن AlNokhba Management بس."
+          },
+          "GET /api/payments": {
+            "status": 200,
+            "err": ""
+          }
+        },
+        "admin": {
+          "POST /api/payments": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "POST /api/refunds": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "PATCH /api/refunds": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "POST /api/refunds/lecture": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "POST /api/reconcile": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "PATCH /api/staff": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "GET /api/staff": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "POST /api/academics": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "PATCH /api/center/capabilities": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "GET /api/audit": {
+            "status": 200,
+            "err": ""
+          },
+          "POST /api/expenses": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "GET /api/accounting": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          },
+          "GET /api/admin": {
+            "status": 200,
+            "err": ""
+          },
+          "GET /api/admin/analytics": {
+            "status": 200,
+            "err": ""
+          },
+          "GET /api/admin/backup": {
+            "status": 200,
+            "err": ""
+          },
+          "GET /api/payments": {
+            "status": 403,
+            "err": "الحساب ده مش مرتبط بسنتر."
+          }
+        },
+        "mgr2": {
+          "POST /api/payments": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "POST /api/refunds": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "PATCH /api/refunds": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "POST /api/refunds/lecture": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "POST /api/reconcile": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "PATCH /api/staff": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "GET /api/staff": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "POST /api/academics": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "PATCH /api/center/capabilities": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "GET /api/audit": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "POST /api/expenses": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "GET /api/accounting": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "GET /api/admin": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "GET /api/admin/analytics": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "GET /api/admin/backup": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          },
+          "GET /api/payments": {
+            "status": 401,
+            "err": "لازم تسجل دخول الأول."
+          }
+        }
+      }
+    },
+    {
+      "name": "REAL_PAYMENT_REC_RICH",
+      "status": 200,
+      "txn": {
+        "id": "cmxwv9tit00dgvlwo5anp30wz",
+        "amount": 100,
+        "type": "PAYMENT",
+        "method": "CASH"
+      },
+      "receipt": {
+        "id": "cmxwv9tiv00divlwovwlltfzj",
+        "number": "RC-002010"
+      }
+    },
+    {
+      "name": "REAL_REFUND_REC_RICH",
+      "status": 201,
+      "refund": {
+        "id": "cmxwv9tj700dovlwot5j1uipp",
+        "amount": 100,
+        "cashAmount": 100,
+        "walletAmount": 0,
+        "replayed": false,
+        "status": "COMPLETED"
+      },
+      "balance": 64500
+    },
+    {
+      "name": "REAL_EXPENSE_REC_POOR",
+      "status": 201,
+      "id": "cmxwv9tjj00dwvlwokhwrsppq"
+    },
+    {
+      "name": "REAL_RECONCILE_MGR",
+      "status": 200,
+      "summary": {
+        "runId": "cmxwv9tm100e0vlwo2tp7tzri",
+        "status": "ISSUES",
+        "issues": 2,
+        "critical": 0,
+        "studentsChecked": 1014,
+        "sessionsChecked": 96,
+        "cashDaysChecked": 23,
+        "refundsChecked": 5,
+        "durationMs": 88
+      },
+      "critical": 0
+    }
+  ]
+}

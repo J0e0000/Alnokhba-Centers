@@ -1,0 +1,156 @@
+{
+  "studentCols": "id,centerId,code,qrToken,name,phone,parentName,parentPhone,gradeId,school,status,notes,createdAt,updatedAt",
+  "receiptCols": "id,centerId,seq,number,txnId,studentId,amount,method,balanceBefore,balanceAfter,sessionId,issuedBy,issuedByName,date,createdAt",
+  "txnCols": "id,centerId,studentId,sessionId,type,amount,method,reason,idemKey,refTxnId,createdBy,createdAt",
+  "hasBalanceColumn": false,
+  "sampledStudents": 20,
+  "studentsWithTxns": 20,
+  "receiptChainErr": "Error: no such column: r.before",
+  "orphanSessionTxns": 0,
+  "duplicateAttendanceGroups": 0,
+  "duplicateAttendanceSample": [],
+  "refundsTotal": 80,
+  "refundsWithCashTxn": 9,
+  "refundCashTxnMissing": 0,
+  "refundCashTxnNotNegative": 0,
+  "refundStatusCounts": {
+    "COMPLETED": 80
+  },
+  "duplicateTxnIdemKeys": 0,
+  "duplicateRefundIdemKeys": 0,
+  "overRefundedOrigTxns": 0,
+  "lastRunsCols": "id,centerId,trigger,status,studentsChecked,sessionsChecked,cashDaysChecked,refundsChecked,issues,critical,durationMs,createdAt",
+  "lastRuns": [
+    {
+      "id": "cmxwvga8z00tzvlwoagprtgyy",
+      "centerId": "cmxwusxme0000vlkhfzvjspcy",
+      "trigger": "MANUAL",
+      "status": "ISSUES",
+      "studentsChecked": 1015,
+      "sessionsChecked": 97,
+      "cashDaysChecked": 24,
+      "refundsChecked": 5,
+      "issues": 3,
+      "critical": 0,
+      "durationMs": 69,
+      "createdAt": 1797833172708
+    },
+    {
+      "id": "cmxwvfkmi00q1vlwoeorfs6wo",
+      "centerId": "cmxwusxme0000vlkhfzvjspcy",
+      "trigger": "MANUAL",
+      "status": "ISSUES",
+      "studentsChecked": 1015,
+      "sessionsChecked": 96,
+      "cashDaysChecked": 24,
+      "refundsChecked": 5,
+      "issues": 2,
+      "critical": 0,
+      "durationMs": 73,
+      "createdAt": 1797833139498
+    }
+  ],
+  "issues": [
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "n": 9
+    }
+  ],
+  "issuesSample": [
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-12-21",
+      "label": "عهدة 2026-12-21: المعدود 90.17 ج ≠ المحسوب 89.17 ج (فرق درج 1 ج)"
+    },
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-11-23",
+      "label": "عهدة 2026-11-23: المعدود 161,223 ج ≠ المحسوب 161,208 ج (فرق درج 15 ج)"
+    },
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-11-22",
+      "label": "عهدة 2026-11-22: المعدود 169,489 ج ≠ المحسوب 169,509 ج (فرق درج -20 ج)"
+    },
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-11-23",
+      "label": "عهدة 2026-11-23: المعدود 161,223 ج ≠ المحسوب 161,208 ج (فرق درج 15 ج)"
+    },
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-11-22",
+      "label": "عهدة 2026-11-22: المعدود 169,489 ج ≠ المحسوب 169,509 ج (فرق درج -20 ج)"
+    },
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-11-23",
+      "label": "عهدة 2026-11-23: المعدود 161,223 ج ≠ المحسوب 161,208 ج (فرق درج 15 ج)"
+    },
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-11-22",
+      "label": "عهدة 2026-11-22: المعدود 169,489 ج ≠ المحسوب 169,509 ج (فرق درج -20 ج)"
+    },
+    {
+      "kind": "CASH_MISMATCH",
+      "severity": "WARN",
+      "entity": "CASH_DAY",
+      "entityId": "2026-11-23",
+      "label": "عهدة 2026-11-23: المعدود 161,223 ج ≠ المحسوب 161,208 ج (فرق درج 15 ج)"
+    }
+  ],
+  "cashDayCols": "id,centerId,date,openingCash,countedCash,status,openedBy,closedBy,closedAt,createdAt",
+  "xssStudent": [
+    {
+      "id": "cmxwvdair00lwvlwof8pv3l3r",
+      "name": "<script>alert(1)</script> طالب اختبار قبول",
+      "notes": "note-with <script>alert(1)</script>"
+    }
+  ],
+  "xssReasonLen": {
+    "mx": 10242
+  },
+  "negPayments": 0,
+  "types": [
+    {
+      "type": "ADJUSTMENT",
+      "n": 220,
+      "mn": 8000,
+      "mx": 50000
+    },
+    {
+      "type": "CHARGE",
+      "n": 3254,
+      "mn": -15000,
+      "mx": -6000
+    },
+    {
+      "type": "PAYMENT",
+      "n": 2019,
+      "mn": 1,
+      "mx": 15000
+    },
+    {
+      "type": "REFUND",
+      "n": 9,
+      "mn": -10000,
+      "mx": -100
+    }
+  ]
+}

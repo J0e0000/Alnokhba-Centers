@@ -1,0 +1,153 @@
+{
+ "issuesList": [
+  {
+   "id": "cmxwvgsk400usvlwopsmt0v60",
+   "runId": "cmxwvgsk400urvlwoqex2tlxf",
+   "centerId": "cmxwusxme0000vlkhfzvjspcy",
+   "kind": "CASH_MISMATCH",
+   "severity": "WARN",
+   "entity": "CASH_DAY",
+   "entityId": "2026-12-21",
+   "label": "عهدة 2026-12-21: المعدود 90.17 ج ≠ المحسوب 94.17 ج (فرق درج -4 ج)",
+   "expected": 9417,
+   "actual": 9017,
+   "details": null,
+   "createdAt": "2026-12-21T06:06:36.436Z"
+  },
+  {
+   "id": "cmxwvgsk400utvlwoz1p5xhcc",
+   "runId": "cmxwvgsk400urvlwoqex2tlxf",
+   "centerId": "cmxwusxme0000vlkhfzvjspcy",
+   "kind": "CASH_MISMATCH",
+   "severity": "WARN",
+   "entity": "CASH_DAY",
+   "entityId": "2026-11-23",
+   "label": "عهدة 2026-11-23: المعدود 161,223 ج ≠ المحسوب 161,208 ج (فرق درج 15 ج)",
+   "expected": 16120800,
+   "actual": 16122300,
+   "details": null,
+   "createdAt": "2026-12-21T06:06:36.436Z"
+  },
+  {
+   "id": "cmxwvgsk400uuvlwohpze3ozc",
+   "runId": "cmxwvgsk400urvlwoqex2tlxf",
+   "centerId": "cmxwusxme0000vlkhfzvjspcy",
+   "kind": "CASH_MISMATCH",
+   "severity": "WARN",
+   "entity": "CASH_DAY",
+   "entityId": "2026-11-22",
+   "label": "عهدة 2026-11-22: المعدود 169,489 ج ≠ المحسوب 169,509 ج (فرق درج -20 ج)",
+   "expected": 16950900,
+   "actual": 16948900,
+   "details": null,
+   "createdAt": "2026-12-21T06:06:36.436Z"
+  }
+ ],
+ "issues_count": 3,
+ "warn_issues": [
+  {
+   "id": "cmxwvgsk400usvlwopsmt0v60",
+   "runId": "cmxwvgsk400urvlwoqex2tlxf",
+   "centerId": "cmxwusxme0000vlkhfzvjspcy",
+   "kind": "CASH_MISMATCH",
+   "severity": "WARN",
+   "entity": "CASH_DAY",
+   "entityId": "2026-12-21",
+   "label": "عهدة 2026-12-21: المعدود 90.17 ج ≠ المحسوب 94.17 ج (فرق درج -4 ج)",
+   "expected": 9417,
+   "actual": 9017,
+   "details": null,
+   "createdAt": "2026-12-21T06:06:36.436Z"
+  },
+  {
+   "id": "cmxwvgsk400utvlwoz1p5xhcc",
+   "runId": "cmxwvgsk400urvlwoqex2tlxf",
+   "centerId": "cmxwusxme0000vlkhfzvjspcy",
+   "kind": "CASH_MISMATCH",
+   "severity": "WARN",
+   "entity": "CASH_DAY",
+   "entityId": "2026-11-23",
+   "label": "عهدة 2026-11-23: المعدود 161,223 ج ≠ المحسوب 161,208 ج (فرق درج 15 ج)",
+   "expected": 16120800,
+   "actual": 16122300,
+   "details": null,
+   "createdAt": "2026-12-21T06:06:36.436Z"
+  },
+  {
+   "id": "cmxwvgsk400uuvlwohpze3ozc",
+   "runId": "cmxwvgsk400urvlwoqex2tlxf",
+   "centerId": "cmxwusxme0000vlkhfzvjspcy",
+   "kind": "CASH_MISMATCH",
+   "severity": "WARN",
+   "entity": "CASH_DAY",
+   "entityId": "2026-11-22",
+   "label": "عهدة 2026-11-22: المعدود 169,489 ج ≠ المحسوب 169,509 ج (فرق درج -20 ج)",
+   "expected": 16950900,
+   "actual": 16948900,
+   "details": null,
+   "createdAt": "2026-12-21T06:06:36.436Z"
+  }
+ ],
+ "critical_issues": [],
+ "audit_pc": [],
+ "audit_pc_count": 97,
+ "db_private_total": 4,
+ "db_unpaid": [
+  {
+   "id": "cmxwusylu0aiavlkhqxwtuip3",
+   "date": "2026-11-21",
+   "startTime": "14:00",
+   "feeAmount": 25000,
+   "feeStatus": "UNPAID",
+   "status": "ACTIVE",
+   "teacherId": "cmxwusxra000ovlkhsnwjnrdl"
+  },
+  {
+   "id": "cmxwusylt0ai8vlkhapmah1u4",
+   "date": "2026-11-19",
+   "startTime": "14:00",
+   "feeAmount": 30000,
+   "feeStatus": "UNPAID",
+   "status": "ACTIVE",
+   "teacherId": "cmxwusxra000mvlkhr2vtz6fy"
+  }
+ ],
+ "api_found_unpaid": true,
+ "collect_fee": {
+  "status": 200,
+  "body": {
+   "ok": true,
+   "status": "PAID"
+  }
+ },
+ "after_collect": {
+  "feeStatus": "PAID",
+  "feeMethod": "CASH"
+ },
+ "center_txn_after_collect": [
+  [
+   "SESSION_REVENUE",
+   25000,
+   "PRIVATE_SESSION"
+  ],
+  [
+   "SESSION_REVENUE",
+   30000,
+   "PRIVATE_SESSION"
+  ],
+  [
+   "TEACHER_SHARE",
+   -94500,
+   null
+  ]
+ ],
+ "setfee_cancel": {
+  "set_fee": 200,
+  "cancel": 400,
+  "row": {
+   "feeAmount": 12000,
+   "feeStatus": "UNPAID",
+   "status": "ACTIVE"
+  }
+ }
+}

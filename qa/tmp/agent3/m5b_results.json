@@ -1,0 +1,52 @@
+{
+ "checks": [
+  {
+   "name": "expected == opening + cashIn - cashOut - expenses - refunds (math check)",
+   "ok": false,
+   "detail": {
+    "e0": 10251,
+    "computed": -21999
+   }
+  },
+  {
+   "name": "expected drops exactly 12.34 EGP after expense",
+   "ok": true,
+   "detail": {
+    "before": 10251,
+    "after": 9017
+   }
+  },
+  {
+   "name": "close-day exact counted (no reason) → 200 diff 0",
+   "ok": true,
+   "detail": {
+    "status": 200,
+    "body": "{\"counted\": 9017, \"expected\": 9017, \"difference\": 0}"
+   }
+  },
+  {
+   "name": "reopen day opening 500EGP",
+   "ok": false,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"اليوم ده مقفول خلاص — مينفعش تفتحه تاني.\"}"
+   }
+  },
+  {
+   "name": "close-day over-count +5EGP with reason → 200, diff +500",
+   "ok": false,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"اليوم ده مقفول خلاص.\"}"
+   }
+  },
+  {
+   "name": "close after CLOSED → 400",
+   "ok": true,
+   "detail": {
+    "status": 400,
+    "body": "{\"error\": \"اليوم ده مقفول خلاص.\"}"
+   }
+  }
+ ]
+}

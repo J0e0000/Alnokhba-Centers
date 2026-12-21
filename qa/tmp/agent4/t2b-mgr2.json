@@ -1,0 +1,189 @@
+{
+  "mgr2Tok": "62288dff087d685d311cfc47f66e21d063237b9e1e6ad7bad80f8d81675c40a1",
+  "matrix": {
+    "POST /api/payments": {
+      "status": 404,
+      "err": "الطالب ده مش موجود في السنتر ده."
+    },
+    "POST /api/refunds": {
+      "status": 400,
+      "err": "اختار الطالب الأول."
+    },
+    "PATCH /api/refunds": {
+      "status": 404,
+      "err": "الاسترداد مش موجود في سنترك."
+    },
+    "POST /api/refunds/lecture": {
+      "status": 400,
+      "err": "حدد الحصة المطلوب إلغاؤها."
+    },
+    "POST /api/reconcile": {
+      "status": 200,
+      "err": ""
+    },
+    "PATCH /api/staff": {
+      "status": 404,
+      "err": "الموظف ده مش موجود."
+    },
+    "GET /api/staff": {
+      "status": 200,
+      "err": ""
+    },
+    "POST /api/academics": {
+      "status": 400,
+      "err": "فيه مجموعة من الترتيب المتبعت مش موجودة في السنتر."
+    },
+    "PATCH /api/center/capabilities": {
+      "status": 400,
+      "err": "مفيش تغييرات — حدّد الميزات اللي هتتعدل."
+    },
+    "GET /api/audit": {
+      "status": 200,
+      "err": ""
+    },
+    "POST /api/expenses": {
+      "status": 422,
+      "err": "اكتب مبلغ صحيح أكبر من صفر."
+    },
+    "GET /api/accounting": {
+      "status": 200,
+      "err": ""
+    },
+    "GET /api/admin": {
+      "status": 403,
+      "err": "البورتال ده لأدمن AlNokhba Management بس."
+    },
+    "GET /api/admin/analytics": {
+      "status": 403,
+      "err": "البورتال ده لأدمن AlNokhba Management بس."
+    },
+    "GET /api/admin/backup": {
+      "status": 403,
+      "err": "البورتال ده لأدمن AlNokhba Management بس."
+    },
+    "GET /api/payments": {
+      "status": 200,
+      "err": ""
+    },
+    "GET /api/students": {
+      "status": 200,
+      "err": ""
+    }
+  },
+  "results": [
+    {
+      "name": "ADMIN_LOGIN",
+      "status": 200,
+      "setCookies": [
+        "nokhba_session=1de8f4584c3920c843ace6ef2f9f08038f0f79a675297e8ea5aac9559f0d7add"
+      ]
+    },
+    {
+      "name": "MGR2_SUPPORT_SESSION",
+      "status": 200,
+      "gotToken": true,
+      "allCookies": [
+        "nokhba_session=62288dff087d685d311cfc47f66e21d063237b9e1e6ad7bad80f8d81675c40a1",
+        "nokhba_admin_return=1de8f4584c3920c843ace6ef2f9f08038f0f79a675297e8ea5aac9559f0d7add",
+        "nokhba_support=cmxwvanms00ejvlwogbjwkyee"
+      ]
+    },
+    {
+      "name": "MGR2_IDENTITY",
+      "role": "MANAGER",
+      "centerId": "cmxwusxmh0001vlkhloqy6076",
+      "support": null
+    },
+    {
+      "name": "MGR2_MATRIX",
+      "matrix": {
+        "POST /api/payments": {
+          "status": 404,
+          "err": "الطالب ده مش موجود في السنتر ده."
+        },
+        "POST /api/refunds": {
+          "status": 400,
+          "err": "اختار الطالب الأول."
+        },
+        "PATCH /api/refunds": {
+          "status": 404,
+          "err": "الاسترداد مش موجود في سنترك."
+        },
+        "POST /api/refunds/lecture": {
+          "status": 400,
+          "err": "حدد الحصة المطلوب إلغاؤها."
+        },
+        "POST /api/reconcile": {
+          "status": 200,
+          "err": ""
+        },
+        "PATCH /api/staff": {
+          "status": 404,
+          "err": "الموظف ده مش موجود."
+        },
+        "GET /api/staff": {
+          "status": 200,
+          "err": ""
+        },
+        "POST /api/academics": {
+          "status": 400,
+          "err": "فيه مجموعة من الترتيب المتبعت مش موجودة في السنتر."
+        },
+        "PATCH /api/center/capabilities": {
+          "status": 400,
+          "err": "مفيش تغييرات — حدّد الميزات اللي هتتعدل."
+        },
+        "GET /api/audit": {
+          "status": 200,
+          "err": ""
+        },
+        "POST /api/expenses": {
+          "status": 422,
+          "err": "اكتب مبلغ صحيح أكبر من صفر."
+        },
+        "GET /api/accounting": {
+          "status": 200,
+          "err": ""
+        },
+        "GET /api/admin": {
+          "status": 403,
+          "err": "البورتال ده لأدمن AlNokhba Management بس."
+        },
+        "GET /api/admin/analytics": {
+          "status": 403,
+          "err": "البورتال ده لأدمن AlNokhba Management بس."
+        },
+        "GET /api/admin/backup": {
+          "status": 403,
+          "err": "البورتال ده لأدمن AlNokhba Management بس."
+        },
+        "GET /api/payments": {
+          "status": 200,
+          "err": ""
+        },
+        "GET /api/students": {
+          "status": 200,
+          "err": ""
+        }
+      }
+    },
+    {
+      "name": "MGR2_STAFF_SCOPE",
+      "status": 200,
+      "staffCenterIds": [
+        null
+      ],
+      "names": [
+        "مدير الفرع الثاني"
+      ]
+    },
+    {
+      "name": "MGR2_AUDIT_SCOPE",
+      "status": 200,
+      "centerIds": [
+        "cmxwusxmh0001vlkhloqy6076"
+      ],
+      "total": 2
+    }
+  ]
+}

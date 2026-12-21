@@ -1,0 +1,198 @@
+{
+ "results": [
+  {
+   "n": 1,
+   "area": "FIXTURE",
+   "name": "reuse own ROSTER session (group g1, 22:30)",
+   "status": "PASS",
+   "detail": "id=cmxwvepx700phvlwoy9crnp5p"
+  },
+  {
+   "n": 2,
+   "area": "CHECKIN",
+   "name": "ROSTER valid check-in code 20000 → ok:true PRESENT",
+   "status": "PASS",
+   "detail": "status=200 body={\"ok\":true,\"alreadyAttended\":false,\"studentName\":\"طالب QA 20000\",\"studentCode\":\"20000\",\"sessionLabel\":\"فيزياء — 2026-12-21 22:30\",\"status\":\"PRESENT\"}"
+  },
+  {
+   "n": 3,
+   "area": "CHECKIN",
+   "name": "wallet charged (10000) — balance 64400 → 54400",
+   "status": "PASS",
+   "detail": "delta=10000"
+  },
+  {
+   "n": 4,
+   "area": "CHECKIN",
+   "name": "duplicate same student (new device) → alreadyAttended:true",
+   "status": "PASS",
+   "detail": "body={\"ok\":true,\"alreadyAttended\":true,\"studentName\":\"طالب QA 20000\",\"studentCode\":\"20000\",\"sessionLabel\":\"فيزياء — 2026-12-21 22:30\",\"status\":\"PRESENT\"}"
+  },
+  {
+   "n": 5,
+   "area": "CHECKIN",
+   "name": "same device different student → DEVICE_LOCKED",
+   "status": "FAIL",
+   "detail": "body={\"ok\":true,\"alreadyAttended\":false,\"studentName\":\"طالب QA 20001\",\"studentCode\":\"20001\",\"sessionLabel\":\"فيزياء — 2026-12-21 22:30\",\"status\":\"PRESENT\"}"
+  },
+  {
+   "n": 6,
+   "area": "CHECKIN",
+   "name": "fresh device, student already attended → alreadyAttended",
+   "status": "PASS",
+   "detail": "body={\"ok\":true,\"alreadyAttended\":true,\"studentName\":\"طالب QA 20001\",\"studentCode\":\"20001\",\"sessionLabel\":\"فيزياء — 2026-12-21 22:30\",\"status\":\"PRESENT\"}"
+  },
+  {
+   "n": 7,
+   "area": "CHECKIN",
+   "name": "unknown code 99999 → INVALID_STUDENT",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"INVALID_STUDENT\",\"message\":\"الكود ده مش معروف — اتأكد من كودك أو كلّم الاستقبال.\"}"
+  },
+  {
+   "n": 8,
+   "area": "CHECKIN",
+   "name": "wrong length code '12' (ROSTER) → INVALID_STUDENT",
+   "status": "FAIL",
+   "detail": "body={\"error\":\"اكتب كود الطالب صح (أرقام بس).\"}"
+  },
+  {
+   "n": 9,
+   "area": "CHECKIN",
+   "name": "existing student NOT in group → NOT_REGISTERED",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"NOT_REGISTERED\",\"message\":\"انت مش مسجل في مجموعة الحصة دي — كلّم الاستقبال يسجلّك الأول.\"}"
+  },
+  {
+   "n": 10,
+   "area": "CHECKIN",
+   "name": "empty name (ROSTER soft check) → accepted",
+   "status": "PASS",
+   "detail": "body={\"ok\":true,\"alreadyAttended\":false,\"studentName\":\"طالب QA 20002\",\"studentCode\":\"20002\",\"sessionLabel\":\"فيزياء — 2026-12-21 22:30\",\"status\":\"PRESENT\"}"
+  },
+  {
+   "n": 11,
+   "area": "CHECKIN",
+   "name": "expired QR (no pv) → EXPIRED_TOKEN",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"EXPIRED_TOKEN\",\"message\":\"الكود انتهت صلاحيته — امسح الكود الجديد من شاشة الحصة.\"}"
+  },
+  {
+   "n": 12,
+   "area": "CHECKIN",
+   "name": "unknown token → 404",
+   "status": "PASS",
+   "detail": "status=404 body={\"error\":\"كود الحضور ده مش معروف — امسح الكود اللي على شاشة الحصة.\"}"
+  },
+  {
+   "n": 13,
+   "area": "CHECKIN",
+   "name": "malformed token → 400",
+   "status": "PASS",
+   "detail": "status=400"
+  },
+  {
+   "n": 14,
+   "area": "CHECKIN",
+   "name": "invalid deviceId → 400",
+   "status": "PASS",
+   "detail": "status=400 body={\"error\":\"اكتب كود الطالب صح (أرقام بس).\"}"
+  },
+  {
+   "n": 15,
+   "area": "FIXTURE",
+   "name": "create OPEN session with room PIN",
+   "status": "PASS",
+   "detail": "status=201 id=cmxwvh2j300v9vlwohj0irp6z"
+  },
+  {
+   "n": 16,
+   "area": "FIXTURE",
+   "name": "slot QR + current room pin",
+   "status": "PASS",
+   "detail": "pin=7075"
+  },
+  {
+   "n": 17,
+   "area": "CHECKIN",
+   "name": "OPEN without room PIN → WRONG_ROOM_PIN",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"WRONG_ROOM_PIN\",\"message\":\"اكتب كود القاعة (4 أرقام) الظاهر على شاشة الحصة جنب كود QR — ولو اتغيّر وانت بيكتب، اكتب الجديد وسجّل تاني.\"}"
+  },
+  {
+   "n": 18,
+   "area": "CHECKIN",
+   "name": "OPEN valid (name+code+pin) → ok:true no charge",
+   "status": "PASS",
+   "detail": "body={\"ok\":true,\"alreadyAttended\":false,\"studentName\":\"أحمد محمد علي\",\"studentCode\":\"12345\",\"sessionLabel\":\"حصة حضور مفتوح QA-أجنت1 ب — 21 ديسمبر 2026 · 11:16 م\",\"status\":\"PRESENT\"}"
+  },
+  {
+   "n": 19,
+   "area": "CHECKIN",
+   "name": "OPEN same code 2nd device → CODE_ALREADY_USED",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"CODE_ALREADY_USED\",\"message\":\"الكود ده اتسجل بيه حضور في الحصة دي من قبل — كل طالب بيسجّل من موبايله بنفسه. لو ده كودك وحصل لبس، كلّم المدرس/الاستقبال وهيسجلّ"
+  },
+  {
+   "n": 20,
+   "area": "CHECKIN",
+   "name": "OPEN name 1 char → INVALID_NAME",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"INVALID_NAME\",\"message\":\"اكتب اسمك الكامل (حرفين على الأقل) وسجّل تاني.\"}"
+  },
+  {
+   "n": 21,
+   "area": "CHECKIN",
+   "name": "OPEN name with digits → INVALID_NAME",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"INVALID_NAME\",\"message\":\"اكتب اسمك الكامل (حرفين على الأقل) وسجّل تاني.\"}"
+  },
+  {
+   "n": 22,
+   "area": "CHECKIN",
+   "name": "OPEN wrong code length → INVALID_CODE_LENGTH",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"INVALID_CODE_LENGTH\",\"message\":\"الكود لازم يكون 5 أرقام بالظبط — اتأكد واكتبه تاني.\"}"
+  },
+  {
+   "n": 23,
+   "area": "FIXTURE",
+   "name": "close OPEN session",
+   "status": "PASS",
+   "detail": "status=200"
+  },
+  {
+   "n": 24,
+   "area": "CHECKIN",
+   "name": "check-in after CLOSED → CLOSED_SESSION",
+   "status": "PASS",
+   "detail": "body={\"ok\":false,\"reason\":\"CLOSED_SESSION\",\"message\":\"الحصة اتقفلت — الحضور بيتسجل قبل القفل بس.\"}"
+  },
+  {
+   "n": 25,
+   "area": "FIXTURE",
+   "name": "reuse refund-fixture ROSTER session (23:30)",
+   "status": "PASS",
+   "detail": "id=cmxwvfkyo00r2vlwokl72wyfc"
+  },
+  {
+   "n": 26,
+   "area": "CHECKIN",
+   "name": "check-in on refund fixture (charged again)",
+   "status": "PASS",
+   "detail": "ok=true body={\"ok\":true,\"alreadyAttended\":false,\"studentName\":\"طالب QA 20000\",\"studentCode\":\"20000\",\"sessionLabel\":\"فيزياء — 2026-12-21 23:30\",\"status\":\"PRESENT\"}"
+  },
+  {
+   "n": 27,
+   "area": "AUDIT",
+   "name": "staff attempts board records outcomes",
+   "status": "PASS",
+   "detail": "status=200 count=8 sample=EXPIRED_TOKEN,ACCEPTED,NOT_REGISTERED,INVALID_STUDENT,ALREADY_SAME_STUDENT"
+  }
+ ],
+ "ROSTER_ID": "cmxwvepx700phvlwoy9crnp5p",
+ "OPEN_ID": "cmxwvh2j300v9vlwohj0irp6z",
+ "MY_SESS": "cmxwvfkyo00r2vlwokl72wyfc",
+ "balBefore": 64400,
+ "balAfter": 54400
+}
