@@ -209,8 +209,8 @@ export const PATCH = handler(async (req: Request) => {
         reviewedById: user.id,
         reviewedByName: user.name,
         reviewedAt: new Date(),
-        // ملاحظة الاعتماد كانت بتتجمع في الواجهة وبتضيع — دلوقتي بتتحفظ وبتوصل للمدرس
-        reviewNote: note || null,
+        // ملاحظة الاعتماد اختيارية من المدير — بتتحفظ وبتوصل للمدرس مع تأكيد الاعتماد
+        reviewNote: String(body.note ?? "").trim().slice(0, 300) || null,
         dedupeKey: `teacherMsg:${user.centerId}:${msg.id}`,
       },
     });

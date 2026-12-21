@@ -14,7 +14,7 @@ TOKEN=$(cat "$TOKEN_FILE")
 rm -rf /tmp/deploycopy && mkdir -p /tmp/deploycopy
 rsync -a --delete \
   --exclude '.git' --exclude '.vercel' --exclude 'node_modules' \
-  --exclude 'db/custom.db*' --exclude 'scratch' --exclude 'benchmark' \
+  --exclude 'db/custom.db*' --exclude 'scratch' --exclude 'benchmark' --exclude 'scripts/.vercel-token' --exclude 'scripts/.vercel_tokens.json' --exclude 'qa' --exclude 'dev.log' --exclude 'server.log' \
   --exclude 'scripts/showcase' --exclude 'scripts/backup' --exclude '.env' \
   ./ /tmp/deploycopy/
 

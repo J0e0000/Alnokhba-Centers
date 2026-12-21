@@ -128,6 +128,8 @@ async function main() {
     const rows = Array.from({ length: count }, (_, i) => ({
       centerId, code: String(from + i), name: `طالب QA ${from + i}`,
       phone: `010${String(20000000 + from + i).slice(-8)}`,
+      parentPhone: `010${String(20000000 + from + i).slice(-8)}`, // ولي الأمر بنفس الرقم (بيانات صناعية)
+      parentName: `ولي أمر طالب QA ${from + i}`,
       qrToken: `qastg-${stamp}-${from + i}-${randomBytes(4).toString("hex")}`,
       status: "ACTIVE", createdAt: new Date(Date.now() - 40 * 86400_000),
     }));

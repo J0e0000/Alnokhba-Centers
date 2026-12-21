@@ -110,6 +110,10 @@ model Center {
   // ===== الاستردادات والتسوية المالية (spec: Refunds & Cancellation + Reconciliation) =====
   refunds                  Refund[]
   reconciliationRuns       ReconciliationRun[]
+  // ===== الامتحانات والواجبات والكويزات (بورتال المدرس + بورتال الطالب) =====
+  exams                    Exam[]
+  assignments              Assignment[]
+  quizzes                  Quiz[]
 }
 
 model User {
@@ -255,6 +259,9 @@ model Group {
   schedules      ScheduleSlot[]
   exemptions     Exemption[]
   teacherMessages TeacherMessage[] // رسائل المدرس المستهدفة بالمجموعة (بموافقة المدير)
+  exams           Exam[]
+  assignments     Assignment[]
+  quizzes         Quiz[]
 
   @@index([centerId])
 }
@@ -345,6 +352,9 @@ model Student {
   queueItems           MessageQueueItem[]
   portalSessions       StudentPortalSession[]
   studentNotifications StudentNotification[]
+  examAttempts         ExamAttempt[]
+  quizAttempts         QuizAttempt[]
+  assignmentSubmissions AssignmentSubmission[]
   pushSubs             PushSubscription[]
   trustedDevice        TrustedDeviceBinding?
   exemptions           Exemption[]
@@ -1904,4 +1914,211 @@ model ReconciliationIssue {
 
   @@index([runId])
   @@index([centerId, kind, createdAt])
+}
+
+// ============================================================
+// الامتحانات والواجبات والكويزات — بورتال المدرس + بورتال الطالب
+// (المسارات كانت موجودة والموديلات ناقصة عن قصد؟ لا — ناقصة بغلط، دي نُشِرّحت
+//  من استخدامات المسارات الفعلية src/app/api/{teacher-portal,portal,exams,quizzes,assignments})
+// ============================================================
+
+model Exam {
+  id               String    @id @default(cuid())
+  centerId         String
+  groupId          String
+  title            String
+  instructions     String?
+  status           String    @default("DRAFT") // DRAFT | PUBLISHED | CLOSED
+  startAt          DateTime
+  endAt            DateTime
+  durationMin      Int
+  maxScore         Int
+  attemptsAllowed  Int       @default(1)
+  shuffleQuestions Boolean   @default(false)
+  shuffleOptions   Boolean   @default(false)
+  allowAnswerEdit  Boolean   @default(true)
+  securityMode     String    @default("WARNING") // WARNING | STRICT
+  reviewVideoUrl   String?
+  createdById      String?
+  createdByName    String?
+  createdAt        DateTime  @default(now())
+  center           Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group            Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  questions        ExamQuestion[]
+  attempts         ExamAttempt[]
+
+  @@index([centerId, groupId, status])
+  @@index([groupId, startAt])
+}
+
+model ExamQuestion {
+  id            String  @id @default(cuid())
+  examId        String
+  order         Int
+  text          String
+  type          String  @default("MCQ") // MCQ | TRUE_FALSE | NUM
+  options       String? // JSON array من الاختيارات
+  correctAnswer String? // index كنص لـMCQ، "true"/"false"، أو قيمة رقمية مطبّعة
+  points        Int     @default(1)
+  exam          Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, order])
+}
+
+model ExamAttempt {
+  id            String    @id @default(cuid())
+  examId        String
+  centerId      String
+  studentId     String
+  status        String    @default("IN_PROGRESS") // IN_PROGRESS | AUTO_SUBMITTED | SUBMITTED | INVALIDATED
+  score         Int?
+  startedAt     DateTime  @default(now())
+  expiresAt     DateTime
+  submittedAt   DateTime?
+  questionOrder String    // JSON array بترتيب عرض الأسئلة للطالب (refresh-safe)
+  optionOrder   String?   // JSON object {questionId: [indices]} لترتيب الاختيارات
+  userAgent     String?
+  exam          Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers       ExamAnswer[]
+  securityEvents ExamSecurityEvent[]
+
+  @@unique([examId, studentId])
+  @@index([centerId, status])
+}
+
+model ExamAnswer {
+  id        String   @id @default(cuid())
+  attemptId String
+  questionId String
+  answer    String // index الخيار المعروض لـMCQ، أو النص لـTRUE_FALSE/NUM
+  savedAt   DateTime? // آخر حفظ للإجابة (المسودة الحية)
+  attempt   ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+}
+
+model ExamSecurityEvent {
+  id        String   @id @default(cuid())
+  centerId  String
+  attemptId String
+  studentId String?
+  type      String // EXAM_STARTED | TAB_HIDDEN | PAGE_LEFT | FULLSCREEN_EXIT | FOCUS_LOST | ATTEMPT_INVALIDATED | EXAM_SUBMITTED | EXAM_AUTO_SUBMITTED
+  meta      String?
+  createdAt DateTime @default(now())
+  attempt   ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, type])
+  @@index([centerId, createdAt])
+}
+
+model Assignment {
+  id             String   @id @default(cuid())
+  centerId       String
+  groupId        String
+  title          String
+  instructions   String?
+  mode           String   @default("ONLINE") // ONLINE (تصحيح آلي)
+  status         String   @default("DRAFT") // DRAFT | PUBLISHED | CLOSED
+  deadline       DateTime
+  allowLate      Boolean  @default(false)
+  maxScore       Int
+  reviewVideoUrl String?
+  createdById    String?
+  createdByName  String?
+  createdAt      DateTime @default(now())
+  center         Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group          Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  questions      AssignmentQuestion[]
+  submissions    AssignmentSubmission[]
+
+  @@index([centerId, groupId, status])
+  @@index([groupId, deadline])
+}
+
+model AssignmentQuestion {
+  id            String  @id @default(cuid())
+  assignmentId  String
+  order         Int
+  text          String
+  type          String  @default("MCQ") // MCQ | TRUE_FALSE | NUM
+  options       String?
+  correctAnswer String?
+  points        Int     @default(1)
+  assignment    Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, order])
+}
+
+model AssignmentSubmission {
+  id           String    @id @default(cuid())
+  assignmentId String
+  centerId     String
+  studentId    String
+  status       String    @default("DRAFT") // DRAFT | SUBMITTED | GRADED
+  score        Int?
+  late         Boolean   @default(false)
+  answers      String? // JSON array [{questionId, answer}] — مسودة أو تسليم
+  draftSavedAt DateTime?
+  submittedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([centerId, status])
+}
+
+model Quiz {
+  id          String   @id @default(cuid())
+  centerId    String
+  groupId     String
+  title       String
+  description String?
+  status      String   @default("PUBLISHED") // PUBLISHED | CLOSED
+  opensAt     DateTime?
+  closesAt    DateTime?
+  durationMin Int      @default(10)
+  createdById String?
+  createdByName String?
+  createdAt   DateTime @default(now())
+  center      Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  questions   QuizQuestion[]
+  attempts    QuizAttempt[]
+
+  @@index([centerId, groupId, status])
+}
+
+model QuizQuestion {
+  id            String  @id @default(cuid())
+  quizId        String
+  order         Int
+  text          String
+  type          String  @default("MCQ") // MCQ | TRUE_FALSE | WRITTEN
+  options       String? // JSON array للاختيارات
+  correctAnswer String? // نص الإجابة الصحيحة (يُحذف من رد الطالب عمدًا)
+  points        Int     @default(1)
+  quiz          Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, order])
+}
+
+model QuizAttempt {
+  id          String    @id @default(cuid())
+  quizId      String
+  studentId   String
+  status      String    @default("IN_PROGRESS") // IN_PROGRESS | SUBMITTED | GRADED
+  score       Int?
+  maxScore    Int?
+  answers     String    // JSON array [{questionId, answer}]
+  submittedAt DateTime?
+  gradedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  quiz        Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, studentId])
+  @@index([studentId, status])
 }
