@@ -94,7 +94,7 @@ export type ExecuteRefundArgs = {
 };
 
 export type ExecuteRefundResult =
-  | { ok: true; refundId: string; cashTxnId: string | null; chargeVoidTxnIds: string[]; replayed: boolean; amount: number; cashAmount: number; walletAmount: number }
+  | { ok: true; refundId: string; cashTxnId: string | null; walletTxnId: string | null; chargeVoidTxnIds: string[]; replayed: boolean; amount: number; cashAmount: number; walletAmount: number }
   | { ok: false; error: string; code: "INVALID" | "EXCEEDS" };
 
 /**
@@ -111,10 +111,10 @@ export async function executeRefund(tx: Tx, args: ExecuteRefundArgs): Promise<Ex
   if (replayKey) {
     const existing = await tx.refund.findUnique({
       where: { idemKey: replayKey },
-      select: { id: true, cashTxnId: true, chargeVoidTxnId: true, amount: true, cashAmount: true, walletAmount: true },
+      select: { id: true, cashTxnId: true, walletTxnId: true, chargeVoidTxnId: true, amount: true, cashAmount: true, walletAmount: true },
     });
     if (existing && existing.amount >= 0) {
-      return { ok: true, refundId: existing.id, cashTxnId: existing.cashTxnId, chargeVoidTxnIds: existing.chargeVoidTxnId ? [existing.chargeVoidTxnId] : [], replayed: true, amount: existing.amount, cashAmount: existing.cashAmount, walletAmount: existing.walletAmount };
+      return { ok: true, refundId: existing.id, cashTxnId: existing.cashTxnId, walletTxnId: existing.walletTxnId, chargeVoidTxnIds: existing.chargeVoidTxnId ? [existing.chargeVoidTxnId] : [], replayed: true, amount: existing.amount, cashAmount: existing.cashAmount, walletAmount: existing.walletAmount };
     }
   }
 
@@ -161,10 +161,10 @@ export async function executeRefund(tx: Tx, args: ExecuteRefundArgs): Promise<Ex
       // سباق تنفيذ مزدوج — الطلب التاني بيرجّع الأصل (idempotent replay)
       const existing = await tx.refund.findUnique({
         where: { idemKey },
-        select: { id: true, cashTxnId: true, chargeVoidTxnId: true, amount: true, cashAmount: true, walletAmount: true },
+        select: { id: true, cashTxnId: true, walletTxnId: true, chargeVoidTxnId: true, amount: true, cashAmount: true, walletAmount: true },
       });
       if (existing) {
-        return { ok: true, refundId: existing.id, cashTxnId: existing.cashTxnId, chargeVoidTxnIds: existing.chargeVoidTxnId ? [existing.chargeVoidTxnId] : [], replayed: true, amount: existing.amount, cashAmount: existing.cashAmount, walletAmount: existing.walletAmount };
+        return { ok: true, refundId: existing.id, cashTxnId: existing.cashTxnId, walletTxnId: existing.walletTxnId, chargeVoidTxnIds: existing.chargeVoidTxnId ? [existing.chargeVoidTxnId] : [], replayed: true, amount: existing.amount, cashAmount: existing.cashAmount, walletAmount: existing.walletAmount };
       }
     }
     throw e;
@@ -186,6 +186,26 @@ export async function executeRefund(tx: Tx, args: ExecuteRefundArgs): Promise<Ex
       select: { id: true },
     });
     cashTxnId = cashTxn.id;
+  }
+
+  // ── وجة المحفظة (§5): إيداع فعلي في رصيد الطالب — مش تسجيل ورقي
+  // ADJUSTMENT موجب method WALLET مرتبط بالدفعة الأصلية — الرصيد بيتحدث فورًا (SUM الليدجر)
+  let walletTxnId: string | null = null;
+  if (walletAmount > 0) {
+    const walletTxn = await tx.studentTransaction.create({
+      data: {
+        centerId, studentId,
+        sessionId: args.sessionId ?? null,
+        type: "ADJUSTMENT",
+        amount: walletAmount, // موجب — المحفظة بتزيد
+        method: "WALLET",
+        reason: `استرداد لمحفظة الطالب — ${args.reason}`,
+        refTxnId: args.origTxnId ?? null,
+        createdBy: args.decidedById ?? args.requestedById,
+      },
+      select: { id: true },
+    });
+    walletTxnId = walletTxn.id;
   }
 
   const chargeVoidTxnIds: string[] = [];
@@ -212,13 +232,14 @@ export async function executeRefund(tx: Tx, args: ExecuteRefundArgs): Promise<Ex
     data: {
       status: "COMPLETED",
       cashTxnId,
+      walletTxnId,
       chargeVoidTxnId: chargeVoidTxnIds.length === 1 ? chargeVoidTxnIds[0] : chargeVoidTxnIds.length > 1 ? JSON.stringify(chargeVoidTxnIds) : null,
       attempt: { increment: 1 },
       completedAt: new Date(),
     },
   });
 
-  return { ok: true, refundId: refundRow.id, cashTxnId, chargeVoidTxnIds, replayed: false, amount, cashAmount, walletAmount };
+  return { ok: true, refundId: refundRow.id, cashTxnId, walletTxnId, chargeVoidTxnIds, replayed: false, amount, cashAmount, walletAmount };
 }
 
 // ============================================================

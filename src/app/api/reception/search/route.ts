@@ -164,6 +164,40 @@ export const GET = handler(async (req: Request) => {
     return ok({ kind: "AMBIGUOUS", canRegister, students: ambiguous, message: "رقم الموبايل مشترك لأكتر من طالب — اختار الطالب الصح." });
   }
   if (!student) {
+    // §7: بحث بكود مجموعة — الكاشير يكتب كود المجموعة (مثال 111/91A2) يطلع له كارتها
+    // على طول عشان يفتح حصتها ويسجل — أكواد سريعة لتحديد المجموعات.
+    const codeQ = raw.trim().toUpperCase().replace(/\s+/g, "");
+    if (codeQ.length >= 2 && codeQ.length <= 10) {
+      const gc = await db.groupCode.findFirst({
+        where: { centerId: user.centerId, code: codeQ },
+        include: {
+          group: {
+            select: {
+              id: true, name: true, sessionPrice: true, isActive: true,
+              subject: { select: { name: true } },
+              grade: { select: { name: true } },
+              teacher: { select: { name: true } },
+              schedules: { where: { isActive: true }, select: { dayOfWeek: true, startTime: true } },
+            },
+          },
+        },
+      });
+      if (gc?.group.isActive) {
+        return ok({
+          kind: "GROUP_HIT",
+          canRegister,
+          group: {
+            id: gc.group.id, name: gc.group.name, code: gc.code,
+            subject: gc.group.subject.name, grade: gc.group.grade?.name ?? null,
+            teacher: gc.group.teacher?.name ?? null,
+            price: gc.group.sessionPrice,
+            nextDay: gc.group.schedules[0]?.dayOfWeek ?? null,
+            nextTime: gc.group.schedules[0]?.startTime ?? null,
+          },
+          message: `كود مجموعة ${gc.code} — ${gc.group.grade?.name ?? ""} ${gc.group.subject.name} (مجموعة ${gc.group.name}).`,
+        });
+      }
+    }
     return ok({ kind: "NEW", canRegister, message: "الطالب مش موجود في النظام — سجّل طالب جديد." });
   }
 

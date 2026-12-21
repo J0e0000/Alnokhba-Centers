@@ -89,7 +89,7 @@ export const GET = handler(async () => {
 type CreateBody = {
   title?: string;
   body?: string;
-  audienceType?: "ALL" | "GRADE" | "GROUP" | "SUBJECT";
+  audienceType?: "ALL" | "GRADE" | "GROUP" | "SUBJECT" | "STUDENT";
   audienceId?: string | null;
   ttlHours?: number;
 };
@@ -147,10 +147,10 @@ export const POST = handler(async (req: Request) => {
   if (titleLen > 120) throw new ApiError("العنوان طويل أوي — اختصره.");
   if (textLen > 600) throw new ApiError("نص الإعلان طويل أوي — اختصره.");
 
-  const audienceType: "ALL" | "GRADE" | "GROUP" | "SUBJECT" =
-    rawType === "GRADE" || rawType === "GROUP" || rawType === "SUBJECT" ? rawType : "ALL";
+  const audienceType: "ALL" | "GRADE" | "GROUP" | "SUBJECT" | "STUDENT" =
+    rawType === "GRADE" || rawType === "GROUP" || rawType === "SUBJECT" || rawType === "STUDENT" ? rawType : "ALL";
   if (audienceType !== "ALL" && !audienceIdRaw) {
-    throw new ApiError("اختار الجمهور (مرحلة / مجموعة / مادة).");
+    throw new ApiError("اختار الجمهور (مرحلة / مجموعة / مادة / طالب).");
   }
 
   // ===== الصور: تحقق كامل قبل إنشاء أي حاجة (مفيش إعلان ينشر نص صورة بايظة) =====

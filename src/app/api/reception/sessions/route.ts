@@ -136,10 +136,9 @@ export const GET = handler(async (req: Request) => {
   const unmaterialized = caps.rec_auto_detect.enabled
     ? slots
         .filter((s) => !sessions.some((x) => x.scheduleId === s.id && x.status !== "CANCELLED"))
-        .filter((s) => {
-          const phase = slotPhase(s.startTime, s.endTime, windows, nowMin);
-          return phase === "AVAILABLE" || (phase === "EARLY" && windows.upcomingVisible);
-        })
+        // §6 المجموعات تفضل ظاهرة كل اليوم — مراقبة مستمرة مش جدول بيخفي:
+        // حتى اللي عدّت نافذتها (GONE) بتفضل ظاهرة (phase بيوصل للواجهة عشان تتخفت)
+        // والموظف يقدر يفتحها ويسجل فيها لحد ما يقفلها بنفسه يدويًا.
     : [];
 
   const sessionGroupIds = sessions.map((s) => s.groupId).filter(Boolean) as string[];
@@ -278,7 +277,8 @@ export const GET = handler(async (req: Request) => {
       teacher: s.group.teacher?.name ?? null, teacherId: s.group.teacherId,
       room: s.room, startTime: s.startTime, endTime: s.endTime,
       status: "SCHEDULED",
-      phase: slotPhase(s.startTime, s.endTime, windows, nowMin) === "AVAILABLE" ? "AVAILABLE" : "UPCOMING",
+      // §6: الپهيز بيوصل حقيقي — PAST للي عدّت نافذتها (بتتعرض متخففة وقابلة للفتح اليدوي)
+      phase: (() => { const p = slotPhase(s.startTime, s.endTime, windows, nowMin); return p === "AVAILABLE" ? "AVAILABLE" : p === "GONE" ? "PAST" : "UPCOMING"; })(),
       live: false,
       price: s.group.sessionPrice,
       firstAttendanceAt: null,

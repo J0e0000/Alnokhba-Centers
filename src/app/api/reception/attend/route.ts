@@ -7,10 +7,11 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { effectivePrice, activeExemptionFor } from "@/lib/finance";
 import { applyExemption, chargeReasonWithExemption } from "@/lib/finance-exemption";
 import { notifyStudentsAttendance } from "@/lib/notify";
+import { sendPushToStudents } from "@/lib/push";
 import { assertAttendanceMethodAllowed, assertAttendanceStatusAllowed, recordAttendanceEvent, unifiedMethodFromTableMethod } from "@/lib/attendance-core";
 import { assertNoSessionConflicts, autoTeacherAttendance } from "@/lib/sessions-core";
 import { requireModule } from "@/lib/entitlements";
-import { todayStr, toPiastres } from "@/lib/normalize";
+import { todayStr, toPiastres, toEGP } from "@/lib/normalize";
 import { RECEPTION_STATUSES, STATUS_LABEL_AR, windowsFromConfig, slotPhase, walkinRoleAllowed, walkinModeFrom, type ReceptionStatus, type WalkinMode } from "@/lib/reception-core";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,15 @@ type AttendBody = {
    * طالب واحد + هدف واحد بس — الدفع المدموج مع الدفعة/الأكتر مرفوض.
    */
   pay?: { amount?: number | string; wallet?: number | string; surplusTo?: "WALLET" | "CHANGE" } | null;
+  /**
+   * §2 وضع التحصيل مع الحضور (افتراضي واجهة الكاشير الجديدة — ضغطة واحدة):
+   *  AUTO_CASH → بعد تحميل أجرة الحصة، بيتسجل تحصيل نقدي بنفس المبلغ فورًا
+   *              (حضور = الطالب سدد نقدًا — من غير اختيار طريقة ولا تأكيد).
+   *  WALLET    → سداد أجرة الحصة من محفظة C — بيتطلب رصيد كافي (422 لو مش كافي).
+   *  NONE      → حضور بدون أي تحصيل (نفس السلوك القديم الافتراضي).
+   * لو pay موجود مدموج → مرفوض (الاتنين مع بعض = غموض). طالب واحد × هدف واحد بس.
+   */
+  payMode?: "AUTO_CASH" | "WALLET" | "NONE";
   idemKey?: string;
   method?: "MANUAL" | "QR_SCAN";
 };
@@ -82,6 +92,14 @@ export const POST = handler(async (req: Request) => {
   const targets = Array.isArray(body.targets) ? body.targets.slice(0, 6) : [];
   const idemKey = body.idemKey?.trim() || null;
   const attMethod = body.method === "QR_SCAN" ? "QR_SCAN" : "MANUAL";
+  const payMode = body.payMode === "AUTO_CASH" || body.payMode === "WALLET" || body.payMode === "NONE" ? body.payMode : null;
+  if (payMode && payMode !== "NONE" && body.pay) {
+    throw new ApiError("مش ممكن payMode مع دفعة مدموجة — اختار واحد منهم بس.", 400);
+  }
+  if (payMode && payMode !== "NONE") {
+    const single = !Array.isArray(body.studentIds) && targets.length === 1;
+    if (!single) throw new ApiError("التحصيل التلقائي/المحفظة لطالب واحد في هدف واحد بس.", 422);
+  }
 
   if (!RECEPTION_STATUSES.includes(status)) throw new ApiError("حالة الحضور دي مش معروفة.", 400);
   await assertAttendanceMethodAllowed(user.centerId, attMethod);
@@ -192,9 +210,8 @@ export const POST = handler(async (req: Request) => {
         const opensMin = Math.max(0, hhmm(slot.startTime) - windows.earlyMin);
         throw new ApiError(`نافذة حضور «${slot.group.name}» لسه متفتحتش — بتتاح الساعة ${formatMin12(opensMin)} (قبل البداية بـ${windows.earlyMin} دقيقة).`, 400);
       }
-      if (phase === "GONE") {
-        throw new ApiError(`نافذة حضور «${slot.group.name}» عدّت (بعد البداية بـ${windows.lateMin} دقيقة) — سجّله في حصة مفتوحة أو اتصل بالمدير.`, 400);
-      }
+      // §6: عدّت النافذة (GONE) مش بمنع — المجموعة تفضل متاحة للتسجيل كل اليوم
+      // (مراقبة يومية مستمرة) لحد ما الكاشير يقفلها يدويًا؛ القفل اليدوي هو اللي بيمنع (فوق).
     }
     resolved.push({ inputId, sessionId: existing?.id ?? null, slotId: slot.id, toOpen: existing ? null : slot });
   }
@@ -328,8 +345,12 @@ export const POST = handler(async (req: Request) => {
     needed: number;
     receipt: { id: string; number: string } | null;
     balanceAfter: number | null; replay: boolean;
+    /** §2 تحصيل تلقائي مع الحضور (AUTO_CASH/WALLET) — بضغطة واحدة بدون دايلوج */
+    auto?: boolean;
   };
   let payResult: PayOutcome | null = null;
+  // §2 إشعار التحصيل التلقائي — بيتجهز جوه الترانزاكشن وبينطلع بعدها (fire-safe)
+  let autoPayNotif: { studentId: string; title: string; body: string; tag: string } | null = null;
 
   // سباق ترقيم الإيصالات على Postgres (max+1 بين طلبات متزامنة على @@unique([centerId, seq]))
   // → إعادة المعاملة كاملة: الحضور idempotent (idemKey/@@unique) والدفعة بمفتاحها المشتق
@@ -702,6 +723,90 @@ export const POST = handler(async (req: Request) => {
           payResult = { amount: payPi, walletUsed, cash, change, needed, receipt, balanceAfter: before + cash, replay: false };
         }
       }
+
+      // ── ⑥ §2 التحصيل النقدي التلقائي / سداد المحفظة مع الحضور (ضغطة واحدة) ──
+      // AUTO_CASH: حضور = أجرة الحصة اتسجلت مدفوعة نقدًا فورًا — من غير دايلوج ولا تأكيد.
+      // WALLET: سداد من محفظة C — بيتطلب رصيد كافي (واجهة الكاشير بتوري أخضر/أحمر قبلها).
+      // الاتنين بس لطالب واحد × هدف واحد، لحضور جديد (مش تصحيح ولا تكرار)، وممنوع مع pay مدموج.
+      if ((payMode === "AUTO_CASH" || payMode === "WALLET") && students.length === 1 && resolved.length === 1) {
+        const st = students[0];
+        const fresh = results.find((x) => x.studentId === st.id && !x.alreadyAttended && !x.corrected);
+        const firstTarget = sessionCache.get(resolved[0].inputId);
+        const chargeNow = fresh?.charged ?? 0;
+        if (firstTarget && chargeNow > 0) {
+          const sessionIdPay = firstTarget.sessionId;
+          const paySubject = firstTarget.sessionRow.group?.subject.name ?? "حصة";
+          const modeIdem = idemKey
+            ? `${idemKey}:${st.id}:${payMode === "AUTO_CASH" ? "ac" : "wp"}`
+            : `${payMode === "AUTO_CASH" ? "ac" : "wp"}-${date}-${st.id}-${sessionIdPay}-${chargeNow}`;
+          const replayAuto = await tx.studentTransaction.findFirst({
+            where: { idemKey: modeIdem, centerId: user.centerId },
+            include: { receipt: { select: { id: true, number: true } } },
+          });
+          if (replayAuto) {
+            const aggR = await tx.studentTransaction.aggregate({ where: { studentId: st.id }, _sum: { amount: true } });
+            payResult = { amount: chargeNow, walletUsed: payMode === "WALLET" ? chargeNow : 0, cash: payMode === "AUTO_CASH" ? chargeNow : 0, change: 0, needed: chargeNow, receipt: replayAuto.receipt, balanceAfter: aggR._sum.amount ?? null, replay: true, auto: true };
+          } else {
+            const aggA = await tx.studentTransaction.aggregate({ where: { studentId: st.id }, _sum: { amount: true } });
+            const afterCharge = aggA._sum.amount ?? 0; // الرصيد بعد كتابة تحميل الحصة
+            if (payMode === "AUTO_CASH") {
+              const cashTxn = await tx.studentTransaction.create({
+                data: {
+                  centerId: user.centerId, studentId: st.id, sessionId: sessionIdPay,
+                  type: "PAYMENT", amount: chargeNow, method: "CASH",
+                  reason: `تحصيل نقدي تلقائي مع الحضور — حصة ${paySubject}`, createdBy: user.id,
+                  idemKey: modeIdem,
+                },
+                select: { id: true },
+              });
+              const last = await tx.receipt.findFirst({ where: { centerId: user.centerId }, orderBy: { seq: "desc" }, select: { seq: true } });
+              const seq = (last?.seq ?? 0) + 1;
+              const rcr = await tx.receipt.create({
+                data: {
+                  centerId: user.centerId, seq, number: `RC-${String(seq).padStart(6, "0")}`,
+                  txnId: cashTxn.id, studentId: st.id, amount: chargeNow, method: "CASH",
+                  balanceBefore: afterCharge, balanceAfter: afterCharge,
+                  sessionId: sessionIdPay, issuedBy: user.id, issuedByName: user.name,
+                  date: todayStr(),
+                },
+              });
+              auditQueue.push({
+                user, action: AUDIT.PAYMENT_RECORDED, entity: "STUDENT_TRANSACTION", entityId: cashTxn.id,
+                after: { student: st.name, type: "PAYMENT", amount: chargeNow, method: "CASH", receipt: rcr.number, autoCashWithAttendance: true },
+              });
+              payResult = { amount: chargeNow, walletUsed: 0, cash: chargeNow, change: 0, needed: chargeNow, receipt: { id: rcr.id, number: rcr.number }, balanceAfter: afterCharge, replay: false, auto: true };
+              autoPayNotif = { studentId: st.id, title: "تم دفع أجرة الحصة", body: `اتحصلت ${toEGP(chargeNow)} ج نقدًا مع حضورك — حصة ${paySubject}.`, tag: `ac-${cashTxn.id}` };
+            } else {
+              // WALLET — لازم رصيد كافي بعد التحميل (الواجهة بتوري الأخضر/الأحمر قبل التأكيد)
+              if (afterCharge < 0) {
+                throw new ApiError(`رصيد المحفظة مش كافي لسداد الحصة — المتاح ${toEGP(Math.max(afterCharge + chargeNow, 0))} ج قبل تحميل الحصة (${toEGP(chargeNow)} ج). ودي استثناء — سجّل حضور عادي وسدد كاش، أو اشحن المحفظة الأول.`, 422);
+              }
+              const wTxn = await tx.studentTransaction.create({
+                data: {
+                  centerId: user.centerId, studentId: st.id, sessionId: sessionIdPay,
+                  type: "PAYMENT", amount: chargeNow, method: "WALLET",
+                  reason: `سداد أجرة الحصة من محفظة C — ${paySubject}`, createdBy: user.id,
+                  idemKey: modeIdem,
+                },
+                select: { id: true },
+              });
+              await tx.studentTransaction.create({
+                data: {
+                  centerId: user.centerId, studentId: st.id, sessionId: null,
+                  type: "ADJUSTMENT", amount: -chargeNow, method: "WALLET",
+                  reason: `خصم أجرة الحصة من محفظة C — ${paySubject}`, createdBy: user.id,
+                },
+              });
+              auditQueue.push({
+                user, action: AUDIT.PAYMENT_RECORDED, entity: "STUDENT_TRANSACTION", entityId: wTxn.id,
+                after: { student: st.name, type: "PAYMENT", amount: chargeNow, method: "WALLET", walletWithAttendance: true },
+              });
+              payResult = { amount: chargeNow, walletUsed: chargeNow, cash: 0, change: 0, needed: chargeNow, receipt: null, balanceAfter: afterCharge - chargeNow, replay: false, auto: true };
+              autoPayNotif = { studentId: st.id, title: "سداد من المحفظة", body: `اتخصم ${toEGP(chargeNow)} ج من محفظتك لأجرة حصة ${paySubject} — رصيدك بقى ${toEGP(afterCharge - chargeNow).toLocaleString("en-EG")} ج.`, tag: `wp-${wTxn.id}` };
+            }
+          }
+        }
+      }
     }, { timeout: 20000, maxWait: 10000 });
     break; // نجحت المعاملة — خروج من حلقة المحاولات
   } catch (e) {
@@ -753,6 +858,17 @@ export const POST = handler(async (req: Request) => {
       "تحديث حالة الحضور",
       `حصتك — ${[...new Set(notifyQueue.map((n) => STATUS_LABEL_AR[n.status] ?? n.status))].join(" / ")}.`,
     ).catch(() => {});
+  }
+  if (autoPayNotif) {
+    // إشعار التحصيل التلقائي — best-effort زي كل إشعارات الفلوس
+    void (async () => {
+      try {
+        await db.studentNotification.create({
+          data: { centerId: user.centerId, studentId: autoPayNotif.studentId, type: "PAYMENT", title: autoPayNotif.title, body: autoPayNotif.body },
+        });
+        void sendPushToStudents(user.centerId, [autoPayNotif.studentId], { title: autoPayNotif.title, body: autoPayNotif.body, url: "/portal", tag: autoPayNotif.tag }).catch(() => {});
+      } catch { /* الإشعار ممنوع يأثر على العملية */ }
+    })();
   }
 
   const firstAttSessionId = [...firstAttendanceSet][0];

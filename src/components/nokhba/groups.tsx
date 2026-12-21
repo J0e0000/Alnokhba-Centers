@@ -359,6 +359,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
     const base = {
       name: "", gradeId: data.grades[0]?.id ?? "", subjectId: data.subjects[0]?.id ?? "",
       teacherId: "", price: "", teacherPercent: "70", room: "", phone: "", whatsapp: "",
+      codes: "", // §7 أكواد المجموعة — مفصولة بفواصل/مسافات
     };
     if (mode === "group" && existing) {
       const g = existing as Academics["groups"][number];
@@ -366,6 +367,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
         ...base, name: g.name, gradeId: g.gradeId, subjectId: g.subjectId,
         teacherId: g.teacherId ?? "", price: String(g.price / 100),
         teacherPercent: String(g.teacherPercent), room: g.room ?? "", whatsapp: g.whatsapp ?? "",
+        codes: ((g as { codes?: string[] }).codes ?? []).join("، "),
       };
     }
     if (mode === "teacher" && existing) {
@@ -386,6 +388,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           gradeId: form.gradeId, subjectId: form.subjectId, teacherId: form.teacherId || null,
           price: parseFloat(form.price), teacherPercent: parseInt(form.teacherPercent, 10), room: form.room,
           whatsapp: form.whatsapp.trim(),
+          // §7 أكواد المجموعة — مفصولة بفواصل عربية/إنجليزية/مسافات
+          codes: form.codes.split(/[،,؛;\s]+/).map((c) => c.trim()).filter(Boolean),
         });
       }
       if (mode === "teacher") Object.assign(body, { phone: form.phone });
@@ -449,6 +453,9 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 </Field>
                 <Field label="القاعة">
                   <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
+                </Field>
+                <Field label="أكواد المجموعة (اختياري)" hint="أكواد سريعة للبحث والتحديد — مثال: 111 أو 91A2 — فريدة داخل السنتر وبتقدر تضيف أكتر من كود مفصولة بفواصل">
+                  <input className={inputCls(false)} value={form.codes} onChange={(e) => setForm({ ...form, codes: e.target.value })} placeholder="مثال: 111، 91A2" dir="ltr" />
                 </Field>
               </div>
               <Field label="جروب واتساب أولياء الأمور" hint="لينك الدعوة، اختياري، وبيظهر للي مهمّم بإدارة المجموعة">

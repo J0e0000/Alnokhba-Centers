@@ -89,6 +89,17 @@ async function syncOne(subId: string): Promise<SyncOneResult> {
     if (codeTaken) code = await generateStudentCode(sub.centerId, tx);
 
     await assertStudentQuotaTx(tx, sub.centerId);
+    // §1: مواد الطالب من التسجيل الذاتي — بتتخزن في ملف الطالب وتحدد المجموعات المؤهلة
+    let subjectsJson: string | null = null;
+    if (sub.subjects) {
+      try {
+        const arr = JSON.parse(sub.subjects) as unknown;
+        if (Array.isArray(arr)) {
+          const names = [...new Set(arr.map((s) => String(s).trim()).filter(Boolean))].slice(0, 10);
+          subjectsJson = names.length ? JSON.stringify(names) : null;
+        }
+      } catch { /* نص مش صالح — نتجاهله */ }
+    }
     const student = await tx.student.create({
       data: {
         centerId: sub.centerId,
@@ -100,6 +111,7 @@ async function syncOne(subId: string): Promise<SyncOneResult> {
         parentPhone: sub.parentPhone,
         gradeId: grade?.id ?? null,
         school: sub.school,
+        ...(subjectsJson ? { subjects: subjectsJson } : {}),
         status: "ACTIVE",
         notes: sub.note ? `تسجيل ذاتي من رابط السنتر — ${sub.note}` : "تسجيل ذاتي من رابط السنتر",
       },
@@ -127,7 +139,8 @@ export async function syncRegistrations(
   singleId?: string,
 ): Promise<SyncOutcome> {
   const subs = await db.registrationSubmission.findMany({
-    where: { centerId, status: "PENDING", ...(singleId ? { id: singleId } : {}) },
+    // §8: تسجيلات المدرسين مش بتتزامن تلقائيًا — تفضل PENDING لمراجعة واعتماد المدير
+    where: { centerId, status: "PENDING", entityType: "STUDENT", ...(singleId ? { id: singleId } : {}) },
     orderBy: { submittedAt: "asc" },
     take: 200,
     select: { id: true },

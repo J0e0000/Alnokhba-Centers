@@ -481,6 +481,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   const [form, setForm] = useState({
     name: "", phone: "", parentName: "", parentPhone: "", gradeId: "",
     school: "", groupIds: [] as string[], status: "ACTIVE", notes: "",
+    subjects: [] as string[],
   });
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -501,7 +502,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     if (open) {
       setErrors({}); setStep("form"); setSaved(null); setQrDataUrl(null); setCopied(false);
       setGradeInherited(false); setDroppedGroups(0); setGroupSearch("");
-      setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "" });
+      setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [] });
       parentTouched.current = false;
       setTimeout(() => nameRef.current?.focus(), 150);
     }
@@ -781,6 +782,27 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 <Field label={t("المدرسة (اختياري)", "School (optional)")}>
                   <input className={inputCls(false)} value={form.school} onChange={(e) => set("school", e.target.value)} placeholder={t("مدرسة السلام الثانوية", "Al-Salam Secondary School")} />
                 </Field>
+
+                {/* §1: مواد الطالب — بتحدد المجموعات المؤهلة (اختياري، من مواد السنتر) */}
+                {(academics?.subjects?.length ?? 0) > 0 && (
+                  <Field label={t("مواد الطالب (اختياري)", "Student subjects (optional)")} hint={t("اختار المواد اللي الطالب عايز يسجلها — بتستخدم في تحديد مجموعاته", "Pick the subjects the student wants — used to determine eligible groups")}>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(academics?.subjects ?? []).map((sub) => {
+                        const on = form.subjects.includes(sub.name);
+                        return (
+                          <button key={sub.id} type="button"
+                            onClick={() => set("subjects", on ? form.subjects.filter((x) => x !== sub.name) : [...form.subjects, sub.name])}
+                            className={cn(
+                              "rounded-full px-3 py-1.5 text-xs font-extrabold transition border",
+                              on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted",
+                            )}>
+                            {sub.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Field>
+                )}
 
                 <Field
                   label={t("المجموعات والمواد", "Groups & subjects")}

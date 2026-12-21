@@ -83,6 +83,7 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
       id: student.id, code: student.code, qrToken: student.qrToken, name: student.name,
       phone: student.phone, parentName: student.parentName, parentPhone: student.parentPhone,
       grade: student.grade?.name ?? null, school: student.school, status: student.status,
+      subjects: student.subjects ? (() => { try { return JSON.parse(student.subjects) as string[]; } catch { return []; } })() : [],
       notes: student.notes, createdAt: student.createdAt,
       gradeId: student.gradeId,
     },
@@ -106,6 +107,7 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
 type PatchBody = {
   name?: string; phone?: string; parentName?: string; parentPhone?: string;
   gradeId?: string; school?: string; status?: string; notes?: string;
+  subjects?: unknown; // §1 مواد الطالب (array أسماء)
   addGroupIds?: string[]; removeGroupIds?: string[];
 };
 
@@ -117,7 +119,7 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
   const body = await readJson<PatchBody>(req);
   // صلاحية تعديل الطالب — سيرفري (spec §5): الـ UI بيخفي الزرار، والسيرفر بيفرضها هنا.
   // تغيير الحالة (من غير ACTIVE) يفضل للمدير بس زي ما كان.
-  const editsAnyField = ["name", "phone", "parentName", "parentPhone", "school", "notes", "gradeId"].some((k) => Object.prototype.hasOwnProperty.call(body as Record<string, unknown>, k));
+  const editsAnyField = ["name", "phone", "parentName", "parentPhone", "school", "notes", "gradeId", "subjects"].some((k) => Object.prototype.hasOwnProperty.call(body as Record<string, unknown>, k));
   if (editsAnyField && !hasPermission(user, "EDIT_STUDENT")) {
     throw new ApiError("تعديل بيانات الطالب محتاج صلاحية «تعديل الطالب» — كلم مدير السنتر.", 403);
   }
@@ -156,6 +158,12 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
   }
   if (body.school !== undefined) data.school = body.school?.trim() || null;
   if (body.notes !== undefined) data.notes = body.notes?.trim() || null;
+  // §1: مواد الطالب — تحديث من ملف الطالب (array أسماء، فاضي = مسح)
+  if (body.subjects !== undefined) {
+    if (!Array.isArray(body.subjects)) throw new ApiError("المواد لازم تكون قايمة أسماء.", 400);
+    const names = [...new Set(body.subjects.map((s: unknown) => String(s).replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean))].slice(0, 10);
+    data.subjects = names.length ? JSON.stringify(names) : null;
+  }
   if (body.status !== undefined) {
     if (!["ACTIVE", "PAUSED", "ARCHIVED"].includes(body.status)) throw new ApiError("حالة الطالب مش معروفة.");
     if (body.status !== "ACTIVE" && !hasPermission(user, "ARCHIVE_STUDENT")) {

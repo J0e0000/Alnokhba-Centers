@@ -1,8 +1,10 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireManager, ApiError } from "@/lib/auth";
+import { generateTeacherCode } from "@/lib/teacher-auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { syncRegistrations, type SyncOutcome } from "@/lib/registrations";
+import { notifyStaff } from "@/lib/staff-notify";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ export const GET = handler(async (req: Request) => {
       take: 100,
       select: {
         id: true, name: true, studentPhone: true, parentName: true, parentPhone: true,
+        entityType: true, phone: true, subjectName: true, subjects: true,
         gradeName: true, school: true, note: true, status: true, submittedAt: true,
         reservedCode: true, studentCode: true, studentId: true, syncAttempts: true,
         lastError: true, syncedAt: true, submitIp: true,
@@ -77,7 +80,7 @@ type RejectBody = { id?: string; reason?: string };
 /** PATCH — رفض تسجيل وارد (مفيش طالب بيتعمل، والصف بيتقفل REJECTED) */
 export const PATCH = handler(async (req: Request) => {
   const user = await requireManager();
-  const body = await readJson<RejectBody>(req);
+  const body = await readJson<RejectBody & { action?: string }>(req);
   const sub = await db.registrationSubmission.findFirst({
     where: { id: String(body.id ?? ""), centerId: user.centerId },
   });
@@ -85,6 +88,41 @@ export const PATCH = handler(async (req: Request) => {
   if (sub.status === "SYNCED" || sub.status === "SKIPPED_DUPLICATE") {
     throw new ApiError("التسجيل ده اتزامن خلاص واتعمل منه طالب — مش قابل للرفض.", 409);
   }
+
+  // §8 اعتماد تسجيل مدرس — من غير أي صلاحيات تلقائية: بننشئ سجل المدرس بكود
+  // دخول بورتال بس، وحساب الموظف قرار منفصل صريح للمدير.
+  if (body.action === "approve-teacher") {
+    if (sub.entityType !== "TEACHER") throw new ApiError("التسجيل ده مش تسجيل مدرس.", 400);
+    if (sub.status !== "PENDING") throw new ApiError("الطلب ده اتاخد عليه قرار خلاص.", 409);
+    const phone = sub.phone ?? sub.parentPhone;
+    const exists = await db.teacher.findFirst({ where: { centerId: user.centerId, phone } });
+    if (exists) throw new ApiError("في مدرس بنفس الموبايل موجود بالفعل في السنتر.", 422);
+    const loginCode = await generateTeacherCode(user.centerId);
+    const teacher = await db.teacher.create({
+      data: {
+        centerId: user.centerId, name: sub.name, phone,
+        loginCode,
+        notes: `مادة ${sub.subjectName ?? "—"} — اتسجل من رابط التسجيل الذاتي`,
+      },
+      select: { id: true },
+    });
+    await db.registrationSubmission.update({
+      where: { id: sub.id },
+      data: { status: "SYNCED", syncedAt: new Date(), lastError: null },
+    });
+    await notifyStaff(
+      user.centerId,
+      { type: "APPROVAL_DECIDED", title: `اتعتمد تسجيل المدرس ${sub.name}`, body: "كود دخول البورتال اتولد — ابعته للمدرس بنفسك. حساب موظف لسه متعملش (قرار منفصل).", link: "teachers", refId: teacher.id },
+      { roles: ["MANAGER"] },
+    ).catch(() => {});
+    await logAudit({
+      user, action: "اعتماد تسجيل مدرس من رابط التسجيل", entity: "TEACHER", entityId: teacher.id,
+      after: { name: sub.name, phone, subject: sub.subjectName, event: "teacher-code-issued" },
+      reason: "اعتماد تسجيل ذاتي — من غير أي صلاحيات إدارية",
+    });
+    return ok({ ok: true, teacherId: teacher.id });
+  }
+
   const reason = String(body.reason ?? "").trim().slice(0, 300);
   await db.registrationSubmission.update({
     where: { id: sub.id },

@@ -80,6 +80,7 @@ export const GET = handler(async (req: Request) => {
       where,
       include: {
         subject: true, grade: true, teacher: true,
+        codes: { select: { code: true } }, // §7 أكواد المجموعة
         // عدّاد الطلاب النشط فعلًا: تسجيل بحالة ACTIVE لطالب مش مؤرشف/موقوف —
         // توحيد الأرقام مع الرئيسية وصفحة الطلاب (طلب 3/12: عدّادات متسقة + إصلاح off-by-one)
         _count: { select: {
@@ -92,7 +93,7 @@ export const GET = handler(async (req: Request) => {
   ]);
 
   return ok({
-    grades: grades.map((g) => ({ id: g.id, name: g.name, order: g.order })),
+    grades: grades.map((g) => ({ id: g.id, name: g.name, order: g.order, code: g.code })),
     subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
     // كود دخول المدرس للبورتال بيتوزع للمدير بس — موظف الاستقبال/الامتحانات ميشوفوش
     teachers: teachers.map((t) => ({
@@ -106,6 +107,7 @@ export const GET = handler(async (req: Request) => {
       teacher: g.teacher?.name ?? null, teacherId: g.teacherId,
       price: g.sessionPrice, teacherPercent: g.teacherPercent, room: g.room,
       whatsapp: g.whatsappUrl,
+      codes: g.codes.map((c) => c.code),
       students: g._count.students, schedules: g._count.schedules,
       // الحقول الجديدة: ترتيب العرض المحفوظ + عدد الطلاب (نفس القيمة) + الحالة
       order: g.order, studentsCount: g._count.students, isActive: g.isActive,
@@ -120,6 +122,9 @@ type CreateBody = {
   gradeId?: string; subjectId?: string; teacherId?: string;
   price?: number; teacherPercent?: number; room?: string;
   whatsapp?: string; // لينك جروب واتساب أولياء الأمور (فاضي = مسح)
+  codes?: string[]; // §7 أكواد المجموعة (متعددة) — فريدة داخل السنتر
+  // grade
+  code?: string; // بادئة كود المرحلة (مثال: 11 / 21 / 91 — أمثلة مش قيم ثابتة)
   // teacher
   phone?: string;
   regenCode?: boolean; // توليد كود جديد لبورتال المدرس
@@ -127,6 +132,36 @@ type CreateBody = {
   action?: "reorder";
   orderedIds?: string[];
 };
+
+/** تطبيع كود مجموعة/مرحلة: أرقام وحروف لاتينية فقط، من غير مسافات */
+function normalizeCode(raw: string): string {
+  return String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
+}
+
+/** مزامنة أكواد مجموعة (§7) — إضافة الجديد + حذف المحذوف + رفض المكرر داخل السنتر */
+async function syncGroupCodes(centerId: string, groupId: string, rawCodes: unknown): Promise<void> {
+  if (rawCodes === undefined) return;
+  const list = Array.isArray(rawCodes)
+    ? [...new Set(rawCodes.map((c) => normalizeCode(String(c))).filter(Boolean))].slice(0, 8)
+    : [];
+  const existing = await db.groupCode.findMany({ where: { centerId, groupId }, select: { id: true, code: true } });
+  const existingCodes = new Set(existing.map((e) => e.code));
+  const nextCodes = new Set(list);
+  const toAdd = list.filter((c) => !existingCodes.has(c));
+  const toRemove = existing.filter((e) => !nextCodes.has(e.code));
+  if (toAdd.length) {
+    const clash = await db.groupCode.findFirst({ where: { centerId, code: { in: toAdd } }, select: { code: true } });
+    if (clash) throw new ApiError(`الكود «${clash.code}» مستخدم لمجموعة تانية في السنتر — اختار كود تاني.`, 422);
+    try {
+      await db.groupCode.createMany({ data: toAdd.map((code) => ({ centerId, groupId, code })) });
+    } catch {
+      throw new ApiError("في كودين متكررين أو كود اتخد في نفس اللحظة — راجع الأكواد.", 422);
+    }
+  }
+  if (toRemove.length) {
+    await db.groupCode.deleteMany({ where: { centerId, id: { in: toRemove.map((e) => e.id) } } });
+  }
+}
 
 /** POST /api/academics — create {group|subject|grade|teacher} (manager) + action reorder */
 export const POST = handler(async (req: Request) => {
@@ -173,9 +208,14 @@ export const POST = handler(async (req: Request) => {
   if (body.type === "grade") {
     const exists = await db.grade.findFirst({ where: { centerId: user.centerId, name } });
     if (exists) throw new ApiError(`المرحلة "${name}" موجودة قبل كده.`);
+    const code = normalizeCode(String(body.code ?? ""));
+    if (code) {
+      const codeClash = await db.grade.findFirst({ where: { centerId: user.centerId, code } });
+      if (codeClash) throw new ApiError(`بادئة الكود «${code}» مستخدمة لمرحلة تانية.`, 422);
+    }
     const order = await db.grade.count({ where: { centerId: user.centerId } });
-    const grade = await db.grade.create({ data: { centerId: user.centerId, name, order } });
-    await logAudit({ user, action: AUDIT.GRADE_CREATED, entity: "GRADE", entityId: grade.id, after: { name } });
+    const grade = await db.grade.create({ data: { centerId: user.centerId, name, order, ...(code ? { code } : {}) } });
+    await logAudit({ user, action: AUDIT.GRADE_CREATED, entity: "GRADE", entityId: grade.id, after: { name, code: code || null } });
     return ok({ grade: { id: grade.id } }, { status: 201 });
   }
 
@@ -226,6 +266,8 @@ export const POST = handler(async (req: Request) => {
       user, action: AUDIT.GROUP_CREATED, entity: "GROUP", entityId: group.id,
       after: { name, subject: subject.name, grade: grade.name, price, teacherPercent: pct },
     });
+    // §7 أكواد المجموعة — فريدة داخل السنتر (بتترفض برسالة واضحة لو مكررة)
+    await syncGroupCodes(user.centerId, group.id, body.codes);
     bumpScheduleCache(user.centerId); // المجموعة الجديدة ممكن تاخد سلوتات — إبطال فوري
     return ok({ group: { id: group.id } }, { status: 201 });
   }
@@ -276,6 +318,8 @@ export const PATCH = handler(async (req: Request) => {
     if (body.whatsapp !== undefined) data.whatsappUrl = normalizeWhatsapp(body.whatsapp);
 
     await db.group.update({ where: { id }, data: data as never });
+    // §7 مزامنة الأكواد (إضافة/حذف/رفض مكرر)
+    await syncGroupCodes(user.centerId, id, body.codes);
     await logAudit({
       user, action: AUDIT.GROUP_UPDATED, entity: "GROUP", entityId: id,
       before: { name: group.name, sessionPrice: group.sessionPrice, teacherPercent: group.teacherPercent },

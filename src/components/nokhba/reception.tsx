@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, formatTime12, formatTimeRange12, todayStr, type SessionUser } from "./lib";
+import { WalletDialog } from "./wallet-dialog";
 import { useOnlineStatus } from "./pwa";
 import { QrCameraScanner } from "./qr-scanner";
 import { QuickRegisterDialog } from "./quick-register";
@@ -394,6 +395,8 @@ export function ReceptionView({ user }: { user: SessionUser }) {
     walkin?: boolean; walkinMode?: "ONCE" | "PERMANENT"; studentIds?: string[];
     /** دفع مدموج في نفس العملية الذرية: amount بالجنيه + wallet (السيرفر بيقتط بالرصيد والباقي كاش) */
     pay?: { amount: number; wallet: number };
+    /** §2 وضع التحصيل التلقائي: AUTO_CASH = حضور + تحصيل نقدي بضغطة واحدة · WALLET = سداد من محفظة C · NONE */
+    payMode?: "AUTO_CASH" | "WALLET" | "NONE";
   }) => {
     if (!online) { toast.error("أنت أوفلاين — التسجيل مش هيتأكد. استنى رجوع الاتصال أو استخدم شاشة المسح الأوفلاين."); return; }
     await withBusy(opts.key, async () => {
@@ -411,7 +414,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
             studentId: opts.studentId, status: opts.status, targets: opts.targets,
             enroll: opts.enroll, idemKey: opts.idemKey,
             walkin: opts.walkin, walkinMode: opts.walkinMode, studentIds: opts.studentIds,
-            pay: opts.pay,
+            pay: opts.pay, payMode: opts.payMode,
           },
         });
         const touched = [...new Set(res.results.map((r) => r.sessionId))];
@@ -616,6 +619,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           payFromDraft={payFromDraft}
           onAttend={doAttend}
           onPickStudent={(sid) => void runSearch("", { studentId: sid })}
+          onBalanceChanged={() => { if (searchQ.trim().length >= 2) void runSearch(searchQ); }}
           onOpenQuickRegister={(preset, target) => {
             // من غير تحديد صريح: ناخد الاسم المكتوب والهدف الموجّه من آخر مسح كارت
             setQuickReg({
@@ -942,13 +946,17 @@ function SearchResultPanel(props: {
   payDraft: PayDraft;
   setPayDraft: (v: PayDraft) => void;
   payFromDraft: (balancePi: number | null, capPi?: number | null) => { amount: number; wallet: number } | undefined;
-  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean; pay?: { amount: number; wallet: number } | undefined }) => void;
+  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean; pay?: { amount: number; wallet: number } | undefined; payMode?: "AUTO_CASH" | "WALLET" | "NONE" }) => void;
   onPickStudent: (studentId: string) => void;
   onOpenQuickRegister: (preset?: { name?: string; gradeId?: string; groupId?: string }, target?: { sessionId?: string; scheduleSlotId?: string; label?: string }) => void;
   onOpenMulti: (r: SearchResult) => void;
   onEnrollConfirm: (r: SearchResult) => void;
+  /** إعادة تشغيل البحث بعد أي عملية محفظة — عشان شريحة الرصيد تتحدث */
+  onBalanceChanged: () => void;
 }) {
-  const { result: r, user, busy, features, chosenStatus, setChosenStatus, payDraft, setPayDraft, payFromDraft, onAttend, onPickStudent, onOpenQuickRegister, onOpenMulti, onEnrollConfirm } = props;
+  const { result: r, user, busy, features, chosenStatus, setChosenStatus, payDraft, setPayDraft, payFromDraft, onAttend, onPickStudent, onOpenQuickRegister, onOpenMulti, onEnrollConfirm, onBalanceChanged } = props;
+  // زرار محفظة C جنب اسم الطالب (§3) — hooks فوق قبل أي return شرطي
+  const [walletOpen, setWalletOpen] = useState(false);
 
   if (r.kind === "AMBIGUOUS") {
     return (
@@ -1000,7 +1008,36 @@ function SearchResultPanel(props: {
             الرصيد: {fmtEGP(r.balance)}
           </span>
         )}
+        <button onClick={() => setWalletOpen(true)}
+          title="محفظة C — سداد من المحفظة / شحن / صرف / تسوية"
+          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-xs font-extrabold hover:bg-muted transition active:scale-[0.97]">
+          <WalletIcon className="w-3.5 h-3.5" /> محفظة
+        </button>
       </div>
+
+      <WalletDialog
+        open={walletOpen}
+        onOpenChange={setWalletOpen}
+        studentId={r.student.id}
+        studentName={r.student.name}
+        lessonPricePi={option && !option.alreadyAttended ? option.price : null}
+        lessonLabel={option?.subject ?? null}
+        lessonPayBusy={busy.has("wallet-lesson")}
+        canSettle={user.role === "MANAGER"}
+        onBalanceChanged={onBalanceChanged}
+        onLessonPayFromWallet={async () => {
+          if (!option) return;
+          await Promise.resolve(onAttend({
+            key: "wallet-lesson",
+            studentId: r.student!.id,
+            targets: [option.sessionId ? { sessionId: option.sessionId } : { scheduleSlotId: option.scheduleSlotId! }],
+            status: chosenStatus,
+            payMode: "WALLET",
+          }));
+          setWalletOpen(false);
+          onBalanceChanged();
+        }}
+      />
 
       {r.kind === "UNIQUE" && option && (
         <div className="space-y-2">
@@ -1017,13 +1054,24 @@ function SearchResultPanel(props: {
                 className="nk-brand-bg text-white font-extrabold rounded-xl px-5 py-3 shadow active:scale-[0.99] disabled:opacity-60 flex items-center gap-2"
               >
                 {busy.has("unique") ? <Loader2 className="w-5 h-5 animate-spin" /> : <Banknote className="w-5 h-5" />}
-                سجّل حضور + دفعة
+                حضور + دفعة مخصصة
+              </button>
+            )}
+            {!option.alreadyAttended && !payFromDraft(r.balance ?? null) && features?.canRecordPayment && features.canSeeAmounts && (
+              // §2 الافتراضي: حضور + تحصيل نقدي تلقائي بضغطة واحدة — من غير اختيار طريقة ولا تأكيد
+              <button
+                disabled={busy.has("unique")}
+                onClick={() => onAttend({ key: "unique", studentId: r.student!.id, targets: [option.sessionId ? { sessionId: option.sessionId } : { scheduleSlotId: option.scheduleSlotId! }], status: chosenStatus, payMode: "AUTO_CASH" })}
+                className="nk-brand-bg text-white font-extrabold rounded-xl px-5 py-3 shadow active:scale-[0.99] disabled:opacity-60 flex items-center gap-2"
+              >
+                {busy.has("unique") ? <Loader2 className="w-5 h-5 animate-spin" /> : <Banknote className="w-5 h-5" />}
+                سجّل حضور + تحصيل نقدي
               </button>
             )}
             <button
               disabled={busy.has("unique")}
-              onClick={() => onAttend({ key: "unique", studentId: r.student!.id, targets: [option.sessionId ? { sessionId: option.sessionId } : { scheduleSlotId: option.scheduleSlotId! }], status: chosenStatus })}
-              className={cn("font-extrabold rounded-xl px-5 py-3 active:scale-[0.99] disabled:opacity-60 flex items-center gap-2", payFromDraft(r.balance ?? null) ? "border-2 hover:bg-muted" : "nk-brand-bg text-white shadow")}
+              onClick={() => onAttend({ key: "unique", studentId: r.student!.id, targets: [option.sessionId ? { sessionId: option.sessionId } : { scheduleSlotId: option.scheduleSlotId! }], status: chosenStatus, payMode: "NONE" })}
+              className={cn("font-extrabold rounded-xl px-5 py-3 active:scale-[0.99] disabled:opacity-60 flex items-center gap-2", payFromDraft(r.balance ?? null) ? "border-2 hover:bg-muted" : "border-2 hover:bg-muted")}
             >
               {busy.has("unique") ? <Loader2 className="w-5 h-5 animate-spin" /> : <Zap className="w-5 h-5" />}
               {option.alreadyAttended ? "متسجل من قبل — عرض الحالة" : "سجّل الحضور (بدون دفعة)"}
@@ -1343,7 +1391,9 @@ function LessonCard(props: {
             <p className="text-xs font-bold text-muted-foreground">
               {c.phase === "AVAILABLE"
                 ? "الحصة متاحة للحضور — أول تسجيل هيفتحها لوحدها."
-                : "الحصة قادمة — نافذة الحضور هتفتح قبل بدايتها."}
+                : c.phase === "PAST"
+                  ? "نافذة الحضور عدّت — تفضل ظاهرة كل يوم ومتاحة للتسجيل لحد ما تقفلها يدويًا (§6)."
+                  : "الحصة قادمة — نافذة الحضور هتفتح قبل بدايتها."}
             </p>
             <button
               onClick={(e) => { e.stopPropagation(); void onOpenSession(); }}

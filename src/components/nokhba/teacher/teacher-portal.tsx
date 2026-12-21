@@ -437,6 +437,9 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
         </div>
       </section>
 
+      {/* §9 إسناد طالب لمجموعة — المدرس يجهز العضوية قبل الحصة */}
+      <AssignStudentCard />
+
       {/* الجلسات الخاصة — تسجيل عدد الحضور الكلي فقط (مفيش أسماء ولا طلاب فرديين) */}
       <PrivateSessionCard />
 
@@ -866,8 +869,77 @@ type ActivePrivate = {
   room: string | null; attendanceCount: number | null; countUpdatedAt: string | null;
 };
 
-function PrivateSessionCard() {
-  const [sessions, setSessions] = useState<ActivePrivate[] | null>(null);
+// §9: إسناد طالب لمجموعة من مجموعاتي — بالكود، بضغطة واحدة، والتحقق سيرفري
+function AssignStudentCard() {
+  const [groups, setGroups] = useState<{ id: string; name: string; subject: string }[] | null>(null);
+  const [groupId, setGroupId] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const d = await tapi<{ groups: { id: string; name: string; subject: string }[] }>("/api/teacher-portal/students", { silent: true });
+      setGroups(d.groups);
+      if (d.groups.length > 0) setGroupId((g) => g || d.groups[0].id);
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function assign(action: "add-group" | "remove-group") {
+    if (!groupId || !code.trim()) return;
+    setBusy(true);
+    try {
+      const r = await tapi<{ ok: boolean; group: string; student: string }>("/api/teacher-portal/students", {
+        method: "POST",
+        body: { action, groupId, studentCode: code.trim() },
+      });
+      toast.success(action === "add-group"
+        ? `${r.student} اتسجل في مجموعة ${r.group} — هيظهر في كشف الحضور تلقائيًا ✅`
+        : `${r.student} اتشال من مجموعة ${r.group}`);
+      setCode("");
+    } catch { /* toast في tapi */ } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="nk-card rounded-2xl p-4 space-y-2.5">
+      <div className="flex items-center gap-2">
+        <UserPlus className="w-4 h-4 text-muted-foreground" />
+        <h3 className="text-xs font-extrabold text-muted-foreground">إسناد طالب لمجموعة من مجموعاتك — بالكود</h3>
+      </div>
+      {groups === null ? (
+        <LoadingBlock />
+      ) : groups.length === 0 ? (
+        <p className="text-xs font-bold text-muted-foreground">مفيش مجموعات ليك — كلّم الإدارة الأول.</p>
+      ) : (
+        <>
+          <select value={groupId} onChange={(e) => setGroupId(e.target.value)}
+            className="w-full h-11 rounded-xl border border-border bg-card px-3 text-sm font-semibold">
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}{g.subject ? ` — ${g.subject}` : ""}</option>)}
+          </select>
+          <input dir="ltr" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)}
+            placeholder="كود الطالب (5 أرقام) — مثال: 20015" maxLength={5}
+            className="w-full h-11 rounded-xl border border-border bg-card px-3 text-sm font-bold" />
+          <div className="flex gap-2">
+            <button onClick={() => void assign("add-group")} disabled={busy || code.trim().length < 5}
+              className="flex-1 nk-btn-brand h-10 rounded-xl font-extrabold text-xs disabled:opacity-50 active:scale-[0.99] transition">
+              {busy ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "إضافة للمجموعة"}
+            </button>
+            <button onClick={() => void assign("remove-group")} disabled={busy || code.trim().length < 5}
+              className="rounded-xl border-2 border-border px-4 h-10 font-extrabold text-xs hover:bg-muted disabled:opacity-50">
+              شيل
+            </button>
+          </div>
+          <p className="text-[10px] font-bold text-muted-foreground leading-relaxed">
+            الطالب المسجل مقدمًا = حضوره بيتعرف تلقائيًا لما يمسح كارته، ومجموعته بتظهر في جدوله وحصصه.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function PrivateSessionCard() {  const [sessions, setSessions] = useState<ActivePrivate[] | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 

@@ -62,6 +62,8 @@ const TeacherMyScheduleView = dynamic(() => import("./teacher-my-schedule").then
 const ExpensesView = dynamic(() => import("./expenses-view").then((m) => m.ExpensesView), { loading: () => <ViewLoading /> });
 const PrivateSessionsView = dynamic(() => import("./private-sessions-view").then((m) => m.PrivateSessionsView), { loading: () => <ViewLoading /> });
 const RegistrationManagerView = dynamic(() => import("./self-registration").then((m) => m.RegistrationManagerView), { loading: () => <ViewLoading /> });
+// سدة أمان: أي خطأ وقت تشغيل في فيو مبيهدمش التطبيق كله (كان بيكسر /app في تاب الجلسات الخاصة)
+import { ViewBoundary } from "./view-boundary";
 
 /* ═══ شاشات مدموجة (جولة تبسيط الصفحات) ═══
    الجداول: المجموعات + جدول المدرسين في شاشة واحدة (كانت teachersched منفصلة)
@@ -450,7 +452,7 @@ export function App() {
           </div>
           {/* حركة دخول لكل فيو، المفتاح بيعيد التشغيل مع كل تنقل */}
           <div key={`${view}-${studentId ?? ""}`} className="nk-anim-view">
-            {content}
+            <ViewBoundary label={view}>{content}</ViewBoundary>
           </div>
         </Shell>
         {/* Ctrl+K بحث سريع */}

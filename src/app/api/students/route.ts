@@ -141,6 +141,13 @@ export const POST = handler(async (req: Request) => {
     : [];
   if (groupIds.length !== groups.length) throw new ApiError("في مجموعة من اللي اخترتها مش موجودة.");
 
+  // §1: تطبيع مواد الطالب — أسماء نصية، ≤10 مواد، JSON string (نفس نمط السكيما)
+  function subjectsJson(raw: unknown): string | null {
+    if (!Array.isArray(raw)) return null;
+    const names = [...new Set(raw.map((s) => String(s).replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean))].slice(0, 10);
+    return names.length ? JSON.stringify(names) : null;
+  }
+
   const status = ["ACTIVE", "PAUSED", "ARCHIVED"].includes(body.status ?? "") ? body.status! : "ACTIVE";
 
   // 5-digit code: auto-generate or validate manual override
@@ -174,6 +181,8 @@ export const POST = handler(async (req: Request) => {
         parentPhone: parentPhoneCheck.normalized,
         gradeId,
         school: body.school?.trim() || null,
+        // §1 مواد الطالب (JSON أسماء) — بتحدد المجموعات المؤهلة والجدول
+        ...(subjectsJson(body.subjects) ? { subjects: subjectsJson(body.subjects) } : {}),
         status,
         notes: body.notes?.trim() || null,
       },

@@ -61,7 +61,7 @@ export async function sendPushToStudents(
 
 export async function resolveAnnouncementAudience(
   centerId: string,
-  audienceType: "ALL" | "GRADE" | "GROUP" | "SUBJECT",
+  audienceType: "ALL" | "GRADE" | "GROUP" | "SUBJECT" | "STUDENT",
   audienceId: string | null,
 ): Promise<{ studentIds: string[]; audienceName: string; error?: string }> {
   if (audienceType === "ALL" || !audienceId) {
@@ -70,6 +70,16 @@ export async function resolveAnnouncementAudience(
       select: { id: true },
     });
     return { studentIds: students.map((s) => s.id), audienceName: "كل الطلاب" };
+  }
+
+  // §10: استهداف طالب واحد بالاسم/الكود — رسالة فردية من الإدارة
+  if (audienceType === "STUDENT") {
+    const student = await db.student.findFirst({
+      where: { id: audienceId, centerId, status: "ACTIVE" },
+      select: { id: true, name: true, code: true },
+    });
+    if (!student) return { studentIds: [], audienceName: "", error: "الطالب ده مش موجود أو مش نشط." };
+    return { studentIds: [student.id], audienceName: `طالب: ${student.name} (${student.code})` };
   }
 
   if (audienceType === "GRADE") {

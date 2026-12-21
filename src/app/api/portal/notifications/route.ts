@@ -15,6 +15,22 @@ const TYPE_META: Record<string, { icon: string; label: string }> = {
   REFUND: { icon: "↩️", label: "استرداد" },
   ADJUSTMENT: { icon: "⚖️", label: "تسوية" },
   ATTENDANCE: { icon: "✅", label: "حضور" },
+  WALLET: { icon: "👛", label: "محفظة" },
+  QUIZ: { icon: "📝", label: "كويز" },
+};
+
+/** §10 فئات الإشعارات لمركز رسائل الطالب — مفرّقة في الواجهة بتبويبات */
+const CATEGORY_OF: Record<string, string> = {
+  ANNOUNCEMENT: "announcements",
+  SCHEDULE_CHANGE: "schedule",
+  TIME_CHANGE: "schedule",
+  LOCATION_CHANGE: "schedule",
+  ATTENDANCE: "attendance",
+  PAYMENT: "finance",
+  REFUND: "finance",
+  ADJUSTMENT: "finance",
+  WALLET: "finance",
+  QUIZ: "study",
 };
 
 /** GET /api/portal/notifications — رسائل الطالب (إعلانات + إشعارات النظام) + الغير مقروء */
@@ -57,6 +73,7 @@ export const GET = handler(async () => {
     unread,
     notifications: items.map((n) => ({
       id: n.id, type: n.type, typeMeta: TYPE_META[n.type] ?? TYPE_META.ANNOUNCEMENT,
+      category: CATEGORY_OF[n.type] ?? "announcements",
       title: n.title, body: n.body, read: !!n.readAt, createdAt: n.createdAt,
       announcement: n.announcement
         ? { audienceName: n.announcement.audienceName, senderName: n.announcement.createdByName }

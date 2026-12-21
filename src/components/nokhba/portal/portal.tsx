@@ -1105,6 +1105,8 @@ function isStandalone(): boolean {
 function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
   const [data, setData] = useState<MessagesData | null>(null);
   const [pushOn, setPushOn] = useState<boolean | null>(null);
+  // §10 فئات الرسائل — الكل / الجدول / الحضور / المالية / الإعلانات / دراسية
+  const [cat, setCat] = useState<string>("all");
 
   const load = useCallback(async () => {
     try {
@@ -1177,8 +1179,14 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
   if (!data) return <CenterSpinner />;
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  const todayItems = data.notifications.filter((n) => n.createdAt.slice(0, 10) === todayStr);
-  const olderItems = data.notifications.filter((n) => n.createdAt.slice(0, 10) !== todayStr);
+  // §10 فلترة بالفئة — category جاي من السيرفر مع كل إشعار
+  const CATS: [string, string][] = [
+    ["all", "الكل"], ["schedule", "الجدول"], ["attendance", "الحضور"],
+    ["finance", "المالية"], ["study", "دراسية"], ["announcements", "الإعلانات"],
+  ];
+  const byCat = cat === "all" ? data.notifications : data.notifications.filter((n) => (n as { category?: string }).category === cat || (cat === "announcements" && !(n as { category?: string }).category));
+  const todayItems = byCat.filter((n) => n.createdAt.slice(0, 10) === todayStr);
+  const olderItems = byCat.filter((n) => n.createdAt.slice(0, 10) !== todayStr);
 
   return (
     <div className="space-y-3">
@@ -1192,6 +1200,19 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
             <CheckCheck className="w-3.5 h-3.5" /> تحديد الكل كمقروء
           </button>
         )}
+      </div>
+
+      {/* §10 فئات الرسائل */}
+      <div className="flex gap-1.5 overflow-x-auto nk-scroll pb-0.5">
+        {CATS.map(([k, label]) => (
+          <button key={k} onClick={() => setCat(k)}
+            className={cn(
+              "rounded-full px-3.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition border",
+              cat === k ? "nk-brand-bg text-white border-transparent" : "border-border bg-card hover:bg-muted",
+            )}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {/* push enable، اختياري */}

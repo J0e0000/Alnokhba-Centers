@@ -30,6 +30,7 @@ type RegLink = {
 type Submission = {
   id: string; name: string; studentPhone: string | null; parentName: string | null;
   parentPhone: string; gradeName: string | null; school: string | null; note: string | null;
+  entityType?: string; phone?: string | null; subjectName?: string | null;
   status: string; submittedAt: string; reservedCode: string; studentCode: string | null;
   studentId: string | null; syncAttempts: number; lastError: string | null;
   syncedAt: string | null; submitIp: string | null; link: { label: string } | null;
@@ -265,14 +266,18 @@ export function RegistrationManagerView(_props: { user: SessionUser }) {
                 <div key={s.id} className="rounded-xl border border-border bg-card px-3.5 py-3">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <span className="font-extrabold text-sm">{s.name}</span>
+                    {s.entityType === "TEACHER" && (
+                      <Chip className="bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300">مدرس — يحتاج اعتماد الإدارة</Chip>
+                    )}
                     <Chip className={chip.cls}>{chip.label}</Chip>
-                    <span className="text-xs font-bold text-muted-foreground" dir="ltr">{s.parentPhone}</span>
+                    <span className="text-xs font-bold text-muted-foreground" dir="ltr">{s.entityType === "TEACHER" ? (s.phone ?? s.parentPhone) : s.parentPhone}</span>
                     {s.studentPhone && s.studentPhone !== s.parentPhone && (
                       <span className="text-xs font-bold text-muted-foreground" dir="ltr">طالب: {s.studentPhone}</span>
                     )}
                     <span className="ms-auto text-[11px] font-semibold text-muted-foreground">{formatDateAR(s.submittedAt)}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] font-semibold text-muted-foreground">
+                    {s.entityType === "TEACHER" && s.subjectName && <span>مادة: {s.subjectName}</span>}
                     {s.gradeName && <span>{s.gradeName}</span>}
                     {s.school && <span>مدرسة {s.school}</span>}
                     {s.note && <span>ملاحظة: {s.note}</span>}
@@ -284,7 +289,21 @@ export function RegistrationManagerView(_props: { user: SessionUser }) {
                   </div>
                   {(s.status === "PENDING" || s.status === "REJECTED") && (
                     <div className="flex items-center gap-2 mt-2.5">
-                      {s.status === "PENDING" && (
+                      {s.status === "PENDING" && s.entityType === "TEACHER" && (
+                        <button onClick={async () => {
+                          try {
+                            await api("/api/registrations", { method: "PATCH", body: { id: s.id, action: "approve-teacher" } });
+                            toast.success(`اتعتمد تسجيل المدرس ${s.name} — كود البورتال اتولد وابعتله بنفسك. حساب موظف قرار منفصل.`);
+                            load(false);
+                          } catch (e) {
+                            toast.error(e instanceof Error ? e.message : "الاعتماد فشل.");
+                          }
+                        }} disabled={busy}
+                          className="inline-flex items-center gap-1.5 rounded-lg nk-brand-bg text-white px-3 py-1.5 text-xs font-extrabold transition active:scale-[0.97] disabled:opacity-50">
+                          <CloudUpload className="w-3.5 h-3.5" /> اعتماد المدرس (كود بورتال)
+                        </button>
+                      )}
+                      {s.status === "PENDING" && s.entityType !== "TEACHER" && (
                         <button onClick={() => syncOne(s.id)} disabled={busy}
                           className="inline-flex items-center gap-1.5 rounded-lg nk-brand-bg text-white px-3 py-1.5 text-xs font-extrabold transition active:scale-[0.97] disabled:opacity-50">
                           <CloudUpload className="w-3.5 h-3.5" /> اعتماده كطالب الآن

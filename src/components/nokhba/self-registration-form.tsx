@@ -27,6 +27,7 @@ type CenterInfo = {
     logo: string | null;
   };
   grades: string[];
+  subjects?: string[]; // §1 مواد السنتر لاختيارها في الفورم
 };
 
 type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string };
@@ -38,7 +39,9 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   const [info, setInfo] = useState<CenterInfo | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState("");
-  const [form, setForm] = useState({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "" });
+  const [form, setForm] = useState({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "", phone: "", subjectName: "" });
+  const [entityType, setEntityType] = useState<"STUDENT" | "TEACHER">("STUDENT");
+  const [pickedSubjects, setPickedSubjects] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
 
@@ -64,14 +67,21 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     const name = form.name.replace(/\s+/g, " ").trim();
-    if (name.length < 5) { toast.error("اكتب اسم الطالب الكامل (3 أسماء على الأقل)."); return; }
-    if (!normalizeDigits(form.parentPhone).replace(/\D/g, "")) { toast.error("اكتب موبايل ولي الأمر — مطلوب."); return; }
+    if (name.length < 5) { toast.error(entityType === "TEACHER" ? "اكتب اسم المدرس الكامل." : "اكتب اسم الطالب الكامل (3 أسماء على الأقل)."); return; }
+    if (entityType === "TEACHER") {
+      if (!normalizeDigits(form.phone).replace(/\D/g, "")) { toast.error("اكتب موبايل المدرس — مطلوب."); return; }
+    } else {
+      if (!normalizeDigits(form.parentPhone).replace(/\D/g, "")) { toast.error("اكتب موبايل ولي الأمر — مطلوب."); return; }
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/public/registration", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, ...form, name }),
+        body: JSON.stringify({
+          token, ...form, name, entityType,
+          ...(entityType === "STUDENT" && pickedSubjects.length ? { subjects: pickedSubjects } : {}),
+        }),
       });
       const j = await res.json().catch(() => null);
       if (!res.ok) {
@@ -182,52 +192,103 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
             بيانات التسجيل بتوصل إدارة السنتر مباشرة — ومش بتتشارك مع أي حد تاني.
           </div>
 
+          {/* §8: نوع التسجيل — طالب (افتراضي) أو مدرس */}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setEntityType("STUDENT")}
+              className={cn("rounded-xl px-3 py-2.5 text-sm font-extrabold transition", entityType === "STUDENT" ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
+              تسجيل طالب
+            </button>
+            <button type="button" onClick={() => setEntityType("TEACHER")}
+              className={cn("rounded-xl px-3 py-2.5 text-sm font-extrabold transition", entityType === "TEACHER" ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
+              تسجيل مدرس
+            </button>
+          </div>
+
           <label className="block space-y-1.5">
-            <span className="text-sm font-bold">اسم الطالب الكامل <span className="text-rose-500">*</span></span>
+            <span className="text-sm font-bold">{entityType === "TEACHER" ? "اسم المدرس الكامل" : "اسم الطالب الكامل"} <span className="text-rose-500">*</span></span>
             <input className={inputBase} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="مثال: أحمد محمد علي" maxLength={120} required />
+              placeholder={entityType === "TEACHER" ? "مثال: أ. محمد عبد الرحمن" : "مثال: أحمد محمد علي"} maxLength={120} required />
           </label>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1.5">
-              <span className="text-sm font-bold">موبايل ولي الأمر <span className="text-rose-500">*</span></span>
-              <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.parentPhone}
-                onChange={(e) => setForm((f) => ({ ...f, parentPhone: e.target.value }))}
-                placeholder="01xxxxxxxxx" maxLength={15} required />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-sm font-bold">موبايل الطالب (اختياري)</span>
-              <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.studentPhone}
-                onChange={(e) => setForm((f) => ({ ...f, studentPhone: e.target.value }))}
-                placeholder="01xxxxxxxxx" maxLength={15} />
-            </label>
-          </div>
+          {entityType === "TEACHER" ? (
+            <>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-bold">موبايل المدرس <span className="text-rose-500">*</span></span>
+                <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.phone}
+                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                  placeholder="01xxxxxxxxx" maxLength={15} required />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-bold">المادة (اختياري)</span>
+                <input className={inputBase} value={form.subjectName} onChange={(e) => setForm((f) => ({ ...f, subjectName: e.target.value }))}
+                  placeholder="مثال: رياضيات" maxLength={60} />
+              </label>
+              <p className="rounded-xl bg-muted/50 px-3.5 py-2.5 text-[11px] font-bold text-muted-foreground leading-relaxed">
+                الطلب هيوصل الإدارة للمراجعة والاعتماد — ومفيش أي صلاحيات إدارية بتتمنح تلقائيًا.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">موبايل ولي الأمر <span className="text-rose-500">*</span></span>
+                  <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.parentPhone}
+                    onChange={(e) => setForm((f) => ({ ...f, parentPhone: e.target.value }))}
+                    placeholder="01xxxxxxxxx" maxLength={15} required />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">موبايل الطالب (اختياري)</span>
+                  <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.studentPhone}
+                    onChange={(e) => setForm((f) => ({ ...f, studentPhone: e.target.value }))}
+                    placeholder="01xxxxxxxxx" maxLength={15} />
+                </label>
+              </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1.5">
-              <span className="text-sm font-bold">اسم ولي الأمر (اختياري)</span>
-              <input className={inputBase} value={form.parentName}
-                onChange={(e) => setForm((f) => ({ ...f, parentName: e.target.value }))} maxLength={80} />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-sm font-bold">المرحلة الدراسية {info!.grades.length > 0 ? "" : "(اختياري)"}</span>
-              {info!.grades.length > 0 ? (
-                <select className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}>
-                  <option value="">اختار المرحلة...</option>
-                  {info!.grades.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-              ) : (
-                <input className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}
-                  placeholder="مثال: الصف الثالث الإعدادي" maxLength={60} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">اسم ولي الأمر (اختياري)</span>
+                  <input className={inputBase} value={form.parentName}
+                    onChange={(e) => setForm((f) => ({ ...f, parentName: e.target.value }))} maxLength={80} />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">المرحلة الدراسية {info!.grades.length > 0 ? "" : "(اختياري)"}</span>
+                  {info!.grades.length > 0 ? (
+                    <select className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}>
+                      <option value="">اختار المرحلة...</option>
+                      {info!.grades.map((g) => <option key={g} value={g}>{g}</option>)}
+                    </select>
+                  ) : (
+                    <input className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}
+                      placeholder="مثال: الصف الثالث الإعدادي" maxLength={60} />
+                  )}
+                </label>
+              </div>
+
+              {/* §1: مواد الطالب — بتحدد المجموعات المؤهلة والجدول (اختياري) */}
+              {(info!.subjects?.length ?? 0) > 0 && (
+                <div className="block space-y-1.5">
+                  <span className="text-sm font-bold">المواد اللي عايز يسجلها (اختياري)</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {info!.subjects!.map((s) => {
+                      const on = pickedSubjects.includes(s);
+                      return (
+                        <button key={s} type="button" onClick={() => setPickedSubjects((p) => on ? p.filter((x) => x !== s) : [...p, s])}
+                          className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
+                          {s}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
-            </label>
-          </div>
 
-          <label className="block space-y-1.5">
-            <span className="text-sm font-bold">المدرسة (اختياري)</span>
-            <input className={inputBase} value={form.school} onChange={(e) => setForm((f) => ({ ...f, school: e.target.value }))}
-              maxLength={80} placeholder="مدرسة السلام الثانوية" />
-          </label>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-bold">المدرسة (اختياري)</span>
+                <input className={inputBase} value={form.school} onChange={(e) => setForm((f) => ({ ...f, school: e.target.value }))}
+                  maxLength={80} placeholder="مدرسة السلام الثانوية" />
+              </label>
+            </>
+          )}
 
           <label className="block space-y-1.5">
             <span className="text-sm font-bold">ملاحظة للإدارة (اختياري)</span>
@@ -244,7 +305,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
           <button type="submit" disabled={busy}
             className="nk-btn-brand w-full h-13 min-h-12 rounded-xl font-extrabold text-base flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-60">
             {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <UserPlus className="w-5 h-5" />}
-            {busy ? "جاري التسجيل..." : "تسجيل الطالب"}
+            {busy ? "جاري التسجيل..." : entityType === "TEACHER" ? "إرسال طلب تسجيل المدرس" : "تسجيل الطالب"}
           </button>
           <p className="text-[10px] font-bold text-muted-foreground text-center leading-relaxed">
             بعد التسجيل هتشوف كود الطالب فورًا — التأكيد النهائي من إدارة السنتر.

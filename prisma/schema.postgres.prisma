@@ -184,6 +184,7 @@ model Grade {
   id       String    @id @default(cuid())
   centerId String
   name     String // "الأول الثانوي"
+  code     String? // بادئة كود المرحلة القابلة للتهيئة (مثال: 11 ابتدائي · 21 إعدادي · 91 ثانوي) — أمثلة مش قيم ثابتة
   order    Int       @default(0)
   center   Center    @relation(fields: [centerId], references: [id])
   groups   Group[]
@@ -268,6 +269,7 @@ model Group {
   exams           Exam[]
   assignments     Assignment[]
   quizzes         Quiz[]
+  codes           GroupCode[]
 
   @@index([centerId])
 }
@@ -342,6 +344,7 @@ model Student {
   parentPhone          String?
   gradeId              String?
   school               String?
+  subjects             String? // JSON array أسماء مواد الطالب المسجلة — بتحدد المجموعات المؤهلة (§1 مواصفة التسجيل بالم مواد)
   status               String                 @default("ACTIVE") // ACTIVE | PAUSED | ARCHIVED
   notes                String?
   createdAt            DateTime               @default(now())
@@ -1715,8 +1718,12 @@ model RegistrationSubmission {
   linkId       String?   // اللينك اللي جه منه (لو اتمسح نعمله SetNull — السجل يعيش)
   idemKey      String    @unique // centerId:nama|parentPhone — منع تكرار التسجيل على مستوى الداتابيز
   // ===== بيانات الطالب المرسلة (validated at submit) =====
+  entityType  String    @default("STUDENT") // STUDENT | TEACHER — تسجيل المدرس من نفس اللينك (§8)
   name         String
   studentPhone String?
+  phone        String?   // تليفون المُسجَّل نفسه (المدرس) — للطالب يفضل studentPhone/parentPhone
+  subjectName  String?   // مادة المدرس (للتسجيل كمدرس)
+  subjects     String?   // §1 JSON array أسماء مواد الطالب المختارة وقت التسجيل الذاتي
   parentName   String?
   parentPhone  String
   gradeName    String?   // نص حر من مراحل السنتر (اختياري)
@@ -1854,6 +1861,7 @@ model Refund {
   status          String    @default("REQUESTED")
   // القيود المنفذة (StudentTransaction ids — بدون relation زي نمط ApprovalRequest.executedTxnId)
   cashTxnId       String?
+  walletTxnId     String? // قيد إيداع المحفظة (لما وجهة الاسترداد محفظة — §5)
   chargeVoidTxnId String?
   // منع التنفيذ المزدوج نهائيًا (مستوى الداتابيز): refund:<centerId>:<origTxnId|sessionId>:<studentId>
   idemKey         String    @unique
@@ -2127,4 +2135,17 @@ model QuizAttempt {
 
   @@unique([quizId, studentId])
   @@index([studentId, status])
+}
+
+// أكواد المجموعات (§7) — أكواد متعددة لكل مجموعة، فريدة داخل السنتر، مرتبطة بمرحلتها
+model GroupCode {
+  id        String   @id @default(cuid())
+  centerId  String
+  groupId   String
+  code      String // مثال: 111 · 91A2 — بادئة المرحلة + تمييز المجموعة
+  createdAt DateTime @default(now())
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, code])
+  @@index([groupId])
 }

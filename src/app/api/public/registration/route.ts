@@ -39,6 +39,10 @@ type Body = {
   gradeName?: string;
   school?: string;
   note?: string;
+  entityType?: string; // §8: STUDENT (افتراضي) | TEACHER
+  phone?: string; // موبايل المدرس (§8)
+  subjectName?: string; // مادة المدرس (§8)
+  subjects?: unknown; // §1 مواد الطالب المختارة (array أسماء)
   /** honeypot — لازم يفضل فاضي (بوت لو اتملأ) */
   website?: string;
 };
@@ -74,18 +78,25 @@ export const POST = handler(async (req: Request) => {
   // ===== بيانات الطالب (نفس قواعد تسجيل الموظفين) =====
   const name = normalizeDigits(String(body.name ?? "")).replace(/\s+/g, " ").trim();
   if (name.length < 5) {
-    return fail("اكتب اسم الطالب الكامل (3 أسماء على الأقل زي: أحمد محمد علي).", 422);
+    return fail("اكتب الاسم الكامل (3 أسماء على الأقل زي: أحمد محمد علي).", 422);
   }
   if (name.length > 120) return fail("الاسم طويل جدًا.", 422);
 
-  const parentCheck = validateEgyptianPhone(String(body.parentPhone ?? ""), true);
-  if (!parentCheck.ok) return fail(parentCheck.error, 422);
-  const parentPhone = parentCheck.normalized;
+  // §8 نوع التسجيل — بيتحسب بدري عشان قواعد الحقول تختلف: المدرس موبايله هو إلزامي
+  const entityType = String(body.entityType ?? "STUDENT").trim().toUpperCase() === "TEACHER" ? "TEACHER" : "STUDENT";
 
-  const studentCheck = validateOptionalPhone(String(body.studentPhone ?? ""), "موبايل الطالب");
-  if (!studentCheck.ok) return fail(studentCheck.error ?? "موبايل الطالب مش صح.", 422);
-  // نفس احتياطي الموظفين: من غير موبايل طالب → موبايل ولي الأمر
-  const studentPhone = studentCheck.normalized || parentPhone;
+  let parentPhone = "";
+  let studentPhone = "";
+  if (entityType === "STUDENT") {
+    const parentCheck = validateEgyptianPhone(String(body.parentPhone ?? ""), true);
+    if (!parentCheck.ok) return fail(parentCheck.error, 422);
+    parentPhone = parentCheck.normalized;
+
+    const studentCheck = validateOptionalPhone(String(body.studentPhone ?? ""), "موبايل الطالب");
+    if (!studentCheck.ok) return fail(studentCheck.error ?? "موبايل الطالب مش صح.", 422);
+    // نفس احتياطي الموظفين: من غير موبايل طالب → موبايل ولي الأمر
+    studentPhone = studentCheck.normalized || parentPhone;
+  }
 
   let parentName = normalizeDigits(String(body.parentName ?? "")).replace(/\s+/g, " ").trim().slice(0, 80);
   if (!parentName) {
@@ -97,11 +108,36 @@ export const POST = handler(async (req: Request) => {
   const school = String(body.school ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || null;
   const note = String(body.note ?? "").trim().slice(0, 200) || null;
 
+  // ===== §8 تسجيل مدرس من نفس اللينك — استثناء من غير أي صلاحيات تلقائية =====
+  // entityType اتحسب فوق — هنا بس موبايل المدرس ومادته
+
+  // §1 مواد الطالب المختارة وقت التسجيل (اختياري) — بتتخزن في ملف الطالب بعد الاعتماد
+  const subjectsJson = entityType === "STUDENT" && Array.isArray(body.subjects)
+    ? (() => {
+        const names = [...new Set((body.subjects as unknown[]).map((s) => String(s).replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean))].slice(0, 10);
+        return names.length ? JSON.stringify(names) : null;
+      })()
+    : null;
+
+  let phone: string | null = null;
+  let subjectName: string | null = null;
+  let contactPhone = parentPhone; // موبايل التواصل المحفوظ في parentPhone (مطلوب بالسكيما)
+  if (entityType === "TEACHER") {
+    // المدرس: موبايله الشخصي إلزامي + المادة اختيارية — والدفع/الأولياء مش منطبقين عليه
+    const teacherCheck = validateEgyptianPhone(String(body.phone ?? ""), true);
+    if (!teacherCheck.ok) return fail("اكتب موبايل المدرس بشكل صحيح (01xxxxxxxxx).", 422);
+    phone = teacherCheck.normalized;
+    contactPhone = phone;
+    subjectName = String(body.subjectName ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  }
+
   // ===== منع التكرار على مستوى الداتابيز (idemKey) =====
-  const idemKey = `${link.centerId}:${name}|${parentPhone}`;
+  const idemKey = entityType === "TEACHER"
+    ? `${link.centerId}:TEACHER:${name}|${contactPhone}`
+    : `${link.centerId}:${name}|${parentPhone}`;
 
   // الكود المحجوز — الطالب شايفه فورًا حتى قبل المزامنة
-  const reservedCode = await generateStudentCode(link.centerId);
+  const reservedCode = entityType === "STUDENT" ? await generateStudentCode(link.centerId) : "";
 
   try {
     const sub = await db.registrationSubmission.create({
@@ -109,11 +145,15 @@ export const POST = handler(async (req: Request) => {
         centerId: link.centerId,
         linkId: link.id,
         idemKey,
+        entityType,
         name,
-        studentPhone,
+        studentPhone: entityType === "STUDENT" ? studentPhone : null,
+        phone,
+        subjectName,
+        subjects: subjectsJson,
         parentName,
-        parentPhone,
-        gradeName,
+        parentPhone: contactPhone,
+        gradeName: entityType === "STUDENT" ? gradeName : null,
         school,
         note,
         submitIp: ip.slice(0, 45),
@@ -128,13 +168,21 @@ export const POST = handler(async (req: Request) => {
     // إشعار الكاشير/المدير — best-effort (فشله عمره ما بيكسر التسجيل)
     await notifyStaff(
       link.centerId,
-      {
-        type: "ENROLLMENT",
-        title: `تسجيل ذاتي جديد — ${name} (كود مبدئي ${reservedCode})`,
-        body: `${parentName} (${parentPhone}) سجّل من رابط التسجيل الذاتي${gradeName ? ` — ${gradeName}` : ""}${school ? ` — مدرسة ${school}` : ""}. الكود هيتأكد مع أول مزامنة للإدارة.`,
-        link: "settings",
-        refId: `reg-${sub.id}`,
-      },
+      entityType === "TEACHER"
+        ? {
+            type: "SIGNUP_REQUEST",
+            title: `طلب تسجيل مدرس — ${name}`,
+            body: `${name} (${contactPhone})${subjectName ? ` — مادة ${subjectName}` : ""} بعت طلب تسجيل مدرس من رابط التسجيل. محتاج مراجعة واعتماد من الإدارة قبل التفعيل.`,
+            link: "approvals",
+            refId: `reg-${sub.id}`,
+          }
+        : {
+            type: "ENROLLMENT",
+            title: `تسجيل ذاتي جديد — ${name} (كود مبدئي ${reservedCode})`,
+            body: `${parentName} (${parentPhone}) سجّل من رابط التسجيل الذاتي${gradeName ? ` — ${gradeName}` : ""}${school ? ` — مدرسة ${school}` : ""}. الكود هيتأكد مع أول مزامنة للإدارة.`,
+            link: "settings",
+            refId: `reg-${sub.id}`,
+          },
       { roles: ["RECEPTIONIST", "MANAGER"] },
     );
 
@@ -194,6 +242,7 @@ export const GET = handler(async (req: Request) => {
           name: true, slogan: true, status: true,
           primaryColor: true, secondaryColor: true, accentColor: true, logo: true,
           grades: { orderBy: { order: "asc" }, select: { name: true } },
+          subjects: { select: { name: true } }, // §1 قايمة مواد السنتر لاختيار الطالب في الفورم
         },
       },
     },
@@ -211,5 +260,6 @@ export const GET = handler(async (req: Request) => {
       logo: link.center.logo,
     },
     grades: link.center.grades.map((g) => g.name),
+    subjects: link.center.subjects.map((s) => s.name),
   });
 });
