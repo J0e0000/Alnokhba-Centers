@@ -103,3 +103,6 @@ scripts/.dbref
 scripts/.supabase_keys
 scratch/pvsecret.txt
 scratch/devflow_backup.json
+qa/staging-credentials.json
+qa/tmp/
+scratch/
