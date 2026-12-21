@@ -26,6 +26,8 @@ type PrivateSessionRow = {
   startTime: string; endTime: string | null; status: string;
   attendanceCount: number | null; countUpdatedAt: string | null;
   openedByName: string; closedByName: string | null; notes: string | null;
+  feeAmount: number | null; feeStatus: string | null; feeMethod: string | null;
+  roomCapacity: number | null;
 };
 
 type PrivateData = {
@@ -48,7 +50,9 @@ export function PrivateSessionsView() {
   const [cancelTarget, setCancelTarget] = useState<PrivateSessionRow | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [saveBusy, setSaveBusy] = useState(false);
-  const [form, setForm] = useState({ teacherId: "", roomId: "", date: todayStr(), startTime: "", endTime: "", notes: "" });
+  const [form, setForm] = useState({ teacherId: "", roomId: "", date: todayStr(), startTime: "", endTime: "", notes: "", feeEgp: "", feeMethod: "CASH" });
+  const [countEditId, setCountEditId] = useState<string | null>(null);
+  const [countValue, setCountValue] = useState("");
 
   const load = useCallback(async (d: string) => {
     setBusy(true);
@@ -72,6 +76,7 @@ export function PrivateSessionsView() {
         body: {
           teacherId: form.teacherId, roomId: form.roomId || undefined, date: form.date,
           startTime: form.startTime, endTime: form.endTime || undefined, notes: form.notes || undefined,
+          feeEgp: form.feeEgp || undefined, feeMethod: form.feeMethod,
         },
       });
       toast.success("الجلسة الخاصة اتفتحت — المدرس هيلاقيها في بورتاله عشان يسجل عدد الحضور.");
@@ -110,6 +115,29 @@ export function PrivateSessionsView() {
       toast.error(e instanceof Error ? e.message : "حصل خطأ.");
     } finally {
       setSaveBusy(false);
+    }
+  }
+
+  async function collectFee(s: PrivateSessionRow) {
+    try {
+      await api("/api/private-sessions", { method: "PATCH", body: { id: s.id, action: "collect-fee" } });
+      toast.success(`أجرة القاعة اتحصلت (${fmt(s.feeAmount ?? 0)} ج) واتسجلت كإيراد مركزي.`);
+      load(form.date);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "حصل خطأ.");
+    }
+  }
+
+  async function saveCount(s: PrivateSessionRow) {
+    const n = parseInt(countValue, 10);
+    if (!Number.isFinite(n) || n < 0) { toast.error("اكتب عدد صحيح."); return; }
+    try {
+      await api("/api/private-sessions", { method: "PATCH", body: { id: s.id, action: "set-count", attendanceCount: n } });
+      toast.success("عدد الحضور اتحدّث (تصحيح إداري مسجل بالتدقيق).");
+      setCountEditId(null); setCountValue("");
+      load(form.date);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "حصل خطأ.");
     }
   }
 
@@ -163,8 +191,22 @@ export function PrivateSessionsView() {
                       {formatTimeRange12(s.startTime, s.endTime ?? "")}
                     </span>
                     {s.attendanceCount !== null && (
-                      <Chip className="bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300">
+                      <Chip className={cn(
+                        "border",
+                        s.roomCapacity !== null && s.attendanceCount > s.roomCapacity
+                          ? "bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300"
+                          : "bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300",
+                      )}>
                         <Users className="w-3 h-3" /> حضور: {s.attendanceCount}
+                        {s.roomCapacity !== null && <span> / سعة {s.roomCapacity}</span>}
+                        {s.roomCapacity !== null && s.attendanceCount > s.roomCapacity && " ⚠ فوق السعة"}
+                      </Chip>
+                    )}
+                    {s.feeAmount !== null && s.feeAmount > 0 && (
+                      <Chip className={s.feeStatus === "PAID"
+                        ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300"
+                        : "bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300"}>
+                        أجرة: {fmt(s.feeAmount)} ج {s.feeStatus === "PAID" ? "— محصلة ✓" : "— غير محصلة"}
                       </Chip>
                     )}
                     <span className="ms-auto text-[11px] font-semibold text-muted-foreground">{s.date}</span>
@@ -178,7 +220,7 @@ export function PrivateSessionsView() {
                     )}
                   </div>
                   {s.status === "ACTIVE" && (
-                    <div className="flex items-center gap-2 mt-2.5">
+                    <div className="flex flex-wrap items-center gap-2 mt-2.5">
                       <button onClick={() => closeSession(s)}
                         className="inline-flex items-center gap-1.5 rounded-lg nk-brand-bg text-white px-3 py-1.5 text-xs font-extrabold transition active:scale-[0.97]">
                         <DoorClosed className="w-3.5 h-3.5" /> قفل الجلسة
@@ -187,6 +229,25 @@ export function PrivateSessionsView() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-xs font-extrabold hover:bg-rose-100 dark:hover:bg-rose-900 transition">
                         <Ban className="w-3.5 h-3.5" /> إلغاء
                       </button>
+                      {s.feeAmount !== null && s.feeAmount > 0 && s.feeStatus !== "PAID" && (
+                        <button onClick={() => collectFee(s)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 text-xs font-extrabold hover:bg-emerald-100 dark:hover:bg-emerald-900 transition">
+                          تحصيل الأجرة
+                        </button>
+                      )}
+                      <button onClick={() => { setCountEditId(countEditId === s.id ? null : s.id); setCountValue(s.attendanceCount !== null ? String(s.attendanceCount) : ""); }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-extrabold hover:bg-muted transition">
+                        <Users className="w-3.5 h-3.5" /> تصحيح العدد
+                      </button>
+                      {countEditId === s.id && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <input type="number" min={0} max={500} value={countValue}
+                            onChange={(e) => setCountValue(e.target.value)}
+                            className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold w-20" />
+                          <button onClick={() => saveCount(s)}
+                            className="rounded-lg nk-brand-bg text-white px-3 py-1.5 text-xs font-extrabold">حفظ</button>
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -235,6 +296,20 @@ export function PrivateSessionsView() {
               <input className={inputCls(false)} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
                 placeholder="مثال: تأجير قاعة 2 — مراجعة فيزياء" />
             </Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="أجرة القاعة (اختياري — جنيه)">
+                <input type="number" min={0} step="0.01" className={inputCls(false)} value={form.feeEgp}
+                  onChange={(e) => setForm((f) => ({ ...f, feeEgp: e.target.value }))}
+                  placeholder="مثال: 300" />
+              </Field>
+              <Field label="طريقة التحصيل">
+                <select className={inputCls(false)} value={form.feeMethod} onChange={(e) => setForm((f) => ({ ...f, feeMethod: e.target.value }))}>
+                  <option value="CASH">كاش</option>
+                  <option value="VODAFONE">فودافون كاش</option>
+                  <option value="INSTAPAY">انستا باي</option>
+                </select>
+              </Field>
+            </div>
             <div className="flex gap-2 justify-end">
               <button onClick={() => setOpenDialog(false)} className="rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-extrabold hover:bg-muted transition">
                 إلغاء

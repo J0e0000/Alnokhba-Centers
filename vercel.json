@@ -6,7 +6,8 @@
     "src/app/**/page.tsx": { "memory": 1769 }
   },
   "crons": [
-    { "path": "/api/alerts/cron", "schedule": "0 5 * * *" }
+    { "path": "/api/alerts/cron", "schedule": "0 5 * * *" },
+    { "path": "/api/reconcile", "schedule": "30 5 * * *" }
   ]
 }
 

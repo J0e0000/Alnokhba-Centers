@@ -45,9 +45,10 @@ export const GET = handler(async (req: Request) => {
     db.room.findMany({
       where: { centerId: user.centerId },
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, capacity: true },
     }),
   ]);
+  const roomCapacity = new Map(rooms.map((r) => [r.id, r.capacity]));
 
   return ok({
     sessions: sessions.map((s) => ({
@@ -63,6 +64,10 @@ export const GET = handler(async (req: Request) => {
       openedByName: s.openedByName,
       closedByName: s.closedByName,
       notes: s.notes,
+      feeAmount: s.feeAmount,
+      feeStatus: s.feeStatus,
+      feeMethod: s.feeMethod,
+      roomCapacity: s.roomId ? roomCapacity.get(s.roomId) ?? null : null,
     })),
     teachers,
     rooms,
@@ -78,6 +83,8 @@ type OpenBody = {
   startTime?: string;
   endTime?: string;
   notes?: string;
+  feeEgp?: number | string; // أجرة استئجار القاعة (اختياري — paid hall booking)
+  feeMethod?: string; // CASH | VODAFONE | INSTAPAY
 };
 
 /** POST — فتح جلسة خاصة (كاشير بصلاحية START_SESSION أو مدير) */
@@ -115,6 +122,16 @@ export const POST = handler(async (req: Request) => {
     roomName = room.name;
   }
 
+  // أجرة الاستئجار — تحصيلها بيتسجل لاحقًا (collect-fee) كإيراد مركزي بدون أي طالب
+  let feeAmount: number | null = null;
+  let feeMethod: string | null = null;
+  if (body.feeEgp !== undefined && body.feeEgp !== null && body.feeEgp !== "") {
+    const egp = typeof body.feeEgp === "string" ? parseFloat(body.feeEgp) : Number(body.feeEgp);
+    if (!isFinite(egp) || egp < 0 || egp > 100000) throw new ApiError("الأجرة لازم رقم من 0 لـ 100000 جنيه.", 422);
+    feeAmount = Math.round(egp * 100);
+    feeMethod = ["CASH", "VODAFONE", "INSTAPAY"].includes(String(body.feeMethod ?? "")) ? String(body.feeMethod) : "CASH";
+  }
+
   const session = await db.privateSession.create({
     data: {
       centerId: user.centerId,
@@ -126,6 +143,9 @@ export const POST = handler(async (req: Request) => {
       startTime,
       endTime: endTime || null,
       notes: String(body.notes ?? "").trim().slice(0, 300) || null,
+      feeAmount,
+      feeStatus: feeAmount && feeAmount > 0 ? "UNPAID" : null,
+      feeMethod,
       openedById: user.id,
       openedByName: user.name,
     },
@@ -137,7 +157,7 @@ export const POST = handler(async (req: Request) => {
     action: AUDIT.PRIVATE_SESSION_OPENED,
     entity: "PRIVATE_SESSION",
     entityId: session.id,
-    after: { teacher: teacher.name, room: roomName, date, startTime, endTime: endTime || null },
+    after: { teacher: teacher.name, room: roomName, date, startTime, endTime: endTime || null, feeAmount, feeMethod },
   });
 
   return ok({ ok: true, id: session.id }, { status: 201 });
@@ -145,10 +165,12 @@ export const POST = handler(async (req: Request) => {
 
 type PatchBody = {
   id?: string;
-  action?: "close" | "cancel" | "set-count";
+  action?: "close" | "cancel" | "set-count" | "set-fee" | "collect-fee";
   endTime?: string;
   reason?: string;
   attendanceCount?: number;
+  feeEgp?: number | string;
+  feeMethod?: string;
 };
 
 /** PATCH — قفل / إلغاء (الإدارة) أو تسجيل عدد الحضور (مدير فقط هنا — المدرس من بورتاله) */
@@ -212,6 +234,57 @@ export const PATCH = handler(async (req: Request) => {
       before: { count: session.attendanceCount }, after: { count },
     });
     return ok({ ok: true });
+  }
+
+  // ============================ أجرة القاعة — تعديل / تحصيل ============================
+  if (body.action === "set-fee") {
+    if (user.role !== "MANAGER") throw new ApiError("تعديل الأجرة للمدير بس.", 403);
+    if (session.status !== "ACTIVE") throw new ApiError("الجلسة مش شغالة.", 409);
+    const egp = typeof body.feeEgp === "string" ? parseFloat(body.feeEgp) : Number(body.feeEgp);
+    if (!isFinite(egp) || egp < 0 || egp > 100000) throw new ApiError("الأجرة لازم رقم من 0 لـ 100000 جنيه.", 422);
+    const feeAmount = Math.round(egp * 100);
+    const feeMethod = ["CASH", "VODAFONE", "INSTAPAY"].includes(String(body.feeMethod ?? "")) ? String(body.feeMethod) : "CASH";
+    await db.privateSession.update({
+      where: { id: session.id },
+      data: { feeAmount: feeAmount > 0 ? feeAmount : null, feeStatus: feeAmount > 0 && session.feeStatus !== "PAID" ? "UNPAID" : session.feeStatus, feeMethod: feeAmount > 0 ? feeMethod : null },
+    });
+    await logAudit({
+      user, action: "تعديل أجرة جلسة خاصة", entity: "PRIVATE_SESSION", entityId: session.id,
+      before: { feeAmount: session.feeAmount, feeMethod: session.feeMethod },
+      after: { feeAmount, feeMethod },
+    });
+    return ok({ ok: true });
+  }
+
+  if (body.action === "collect-fee") {
+    if (!hasPermission(user, "RECORD_PAYMENT")) throw new ApiError("تحصيل الأجرة محتاج صلاحية تسجيل الدفعات.", 403);
+    if (session.status === "CANCELLED") throw new ApiError("الجلسة ملغاة — مفيش تحصيل.", 409);
+    if (!session.feeAmount || session.feeAmount <= 0) throw new ApiError("مفيش أجرة مسجلة على الجلسة دي.", 400);
+    if (session.feeStatus === "PAID") throw new ApiError("الأجرة اتحصلت قبل كده (409).", 409);
+    await db.$transaction(async (tx) => {
+      await tx.privateSession.update({
+        where: { id: session.id },
+        data: { feeStatus: "PAID", feeCollectedAt: new Date(), feeCollectedBy: user.name },
+      });
+      // إيراد مركزي بدون أي طالب — ده المسار الرسمي لفلوس تأجير القاعات
+      await tx.centerTransaction.create({
+        data: {
+          centerId: user.centerId,
+          type: "SESSION_REVENUE",
+          amount: session.feeAmount,
+          date: session.date,
+          note: `أجرة قاعة — ${session.teacherName}${session.room ? ` (${session.room})` : ""} — ${session.date}`,
+          refType: "PRIVATE_SESSION",
+          refId: session.id,
+          createdBy: user.id,
+        },
+      });
+    });
+    await logAudit({
+      user, action: "تحصيل أجرة جلسة خاصة", entity: "PRIVATE_SESSION", entityId: session.id,
+      after: { feeAmount: session.feeAmount, feeMethod: session.feeMethod, teacher: session.teacherName },
+    });
+    return ok({ ok: true, status: "PAID" });
   }
 
   throw new ApiError("العملية دي مش معروفة.", 400);

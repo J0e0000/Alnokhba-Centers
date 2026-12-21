@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  Wallet, Receipt, Users, BookOpen, Plus, Loader2, Scale, Banknote, DoorClosed, DoorOpen,
+  Wallet, Receipt, Users, BookOpen, Plus, Loader2, Scale, Banknote, DoorClosed, DoorOpen, RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, fmtE, formatDateAR, EXPENSE_LABEL, PAY_METHOD_LABEL, todayStr } from "./lib";
 import { PageHeader, MoneyStat, Stat, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
+import { RefundsSection } from "./refunds";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type AccountingData = {
@@ -28,6 +29,7 @@ const TABS = [
   { id: "expenses", label: "المصروفات", icon: <Receipt className="w-4 h-4" /> },
   { id: "teachers", label: "مستحقات المدرسين", icon: <Users className="w-4 h-4" /> },
   { id: "journal", label: "اليومية", icon: <BookOpen className="w-4 h-4" /> },
+  { id: "refunds", label: "الاستردادات", icon: <RotateCcw className="w-4 h-4" /> },
 ] as const;
 
 const JOURNAL_LABEL: Record<string, string> = {
@@ -210,6 +212,7 @@ export function AccountingView() {
       )}
 
       {/* ===== JOURNAL ===== */}
+      {tab === "refunds" && <RefundsSection />}
       {tab === "journal" && (
         <SectionCard title="دفتر اليومية (للتصدير المحاسبي)" icon={<BookOpen className="w-4 h-4" />}>
           {data.journal.length === 0 ? (

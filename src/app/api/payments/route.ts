@@ -177,6 +177,28 @@ export const POST = handler(async (req: Request) => {
 
   const after = before + signed;
 
+  // سجل الاسترداد الموحّد (spec Refunds) — كل استرداد بيتسجل في Refund للـdashboard
+  // والتاريخ. كشف التجاوز (over-refund) بيتم في التسوية اليومية /api/reconcile.
+  if (type === "REFUND") {
+    try {
+      await db.refund.create({
+        data: {
+          centerId: user.centerId, studentId, sessionId,
+          amount: toPiastres(egp),
+          cashAmount: method === "WALLET" ? 0 : toPiastres(egp),
+          walletAmount: method === "WALLET" ? toPiastres(egp) : 0,
+          policy: "SINGLE", status: "COMPLETED",
+          cashTxnId: method === "WALLET" ? null : txn.txn.id,
+          idemKey: idemKey ?? `refund:legacy:${txn.txn.id}`,
+          reason: body.note?.trim() || "استرداد (مسار الدفعات الحر)",
+          requestedById: user.id, requestedByName: user.name,
+          decidedById: user.id, decidedByName: user.name,
+          processedAt: new Date(), completedAt: new Date(),
+        },
+      });
+    } catch { /* تسجيل الدفتر نجح — فشل صف Refund مش بيفشل العملية المالية (best-effort) */ }
+  }
+
   // ===== إشعار الطالب في البورتال + Push (لو مشترك — بيوصله حتى لو الموقع مقفول) =====
   // best-effort: فشل الإشعار مش بيكسر الدفع أبدًا
   const amountLabel = toEGP(toPiastres(egp)).toLocaleString("en-EG");

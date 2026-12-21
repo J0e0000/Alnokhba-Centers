@@ -345,6 +345,24 @@ export const PATCH = handler(async (req: Request) => {
         },
       });
       executedTxnId = txn.id;
+      if (type === "REFUND") {
+        // سجل الاسترداد الموحّد (spec Refunds §1/§3) — الاعتماد اتنفذ بالكامل
+        // في نفس الترانزاكشن: COMPLETED عمرها ما بتتكتب قبل نجاح القيد فعليًا
+        await tx.refund.create({
+          data: {
+            centerId: user.centerId, studentId,
+            approvalId: request.id,
+            amount: toPiastres(egp), cashAmount: toPiastres(egp), walletAmount: 0,
+            policy: "SINGLE", status: "COMPLETED",
+            cashTxnId: txn.id,
+            idemKey: `refund:ar:${request.id}`,
+            reason: reasonText,
+            requestedById: request.requestedBy, requestedByName: request.requestedByName,
+            decidedById: user.id, decidedByName: user.name,
+            processedAt: new Date(), completedAt: new Date(),
+          },
+        });
+      }
     } else if (type === "SESSION_CANCEL") {
       const sess = await tx.sessionInstance.findFirst({
         where: { id: payload.sessionId ?? "", centerId: user.centerId },

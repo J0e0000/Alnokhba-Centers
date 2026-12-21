@@ -186,5 +186,14 @@ export const PATCH = handler(async (req: Request) => {
     before: { role: target.role, canAddStudents: target.canAddStudents, isActive: target.isActive, permissions: target.permissions, modules: target.modules },
     after: data,
   });
+  // تغيير الصلاحيات نفسه يستاهل مفتاح تدقيق صريح (كان بيتسجل تحت «تعديل موظف» بس)
+  if (data.permissions !== undefined || data.modules !== undefined) {
+    await logAudit({
+      user, action: AUDIT.PERMISSIONS_CHANGED, entity: "USER", entityId: target.id,
+      before: { permissions: target.permissions, modules: target.modules },
+      after: { permissions: data.permissions ?? target.permissions, modules: data.modules ?? target.modules },
+      reason: `صلاحيات ${target.name} اتعدلت بواسطة ${user.name}`,
+    });
+  }
   return ok({ ok: true, permissions: data.permissions ? [...resolvePermissions({ ...target, ...data } as { role: string; permissions?: string | null; canAddStudents?: boolean })].sort() : undefined });
 });

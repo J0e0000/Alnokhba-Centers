@@ -31,9 +31,9 @@ async function refreshDelivery(centerId: string, msgId: string, batchId: string 
   });
   if (items.length === 0) return null;
   const sent = items.filter((i) => i.status === "SENT").length;
-  const skipped = items.filter((i) => i.status === "SKIPPED").length;
-  const terminal = sent + skipped;
-  // كل العناصر وصلت لحالة نهائية → الرسالة مسلّمة أو مسلّمة جزئيًا
+  // terminal شاملة FAILED/CANCELLED — العناصر الفاشلة مشبتوش الرسالة في APPROVED للأبد
+  const terminal = items.filter((i) => ["SENT", "SKIPPED", "FAILED", "CANCELLED"].includes(i.status)).length;
+  // كل العناصر وصلت لحالة نهائية → الرسالة مسلّمة أو مسلّمة جزئيًا أو فاشلة
   const status = terminal === items.length ? (sent === items.length ? "DELIVERED" : sent > 0 ? "PARTIAL" : "FAILED") : "APPROVED";
   const deliveredAt = status === "DELIVERED" || status === "PARTIAL" ? new Date() : null;
   return db.teacherMessage.update({
@@ -209,6 +209,8 @@ export const PATCH = handler(async (req: Request) => {
         reviewedById: user.id,
         reviewedByName: user.name,
         reviewedAt: new Date(),
+        // ملاحظة الاعتماد كانت بتتجمع في الواجهة وبتضيع — دلوقتي بتتحفظ وبتوصل للمدرس
+        reviewNote: note || null,
         dedupeKey: `teacherMsg:${user.centerId}:${msg.id}`,
       },
     });

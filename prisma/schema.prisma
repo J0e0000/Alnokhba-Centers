@@ -107,6 +107,9 @@ model Center {
   registrationSubmissions  RegistrationSubmission[]
   teacherMessages          TeacherMessage[]
   privateSessions          PrivateSession[]
+  // ===== الاستردادات والتسوية المالية (spec: Refunds & Cancellation + Reconciliation) =====
+  refunds                  Refund[]
+  reconciliationRuns       ReconciliationRun[]
 }
 
 model User {
@@ -1780,6 +1783,14 @@ model PrivateSession {
   attendanceCount Int?
   countUpdatedAt DateTime?
   countUpdatedByName String?
+  // ===== أجرة استئجار القاعة (paid hall booking — فلوس بدون أي طالب) =====
+  // الأجرة بتتسجل وقت الفتح أو القفل، وتحصيلها بيتسجل كقيد مركزي (CenterTransaction
+  // SESSION_REVENUE refType PRIVATE_SESSION) — مفيش Student ولا StudentTransaction.
+  feeAmount       Int?      // قرش — null = استئجار بدون أجرة محسوبة
+  feeStatus       String?   // UNPAID | PAID | WAIVED — PAID وقت التحصيل الفعلي
+  feeMethod       String?   // CASH | VODAFONE | INSTAPAY
+  feeCollectedAt  DateTime?
+  feeCollectedBy  String?
   openedById     String
   openedByName   String
   closedById     String?
@@ -1793,4 +1804,104 @@ model PrivateSession {
 
   @@index([centerId, date])
   @@index([centerId, status])
+}
+
+// ###########################################################################
+// ============ REFUNDS & CANCELLATION + DAILY RECONCILIATION (spec) =========
+// ###########################################################################
+
+// ============================= REFUNDS (سجل الاستردادات الموحّد) =============================
+// صف واحد لكل عملية استرداد — بيتولد من أي مسار (مباشر من المدير / طلب موافقة معتمد /
+// إلغاء محاضرة جماعي) عشان الـdashboard والتاريخ يطلعوا من مصدر واحد.
+// القواعد المالية (spec §1–4):
+//   - الأصل (دفعة StudentTransaction) عمره ما يتعدل — الاسترداد = قيود جديدة مرتبطة.
+//   - المبلغ المسترد تراكميًا على نفس الدفعة ≤ قيمة الدفعة الأصلية (جزئي أو كامل).
+//   - cashAmount = اللي بيخرج فعلًا من الدرج → قيد REFUND سالب method CASH.
+//   - walletAmount = جزء بيفضل رصيد للطالب — مفيش قيد محفظة (رصيد الطالب أصله مجموع
+//     الدفتر، والفلوس ما بتحركش من المحفظة) لكن بيتسجل هنا للشفافية والتقارير.
+//   - COMPLETED عمره ما بيتكتب قبل نجاح القيود فعليًا — نفس الترانزاكشن واحد.
+//   - REVERSED: استرداد اترجع (الطالب رجّع الفلوس) — قيد عكسي + صف جديد مربوط.
+model Refund {
+  id              String    @id @default(cuid())
+  centerId        String
+  // الأصل المالي: دفعة محددة (استرداد فردي) أو حصة (إلغاء جماعي) — plain IDs زي ApprovalRequest
+  origTxnId       String?
+  studentId       String
+  sessionId       String?
+  approvalId      String?   // ApprovalRequest لو العملية مرت بموافقة موظف
+  // المبالغ (قرش موجب): amount = cashAmount + walletAmount
+  amount          Int
+  cashAmount      Int       @default(0)
+  walletAmount    Int       @default(0)
+  policy          String    @default("SINGLE") // SINGLE | LECTURE_A | LECTURE_B | LECTURE_C | LECTURE_D | LECTURE_E | REVERSAL
+  // حالة الدورة: REQUESTED | PENDING_APPROVAL | APPROVED | PROCESSING | COMPLETED | FAILED | REJECTED | REVERSED
+  status          String    @default("REQUESTED")
+  // القيود المنفذة (StudentTransaction ids — بدون relation زي نمط ApprovalRequest.executedTxnId)
+  cashTxnId       String?
+  chargeVoidTxnId String?
+  // منع التنفيذ المزدوج نهائيًا (مستوى الداتابيز): refund:<centerId>:<origTxnId|sessionId>:<studentId>
+  idemKey         String    @unique
+  attempt         Int       @default(0)
+  lastError       String?
+  reason          String?
+  requestedById   String
+  requestedByName String
+  decidedById     String?
+  decidedByName   String?
+  processedAt     DateTime?
+  completedAt     DateTime?
+  failedAt        DateTime?
+  reversedAt      DateTime?
+  reversalId      String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  center          Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, status, createdAt])
+  @@index([centerId, studentId, createdAt])
+  @@index([sessionId])
+  @@index([origTxnId])
+}
+
+// ============================= RECONCILIATION RUNS (التسوية المالية اليومية) =============================
+// تشغيل تسوية يقرأ الدفاتر ويقارن — عمره ما يعدّل أرصدة (spec: never silently fix).
+// CRON يومي + يدوي من المدير. كل اختلاف = ReconciliationIssue + إشعار فوري للمدير.
+model ReconciliationRun {
+  id              String   @id @default(cuid())
+  centerId        String
+  trigger         String   @default("CRON") // CRON | MANUAL
+  status          String   @default("OK") // OK | ISSUES | FAILED
+  studentsChecked Int      @default(0)
+  sessionsChecked Int      @default(0)
+  cashDaysChecked Int      @default(0)
+  refundsChecked  Int      @default(0)
+  issues          Int      @default(0)
+  critical        Int      @default(0)
+  durationMs      Int?
+  createdAt       DateTime @default(now())
+  center          Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  issuesList      ReconciliationIssue[]
+
+  @@index([centerId, createdAt])
+  @@index([status])
+}
+
+// مشكلة تسوية واحدة — وصف عربي + متوقع/فعلي بالقرش
+model ReconciliationIssue {
+  id        String   @id @default(cuid())
+  runId     String
+  centerId  String
+  kind      String   // BALANCE_MISMATCH | RECEIPT_CHAIN | SESSION_AGG | CASH_MISMATCH | DOUBLE_REFUND | OVER_REFUND | ORPHAN_TXN | STUCK_REFUND
+  severity  String   @default("WARN") // INFO | WARN | CRITICAL
+  entity    String   // STUDENT | SESSION | CASH_DAY | TRANSACTION | REFUND
+  entityId  String?
+  label     String
+  expected  Int?
+  actual    Int?
+  details   String?
+  createdAt DateTime @default(now())
+  run       ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@index([centerId, kind, createdAt])
 }
