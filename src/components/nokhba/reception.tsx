@@ -429,19 +429,23 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           }
         }
         if (res.batch) {
-          toast.success(`تحضير جماعي: ${res.batch.marked}/${res.batch.total} طالب اتسجلوا ✅`);
+          toast.success(`تحضير جماعي: ${res.batch.marked}/${res.batch.total} طالب اتسجلوا ✅ — التحصيل من زرار المحفظة جنب كل طالب`);
         } else if (fresh.length > 0) {
           const s = STATUS_LABEL_AR[opts.status] ?? opts.status;
           const charge = fresh.reduce((a, r) => a + (r.charged ?? 0), 0);
+          // §9 توست موحد واضح: الحضور + ناتج الدفعة التلقائية في رسالة واحدة
+          const payPart = res.pay && !res.pay.replay
+            ? ` · دفعة ${fmtEGP(res.pay.amount)}${res.pay.cash > 0 ? " كاش" : res.pay.walletUsed > 0 ? " من المحفظة" : ""}${res.pay.receipt ? ` (إيصال ${res.pay.receipt.number})` : ""}`
+            : res.pay?.replay ? " · الدفعة متسجلة من قبل" : "";
           setLastDone(`${res.results[0]?.subject ?? ""} — ${s}${charge > 0 ? ` · تحميل ${fmtEGP(charge)}` : ""}`);
-          toast.success(`تم تسجيل الحضور: ${s}${fresh.length > 1 ? ` في ${fresh.length} حصص` : ""} ✅`);
+          toast.success(`تم تسجيل الحضور: ${s}${fresh.length > 1 ? ` في ${fresh.length} حصص` : ""}${payPart} ✅`);
         } else if (corrected.length > 0) {
           toast.success(`اتصححت الحالة إلى: ${STATUS_LABEL_AR[opts.status] ?? opts.status} ✅`);
         } else {
           toast.info("الطالب متسجل من قبل في الحصة دي — الحضور محفوظ بالفعل.");
         }
-        // ناتج الدفعة المدموجة — التقسيم الفعلي بعد قص المحفظة على السيرفر
-        if (res.pay) {
+        // ناتج الدفعة المدموجة لما مفيش حضور جديد معاها (تصحيح/تكرار + دفعة) — التقسيم الفعلي بعد قص المحفظة
+        if (res.pay && fresh.length === 0) {
           if (res.pay.replay) {
             toast.info("الدفعة دي متسجلة من قبل بنفس المفتاح — مفيش ازدواج ✅");
           } else {
@@ -910,6 +914,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           withBusy={withBusy}
           onAttend={doAttend}
           onClose={() => setDrawerCard(null)}
+          onRefreshCard={refreshCard}
         />
       )}
 
@@ -1104,7 +1109,7 @@ function SearchResultPanel(props: {
                   ? <StatusBadge status={o.attendanceStatus} />
                   : (
                     <button
-                      onClick={() => onAttend({ key: `opt:${o.id}`, studentId: r.student!.id, targets: [o.sessionId ? { sessionId: o.sessionId } : { scheduleSlotId: o.scheduleSlotId! }], status: chosenStatus, pay: payFromDraft(r.balance ?? null) })}
+                      onClick={() => { const draft = payFromDraft(r.balance ?? null); onAttend({ key: `opt:${o.id}`, studentId: r.student!.id, targets: [o.sessionId ? { sessionId: o.sessionId } : { scheduleSlotId: o.scheduleSlotId! }], status: chosenStatus, pay: draft, payMode: draft ? undefined : features?.canRecordPayment ? "AUTO_CASH" : undefined }); }}
                       disabled={busy.has(`opt:${o.id}`)}
                       className="nk-brand-bg text-white rounded-lg px-3 py-1.5 font-extrabold disabled:opacity-60"
                     >
@@ -1167,7 +1172,7 @@ function SearchResultPanel(props: {
               <button
                 key={g.groupId}
                 disabled={busy.has(`adhoc:${g.groupId}`)}
-                onClick={() => onAttend({ key: `adhoc:${g.groupId}`, studentId: r.student!.id, targets: [{ groupId: g.groupId }], status: chosenStatus, pay: payFromDraft(r.balance ?? null) })}
+                onClick={() => { const draft = payFromDraft(r.balance ?? null); onAttend({ key: `adhoc:${g.groupId}`, studentId: r.student!.id, targets: [{ groupId: g.groupId }], status: chosenStatus, pay: draft, payMode: draft ? undefined : features?.canRecordPayment ? "AUTO_CASH" : undefined }); }}
                 className="rounded-xl border-2 border-amber-300 bg-card px-3 py-2 text-xs font-extrabold hover:bg-muted disabled:opacity-50"
               >
                 {busy.has(`adhoc:${g.groupId}`) ? <Loader2 className="w-3.5 h-3.5 inline animate-spin" /> : null}
@@ -1286,7 +1291,7 @@ function LessonCard(props: {
   selected: boolean;
   onCardClick: () => void;
   withBusy: (key: string, fn: () => Promise<void>) => Promise<void>;
-  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[]; status: ReceptionStatus; enroll?: boolean }) => void;
+  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string })[]; status: ReceptionStatus; enroll?: boolean; payMode?: "AUTO_CASH" | "WALLET" | "NONE" }) => void;
   onRefreshCard: (sessionId: string) => Promise<void>;
   onOpenSession: () => Promise<void>;
   onCardScopedSearch: () => void;
@@ -1295,11 +1300,18 @@ function LessonCard(props: {
   const { card: c, user, busy, features, selected, onCardClick, withBusy, onAttend, onRefreshCard, onOpenSession, onAppendRows } = props;
   const online = useOnlineStatus();
   const [chosen, setChosen] = useState<Record<string, ReceptionStatus>>({});
+  const [walletRow, setWalletRow] = useState<RosterRow | null>(null);
   const phaseMeta = PHASE_META[c.phase] ?? PHASE_META[c.status];
 
   async function markRow(row: RosterRow, status: ReceptionStatus) {
     if (!c.sessionId) return;
-    await onAttend({ key: `row:${c.sessionId}:${row.studentId}`, studentId: row.studentId, targets: [{ sessionId: c.sessionId! }], status });
+    // §9 حضور = دفع كاش تلقائي: التحميل والتحصيل في نفس المعاملة الذرية — الطالب يطلع مدفوع على طول.
+    // للموظف من غير صلاحية مالية (أو الحالات غير الحاضرة) — حضور عادي زي ما هو.
+    await onAttend({
+      key: `row:${c.sessionId}:${row.studentId}`, studentId: row.studentId,
+      targets: [{ sessionId: c.sessionId! }], status,
+      payMode: status === "PRESENT" && features?.canRecordPayment ? "AUTO_CASH" : undefined,
+    });
   }
 
   async function checkout(row: RosterRow, undo: boolean) {
@@ -1431,7 +1443,7 @@ function LessonCard(props: {
                         onClick={() => void markRow(row, rowStatus)}
                         disabled={pending || c.status !== "OPEN" || !row.studentStatus || !online}
                         className="nk-brand-bg text-white rounded-lg px-2.5 py-1.5 text-xs font-extrabold disabled:opacity-50 flex items-center gap-1"
-                        title={c.status !== "OPEN" ? "الحصة مش مفتوحة" : "تسجيل حضور"}
+                        title={c.status !== "OPEN" ? "الحصة مش مفتوحة" : features?.canRecordPayment ? "حضور + تحصيل أجرة الحصة كاش تلقائيًا" : "تسجيل حضور"}
                       >
                         {pending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}حضور
                       </button>
@@ -1449,6 +1461,15 @@ function LessonCard(props: {
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
+                      {/* §9 محفظة الطالب — دايمًا جنب الأزرار: شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز) */}
+                      <button
+                        onClick={() => setWalletRow(row)}
+                        className="rounded-lg border px-1.5 py-1.5 hover:bg-muted disabled:opacity-50"
+                        aria-label={`محفظة ${row.name}`}
+                        title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
+                      >
+                        <WalletIcon className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -1462,6 +1483,15 @@ function LessonCard(props: {
                           تراجع خروج
                         </button>
                       )}
+                      {/* §9 محفظة الطالب — دايمًا متاحة حتى بعد الحضور */}
+                      <button
+                        onClick={() => setWalletRow(row)}
+                        className="rounded-lg border px-1.5 py-1.5 hover:bg-muted"
+                        aria-label={`محفظة ${row.name}`}
+                        title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
+                      >
+                        <WalletIcon className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   )}
                 </li>
@@ -1501,6 +1531,19 @@ function LessonCard(props: {
           </button>
         )}
       </div>
+
+      {/* §9 محفظة الطالب من الكارت — شحن يدوي / صرف تمن الحصة الجاهز */}
+      {walletRow && (
+        <WalletDialog
+          open
+          onOpenChange={(o) => { if (!o) setWalletRow(null); }}
+          studentId={walletRow.studentId}
+          studentName={walletRow.name}
+          defaultWithdrawPi={c.price}
+          canSettle={user.role === "MANAGER"}
+          onBalanceChanged={() => { if (c.sessionId) void onRefreshCard(c.sessionId); }}
+        />
+      )}
     </div>
   );
 }
@@ -1531,15 +1574,17 @@ function SessionDrawer(props: {
   busy: Set<string>;
   features: Features | null;
   withBusy: (key: string, fn: () => Promise<void>) => Promise<void>;
-  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean; studentIds?: string[]; pay?: { amount: number; wallet: number } }) => void;
+  onAttend: (opts: { key: string; studentId: string; targets: ({ sessionId: string } | { scheduleSlotId: string } | { groupId: string })[]; status: ReceptionStatus; enroll?: boolean; studentIds?: string[]; pay?: { amount: number; wallet: number }; payMode?: "AUTO_CASH" | "WALLET" | "NONE" }) => void;
   onClose: () => void;
+  onRefreshCard: (sessionId: string) => Promise<void>;
 }) {
-  const { card: c, user, busy, features, withBusy, onAttend, onClose } = props;
+  const { card: c, user, busy, features, withBusy, onAttend, onClose, onRefreshCard } = props;
   const online = useOnlineStatus();
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [history, setHistory] = useState<PaymentTxn[] | null>(null);
   const [payAmount, setPayAmount] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [walletRow, setWalletRow] = useState<RosterRow | null>(null);
   const phaseMeta = PHASE_META[c.phase] ?? PHASE_META[c.status];
 
   async function loadHistory(studentId: string) {
@@ -1663,12 +1708,23 @@ function SessionDrawer(props: {
                       {!row.attStatus && c.status === "OPEN" && (
                         <button
                           disabled={busy.has(`row:${c.sessionId}:${row.studentId}`) || !online}
-                          onClick={() => onAttend({ key: `row:${c.sessionId}:${row.studentId}`, studentId: row.studentId, targets: [{ sessionId: c.sessionId! }], status: "PRESENT" })}
+                          onClick={() => onAttend({ key: `row:${c.sessionId}:${row.studentId}`, studentId: row.studentId, targets: [{ sessionId: c.sessionId! }], status: "PRESENT", payMode: features?.canRecordPayment ? "AUTO_CASH" : undefined })}
                           className="nk-brand-bg text-white rounded-lg px-3 py-1.5 text-xs font-extrabold disabled:opacity-50 flex items-center gap-1"
+                          title={features?.canRecordPayment ? "حضور + تحصيل أجرة الحصة كاش تلقائيًا" : "تسجيل حضور"}
                         >
                           {busy.has(`row:${c.sessionId}:${row.studentId}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}حضور
                         </button>
                       )}
+                      {/* §9 محفظة الطالب — دايمًا جنب الأزرار */}
+                      <button
+                        onClick={() => setWalletRow(row)}
+                        disabled={busy.has(`pay:${row.studentId}`)}
+                        className="rounded-lg border px-1.5 py-1.5 hover:bg-muted disabled:opacity-50 flex items-center gap-1"
+                        aria-label={`محفظة ${row.name}`}
+                        title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
+                      >
+                        <WalletIcon className="w-3.5 h-3.5" />
+                      </button>
                       {row.attStatus && !row.checkoutAt && c.status === "OPEN" && (
                         <button
                           disabled={busy.has(`out:${row.attendanceId}`)}
@@ -1750,9 +1806,22 @@ function SessionDrawer(props: {
 
         <div className="p-3 border-t text-[10px] font-bold text-muted-foreground flex items-center justify-between">
           <span>{c.roster.length}/{c.rosterTotal} طالب في الصفحة الأولى</span>
-          <span>الحضور والدفعة ممكن يتسجلوا مع بعض في ضغطة واحدة — وكل حاجة قابلة للتعديل بعدين</span>
+          <span>ضغطة «حضور» بتسجل الحضور وتحصيل أجرة الحصة كاش في نفس اللحظة — والتصحيح متاح في أي وقت</span>
         </div>
       </div>
+
+      {/* §9 محفظة الطالب من الدرج — شحن يدوي / صرف تمن الحصة الجاهز */}
+      {walletRow && (
+        <WalletDialog
+          open
+          onOpenChange={(o) => { if (!o) setWalletRow(null); }}
+          studentId={walletRow.studentId}
+          studentName={walletRow.name}
+          defaultWithdrawPi={c.price}
+          canSettle={user.role === "MANAGER"}
+          onBalanceChanged={() => { if (c.sessionId) void onRefreshCard(c.sessionId); }}
+        />
+      )}
     </div>
   );
 }
