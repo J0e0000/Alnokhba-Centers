@@ -1,15 +1,22 @@
 import { db } from "@/lib/db";
 import { ok, handler } from "@/lib/api";
+import { ApiError } from "@/lib/auth";
 import { todayStr } from "@/lib/normalize";
 import { getPortalTeacher } from "@/lib/teacher-auth";
+import { hasCapability } from "@/lib/center-capabilities";
 
 export const dynamic = "force-dynamic";
 
 // ============================= GET — فلوسي (المستحقات والتسويات) =============================
+// ميزة يتحكم فيها المدير (capability teacher_money_view) — الإغلاق بيمنع النداء
+// على السيرفر فورًا، مش بس إخفاء التاب من الواجهة.
 
 export const GET = handler(async () => {
   const teacher = await getPortalTeacher();
   if (!teacher) return ok({ teacher: null });
+  if (!(await hasCapability(teacher.centerId, "teacher_money_view"))) {
+    throw new ApiError("مشاهدة المستحقات من بورتال المدرس مقفولة من إدارة السنتر.", 403);
+  }
 
   const today = todayStr();
   const monthStart = `${today.slice(0, 7)}-01`;

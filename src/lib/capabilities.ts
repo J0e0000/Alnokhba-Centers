@@ -36,9 +36,14 @@ export type CapabilityKey =
   | "site_groups"
   | "site_payments"
   | "site_services"
-  | "site_enroll";
+  | "site_enroll"
+  // أكواد الطلاب الهرمية (بادئة الصف + رقم تسلسلي)
+  | "hierarchical_codes"
+  // بورتال المدرس — ميزات يتحكم فيها المدير
+  | "teacher_money_view"
+  | "teacher_attendance";
 
-export type CapabilityGroup = "students" | "staff" | "site" | "reception";
+export type CapabilityGroup = "students" | "staff" | "site" | "reception" | "teacher_portal";
 
 export type CapabilityMeta = {
   label: string;
@@ -216,6 +221,24 @@ export const CAPABILITY_CATALOG: Record<CapabilityKey, CapabilityMeta> = {
     desc: "الزائر يدوس على أي مدرس في موقع السنتر ويحجز — فورم بيانات سريع، الطالب بيتسجل في النظام فورًا، والاستقبال (الكاشير) والمدير بيوصله إشعار لحظي. لو الطالب مسجل بالفعل مبيتكررش — الطلب بيوصل برضه لتثبيت مجموعاته.",
     group: "site",
     defaultEnabled: true,
+  },
+  hierarchical_codes: {
+    label: "أكواد الطلاب الهرمية (بادئة الصف)",
+    desc: "كود الطالب = بادئة صفه + رقم تسلسلي (مثال: الأول الإعدادي بادئة 15 → 150001، 150002…). العدّاد بيبدأ من بعد آخر كود موجود فمش هيكرر أي كود قديم، والرقم بيتوسّع تلقائيًا فوق 9999 من غير تغيير البادئة. فعّلها بعد ما تضبط البادئات من تاب «المراحل» — الصفوف من غير بادئة بتفضل على النظام العادي.",
+    group: "students",
+    defaultEnabled: false,
+  },
+  teacher_money_view: {
+    label: "بورتال المدرس: فلوسي",
+    desc: "المدرس يشوف مستحقاته بنفسه من بورتفاله: الرصيد الحالي، مستحقات الشهر، نسبته وسعر الحصة لكل مجموعة، وآخر الحركات. قراءة فقط — مفيش أي تعديل مالي من البورتال.",
+    group: "teacher_portal",
+    defaultEnabled: true,
+  },
+  teacher_attendance: {
+    label: "بورتال المدرس: تسجيل الحضور",
+    desc: "المدرس يحضّر طلاب حصص النهاردة بنفسه من بورتفاله (حاضر/غائب/بعذر + تراجع). الحصة بتتفتح لوحدها لو لسه مقفولة، ومفيش أي تحميل أو تحصيل فلوس من هنا — الفلوس للاستقبال. مطفي افتراضيًا — فعّلها لو عايز المدرس يشارك في التحضير.",
+    group: "teacher_portal",
+    defaultEnabled: false,
   },
 };
 

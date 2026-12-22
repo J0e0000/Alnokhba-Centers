@@ -2,6 +2,8 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireModule } from "@/lib/entitlements";
 import { requireCenterUser, ApiError } from "@/lib/auth";
+import { generateStudentCodeInTx } from "@/lib/student-codes";
+import { hasCapability } from "@/lib/center-capabilities";
 import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits, validateOptionalPhone } from "@/lib/normalize";
@@ -109,6 +111,7 @@ type PatchBody = {
   gradeId?: string; school?: string; status?: string; notes?: string;
   subjects?: unknown; // §1 مواد الطالب (array أسماء)
   addGroupIds?: string[]; removeGroupIds?: string[];
+  recode?: boolean; // إعادة توليد كود هرمي جديد (مدير فقط — عملية منفصلة متحكم بيها، الكود الأصلي بيتحفظ في التدقيق)
 };
 
 /** PATCH /api/students/[id] — update profile / registrations */
@@ -177,6 +180,23 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
     data.gradeId = body.gradeId;
   }
 
+  // §5 الكود الدائم مش بيتغير مع تغيير المرحلة — إعادة التوليد عملية منفصلة صريحة (recode) للمدير بس
+  let recodeResult: { oldCode: string; newCode: string } | null = null;
+  if (body.recode) {
+    if (user.role !== "MANAGER") throw new ApiError("إعادة توليد كود الطالب للمدير بس.", 403);
+    const targetGradeId = (data.gradeId as string | undefined) ?? student.gradeId;
+    const hierEnabled = await hasCapability(user.centerId, "hierarchical_codes"); // بره المعاملة
+    const res = await db.$transaction(async (tx) => {
+      const gen = await generateStudentCodeInTx(tx, user.centerId, targetGradeId, { hierarchical: hierEnabled });
+      if (gen.hierarchical === false) {
+        throw new ApiError("فعّل «أكواد الطلاب الهرمية» واضبط بادئة الصف الأول — غير كده مفيش معنى لإعادة التوليد.", 422);
+      }
+      await tx.student.update({ where: { id: student.id }, data: { code: gen.code } });
+      return { oldCode: student.code, newCode: gen.code };
+    });
+    recodeResult = res;
+  }
+
   await db.$transaction(async (tx) => {
     if (Object.keys(data).length) {
       await tx.student.update({ where: { id: student.id }, data: data as never });
@@ -208,8 +228,19 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
     entity: "STUDENT",
     entityId: student.id,
     before,
-    after: data,
+    after: { ...data, ...(recodeResult ? { codeReassigned: `${recodeResult.oldCode} → ${recodeResult.newCode}` } : {}) },
   });
 
-  return ok({ ok: true });
+  if (recodeResult) {
+    await logAudit({
+      user,
+      action: AUDIT.STUDENT_CODE_REASSIGNED,
+      entity: "STUDENT",
+      entityId: student.id,
+      before: { code: recodeResult.oldCode },
+      after: { code: recodeResult.newCode, note: "الكود الأصلي محفوظ في التدقيق — المعرف الدائم كان بتاعه" },
+    });
+  }
+
+  return ok({ ok: true, ...(recodeResult ? { code: recodeResult.newCode, oldCode: recodeResult.oldCode } : {}) });
 });

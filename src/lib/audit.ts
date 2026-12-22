@@ -78,6 +78,8 @@ export const AUDIT = {
   TEACHER_CREATED: "إضافة مدرس",
   SUBJECT_CREATED: "إضافة مادة",
   GRADE_CREATED: "إضافة مرحلة",
+  GRADE_UPDATED: "تعديل مرحلة",
+  STUDENT_CODE_REASSIGNED: "إعادة توليد كود طالب",
   SCHEDULE_ADDED: "إضافة حصة في الجدول",
   SCHEDULE_UPDATED: "تعديل جدول",
   SCHEDULE_DELETED: "إلغاء حصة من الجدول",

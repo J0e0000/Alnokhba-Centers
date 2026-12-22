@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, requireManager, ApiError } from "@/lib/auth";
+import { advanceGradeCounter } from "@/lib/student-codes";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { toPiastres, cleanRaw } from "@/lib/normalize";
 import { generateTeacherCode } from "@/lib/teacher-auth";
@@ -8,6 +9,9 @@ import { bumpScheduleCache } from "@/lib/schedule-cache";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
+
+/** المراحل التعليمية المعتمدة في السنتر (اختيارية على الصف — للعرض والتجميع والمقترحات) */
+const STAGE_OPTIONS = ["ابتدائي", "إعدادي", "ثانوي", "أخرى"] as const;
 
 /**
  * لينك جروب واتساب أولياء الأمور — مسموح بس دواعي/قنوات واتساب الرسمية (https فقط).
@@ -72,7 +76,7 @@ export const GET = handler(async (req: Request) => {
     : sort === "students" ? [{ students: { _count: "asc" } }, { name: "asc" }]
     : [{ order: "asc" }, { name: "asc" }]; // الترتيب المحفوظ (سحب وإفلات بيتحفظ في القاعدة)
 
-  const [grades, subjects, teachers, groups] = await Promise.all([
+  const [grades, subjects, teachers, groups, counters] = await Promise.all([
     db.grade.findMany({ where: { centerId: user.centerId }, orderBy: { order: "asc" } }),
     db.subject.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
     db.teacher.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
@@ -90,10 +94,13 @@ export const GET = handler(async (req: Request) => {
       },
       orderBy,
     }),
+    // عدّادات الأكواد الهرمية — الرقم الجاي لكل صف (للعرض في إعدادات المراحل)
+    db.gradeCodeCounter.findMany({ where: { centerId: user.centerId }, select: { gradeId: true, next: true } }),
   ]);
 
   return ok({
-    grades: grades.map((g) => ({ id: g.id, name: g.name, order: g.order, code: g.code })),
+    grades: grades.map((g) => ({ id: g.id, name: g.name, order: g.order, code: g.code, stage: g.stage })),
+    counters: Object.fromEntries(counters.map((c) => [c.gradeId, c.next])),
     subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
     // كود دخول المدرس للبورتال بيتوزع للمدير بس — موظف الاستقبال/الامتحانات ميشوفوش
     teachers: teachers.map((t) => ({
@@ -125,6 +132,8 @@ type CreateBody = {
   codes?: string[]; // §7 أكواد المجموعة (متعددة) — فريدة داخل السنتر
   // grade
   code?: string; // بادئة كود المرحلة (مثال: 11 / 21 / 91 — أمثلة مش قيم ثابتة)
+  stage?: string; // المرحلة التعليمية: ابتدائي | إعدادي | ثانوي | أخرى
+  nextSeq?: number; // إزاحة عدّاد الأكواد الهرمية للأمام فقط (إدارة المدير)
   // teacher
   phone?: string;
   regenCode?: boolean; // توليد كود جديد لبورتال المدرس
@@ -214,8 +223,11 @@ export const POST = handler(async (req: Request) => {
       if (codeClash) throw new ApiError(`بادئة الكود «${code}» مستخدمة لمرحلة تانية.`, 422);
     }
     const order = await db.grade.count({ where: { centerId: user.centerId } });
-    const grade = await db.grade.create({ data: { centerId: user.centerId, name, order, ...(code ? { code } : {}) } });
-    await logAudit({ user, action: AUDIT.GRADE_CREATED, entity: "GRADE", entityId: grade.id, after: { name, code: code || null } });
+    const stage = STAGE_OPTIONS.includes(String(body.stage ?? "") as (typeof STAGE_OPTIONS)[number])
+      ? String(body.stage).trim()
+      : null;
+    const grade = await db.grade.create({ data: { centerId: user.centerId, name, order, stage, ...(code ? { code } : {}) } });
+    await logAudit({ user, action: AUDIT.GRADE_CREATED, entity: "GRADE", entityId: grade.id, after: { name, stage, code: code || null } });
     return ok({ grade: { id: grade.id } }, { status: 201 });
   }
 
@@ -345,18 +357,54 @@ export const PATCH = handler(async (req: Request) => {
     return ok({ ok: true, loginCode: (data.loginCode as string) ?? teacher.loginCode });
   }
 
-  if (body.type === "subject" || body.type === "grade") {
-    if (body.name?.trim()) {
-      if (body.type === "subject") {
-        const s = await db.subject.findFirst({ where: { id, centerId: user.centerId } });
-        if (!s) throw new ApiError("المادة مش موجودة.", 404);
-        await db.subject.update({ where: { id }, data: { name: body.name.trim() } });
-      } else {
-        const g = await db.grade.findFirst({ where: { id, centerId: user.centerId } });
-        if (!g) throw new ApiError("المرحلة مش موجودة.", 404);
-        await db.grade.update({ where: { id }, data: { name: body.name.trim() } });
+  if (body.type === "grade" && (body.name?.trim() || body.code !== undefined || body.stage !== undefined || body.nextSeq !== undefined)) {
+    const g = await db.grade.findFirst({ where: { id, centerId: user.centerId } });
+    if (!g) throw new ApiError("المرحلة مش موجودة.", 404);
+    const data: Record<string, unknown> = {};
+    if (body.name?.trim()) data.name = body.name.trim();
+    if (body.code !== undefined) {
+      const code = normalizeCode(String(body.code ?? ""));
+      if (code) {
+        if (!/^\d{1,4}$/.test(code)) throw new ApiError("البادئة لازم أرقام من 1 لـ 4 خانات (مثال: 10 / 15 / 22).", 422);
+        const clash = await db.grade.findFirst({ where: { centerId: user.centerId, code, id: { not: id } } });
+        if (clash) throw new ApiError(`البادئة «${code}» مستخدمة لمرحلة تانية في السنتر — كل صف لازم بادئة مختلفة.`, 422);
       }
-      await logAudit({ user, action: body.type === "subject" ? AUDIT.SUBJECT_CREATED : AUDIT.GRADE_CREATED, entity: body.type.toUpperCase(), entityId: id, after: { name: body.name.trim() } });
+      data.code = code || null; // مسح البادئة = الصف يرجع للنظام العادي (الأكواد الصادرة بتفضل صالحة)
+    }
+    if (body.stage !== undefined) {
+      const stage = String(body.stage ?? "").trim();
+      data.stage = (STAGE_OPTIONS as readonly string[]).includes(stage) ? stage : null;
+    }
+    await db.grade.update({ where: { id }, data: data as never });
+    // عدّاد الأكواد الهرمية — للأمام بس (الرجوع لورا ممنوع = مفيش إعادة استخدام أكواد)
+    let next: number | null = null;
+    if (body.nextSeq !== undefined && body.nextSeq !== null && (body.nextSeq as unknown) !== "") {
+      next = (await advanceGradeCounter(user.centerId, id, Number(body.nextSeq))).next;
+    }
+    await logAudit({
+      user, action: AUDIT.GRADE_UPDATED, entity: "GRADE", entityId: id,
+      before: { name: g.name, code: g.code, stage: g.stage },
+      after: { ...data, ...(next !== null ? { counterNext: next } : {}) },
+    });
+    return ok({ ok: true, next });
+  }
+
+  if (body.type === "subject") {
+    if (body.name?.trim()) {
+      const s = await db.subject.findFirst({ where: { id, centerId: user.centerId } });
+      if (!s) throw new ApiError("المادة مش موجودة.", 404);
+      await db.subject.update({ where: { id }, data: { name: body.name.trim() } });
+      await logAudit({ user, action: AUDIT.SUBJECT_CREATED, entity: "SUBJECT", entityId: id, after: { name: body.name.trim() } });
+      return ok({ ok: true });
+    }
+  }
+
+  if (body.type === "grade") {
+    if (body.name?.trim()) {
+      const g = await db.grade.findFirst({ where: { id, centerId: user.centerId } });
+      if (!g) throw new ApiError("المرحلة مش موجودة.", 404);
+      await db.grade.update({ where: { id }, data: { name: body.name.trim() } });
+      await logAudit({ user, action: AUDIT.GRADE_UPDATED, entity: "GRADE", entityId: id, after: { name: body.name.trim() } });
       return ok({ ok: true });
     }
   }

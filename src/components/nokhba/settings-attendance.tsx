@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Fingerprint, QrCode, ScanLine, UserRound, Users, MonitorSmartphone,
   RefreshCcw, Plus, Copy, CheckCircle2, Clock, Loader2, ExternalLink, Trash2, Timer, ShieldCheck, Smartphone,
-  GraduationCap, MessageCircle, Wallet, BookOpen, Globe, UserPlus,
+  GraduationCap, MessageCircle, Wallet, BookOpen, Globe, UserPlus, Hash,
   Zap, Sparkles, ClipboardCheck, Footprints, Keyboard, HandCoins,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -120,6 +120,7 @@ export function AttendanceTab() {
   const studentCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "students");
   const receptionCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "reception");
   const staffCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "staff");
+  const teacherPortalCaps = CAPABILITY_KEYS.filter((k) => CAPABILITY_CATALOG[k].group === "teacher_portal");
   // مفاتيح الموقع العام — site_enroll يظهر في نسخ السنترات المباعة بس
   const siteCaps = CAPABILITY_KEYS.filter(
     (k) => CAPABILITY_CATALOG[k].group === "site" && (k !== "site_enroll" || singleTenant),
@@ -153,6 +154,19 @@ export function AttendanceTab() {
       <SectionCard title="حضور الموظفين والمدرسين" icon={<UserRound className="w-4 h-4 nk-brand-text" />}>
         <div className="space-y-2">
           {staffCaps.map((k) => (
+            <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
+          ))}
+        </div>
+      </SectionCard>
+
+      {/* ============ بورتال المدرس — ميزات يتحكم فيها المدير ============ */}
+      <SectionCard
+        title="بورتال المدرس — إيه اللي المدرس يقدر يشوفه ويعمله"
+        icon={<GraduationCap className="w-4 h-4 nk-brand-text" />}
+        action={<InfoIcon text="كل ميزة هنا بتتحكم في بورتال المدرس (/teacher) على السيرفر فورًا — إغلاق الميزة بيخفيها من البورتال ويمنعها من الـAPI في نفس اللحظة، ومفيش أي بيانات بتتمسح." />}
+      >
+        <div className="space-y-2">
+          {teacherPortalCaps.map((k) => (
             <CapRow key={k} capKey={k} caps={caps} busy={busyKey === k} onToggle={(v) => patch(k, v)} onConfig={(c) => patch(k, undefined, c)} />
           ))}
         </div>
@@ -598,6 +612,9 @@ function ShortcutEditor({ values, onChange }: { values: number[]; onChange: (nex
 }
 
 const CAP_ICONS: Record<CapabilityKey, React.ReactNode> = {
+  hierarchical_codes: <Hash className="w-4 h-4" />,
+  teacher_money_view: <Wallet className="w-4 h-4" />,
+  teacher_attendance: <ClipboardCheck className="w-4 h-4" />,
   name_attendance: <Users className="w-4 h-4" />,
   static_qr: <QrCode className="w-4 h-4" />,
   dynamic_qr: <RefreshCcw className="w-4 h-4" />,

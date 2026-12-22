@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Layers, Plus, Pencil, BookOpen, GraduationCap, Users, Loader2, Trash2, Banknote, KeyRound, MessageCircle, Search, GripVertical,
+  Layers, Plus, Pencil, BookOpen, GraduationCap, Users, Loader2, Trash2, Banknote, KeyRound, MessageCircle, Search, GripVertical, Hash, Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toWaNumber } from "@/lib/wa-number";
@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/dialog";
 
 type Academics = {
-  grades: { id: string; name: string }[];
+  grades: { id: string; name: string; code: string | null; stage: string | null; order: number }[];
+  counters?: Record<string, number>; // عدّاد الأكواد الهرمية — الرقم الجاي لكل صف
   subjects: { id: string; name: string }[];
   teachers: { id: string; name: string; phone: string | null; isActive: boolean; loginCode: string | null }[];
   groups: {
@@ -111,6 +112,41 @@ export function GroupsView() {
         toast.success("اتحفظ الترتيب.");
       })
       .catch(() => setGroups(prev)); // رسالة الخطأ بتظهر من api() لوحدها — بنرجّع الترتيب القديم بس
+  }
+
+  const [prefixBusy, setPrefixBusy] = useState(false);
+  /** بادئات مقترحة: ابتدائي 10+ · إعدادي 15+ · ثانوي 20+ — ترتيب الصفوف داخل كل مرحلة، والباقي أرقام حرة */
+  function applySuggestedPrefixes() {
+    if (prefixBusy || !data) return;
+    const grades = data.grades;
+    const used = new Set<string>();
+    const result: Record<string, string> = {};
+    for (const [stage, start] of [["ابتدائي", 10], ["إعدادي", 15], ["ثانوي", 20]] as const) {
+      grades
+        .filter((g) => g.stage === stage)
+        .sort((a, b) => a.order - b.order)
+        .forEach((g, i) => {
+          const p = String(start + i);
+          if (p.length <= 4 && !used.has(p)) { result[g.id] = p; used.add(p); }
+        });
+    }
+    let free = 30;
+    for (const g of grades) {
+      if (result[g.id]) continue;
+      while (used.has(String(free)) && free < 10000) free++;
+      result[g.id] = String(free); used.add(String(free));
+    }
+    setPrefixBusy(true);
+    const ids = grades.map((g) => g.id);
+    (async () => {
+      try {
+        for (const id of ids) {
+          await api("/api/academics", { method: "PATCH", body: { type: "grade", id, code: result[id] } });
+        }
+        toast.success("اتوزعت البادئات المقترحة — راجعها وعدّل اللي محتاج، وفعّل الميزة من الإعدادات.");
+        load();
+      } catch { /* توست الخطأ من api() */ } finally { setPrefixBusy(false); }
+    })();
   }
 
   if (!data) return <Loading />;
@@ -260,16 +296,58 @@ export function GroupsView() {
             className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2">
             <Plus className="w-4.5 h-4.5" /> مرحلة جديدة
           </button>
+          {/* نظام الأكواد الهرمية — بادئة الصف + رقم تسلسلي (الأكواد الجديدة من تسجيل طالب جديد) */}
+          <div className="nk-card rounded-2xl p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-extrabold flex items-center gap-1.5">
+                <Hash className="w-3.5 h-3.5 nk-brand-text" /> أكواد الطلاب الهرمية: بادئة الصف + رقم تسلسلي
+              </p>
+              <button
+                onClick={applySuggestedPrefixes}
+                disabled={prefixBusy || data.grades.length === 0}
+                className="rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-muted disabled:opacity-50 flex items-center gap-1"
+                title="يوزع بادئات مقترحة على كل الصفوف: ابتدائي 10+، إعدادي 15+، ثانوي 20+ — وتقدر تعدّلها بعدين"
+              >
+                {prefixBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />} املأ البادئات المقترحة
+              </button>
+            </div>
+            <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
+              مثال: الأول الثانوي بادئة <b dir="ltr">20</b> → الطلاب: <b dir="ltr">200001، 200002…</b> وبعد 9999 طالب بيتوسّع تلقائيًا لـ<b dir="ltr">2010000</b> من غير تغيير البادئة.
+              بعد الضبط فعّل الميزة من <b>الإعدادات ← الحضور والقدرات ← «أكواد الطلاب الهرمية»</b> — لحد ما تفعّلها الأكواد بتفضل تتولد بالطريقة العادية.
+              الأكواد الموجودة عند الطلاب الحاليين مش بيتغير خالص، والعدّاد بيبدأ من بعد آخر كود موجود.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2">
-            {data.grades.map((g) => (
-              <div key={g.id} className="nk-card rounded-2xl px-4 py-3 flex items-center gap-3">
-                <GraduationCap className="w-4.5 h-4.5 nk-brand-text" />
-                <span className="font-extrabold">{g.name}</span>
-                <button onClick={() => setDialog({ mode: "grade", editId: g.id })} className="text-muted-foreground hover:text-foreground" aria-label="تعديل">
-                  <Pencil className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
+            {data.grades.map((g) => {
+              const counter = data.counters?.[g.id];
+              const nextCode = g.code ? `${g.code}${String(counter ?? 1).padStart(4, "0")}` : null;
+              return (
+                <div key={g.id} className="nk-card rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2.5">
+                  <GraduationCap className="w-4.5 h-4.5 nk-brand-text shrink-0" />
+                  <span className="font-extrabold">{g.name}</span>
+                  {g.stage && <Chip className="bg-muted border-border text-muted-foreground">{g.stage}</Chip>}
+                  {g.code ? (
+                    <div title="بادئة كود الصف">
+                      <Chip className="bg-card border-border">
+                        <Hash className="w-3 h-3" /> بادئة <b dir="ltr" className="nk-num">{g.code}</b>
+                      </Chip>
+                    </div>
+                  ) : (
+                    <Chip className="bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300">من غير بادئة</Chip>
+                  )}
+                  {nextCode && (
+                    <div title="الكود اللي هيتولد للطالب الجاي في الصف ده">
+                      <Chip className="bg-card border-border">
+                        الكود الجاي: <b dir="ltr" className="nk-num">{nextCode}</b>
+                      </Chip>
+                    </div>
+                  )}
+                  <button onClick={() => setDialog({ mode: "grade", editId: g.id })} className="text-muted-foreground hover:text-foreground" aria-label="تعديل">
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            })}
             {data.grades.length === 0 && <div className="nk-card rounded-2xl flex-1"><EmptyState title="مفيش مراحل" /></div>}
           </div>
         </>
@@ -360,6 +438,9 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
       name: "", gradeId: data.grades[0]?.id ?? "", subjectId: data.subjects[0]?.id ?? "",
       teacherId: "", price: "", teacherPercent: "70", room: "", phone: "", whatsapp: "",
       codes: "", // §7 أكواد المجموعة — مفصولة بفواصل/مسافات
+      gradeCode: "", // بادئة الكود الهرمي للمرحلة
+      gradeStage: "", // المرحلة التعليمية
+      gradeNext: "", // إزاحة عدّاد الأكواد للأمام (اختياري — للتعديل فقط)
     };
     if (mode === "group" && existing) {
       const g = existing as Academics["groups"][number];
@@ -373,6 +454,10 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
     if (mode === "teacher" && existing) {
       const t = existing as Academics["teachers"][number];
       return { ...base, name: t.name, phone: t.phone ?? "" };
+    }
+    if (mode === "grade" && existing) {
+      const g = existing as Academics["grades"][number];
+      return { ...base, name: g.name, gradeCode: g.code ?? "", gradeStage: g.stage ?? "" };
     }
     if (existing) return { ...base, name: existing.name };
     return base;
@@ -393,6 +478,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
         });
       }
       if (mode === "teacher") Object.assign(body, { phone: form.phone });
+      if (mode === "grade") {
+        Object.assign(body, {
+          code: form.gradeCode.trim(), // فاضي = مسح البادئة (الصف يرجع للنظام العادي)
+          stage: form.gradeStage,
+          ...(editId && form.gradeNext.trim() ? { nextSeq: parseInt(form.gradeNext, 10) } : {}),
+        });
+      }
       if (editId) body.id = editId;
       await api("/api/academics", { method: editId ? "PATCH" : "POST", body });
       onSaved();
@@ -494,10 +586,48 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 </div>
               )}
             </>
+          ) : mode === "grade" ? (
+            <>
+              <Field label="اسم المرحلة" required>
+                <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="الأول الثانوي" />
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="المرحلة التعليمية" hint="للعرض والتجميع وترتيب البادئات المقترحة">
+                  <select className={inputCls(false)} value={form.gradeStage} onChange={(e) => setForm({ ...form, gradeStage: e.target.value })}>
+                    <option value="">—</option>
+                    <option value="ابتدائي">ابتدائي</option>
+                    <option value="إعدادي">إعدادي</option>
+                    <option value="ثانوي">ثانوي</option>
+                    <option value="أخرى">أخرى</option>
+                  </select>
+                </Field>
+                <Field label="بادئة الكود (اختياري)" hint="أرقام 1-4 خانات، مختلفة لكل صف — مثال: 20">
+                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "nk-num text-center")}
+                    value={form.gradeCode}
+                    onChange={(e) => setForm({ ...form, gradeCode: e.target.value.replace(/[^\d]/g, "").slice(0, 4) })}
+                    placeholder="20" />
+                </Field>
+              </div>
+              {form.gradeCode && (
+                <div className="rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2.5 text-[11px] font-bold text-muted-foreground leading-relaxed">
+                  شكل الكود: <b dir="ltr" className="nk-num text-foreground">{form.gradeCode}{String(form.gradeNext.trim() ? Math.max(parseInt(form.gradeNext, 10) || 1, 1) : (data.counters?.[editId ?? ""] ?? 1)).padStart(4, "0")}</b>
+                  {" "}— وبعد الطالب رقم 9999 بيتوسّع تلقائيًا (مثال: <span dir="ltr" className="nk-num">{form.gradeCode}10000</span>) من غير تغيير البادئة.
+                </div>
+              )}
+              {editId && form.gradeCode && (
+                <Field label="الرقم التسلسلي الجاي (متقدم)" hint="بيتحرك للأمام بس — الرجوع لورا بيرفضه النظام عشان مفيش كود يتستخدم تاني">
+                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "nk-num text-center")}
+                    value={form.gradeNext}
+                    onChange={(e) => setForm({ ...form, gradeNext: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })}
+                    placeholder={String(data.counters?.[editId] ?? 1)} />
+                </Field>
+              )}
+            </>
           ) : (
-            <Field label={mode === "subject" ? "اسم المادة" : "اسم المرحلة"} required>
+            <Field label="اسم المادة" required>
               <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={mode === "subject" ? "فيزياء" : "الأول الثانوي"} />
+                placeholder="فيزياء" />
             </Field>
           )}
 

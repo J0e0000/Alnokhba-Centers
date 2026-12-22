@@ -179,13 +179,29 @@ model Grade {
   centerId String
   name     String // "الأول الثانوي"
   code     String? // بادئة كود المرحلة القابلة للتهيئة (مثال: 11 ابتدائي · 21 إعدادي · 91 ثانوي) — أمثلة مش قيم ثابتة
+  stage    String? // المرحلة التعليمية: ابتدائي | إعدادي | ثانوي | أخرى — للعرض والتجميع وسكيمات البادئات المقترحة
   order    Int       @default(0)
   center   Center    @relation(fields: [centerId], references: [id])
   groups   Group[]
   students Student[]
   books    Book[]
+  codeCounter GradeCodeCounter?
 
   @@unique([centerId, name])
+}
+
+// عدّاد الأكواد التسلسلية لكل صف (نظام الأكواد الهرمي):
+// بادئة الصف + رقم تسلسلي ذرّي بيزيد بس — مفيش إعادة استخدام ولا رجوع لورا،
+// والتوسيع تلقائي: 10|0001 → 100001 … 10|9999 → 109999 … 10|10000 → 1010000
+model GradeCodeCounter {
+  id        String   @id @default(cuid())
+  centerId  String
+  gradeId   String   @unique
+  next      Int      @default(1) // الرقم التسلسلي الجاي (قبل الزيادة)
+  updatedAt DateTime @updatedAt
+  grade     Grade    @relation(fields: [gradeId], references: [id])
+
+  @@index([centerId])
 }
 
 model Subject {

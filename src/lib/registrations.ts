@@ -1,6 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { generateStudentCode, generateQrToken, ApiError, type SessionUser } from "@/lib/auth";
+import { generateStudentCodeInTx } from "@/lib/student-codes";
+import { hasCapability } from "@/lib/center-capabilities";
 import { assertStudentQuotaTx } from "@/lib/entitlements";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { todayStr } from "@/lib/normalize";
@@ -86,13 +88,19 @@ async function syncOne(subId: string, actor: RegistrationSyncActor): Promise<Syn
       ? await tx.grade.findFirst({ where: { centerId: sub.centerId, name: sub.gradeName }, select: { id: true } })
       : null;
 
-    // الكود المحجوز وقت الإرسال — لو اتضرب (نادر جدًا: سباق أكواد) بيتولد بديل جوه نفس المعاملة
+    // الكود المحجوز وقت الإرسال — مع القدرة الهرمية والصف له بادئة → كود هرمي ذرّي جديد
+    // (الكود المحجوز بيفضل fallback للسنتر اللي مش مفعّلة، ولو اتضرب بيتولد بديل جوه نفس المعاملة)
     let code = sub.reservedCode;
     const codeTaken = await tx.student.findUnique({
       where: { centerId_code: { centerId: sub.centerId, code } },
       select: { id: true },
     });
-    if (codeTaken) code = await generateStudentCode(sub.centerId, tx);
+    // فحص القدرة جوه المعاملة هنا آمن: البذر الافتراضي حصل في مرحلة
+    // الموافقة/القراءة الأولى قبل الوصول للمعاملة — لكن للاحتياط بنمرر النتيجة للدالة
+    const wantHierarchical = grade?.id ? await hasCapability(sub.centerId, "hierarchical_codes") : false;
+    if (wantHierarchical || codeTaken) {
+      code = (await generateStudentCodeInTx(tx, sub.centerId, grade?.id ?? null, { hierarchical: wantHierarchical })).code;
+    }
 
     await assertStudentQuotaTx(tx, sub.centerId);
     // §1: مواد الطالب من التسجيل الذاتي — بتتخزن في ملف الطالب وتحدد المجموعات المؤهلة

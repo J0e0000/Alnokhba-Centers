@@ -6,6 +6,7 @@ import {
   Home, CalendarDays, Users, LogOut, LogIn, UserRound, Smartphone,
   Clock, MapPin, GraduationCap, BadgeCheck, Loader2, RefreshCw, Send,
   KeyRound, MessageSquareText, DoorClosed, Users2, CheckCheck, Hourglass, XCircle,
+  Wallet, ClipboardCheck, CheckCircle2, CircleMinus, Banknote, TrendingUp, UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, formatTime12, formatDateAR } from "@/lib/normalize";
@@ -76,6 +77,8 @@ type HomeData = {
   todayScheduled: { subject: string; groupName: string; gradeName: string; startTime: string; endTime: string; room: string | null }[];
   nextLesson: NextLesson | null;
   stats: { groups: number; students: number };
+  /** ميزات بورتال المدرس المفعّلة من مدير المركز — التابات بتظهر حسبها */
+  capabilities?: { money: boolean; attendance: boolean };
 };
 
 type ScheduleData = {
@@ -93,7 +96,7 @@ type ScheduleData = {
   empty: boolean;
 };
 
-type TabId = "home" | "schedule" | "message";
+type TabId = "home" | "schedule" | "message" | "money" | "attendance";
 
 // ============================= Helpers =============================
 
@@ -248,34 +251,43 @@ export function TeacherPortalApp() {
           {tab === "home" && <TeacherHome data={home} onRefresh={doRefresh} refreshing={refreshing} />}
           {tab === "schedule" && <TeacherSchedule />}
           {tab === "message" && <TeacherMessages teacherName={t.name} />}
+          {tab === "money" && <TeacherMoney teacherName={t.name} />}
+          {tab === "attendance" && <TeacherAttendance teacherName={t.name} />}
         </div>
       </main>
 
-      {/* ===== bottom nav، 3 تابات: الرئيسية / جدولي / رسالة ===== */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل المدرس">
-        <div className="mx-auto max-w-lg grid grid-cols-3 h-16">
-          {([
-            { id: "home", label: "الرئيسية", icon: <Home className="w-5 h-5" /> },
-            { id: "schedule", label: "جدولي", icon: <CalendarDays className="w-5 h-5" /> },
-            { id: "message", label: "رسالة", icon: <MessageSquareText className="w-5 h-5" /> },
-          ] as { id: TabId; label: string; icon: React.ReactNode }[]
-          ).map((n) => (
-            <button
-              key={n.id}
-              onClick={() => setTab(n.id)}
-              className={cn(
-                "relative flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition",
-                tab === n.id ? "nk-brand-text" : "text-muted-foreground",
-              )}
-            >
-              <span key={tab === n.id ? `${n.id}-on` : `${n.id}-off`} className={cn("grid place-items-center", tab === n.id && "nk-anim-tab")}>
-                {n.icon}
-              </span>
-              <span>{n.label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
+      {/* ===== bottom nav — التابات الأساسية + الميزات المفعّلة من المدير ===== */}
+      {(() => {
+        const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
+          { id: "home", label: "الرئيسية", icon: <Home className="w-5 h-5" /> },
+          { id: "schedule", label: "جدولي", icon: <CalendarDays className="w-5 h-5" /> },
+          { id: "message", label: "رسالة", icon: <MessageSquareText className="w-5 h-5" /> },
+        ];
+        if (home.capabilities?.attendance) tabs.push({ id: "attendance", label: "الحضور", icon: <ClipboardCheck className="w-5 h-5" /> });
+        if (home.capabilities?.money) tabs.push({ id: "money", label: "فلوسي", icon: <Wallet className="w-5 h-5" /> });
+        const gridCols = tabs.length <= 3 ? "grid-cols-3" : tabs.length === 4 ? "grid-cols-4" : "grid-cols-5";
+        return (
+          <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل المدرس">
+            <div className={cn("mx-auto max-w-lg grid h-16", gridCols)}>
+              {tabs.map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => setTab(n.id)}
+                  className={cn(
+                    "relative flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition",
+                    tab === n.id ? "nk-brand-text" : "text-muted-foreground",
+                  )}
+                >
+                  <span key={tab === n.id ? `${n.id}-on` : `${n.id}-off`} className={cn("grid place-items-center", tab === n.id && "nk-anim-tab")}>
+                    {n.icon}
+                  </span>
+                  <span>{n.label}</span>
+                </button>
+              ))}
+            </div>
+          </nav>
+        );
+      })()}
 
       {/* الجولة — كانت متسطبة مبرمجياً ومش بتترندر أبداً (باج اتصلح) */}
       <Tour
@@ -1013,6 +1025,279 @@ function LoadingBlock() {
       <div className="nk-anim-shimmer h-24 rounded-2xl" />
       <div className="nk-anim-shimmer h-16 rounded-2xl" />
       <div className="nk-anim-shimmer h-16 rounded-2xl" />
+    </div>
+  );
+}
+
+// ============================= فلوسي (ميزة المدير) =============================
+// قراءة فقط — رصيد ومستحقات وآخر حركات التسوية بتاعة المدرس نفسه. السيرفر هو اللي
+// بيحسب كل حاجة من الليدجر، والميزة بتتقفل/بتتفتح من إعدادات المركز.
+
+type MoneyData = {
+  teacher: { name: string } | null;
+  stats: { balance: number; totalEarned: number; totalPaid: number; thisMonthEarned: number };
+  settlements: { id: string; type: string; amount: number; date: string; note: string | null; sessionDate: string | null; sessionTime: string | null }[];
+  groups: { id: string; name: string; subject: string; price: number; teacherPercent: number }[];
+};
+
+function egp(pi: number): string {
+  return `${(pi / 100).toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ج`;
+}
+
+function TeacherMoney({ teacherName }: { teacherName: string }) {
+  const [data, setData] = useState<MoneyData | null>(null);
+  const [err, setErr] = useState(false);
+
+  useEffect(() => {
+    tapi<MoneyData>("/api/teacher-portal/money", { silent: true })
+      .then(setData)
+      .catch(() => setErr(true));
+  }, []);
+
+  if (err) {
+    return (
+      <div className="nk-card rounded-2xl p-6 text-center text-sm font-bold text-muted-foreground">
+        مش قدرنا نجيب مستحقاتك دلوقتي — اسحب لتحديث أو جرب بعدين.
+      </div>
+    );
+  }
+  if (!data) return <LoadingBlock />;
+
+  const stats = [
+    { label: "الرصيد الحالي", value: data.stats.balance, accent: data.stats.balance >= 0 },
+    { label: "مستحقات الشهر", value: data.stats.thisMonthEarned, accent: true },
+    { label: "إجمالي المستحق", value: data.stats.totalEarned, accent: true },
+    { label: "المصروف لك", value: data.stats.totalPaid, accent: false },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <h2 className="font-extrabold text-lg">فلوسي — {teacherName}</h2>
+
+      <div className="grid grid-cols-2 gap-2">
+        {stats.map((s) => (
+          <div key={s.label} className={cn("nk-card rounded-2xl p-3.5", s.accent ? "text-emerald-700" : "text-muted-foreground")}>
+            <p className="text-[11px] font-bold text-muted-foreground">{s.label}</p>
+            <p className={cn("text-xl font-black nk-num mt-0.5", s.accent && "text-emerald-700")}>{egp(s.value)}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="nk-card rounded-2xl p-4">
+        <h3 className="font-extrabold text-sm flex items-center gap-1.5"><TrendingUp className="w-4 h-4 nk-brand-text" /> نسبتك في المجموعات</h3>
+        <div className="mt-2 space-y-1.5">
+          {data.groups.length === 0 && <p className="text-xs font-bold text-muted-foreground">مفيش مجموعات ليك لسه.</p>}
+          {data.groups.map((g) => (
+            <div key={g.id} className="flex items-center justify-between gap-2 text-xs font-bold">
+              <span className="truncate">{g.subject} — مجموعة {g.name}</span>
+              <span className="text-muted-foreground shrink-0 nk-num">{egp(g.price)} × {g.teacherPercent}% = <b className="text-foreground nk-num">{egp(Math.round((g.price * g.teacherPercent) / 100))}</b> للحصة</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[10px] font-bold text-muted-foreground mt-2 leading-relaxed">
+          الحسابات من سجل السنتر — لو في اختلاف كلّم الاستقبال أو المدير.
+        </p>
+      </div>
+
+      <div className="nk-card rounded-2xl p-4">
+        <h3 className="font-extrabold text-sm">آخر الحركات</h3>
+        <ul className="mt-2 divide-y">
+          {data.settlements.length === 0 && <li className="py-2 text-xs font-bold text-muted-foreground">مفيش حركات لسه.</li>}
+          {data.settlements.slice(0, 30).map((s) => (
+            <li key={s.id} className="py-2 flex items-center justify-between gap-2 text-xs font-bold">
+              <span className="min-w-0">
+                <span className={cn(s.type === "EARNED" ? "text-emerald-700" : "text-rose-700")}>{s.type === "EARNED" ? "مستحق" : "تسوية"}</span>
+                {" · "}{s.sessionDate ?? s.date}
+                {s.sessionTime && <span className="text-muted-foreground nk-num"> {s.sessionTime}</span>}
+                {s.note && <span className="block text-[10px] text-muted-foreground truncate">{s.note}</span>}
+              </span>
+              <b className={cn("nk-num shrink-0", s.type === "EARNED" ? "text-emerald-700" : "text-rose-700")}>{egp(s.amount)}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+// ============================= الحضور (ميزة المدير) =============================
+// المدرس بيحضّر طلاب مجموعاته من بورتفاله — الحصة بتتفتح لوحدها لو لسه مقفولة،
+// ومفيش أي تحميل/تحصيل فلوس من هنا (الفلوس للاستقبال).
+
+type AttPick = {
+  today: string;
+  sessions: { id: string; startTime: string; endTime: string; status: string; subject: string; groupName: string; room: string | null }[];
+  slots: { id: string; startTime: string; endTime: string; subject: string; groupName: string; room: string | null }[];
+};
+
+type AttRoster = {
+  session: { id: string; date: string; startTime: string; endTime: string; status: string; subject: string; groupName: string; room: string | null };
+  roster: { studentId: string; name: string; code: string; attId: string | null; status: string | null; checkInAt: string | null }[];
+};
+
+const MARKS: { id: string; label: string; icon: React.ReactNode; cls: string }[] = [
+  { id: "PRESENT", label: "حاضر", icon: <CheckCircle2 className="w-3.5 h-3.5" />, cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  { id: "LATE", label: "متأخر", icon: <Hourglass className="w-3.5 h-3.5" />, cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  { id: "EXCUSED", label: "بعذر", icon: <CircleMinus className="w-3.5 h-3.5" />, cls: "bg-sky-50 text-sky-700 border-sky-200" },
+  { id: "ABSENT", label: "غائب", icon: <XCircle className="w-3.5 h-3.5" />, cls: "bg-rose-50 text-rose-700 border-rose-200" },
+];
+
+function TeacherAttendance({ teacherName }: { teacherName: string }) {
+  const [pick, setPick] = useState<AttPick | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [roster, setRoster] = useState<AttRoster | null>(null);
+  const [busyStu, setBusyStu] = useState<string | null>(null);
+  const [err, setErr] = useState(false);
+
+  const loadPick = useCallback(async () => {
+    try {
+      const d = await tapi<AttPick>("/api/teacher-portal/attendance", { silent: true });
+      setPick(d);
+      setErr(false);
+      // حصة واحدة بس؟ افتحها على طول
+      if (d.sessions.length === 1) setSessionId(d.sessions[0].id);
+      else if (d.sessions.length === 0 && d.slots.length === 1) setSessionId(`slot:${d.slots[0].id}`);
+      else setSessionId(null);
+    } catch { setErr(true); }
+  }, []);
+
+  useEffect(() => { void loadPick(); }, [loadPick]);
+
+  // roster: sessionId عادي أو slot:ID (خانة لسه مفتوحتش — العرض بيجيب كشف المجموعة من الحصة لو موجودة)
+  useEffect(() => {
+    if (!sessionId) { setRoster(null); return; }
+    const sid = sessionId.startsWith("slot:") ? sessionId.slice(5) : sessionId;
+    tapi<AttRoster>(`/api/teacher-portal/attendance?sessionId=${sid}`, { silent: true })
+      .then(setRoster)
+      .catch(() => setRoster(null));
+  }, [sessionId]);
+
+  async function mark(studentId: string, status: string) {
+    if (!sessionId || busyStu) return;
+    setBusyStu(studentId);
+    try {
+      const body = sessionId.startsWith("slot:")
+        ? { slotId: sessionId.slice(5), studentId, status }
+        : { sessionId, studentId, status };
+      await tapi("/api/teacher-portal/attendance", { method: "POST", body });
+      const sid = sessionId.startsWith("slot:") ? sessionId.slice(5) : sessionId;
+      const r = await tapi<AttRoster>(`/api/teacher-portal/attendance?sessionId=${sid}`, { silent: true });
+      setRoster(r);
+      if (sessionId.startsWith("slot:")) {
+        setSessionId(r.session.id); // الحصة اتفتحت — كمّل بالـsession الحقيقي
+        void loadPick();
+      }
+    } catch { /* توست */ } finally { setBusyStu(null); }
+  }
+
+  if (err) {
+    return (
+      <div className="space-y-3">
+        <h2 className="font-extrabold text-lg">تحضير النهاردة</h2>
+        <div className="nk-card rounded-2xl p-6 text-center text-sm font-bold text-muted-foreground">
+          مش قدرنا نجيب حصصك دلوقتي — <button onClick={() => void loadPick()} className="nk-brand-text underline">جرب تاني</button>.
+        </div>
+      </div>
+    );
+  }
+  if (!pick) return <LoadingBlock />;
+
+  const counts = roster
+    ? MARKS.map((m) => ({ ...m, n: roster.roster.filter((r) => r.status === m.id).length }))
+    : [];
+
+  return (
+    <div className="space-y-3">
+      <h2 className="font-extrabold text-lg">تحضير النهاردة — {teacherName}</h2>
+
+      {!sessionId && (
+        <div className="space-y-2">
+          {pick.sessions.length === 0 && pick.slots.length === 0 && (
+            <div className="nk-card rounded-2xl p-6 text-center text-sm font-bold text-muted-foreground">
+              مفيش حصص ليك النهاردة — استنى حصتك الجاية أو راجع «جدولي».
+            </div>
+          )}
+          {pick.sessions.length + pick.slots.length > 1 && (
+            <>
+              <p className="text-xs font-bold text-muted-foreground">اختار الحصة:</p>
+              {[...pick.sessions.map((s) => ({ ...s, slotId: null as string | null })),
+                ...pick.slots.map((s) => ({ ...s, id: "", slotId: s.id, status: "SCHEDULED" }))].map((s, i) => (
+                <button key={`${s.id || s.slotId}-${i}`} onClick={() => setSessionId(s.id || `slot:${s.slotId}`)}
+                  className="nk-card rounded-2xl p-3.5 w-full text-start hover:bg-muted/40 transition">
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="text-sm">{s.subject} — مجموعة {s.groupName}</b>
+                    <span className="text-xs font-extrabold text-muted-foreground nk-num" dir="ltr">{formatTime12(s.startTime)}</span>
+                  </div>
+                  {s.room && <p className="text-[11px] font-bold text-muted-foreground mt-0.5">{s.room}</p>}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
+      {sessionId && roster && (
+        <>
+          <div className="nk-card rounded-2xl p-3.5 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <b className="text-sm">{roster.session.subject} — مجموعة {roster.session.groupName}</b>
+              <p className="text-[11px] font-bold text-muted-foreground nk-num" dir="ltr">
+                {formatTime12(roster.session.startTime)}{roster.session.room ? ` · ${roster.session.room}` : ""}
+              </p>
+            </div>
+            <button onClick={() => { setSessionId(null); setRoster(null); }} className="text-xs font-extrabold text-muted-foreground hover:text-foreground shrink-0">
+              تغيير الحصة
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {counts.map((c) => (
+              <span key={c.id} className={cn("rounded-full border px-2.5 py-1 text-[11px] font-extrabold flex items-center gap-1", c.cls)}>
+                {c.icon} {c.label} <b className="nk-num">{c.n}</b>
+              </span>
+            ))}
+          </div>
+
+          {roster.roster.length === 0 && (
+            <div className="nk-card rounded-2xl p-6 text-center text-sm font-bold text-muted-foreground">مفيش طلاب مسجلين في المجموعة دي.</div>
+          )}
+
+          <ul className="space-y-2">
+            {roster.roster.map((r) => (
+              <li key={r.studentId} className="nk-card rounded-2xl p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <b className="text-sm truncate block">{r.name}</b>
+                    <p className="text-[10px] font-bold text-muted-foreground nk-num" dir="ltr">
+                      {r.code}{r.checkInAt ? ` · دخول ${formatTime12(r.checkInAt.slice(11, 16))}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex gap-1 shrink-0">
+                    {MARKS.map((m) => (
+                      <button
+                        key={m.id}
+                        disabled={busyStu === r.studentId}
+                        onClick={() => void mark(r.studentId, m.id)}
+                        aria-label={`${m.label} — ${r.name}`}
+                        className={cn(
+                          "rounded-lg border px-2 py-1.5 text-[10px] font-extrabold transition disabled:opacity-50 active:scale-95",
+                          r.status === m.id ? m.cls : "bg-card border-border text-muted-foreground hover:bg-muted",
+                        )}
+                      >
+                        {busyStu === r.studentId ? <Loader2 className="w-3 h-3 animate-spin" /> : m.icon}
+                        <span className="sr-only">{m.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[10px] font-bold text-muted-foreground leading-relaxed px-1">
+            التسجيل هنا تحضير بس — من غير أي تحميل أو فلوس. الغايب = مش محضر، وممكن تراجع أي حالة في أي وقت.
+          </p>
+        </>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { isSingleTenantMode } from "@/lib/tenant";
 import {
   getPortalTeacher, createTeacherSession, destroyTeacherSession, verifyTeacherLogin,
 } from "@/lib/teacher-auth";
+import { hasCapability } from "@/lib/center-capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +88,11 @@ export const GET = handler(async () => {
       id: teacher.id,
       name: teacher.name,
       center: { ...teacher.center, coBrand: isSingleTenantMode() },
+    },
+    // ميزات بورتال المدرس المفعّلة من مدير المركز — البورتال بيعرض بس اللي مفعّل
+    capabilities: {
+      money: await hasCapability(teacher.centerId, "teacher_money_view"),
+      attendance: await hasCapability(teacher.centerId, "teacher_attendance"),
     },
     today,
     todaySessions: todaySessions.map((s) => {

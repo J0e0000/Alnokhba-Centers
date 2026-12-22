@@ -2,7 +2,9 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireModule } from "@/lib/entitlements";
 import { assertStudentQuotaTx } from "@/lib/entitlements";
-import { requireCenterUser, canRegisterStudents, generateStudentCode, generateQrToken, ApiError } from "@/lib/auth";
+import { requireCenterUser, canRegisterStudents, generateQrToken, ApiError } from "@/lib/auth";
+import { generateStudentCodeInTx } from "@/lib/student-codes";
+import { hasCapability } from "@/lib/center-capabilities";
 import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw, normalizeDigits, validateEgyptianPhone, toPiastres } from "@/lib/normalize";
@@ -96,6 +98,7 @@ export const GET = handler(async (req: Request) => {
 type CreateBody = {
   name?: string; phone?: string; parentName?: string; parentPhone?: string;
   gradeId?: string; school?: string; groupIds?: string[]; status?: string; notes?: string; code?: string;
+  subjects?: unknown; // §1 مواد الطالب (array أسماء) — اختياري
 };
 
 /** POST /api/students — register new student with smart validation */
@@ -150,35 +153,46 @@ export const POST = handler(async (req: Request) => {
 
   const status = ["ACTIVE", "PAUSED", "ARCHIVED"].includes(body.status ?? "") ? body.status! : "ACTIVE";
 
-  // 5-digit code: auto-generate or validate manual override
-  let code: string;
+  // الكود: يدوي للمدير (4-10 أرقام — يساعد نقل كود هرمي/خارجي) أو توليد تلقائي
+  let manualCode: string | null = null;
   if (body.code && cleanRaw(body.code)) {
     const raw = cleanRaw(String(body.code));
-    if (!/^\d{5}$/.test(raw)) {
-      throw new ApiError(`كود الطالب لازم يكون 5 أرقام بالظبط — اللي كتبته ${raw.length} رقم.`);
+    if (!/^\d{4,10}$/.test(raw)) {
+      throw new ApiError(`كود الطالب لازم أرقام من 4 لـ 10 خانات — اللي كتبته ${raw.length} خانة.`);
     }
     if (user.role !== "MANAGER") {
-      throw new ApiError("تغيير الكود اليدوي للمدير بس — الكود بيتولد أوتوماتيك.");
+      throw new ApiError("تغيير الكود اليدوي للمدير بس — الكود بيتولد أوتوماتيك.", 403);
     }
     const exists = await db.student.findUnique({ where: { centerId_code: { centerId: user.centerId, code: raw } } });
     if (exists) throw new ApiError(`الكود ${raw} مستخدم لطالب تاني في نفس السنتر — اختار كود تاني.`);
-    code = raw;
-  } else {
-    code = await generateStudentCode(user.centerId);
+    manualCode = raw;
   }
 
-  const student = await db.$transaction(async (tx) => {
+  // التسجيل جوه معاملة — التوليد الهرمي بنفس المعاملة (عدّاد ذرّي) + إعادة محاولة على سباق الكود
+  const isP2002 = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
+  // فحص القدرة بره المعاملة (قراءة الكاش ممكن تعمل بذر أول مرة — nested write جوه tx = deadlock SQLite)
+  const hierEnabled = gradeId ? await hasCapability(user.centerId, "hierarchical_codes") : false;
+  const phoneNorm = phoneCheck.normalized; // القيم المطبّعة تتثبت قبل المعاملة (narrowing)
+  const parentPhoneNorm = parentPhoneCheck.normalized;
+  async function createStudentTx(tx: import("@prisma/client").Prisma.TransactionClient) {
     // حصة الطلاب من الخطة (Master Prompt §5) — جوه الـ transaction لمنع السباق
     await assertStudentQuotaTx(tx, user.centerId);
+    let code = manualCode;
+    let hier = false;
+    if (!code) {
+      const gen = await generateStudentCodeInTx(tx, user.centerId, gradeId, { hierarchical: hierEnabled });
+      code = gen.code;
+      hier = gen.hierarchical;
+    }
     const st = await tx.student.create({
       data: {
         centerId: user.centerId,
         code,
         qrToken: generateQrToken(),
         name,
-        phone: phoneCheck.normalized,
+        phone: phoneNorm,
         parentName,
-        parentPhone: parentPhoneCheck.normalized,
+        parentPhone: parentPhoneNorm,
         gradeId,
         school: body.school?.trim() || null,
         // §1 مواد الطالب (JSON أسماء) — بتحدد المجموعات المؤهلة والجدول
@@ -192,8 +206,23 @@ export const POST = handler(async (req: Request) => {
         data: { studentId: st.id, groupId: g.id, registeredBy: user.id },
       });
     }
-    return st;
-  });
+    return { st, hier };
+  }
+  let student: import("@prisma/client").Student | undefined;
+  let hierarchical = false;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await db.$transaction(createStudentTx);
+      student = res.st;
+      hierarchical = res.hier;
+      break;
+    } catch (e) {
+      // سباق الكود (مثال: كود يدوي قديم اتفادى العدّاد بالصدفة) — محاولة جديدة برقم تسلسلي أعد
+      if (attempt < 3 && !manualCode && isP2002(e)) continue;
+      throw e;
+    }
+  }
+  if (!student) throw new ApiError("حصل خطأ غير متوقع في التسجيل — جرب تاني.", 500);
 
   // ===== Smart detection: احتمال تكرار (نفس رقم الطالب / نفس رقم ولي الأمر) =====
   // مش مانع التسجيل — التوأم والإخوة بيشاركوا رقم ولي أمر فعلاً — بس بننبّه فورًا:
@@ -244,7 +273,7 @@ export const POST = handler(async (req: Request) => {
     action: AUDIT.STUDENT_CREATED,
     entity: "STUDENT",
     entityId: student.id,
-    after: { code: student.code, name: student.name, groups: groups.map((g) => g.name) },
+    after: { code: student.code, name: student.name, groups: groups.map((g) => g.name), hierarchicalCode: hierarchical },
   });
   // قابل للتراجع (spec §13) — التراجع بيرجّع الطالب للأرشفة (مش مسح)
   await recordUndo({
@@ -254,7 +283,7 @@ export const POST = handler(async (req: Request) => {
     inverse: { id: student.id, status: "ACTIVE" },
   });
 
-  return ok({ student: { id: student.id, code: student.code, name: student.name, qrToken: student.qrToken }, warnings: dupWarnings }, { status: 201 });
+  return ok({ student: { id: student.id, code: student.code, name: student.name, qrToken: student.qrToken, hierarchical }, warnings: dupWarnings }, { status: 201 });
 });
 
 /** PUT /api/students — quick helper: price override for a registration (manager) */
