@@ -19,5 +19,5 @@ rsync -a --delete \
   ./ /tmp/deploycopy/
 
 cd /tmp/deploycopy
-npx vercel link --yes --project alnokhba-centers --scope youssefs-projects-d899e385 --token="$TOKEN" >/dev/null 2>&1 || true
+npx vercel link --yes --project alnokhba-centers --scope alnokhba --token="$TOKEN" >/dev/null 2>&1 || true
 npx vercel deploy --prod --yes --token="$TOKEN" 2>&1 | grep -vE 'token|Token' | tail -8
