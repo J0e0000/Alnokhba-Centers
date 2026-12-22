@@ -23,7 +23,7 @@ export const GET = handler(async (req: Request) => {
   // حماية ذروة التسجيل — الرئيسية فيها QR + إشعارات: 60 قراءة/دقيقة لكل طالب
   rateLimit(`portal-home:${student.id}:${clientIpOf(req)}`, 60, 60_000);
 
-  const [unread, nextLesson, lastAnnouncement, qrDataUrl, balance, progress, capabilities] = await Promise.all([
+  const [unread, nextLesson, lastAnnouncement, qrDataUrl, balance, progress, capabilities, recentTxns] = await Promise.all([
     db.studentNotification.count({ where: { studentId: student.id, readAt: null } }),
     computeNextLesson(student.id),
     latestAnnouncementsFor(student.id, student.centerId, student.gradeId ?? null, 1),
@@ -36,6 +36,13 @@ export const GET = handler(async (req: Request) => {
     studentBalance(student.id),
     portalProgress(student.id, student.centerId),
     getCenterCapabilities(student.centerId),
+    // §11 كشف حساب مبسّط للطالب — آخر 20 حركة من الليدجر (قراءة فقط، من غير بيانات حساسة)
+    db.studentTransaction.findMany({
+      where: { studentId: student.id, type: { in: ["PAYMENT", "REFUND", "ADJUSTMENT", "CHARGE"] } },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { id: true, type: true, amount: true, method: true, reason: true, createdAt: true },
+    }),
   ]);
 
   return ok({
@@ -50,6 +57,8 @@ export const GET = handler(async (req: Request) => {
     nextLesson,
     lastAnnouncement: lastAnnouncement[0] ?? null,
     progress,
+    // §11 كشف الحساب (نفس الليدجر — البيانات النقدية مش مخزّنة، مُشتقة من الحركات)
+    recentTxns,
     // قدرات المركز — البورتال بيعرض بس طرق الحضور المفعّلة
     capabilities,
   });

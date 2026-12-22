@@ -262,6 +262,9 @@ model Group {
   teacherPercent Int               @default(50) // 0..100
   room           String?
   whatsappUrl    String? // https://chat.whatsapp.com/<invite> — جروب واتساب أولياء الأمور للمجموعة
+  // السعة الاختيارية للمجموعة (عدد المقاعد) — null = بدون حد. بتتحقق على مستوى الـ API
+  // وقت التسجيل/الإضافة (زي نمط Room.capacity) مع عرض المقاعد المتاحة في الواجهة (spec §8)
+  capacity       Int?
   isActive       Boolean           @default(true)
   // ترتيب العرض اليدوي للمجموعات (سحب وإفلات بيتحفظ في القاعدة — نقل الصف المرئي
   // مستقل تمامًا عن الجدول الزمني. نفس نمط Room.order)
@@ -580,7 +583,7 @@ model StudentTransaction {
   sessionId   String?
   type        String // CHARGE | PAYMENT | REFUND | ADJUSTMENT
   amount      Int // signed piastres
-  method      String? // CASH | VODAFONE | INSTAPAY (payments)
+  method      String? // CASH | VODAFONE | INSTAPAY | WALLET | SETTLEMENT (payments/settlements)
   reason      String?
   idemKey     String?              @unique // idempotency key (emergency EMG-… / payments client key) — duplicate posts return the original
   refTxnId    String? // المعاملة الأصلية اللي العملية دي بتصححها (استرداد/عكس مرتبط) — الأصل عمره ما يتعمل عليه update/delete
@@ -987,11 +990,16 @@ model StudentNotification {
   announcementId String?
   readAt         DateTime?
   createdAt      DateTime      @default(now())
+  // §10 منع التكرار: هاش (نوع + عنوان + نص + يوم القاهرة) — إعادة المحاولة/النقر المزدوج
+  // بيرجعوا لنفس المفتاح → السطر التاني بيتشال (skipDuplicates) بدل ما يتراكم سبام.
+  // null للسجلات القديمة والإنشاءات اليدوية — الـ unique بيسمح بعدد غير محدود من NULLs (migration آمنة).
+  dedupeKey      String?
   student        Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   announcement   Announcement? @relation(fields: [announcementId], references: [id], onDelete: Cascade)
 
   @@index([centerId, studentId, readAt])
   @@index([centerId, createdAt])
+  @@unique([studentId, dedupeKey])
 }
 
 // ============================= WEB PUSH =============================

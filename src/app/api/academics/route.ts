@@ -36,6 +36,22 @@ export function normalizeWhatsapp(raw: string | undefined | null): string | null
   return m[0];
 }
 
+/**
+ * §8 سعة المجموعة — تطبيع قيمة capacity:
+ * - "" / null / undefined → undefined (مش جزء من التعديل) أو null (مسح الحد) حسب السياق
+ * - قاعدة: عدد صحيح 0..10000 — أي قيمة تانية تترفض برسالة واضحة
+ * (undefined = مفيش تغيير، null = بدون حد، رقم = حد)
+ */
+export function parseCapacity(raw: unknown): number | null | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null || raw === "" || raw === "null") return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > 10000) {
+    throw new ApiError("سعة المجموعة لازم تكون عدد صحيح من 0 لـ 10000 (أو فاضية = بدون حد).");
+  }
+  return n;
+}
+
 /** GET /api/academics — all academic references for the center
  *
  * فلاتر اختيارية بتأثر على قايمة المجموعات بس (الباقي زي ما هو):
@@ -76,7 +92,7 @@ export const GET = handler(async (req: Request) => {
     : sort === "students" ? [{ students: { _count: "asc" } }, { name: "asc" }]
     : [{ order: "asc" }, { name: "asc" }]; // الترتيب المحفوظ (سحب وإفلات بيتحفظ في القاعدة)
 
-  const [grades, subjects, teachers, groups, counters] = await Promise.all([
+  const [grades, subjects, teachers, groups, counters, teacherUsers] = await Promise.all([
     db.grade.findMany({ where: { centerId: user.centerId }, orderBy: { order: "asc" } }),
     db.subject.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
     db.teacher.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
@@ -96,7 +112,10 @@ export const GET = handler(async (req: Request) => {
     }),
     // عدّادات الأكواد الهرمية — الرقم الجاي لكل صف (للعرض في إعدادات المراحل)
     db.gradeCodeCounter.findMany({ where: { centerId: user.centerId }, select: { gradeId: true, next: true } }),
+    // §9: أي مدرس له حساب موظف مربوط — عشان زر «عمل حساب» يظهر بس للي مفيش حساب
+    db.user.findMany({ where: { centerId: user.centerId, teacherRefId: { not: null } }, select: { teacherRefId: true } }),
   ]);
+  const teacherIdsWithUser = new Set(teacherUsers.map((u) => u.teacherRefId as string));
 
   return ok({
     grades: grades.map((g) => ({ id: g.id, name: g.name, order: g.order, code: g.code, stage: g.stage })),
@@ -105,6 +124,8 @@ export const GET = handler(async (req: Request) => {
     // كود دخول المدرس للبورتال بيتوزع للمدير بس — موظف الاستقبال/الامتحانات ميشوفوش
     teachers: teachers.map((t) => ({
       id: t.id, name: t.name, phone: t.phone, isActive: t.isActive,
+      // §9: هل للمدرس حساب موظف مربوط (زر «عمل حساب» بيظهر للمدير بس لما يبقى false)
+      hasUser: teacherIdsWithUser.has(t.id),
       ...(user.role === "MANAGER" ? { loginCode: t.loginCode } : {}),
     })),
     groups: groups.map((g) => ({
@@ -114,6 +135,9 @@ export const GET = handler(async (req: Request) => {
       teacher: g.teacher?.name ?? null, teacherId: g.teacherId,
       price: g.sessionPrice, teacherPercent: g.teacherPercent, room: g.room,
       whatsapp: g.whatsappUrl,
+      // §8 السعة: المقاعد المطلوبة (null = بلا حد) + المتاح = السعة − المسجلين النشطين
+      capacity: g.capacity,
+      seatsFree: g.capacity == null ? null : Math.max(0, g.capacity - g._count.students),
       codes: g.codes.map((c) => c.code),
       students: g._count.students, schedules: g._count.schedules,
       // الحقول الجديدة: ترتيب العرض المحفوظ + عدد الطلاب (نفس القيمة) + الحالة
@@ -130,6 +154,7 @@ type CreateBody = {
   price?: number; teacherPercent?: number; room?: string;
   whatsapp?: string; // لينك جروب واتساب أولياء الأمور (فاضي = مسح)
   codes?: string[]; // §7 أكواد المجموعة (متعددة) — فريدة داخل السنتر
+  capacity?: number | null; // §8 سعة المجموعة (عدد المقاعد — null = بدون حد)
   // grade
   code?: string; // بادئة كود المرحلة (مثال: 11 / 21 / 91 — أمثلة مش قيم ثابتة)
   stage?: string; // المرحلة التعليمية: ابتدائي | إعدادي | ثانوي | أخرى
@@ -266,12 +291,16 @@ export const POST = handler(async (req: Request) => {
     const pct = Number(body.teacherPercent ?? 50);
     if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ApiError("نسبة المدرس لازم تكون رقم صحيح من 0 لـ 100.");
 
+    // §8 السعة الاختيارية — عدد صحيح ≥ 0 أو null (بدون حد)
+    const capacity = parseCapacity(body.capacity);
+
     const group = await db.group.create({
       data: {
         centerId: user.centerId, name,
         gradeId: grade.id, subjectId: subject.id, teacherId: teacher?.id ?? null,
         sessionPrice: price, teacherPercent: pct, room: body.room?.trim() || null,
         whatsappUrl: normalizeWhatsapp(body.whatsapp),
+        ...(capacity !== undefined ? { capacity } : {}),
       },
     });
     await logAudit({
@@ -328,6 +357,8 @@ export const PATCH = handler(async (req: Request) => {
     }
     if (body.room !== undefined) data.room = body.room?.trim() || null;
     if (body.whatsapp !== undefined) data.whatsappUrl = normalizeWhatsapp(body.whatsapp);
+    // §8 السعة — تغييرها لقيمة أقل من المسجلين الحاليين مسموح لكن مش بيلغي حد (بيمنع الجديد بس)
+    if (body.capacity !== undefined) data.capacity = parseCapacity(body.capacity);
 
     await db.group.update({ where: { id }, data: data as never });
     // §7 مزامنة الأكواد (إضافة/حذف/رفض مكرر)

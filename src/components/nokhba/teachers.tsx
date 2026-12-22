@@ -33,6 +33,8 @@ type TeacherRow = {
   id: string; name: string; phone: string | null; isActive: boolean;
   /** كود بورتال المدرس — للمدير بس */
   loginCode?: string;
+  /** §9: هل للمدرس حساب موظف مربوط؟ (للمدير بس) */
+  hasUser?: boolean;
   subjects: string[]; grades: string[]; groups: string[];
   weeklySessions: number; totalStudents: number;
   next: NextSession | null;
@@ -160,6 +162,7 @@ function TeacherDetailDialog({ tc, open, onClose, isManager, onChanged }: {
   useLang();
   const [copied, setCopied] = useState(false);
   const [regenBusy, setRegenBusy] = useState(false);
+  const [createUserBusy, setCreateUserBusy] = useState(false); // §9 إنشاء حساب الموظف
   const code = tc.loginCode ?? "";
 
   async function copyCode() {
@@ -273,6 +276,40 @@ function TeacherDetailDialog({ tc, open, onClose, isManager, onChanged }: {
               <p className="text-[10px] font-bold text-muted-foreground leading-relaxed m-0">
                 {t("المدرس بيسجل دخول من /teacher بموبايله + الكود ده. الكود للمدير بس — الاستقبال مش شايفه.", "The teacher signs in at /teacher with their mobile + this code. Manager-only — reception never sees it.")}
               </p>
+              {/* §9: إنشاء حساب موظف مربوط بالمدرس — بيظهر بس لما يكون مفيش حساب */}
+              {tc.hasUser === false && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (createUserBusy) return;
+                    setCreateUserBusy(true);
+                    try {
+                      const d = await api<{ username: string; initialPassword: string }>("/api/registrations", {
+                        method: "PATCH",
+                        body: { action: "create-teacher-user", teacherId: tc.id },
+                      });
+                      await navigator.clipboard?.writeText(`${d.username} / ${d.initialPassword}`).catch(() => {});
+                      toast.success(t(
+                        `اتعمل الحساب — اسم المستخدم ${d.username} وكلمة السر ${d.initialPassword} — اتنسخوا للكليبورد، سلّمهم للمدرس`,
+                        `Account created — username ${d.username} password ${d.initialPassword} (copied — give them to the teacher)`
+                      ), { duration: 12000 });
+                      onChanged?.();
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : t("فشل إنشاء الحساب", "Failed to create account"));
+                    } finally {
+                      setCreateUserBusy(false);
+                    }
+                  }}
+                  disabled={createUserBusy}
+                  className="h-10 rounded-xl border-2 border-border bg-card text-xs font-extrabold flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
+                >
+                  {createUserBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                  {t("عمل حساب موظف للمدرس (دخول من /login)", "Create staff account (sign-in at /login)")}
+                </button>
+              )}
+              {tc.hasUser === true && (
+                <p className="text-[10px] font-bold text-muted-foreground m-0">{t("المدرس ده ليه حساب موظف مربوط.", "This teacher already has a linked staff account.")}</p>
+              )}
             </div>
           )}
         </div>

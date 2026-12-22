@@ -161,6 +161,41 @@ function endOf(date: string): Date { return cairoDayBounds(date).end; }
 // Prisma type re-export for route convenience
 export type Tx = Prisma.TransactionClient;
 
+// ============================= GROUP CAPACITY (spec §8) =============================
+
+/**
+ * فحص سعة المجموعة (عدد المقاعد) — إجباري على كل مسار إضافة عضوية:
+ * تسجيل طالب جديد / إضافة مجموعة من ملف الطالب / تسجيل حضور بترقيم فوري.
+ * - capacity = null → بدون حد (المجموعات القديمة مش بتتأثر — migration آمنة).
+ * - الفحص بيتعمل جوه نفس الـ transaction بتاعة الإنشاء (no TOCTOU).
+ * - excludeStudentId: عند تعديل عضويات طالب موجود — العضوية الحالية بتاعته مش بتتحسب ضداه.
+ * الرجوع: قايمة المجموعات المكتملة (فاضية = كله تمام).
+ */
+export async function groupsAtCapacity(
+  client: Tx | typeof db,
+  args: { centerId: string; groupIds: string[]; excludeStudentId?: string | null },
+): Promise<{ groupId: string; name: string; capacity: number; enrolled: number }[]> {
+  if (args.groupIds.length === 0) return [];
+  const groups = await client.group.findMany({
+    where: { id: { in: args.groupIds }, centerId: args.centerId },
+    select: { id: true, name: true, capacity: true },
+  });
+  const capped = groups.filter((g) => typeof g.capacity === "number" && g.capacity >= 0);
+  if (capped.length === 0) return [];
+  const full: { groupId: string; name: string; capacity: number; enrolled: number }[] = [];
+  for (const g of capped) {
+    const enrolled = await client.studentGroup.count({
+      where: {
+        groupId: g.id,
+        status: "ACTIVE",
+        ...(args.excludeStudentId ? { studentId: { not: args.excludeStudentId } } : {}),
+      },
+    });
+    if (enrolled >= (g.capacity as number)) full.push({ groupId: g.id, name: g.name, capacity: g.capacity as number, enrolled });
+  }
+  return full;
+}
+
 // ============================= EXEMPTIONS (Master Prompt §8.5) =============================
 
 /**

@@ -7,7 +7,7 @@ import { hasCapability } from "@/lib/center-capabilities";
 import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits, validateOptionalPhone } from "@/lib/normalize";
-import { studentBalance } from "@/lib/finance";
+import { studentBalance, groupsAtCapacity } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
   });
   if (!student) throw new ApiError("الطالب ده مش موجود في السنتر ده.", 404);
 
-  const [balance, attendance, txns, paymentsAgg] = await Promise.all([
+  const [balance, attendance, txns, paymentsAgg, recentNotifs, monthAttendance] = await Promise.all([
     studentBalance(student.id),
     db.attendance.findMany({
       where: { studentId: student.id },
@@ -56,7 +56,22 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
       take: 60,
     }),
     db.studentTransaction.aggregate({ _sum: { amount: true }, where: { studentId: student.id, type: "PAYMENT" } }),
+    // §11 تاريخ الإشعارات المرسلة للطالب (نفس الأعلاف اللي شايفها في البورتال) — للموظف في ملف الطالب
+    db.studentNotification.findMany({
+      where: { studentId: student.id },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { id: true, type: true, title: true, body: true, createdAt: true, readAt: true },
+    }),
+    // §11 نسبة الحضور آخر 30 يوم — نفس معادلة البورتال بالظبط (portalProgress)
+    db.attendance.findMany({
+      where: { studentId: student.id, createdAt: { gte: new Date(Date.now() - 30 * 86400000) }, session: { centerId: user.centerId, status: { not: "CANCELLED" } } },
+      select: { status: true },
+    }),
   ]);
+
+  const monthPresent = monthAttendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").length;
+  const attendancePct = monthAttendance.length ? Math.round((monthPresent / monthAttendance.length) * 100) : null;
 
   // Per-subject attendance counts
   const subjectStats = student.registrations.map((r) => ({
@@ -92,6 +107,10 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
     balance,
     totalPaid: paymentsAgg._sum.amount ?? 0,
     totalCharged: txns.filter((t) => t.type === "CHARGE").reduce((a, t) => a + Math.abs(t.amount), 0),
+    // §11 نسبة الحضور آخر 30 يوم (null لو مفيش حصص)
+    attendancePct,
+    // §11 آخر 20 إشعار وصلت للطالب (نفس الأعلاف — يعرف الموظف إيه اللي وصل فعلًا)
+    notifications: recentNotifs,
     subjectStats,
     attendance: attendance.map((a) => ({
       id: a.id, date: a.session.date, startTime: a.session.startTime, status: a.status,
@@ -204,6 +223,16 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
     // Group registrations
     if (Array.isArray(body.addGroupIds) && body.addGroupIds.length) {
       const groups = await tx.group.findMany({ where: { id: { in: body.addGroupIds.map(String) }, centerId: user.centerId } });
+      // §8 سعة المجموعة — الفحص جوه نفس المعاملة قبل الإنشاء/التفعيل
+      // (عضوية الطالب الحالية مش بتتحسب ضداه — إعادة تفعيل CANCELLED بياخد مقعد جديد)
+      const full = await groupsAtCapacity(tx, {
+        centerId: user.centerId,
+        groupIds: groups.map((g) => g.id),
+        excludeStudentId: student.id,
+      });
+      if (full.length > 0) {
+        throw new ApiError(`المجموعة «${full[0].name}» كملت (${full[0].capacity} مقعد) — مفيش أماكن متاحة.`, 422);
+      }
       for (const g of groups) {
         await tx.studentGroup.upsert({
           where: { studentId_groupId: { studentId: student.id, groupId: g.id } },

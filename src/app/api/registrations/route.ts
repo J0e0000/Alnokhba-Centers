@@ -106,6 +106,47 @@ type RejectBody = { id?: string; reason?: string };
 export const PATCH = handler(async (req: Request) => {
   const user = await requireManager();
   const body = await readJson<RejectBody & { action?: string }>(req);
+  // §9 تسوية ما بعد الاعتماد: إنشاء حساب موظف مربوط بالمدرس (role TEACHER) —
+  // TEACHER أقل صلاحية موجودة (صلاحيات افتراضية = صفر، السيرفر بيفرض ملكية كل حاجة)،
+  // فمش بتدي أي صلاحيات إدارية تلقائي. المدير بياخد كلمة السر الأولية مرة واحدة ويسلمها للمدرس.
+  if (body.action === "create-teacher-user") {
+    const teacherId = String(body.teacherId ?? "");
+    const teacher = await db.teacher.findFirst({ where: { id: teacherId, centerId: user.centerId } });
+    if (!teacher) throw new ApiError("المدرس مش موجود.", 404);
+    const linked = await db.user.findFirst({ where: { teacherRefId: teacher.id } });
+    if (linked) throw new ApiError(`المدرس ده ليه حساب أصلًا (${linked.username}) — كل واحد ياخد حساب واحد.`, 409);
+    // مستخدم فريد: t.{كود البورتال} — الكود نفسه فريد داخل السنتر، واللواحق بتفادي أي تصادم عالمي
+    let username = `t.${teacher.loginCode ?? ""}`;
+    const taken = await db.user.findUnique({ where: { username } });
+    if (taken) username = `t.${teacher.loginCode}${Math.floor(Math.random() * 90 + 10)}`;
+    // كلمة سر أولية قوية (8 خانات) — بتتعرض مرة واحدة في الرد، ومش بتتخزن نصًا
+    const initialPassword = Array.from({ length: 8 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 31)]).join("");
+    const { hashPassword } = await import("@/lib/auth");
+    const newUser = await db.user.create({
+      data: {
+        centerId: user.centerId,
+        username,
+        passwordHash: hashPassword(initialPassword),
+        name: teacher.name,
+        role: "TEACHER",
+        isActive: true,
+        teacherRefId: teacher.id,
+      },
+      select: { id: true, username: true },
+    });
+    await logAudit({
+      user, action: "إنشاء حساب مدرس مربوط بكيان المدرس", entity: "USER", entityId: newUser.id,
+      after: { username: newUser.username, role: "TEACHER", teacherId: teacher.id, teacherName: teacher.name },
+      reason: "تسوية ما بعد اعتماد تسجيل المدرس — صلاحيات TEACHER الافتراضية (صفر) بدون أي صلاحيات إدارية",
+    });
+    await notifyStaff(
+      user.centerId,
+      { type: "APPROVAL_DECIDED", title: `اتعمل حساب للمدرس ${teacher.name}`, body: `اسم المستخدم ${newUser.username} — صلاحيات المدرس الافتراضية.`, link: "teachers", refId: teacher.id },
+      { roles: ["MANAGER"] },
+    ).catch(() => {});
+    return ok({ ok: true, userId: newUser.id, username: newUser.username, initialPassword });
+  }
+
   const sub = await db.registrationSubmission.findFirst({
     where: { id: String(body.id ?? ""), centerId: user.centerId },
   });

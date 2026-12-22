@@ -16,7 +16,8 @@ export type PermissionId =
   | "EDIT_ATTENDANCE" | "EDIT_STUDENT" | "ADD_STUDENT" | "EDIT_GROUP"
   | "VIEW_REPORTS" | "EXPORT_REPORTS"
   | "ARCHIVE_STUDENT" | "REQUEST_STUDENT_CANCEL"
-  | "ADD_EXPENSE" | "EDIT_EXPENSE";
+  | "ADD_EXPENSE" | "EDIT_EXPENSE"
+  | "CLOSE_CASH_DAY"; // §5 فتح/قفل الصندوق — للموظف المصرّح له (المدير عنده دايمًا)
 
 export type PermissionGroup = "core" | "financial" | "sessions" | "students" | "reports";
 
@@ -48,6 +49,9 @@ export const PERMISSION_CATALOG: Record<PermissionId, { label: string; desc: str
   REQUEST_STUDENT_CANCEL: { label: "طلب أرشفة طالب", desc: "يبعت طلب أرشفة/إيقاف طالب للمدير", group: "students", sensitive: true },
   ADD_EXPENSE: { label: "إضافة مصروف", desc: "يسجّل مصروف جديد (كهرباء/مياه/صيانة...)", group: "financial", sensitive: false },
   EDIT_EXPENSE: { label: "تعديل/حذف مصروف", desc: "يعدّل أو يحذف مصروف مسجل — بيتسجل في سجل العمليات", group: "financial", sensitive: true },
+  // §5 إدارة الصندوق (فتح اليوم برصيد افتتاحي + قفله بالمعدود والفرق) —
+  // المدير عندها أصلًا (hasPermission)، والموظف بيخدها لما المدير يفعّلها له من إعدادات الصلاحيات
+  CLOSE_CASH_DAY: { label: "فتح وقفل الصندوق", desc: "يفتح صندوق اليوم برصيد افتتاحي ويقفله بالمبلغ المعدود والفرق", group: "financial", sensitive: true },
 };
 
 export const PERMISSION_IDS = Object.keys(PERMISSION_CATALOG) as PermissionId[];

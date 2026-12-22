@@ -24,6 +24,7 @@ type Academics = {
     teacher: string | null; teacherId: string | null; price: number; teacherPercent: number;
     room: string | null; whatsapp: string | null; students: number; schedules: number;
     order: number; studentsCount: number; isActive: boolean;
+    capacity?: number | null; seatsFree?: number | null; // §8 السعة + المقاعد المتاحة (null = بدون حد)
   }[];
 };
 
@@ -243,6 +244,14 @@ export function GroupsView() {
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-2.5">
                     <Chip className="bg-card border-border"><Users className="w-3 h-3" /> {g.studentsCount} طالب</Chip>
+                    {/* §8 سعة المجموعة — أخضر لما فيه أماكن، أحمر لما اتملت */}
+                    {typeof g.capacity === "number" && (
+                      <Chip className={g.seatsFree === 0
+                        ? "bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300"
+                        : "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300"}>
+                        {g.seatsFree === 0 ? "مكتملة —" : "متاح"} {g.seatsFree}/{g.capacity} مقعد
+                      </Chip>
+                    )}
                     <Chip className="bg-card border-border">{g.schedules} حصة/أسبوع</Chip>
                     <Chip className="bg-card border-border">للمدرس {g.teacherPercent}% · للسنتر {100 - g.teacherPercent}%</Chip>
                     {g.room && <Chip className="bg-card border-border">{g.room}</Chip>}
@@ -437,6 +446,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
     const base = {
       name: "", gradeId: data.grades[0]?.id ?? "", subjectId: data.subjects[0]?.id ?? "",
       teacherId: "", price: "", teacherPercent: "70", room: "", phone: "", whatsapp: "",
+      capacity: "", // §8 السعة — فاضية = بدون حد
       codes: "", // §7 أكواد المجموعة — مفصولة بفواصل/مسافات
       gradeCode: "", // بادئة الكود الهرمي للمرحلة
       gradeStage: "", // المرحلة التعليمية
@@ -448,6 +458,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
         ...base, name: g.name, gradeId: g.gradeId, subjectId: g.subjectId,
         teacherId: g.teacherId ?? "", price: String(g.price / 100),
         teacherPercent: String(g.teacherPercent), room: g.room ?? "", whatsapp: g.whatsapp ?? "",
+        capacity: g.capacity == null ? "" : String(g.capacity),
         codes: ((g as { codes?: string[] }).codes ?? []).join("، "),
       };
     }
@@ -473,6 +484,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           gradeId: form.gradeId, subjectId: form.subjectId, teacherId: form.teacherId || null,
           price: parseFloat(form.price), teacherPercent: parseInt(form.teacherPercent, 10), room: form.room,
           whatsapp: form.whatsapp.trim(),
+          // §8 السعة — فاضية = بدون حد (null)، رقم = حد
+          capacity: form.capacity.trim() === "" ? null : parseInt(form.capacity, 10),
           // §7 أكواد المجموعة — مفصولة بفواصل عربية/إنجليزية/مسافات
           codes: form.codes.split(/[،,؛;\s]+/).map((c) => c.trim()).filter(Boolean),
         });
@@ -545,6 +558,11 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 </Field>
                 <Field label="القاعة">
                   <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
+                </Field>
+                {/* §8 سعة المجموعة — عدد المقاعد، فاضية = بدون حد */}
+                <Field label="السعة (اختياري)" hint="عدد المقاعد — الفاضي = بدون حد. التسجيل بيتمنع تلقائيًا لما المجموعة تكتمل">
+                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.capacity}
+                    onChange={(e) => setForm({ ...form, capacity: e.target.value.replace(/[^\d]/g, "").slice(0, 5) })} placeholder="بدون حد" />
                 </Field>
                 <Field label="أكواد المجموعة (اختياري)" hint="أكواد سريعة للبحث والتحديد — مثال: 111 أو 91A2 — فريدة داخل السنتر وبتقدر تضيف أكتر من كود مفصولة بفواصل">
                   <input className={inputCls(false)} value={form.codes} onChange={(e) => setForm({ ...form, codes: e.target.value })} placeholder="مثال: 111، 91A2" dir="ltr" />

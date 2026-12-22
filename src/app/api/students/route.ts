@@ -9,7 +9,7 @@ import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw, normalizeDigits, validateEgyptianPhone, toPiastres } from "@/lib/normalize";
 import { recordUndo } from "@/lib/undo";
-import { manyBalances } from "@/lib/finance";
+import { manyBalances, groupsAtCapacity } from "@/lib/finance";
 import { PRICING } from "@/lib/pricing";
 import type { Prisma } from "@prisma/client";
 
@@ -201,6 +201,14 @@ export const POST = handler(async (req: Request) => {
         notes: body.notes?.trim() || null,
       },
     });
+    // §8 سعة المجموعة — جوه نفس المعاملة: آخر فحص قبل الإنشاء هو اللي بيمنع السباق
+    const full = await groupsAtCapacity(tx, { centerId: user.centerId, groupIds: groups.map((g) => g.id) });
+    if (full.length > 0) {
+      throw new ApiError(
+        `المجموعة «${full[0].name}» كملت (${full[0].capacity} مقعد) — مفيش أماكن متاحة. زوّد السعة من إعدادات المجموعات.`,
+        422
+      );
+    }
     for (const g of groups) {
       await tx.studentGroup.create({
         data: { studentId: st.id, groupId: g.id, registeredBy: user.id },

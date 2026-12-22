@@ -56,6 +56,11 @@ async function notifyWallet(centerId: string, studentId: string, title: string, 
 export const GET = handler(async (req: Request) => {
   const user = await requireCenterUser();
   await requireModule(user.centerId, "finance", user);
+  // سور الحماية: رصيد الطالب + آخر حركاته = بيانات مالية — صلاحية «عرض الحالة المالية»
+  // إجبارية (المدرس بصلاحيات صفرية افتراضيًا مش يقدر يقرأ أموال الطلاب — spec §12)
+  if (!hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS")) {
+    throw new ApiError("مش عندك صلاحية عرض المحافظ.", 403);
+  }
   const url = new URL(req.url);
   const studentId = String(url.searchParams.get("studentId") ?? "");
   if (!studentId) throw new ApiError("محتاج studentId.", 400);

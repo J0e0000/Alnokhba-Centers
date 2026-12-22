@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { ok, handler } from "@/lib/api";
 import { requireCenterUser, ApiError } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cairoDateStr } from "@/lib/normalize";
 
@@ -14,6 +15,11 @@ export const dynamic = "force-dynamic";
  */
 export const GET = handler(async (req: Request) => {
   const user = await requireCenterUser();
+  // سور الحماية: الإيصال فيه أسماء وتليفونات أولياء الأمور + حركة مالية —
+  // صلاحية «عرض الحالة المالية» إجبارية (spec §12 — ممنوع الاعتماد على إخفاء الزرار في الواجهة)
+  if (!hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS")) {
+    throw new ApiError("مش عندك صلاحية عرض الإيصالات.", 403);
+  }
   const url = new URL(req.url);
   const txnId = url.searchParams.get("txnId") ?? "";
 

@@ -56,6 +56,7 @@ type HomeData = {
     sessionsAttended: number; sessionsTotal: number;
     attendanceRate: number | null;
   } | null;
+  recentTxns?: { id: string; type: string; amount: number; method: string | null; reason: string | null; createdAt: string }[] | null; // §11 كشف حساب مبسّط
   capabilities?: CapabilityMap | null;
 };
 
@@ -867,6 +868,31 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
               {data.progress.sessionsAttended} من {data.progress.sessionsTotal} حصة
             </p>
           </div>
+        </section>
+      )}
+
+      {/* §11 كشف حساب — آخر 20 حركة من الليدجر (نفس مصدر الرصيد بالظبط) */}
+      {Array.isArray(data.recentTxns) && data.recentTxns.length > 0 && (
+        <section className="nk-card nk-anim-lift rounded-2xl p-4">
+          <h3 className="text-xs font-extrabold text-muted-foreground mb-3 flex items-center gap-1.5">
+            <Wallet className="w-3.5 h-3.5 nk-brand-text" /> كشف الحساب (آخر {data.recentTxns.length} حركة)
+          </h3>
+          <ul className="divide-y">
+            {data.recentTxns.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold">
+                    {t.type === "PAYMENT" ? "دفع" : t.type === "REFUND" ? "استرداد" : t.type === "CHARGE" ? "تحميل حصة" : "تسوية"}
+                    {t.method ? ` · ${t.method}` : ""}
+                  </p>
+                  {t.reason && <p className="text-[10px] text-muted-foreground truncate">{t.reason}</p>}
+                </div>
+                <span className={cn("nk-num text-sm font-black shrink-0", t.amount >= 0 ? "text-emerald-400" : "text-rose-400")}>
+                  {t.amount >= 0 ? "+" : "−"}{Math.abs(Math.round(t.amount)) / 100} ج
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

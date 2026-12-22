@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, canRegisterStudents, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { studentBalance, effectivePrice, activeExemptionFor } from "@/lib/finance";
+import { studentBalance, effectivePrice, activeExemptionFor, groupsAtCapacity } from "@/lib/finance";
 import { applyExemption, chargeReasonWithExemption } from "@/lib/finance-exemption";
 import { hasPermission } from "@/lib/permissions";
 import { notifyStudentsAttendance } from "@/lib/notify";
@@ -199,6 +199,13 @@ export const POST = handler(async (req: Request) => {
           : "تسجيل طالب في مجموعة جديدة — المدير أو موظف مصرح له بس.",
         403,
       );
+    }
+    // §8 سعة المجموعة قبل التسجيل الفوري (نفس نقطة الحماية زي باقي مسارات التسجيل)
+    if (session.groupId) {
+      const full = await groupsAtCapacity(db, { centerId: user.centerId, groupIds: [session.groupId] });
+      if (full.length > 0) {
+        throw new ApiError(`المجموعة «${full[0].name}» كملت (${full[0].capacity} مقعد) — مفيش أماكن متاحة للتسجيل الفوري.`, 422);
+      }
     }
     registration = await db.studentGroup.create({
       data: { studentId: student.id, groupId: session.groupId, registeredBy: user.id },

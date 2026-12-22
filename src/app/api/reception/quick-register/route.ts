@@ -7,7 +7,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits, validateEgyptianPhone, cleanRaw, todayStr } from "@/lib/normalize";
 import { normalizeAr } from "@/lib/arabic";
 import { assertStudentQuotaTx } from "@/lib/entitlements";
-import { effectivePrice, activeExemptionFor } from "@/lib/finance";
+import { effectivePrice, activeExemptionFor, groupsAtCapacity } from "@/lib/finance";
 import { applyExemption, chargeReasonWithExemption } from "@/lib/finance-exemption";
 import { recordAttendanceEvent, unifiedMethodFromTableMethod, assertAttendanceMethodAllowed, assertAttendanceStatusAllowed } from "@/lib/attendance-core";
 import { assertNoSessionConflicts, autoTeacherAttendance } from "@/lib/sessions-core";
@@ -212,6 +212,11 @@ export const POST = handler(async (req: Request) => {
 
       // التسجيل في المجموعة (لو محددة) — جوه نفس الترانزاكشن
       if (targetGroup) {
+        // §8 سعة المجموعة — نفس المعاملة قبل الإنشاء
+        const full = await groupsAtCapacity(tx, { centerId: user.centerId, groupIds: [targetGroup.id] });
+        if (full.length > 0) {
+          throw new ApiError(`المجموعة «${full[0].name}» كملت (${full[0].capacity} مقعد) — مفيش أماكن متاحة.`, 422);
+        }
         try {
           await tx.studentGroup.create({
             data: { studentId: st.id, groupId: targetGroup.id, registeredBy: user.id },

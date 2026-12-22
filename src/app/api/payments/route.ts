@@ -268,6 +268,11 @@ export const POST = handler(async (req: Request) => {
 export const GET = handler(async (req: Request) => {
   const user = await requireCenterUser();
   await requireModule(user.centerId, "finance", user);
+  // سور الحماية: قراءة كشف الحركات المالية بتاعة المركز كله محتاجة صلاحية
+  // «عرض الحالة المالية» — المدرس (بصلاحيات صفرية افتراضيًا) ممنوع يقرأ أموال السنتر (spec §12)
+  if (!hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS")) {
+    throw new ApiError("مش عندك صلاحية عرض الكشف المالي.", 403);
+  }
   const url = new URL(req.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");

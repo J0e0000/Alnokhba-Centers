@@ -1,19 +1,29 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireModule } from "@/lib/entitlements";
-import { requireManager, ApiError } from "@/lib/auth";
+import { requireManager, requireCenterUser, ApiError } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { toPiastres, todayStr } from "@/lib/normalize";
+import { toPiastres, todayStr, cairoDayBounds } from "@/lib/normalize";
 import { recordUndo } from "@/lib/undo";
 import { expectedCash } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/accounting?section=expenses|cash|settlements|journal — المدير بس (بيانات مالية حساسة) */
+/** GET /api/accounting?section=expenses|cash|settlements|journal — بيانات مالية حساسة */
 export const GET = handler(async (req: Request) => {
-  const user = await requireManager();
+  const url = new URL(req.url);
+  const section = url.searchParams.get("section") ?? "all";
+  // §5 قسم الصندوق (فتح/قفل اليوم) متاح للموظف المصرّح له بصلاحية CLOSE_CASH_DAY
+  // — المدير عندها أصلًا. باقي الأقسام (مصروفات/تسويات/دفتر) للمدير بس.
+  let user: Awaited<ReturnType<typeof requireManager>>;
+  if (section === "cash") {
+    user = await requireCenterUser();
+    if (!hasPermission(user, "CLOSE_CASH_DAY")) throw new ApiError("مش عندك صلاحية إدارة الصندوق.", 403);
+  } else {
+    user = await requireManager();
+  }
   await requireModule(user.centerId, "finance", user);
-  const section = new URL(req.url).searchParams.get("section") ?? "all";
   const today = todayStr();
 
   let expensesData: Record<string, unknown> | undefined;
@@ -35,8 +45,10 @@ export const GET = handler(async (req: Request) => {
   let cashData: Record<string, unknown> | undefined;
   if (section === "cash" || section === "all") {
     const cash = await expectedCash(user.centerId, today);
+    // حركة اليوم بتوقيت القاهرة — نفس حدود expectedCash بالظبط (كانت UTC → حركات نص الليل بتتسيب)
+    const bounds = cairoDayBounds(today);
     const movements = await db.studentTransaction.findMany({
-      where: { centerId: user.centerId, createdAt: { gte: new Date(`${today}T00:00:00.000Z`), lte: new Date(`${today}T23:59:59.999Z`) }, type: { in: ["PAYMENT", "REFUND"] } },
+      where: { centerId: user.centerId, createdAt: { gte: bounds.start, lte: bounds.end }, type: { in: ["PAYMENT", "REFUND"] } },
       orderBy: { createdAt: "desc" }, take: 40,
       include: { student: { select: { name: true, code: true } } },
     });
@@ -98,12 +110,20 @@ type ActionBody = {
   teacherId?: string;
 };
 
-/** POST /api/accounting — manager actions */
+/** POST /api/accounting — manager actions (open/close-day متاحة للموظف المصرّح له — spec §5) */
 export const POST = handler(async (req: Request) => {
-  const user = await requireManager();
-  await requireModule(user.centerId, "finance", user);
   const body = await readJson<ActionBody>(req);
   const today = todayStr();
+  // §5 open-day/close-day بالصلاحية مش بالدور — المدير عنده CLOSE_CASH_DAY أصلًا،
+  // والموظف بياخدها لما المدير يفعّلها له (إعدادات الصلاحيات)
+  let user: Awaited<ReturnType<typeof requireManager>>;
+  if (body.action === "open-day" || body.action === "close-day") {
+    user = await requireCenterUser();
+    if (!hasPermission(user, "CLOSE_CASH_DAY")) throw new ApiError("فتح/قفل الصندوق محتاج صلاحية «فتح وقفل الصندوق» — مش عندك.", 403);
+  } else {
+    user = await requireManager();
+  }
+  await requireModule(user.centerId, "finance", user);
 
   if (body.action === "add-expense") {
     const amount = toPiastres(Number(body.amount ?? 0));

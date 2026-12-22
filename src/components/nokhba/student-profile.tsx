@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronRight, Phone, User, Printer, School, StickyNote, BookOpen, Clock, QrCode,
-  Wallet, TrendingDown, TrendingUp, MessageCircle, Pencil, Loader2, Scale, Undo2, ClipboardCheck, Award, Check, XCircle,
+  Wallet, TrendingDown, TrendingUp, MessageCircle, Pencil, Loader2, Scale, Undo2, ClipboardCheck, Award, Check, XCircle, Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
@@ -42,10 +42,26 @@ type Profile = {
   }[];
   attendance: { id: string; date: string; startTime: string; status: string; subject: string; charged: number | null }[];
   transactions: { id: string; type: string; amount: number; method: string | null; reason: string | null; createdAt: string; byName?: string | null }[];
+  attendancePct?: number | null; // §11 نسبة الحضور آخر 30 يوم (null = مفيش حصص)
+  notifications?: { id: string; type: string; title: string; body: string; createdAt: string; readAt: string | null }[]; // §11 آخر إشعارات وصلت للطالب
 };
 
 /** شكل مجموعات /api/academics (نفس Academics في students.tsx) — لدايلوج تعديل الطالب */
 type AcademicsGroups = { id: string; name: string; subject: string; subjectId: string; grade: string; gradeId: string; teacher: string | null; price: number; teacherPercent: number }[];
+
+/** §11 تسميات أنواع إشعارات الطالب (نفس قائمة السكيما) */
+const NOTIF_TYPE_LABEL: Record<string, string> = {
+  ANNOUNCEMENT: "إعلان",
+  SCHEDULE_CHANGE: "تغيير جدول",
+  TIME_CHANGE: "تغيير ميعاد",
+  LOCATION_CHANGE: "تغيير مكان",
+  PAYMENT: "دفع",
+  REFUND: "استرداد",
+  ADJUSTMENT: "تسوية",
+  ATTENDANCE: "حضور",
+  WALLET: "محفظة",
+  QUIZ: "اختبار",
+};
 
 export function StudentProfileView({ user, studentId, onBack }: {
   user: SessionUser; studentId: string; onBack: () => void;
@@ -108,6 +124,8 @@ export function StudentProfileView({ user, studentId, onBack }: {
         <MoneyStat label="إجمالي المدفوع" piastres={data.totalPaid} icon={<TrendingUp className="w-4 h-4" />} />
         <MoneyStat label="إجمالي الحصص" piastres={data.totalCharged} icon={<TrendingDown className="w-4 h-4" />} />
         <Stat label="حصص حضرها" value={data.attendance.length} hint={`من ${(data.subjectStats.reduce((a, x) => a + x.attended, 0))} تسجيل`} icon={<Clock className="w-4 h-4" />} />
+        {/* §11 نسبة الحضور آخر 30 يوم — نفس رقم البورتال بالظبط */}
+        <Stat label="حضور 30 يوم" value={data.attendancePct == null ? "—" : `${data.attendancePct}%`} hint="نسبة الحضور آخر 30 يوم (نفس رقم البورتال)" icon={<TrendingUp className="w-4 h-4" />} />
       </div>
 
       <div className="grid md:grid-cols-2 gap-4">
@@ -254,6 +272,29 @@ export function StudentProfileView({ user, studentId, onBack }: {
           </ul>
         )}
       </SectionCard>
+
+      {/* ===== §11 الإشعارات اللي وصلت للطالب (نفس أعلاف البورتال) ===== */}
+      {Array.isArray(data.notifications) && data.notifications.length > 0 && (
+        <SectionCard title={`الإشعارات اللي وصلت للطالب (${data.notifications.length})`} icon={<Bell className="w-4 h-4" />}>
+          <ul className="divide-y max-h-56 overflow-y-auto nk-scroll">
+            {data.notifications.map((n) => (
+              <li key={n.id} className="flex items-start justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold truncate">{n.title}</p>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{n.body}</p>
+                  <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
+                    {NOTIF_TYPE_LABEL[n.type] ?? n.type} · {formatDateAR(n.createdAt.slice(0, 10))}
+                  </p>
+                </div>
+                <span className={cn("text-[10px] font-bold rounded-full border px-2 py-0.5 shrink-0",
+                  n.readAt ? "bg-muted border-border text-muted-foreground" : "bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-950/40 dark:border-sky-800/60 dark:text-sky-300")}>
+                  {n.readAt ? "متقري" : "جديدة"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
 
       {/* dialogs */}
       <StudentQrLinkModal

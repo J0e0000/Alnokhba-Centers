@@ -36,7 +36,7 @@ export const GET = handler(async () => {
 
   // عدد الطلاب المميز (الطالب في مجموعتين بيتحسب مرة واحدة) — عشان رقم الصفحة
   // يبقى صادق ومتوافق مع «النشط» في الرئيسية بدل مجموع تسجيلات المدرسين (2026-11-30)
-  const [teachers, slots, grouped, studentsTaught] = await Promise.all([
+  const [teachers, slots, grouped, studentsTaught, teacherUsers] = await Promise.all([
     db.teacher.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
     db.scheduleSlot.findMany({
       where: { centerId: user.centerId, isActive: true },
@@ -59,6 +59,8 @@ export const GET = handler(async () => {
       : Promise.resolve([] as { teacherId: string; _sum: { amount: number | null } }[]),
     // نفس مصدر رقم «الطلاب» والرئيسية بالظبط: الطالب النشط (واحد كمصدر حقيقة — ملاحظة الإنتاج 2026-11-30)
     db.student.count({ where: { centerId: user.centerId, status: "ACTIVE" } }),
+    // §9: أي مدرس له حساب موظف مربوط — زر «عمل حساب» بيظهر بس للي مفيش حساب
+    db.user.findMany({ where: { centerId: user.centerId, teacherRefId: { not: null } }, select: { teacherRefId: true } }),
   ]);
 
   const { dow: todayDow, minutes: nowMin } = cairoNow();
@@ -100,6 +102,8 @@ export const GET = handler(async () => {
       phone: t.phone,
       // كود بورتال المدرس — للمدير بس (بيصرف وأكواد الدخول بيانات حساسة)
       ...(isManager ? { loginCode: t.loginCode } : {}),
+      // §9: هل للمدرس حساب موظف مربوط؟
+      ...(isManager ? { hasUser: teacherUsers.some((u) => u.teacherRefId === t.id) } : {}),
       isActive: t.isActive,
       subjects,
       grades,

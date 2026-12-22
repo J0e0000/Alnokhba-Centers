@@ -9,7 +9,8 @@ import {
   Banknote, Keyboard, CircleDollarSign, ShieldCheck, X, Footprints, Wallet as WalletIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, formatTime12, formatTimeRange12, todayStr, type SessionUser } from "./lib";
+import { api, formatTime12, formatTimeRange12, todayStr, userCan, type SessionUser } from "./lib";
+import { CashBoxCard } from "./cash-box";
 import { WalletDialog } from "./wallet-dialog";
 import { useOnlineStatus } from "./pwa";
 import { QrCameraScanner } from "./qr-scanner";
@@ -636,6 +637,8 @@ export function ReceptionView({ user }: { user: SessionUser }) {
         />
       )}
 
+      {/* §5 صندوق اليوم — بيظهر بس للموظف المصرّح له بصلاحية «فتح وقفل الصندوق» */}
+      {userCan(user, "CLOSE_CASH_DAY") && <CashBoxCard />}
       {/* ============ ② الفلاتر الأكاديمية ============ */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-2 shadow-sm">
         <span className="text-xs font-extrabold text-muted-foreground px-1 flex items-center gap-1"><GraduationCap className="w-4 h-4" />فلاتر:</span>
