@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { UserPlus, XCircle, Banknote, RefreshCcw, ArrowLeft, ReceiptText } from "lucide-react";
+import { toast } from "sonner";
+import { UserPlus, XCircle, Banknote, RefreshCcw, ArrowLeft, ReceiptText, CheckCircle2, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api } from "./lib";
+import { api, normalizeDigits } from "./lib";
 import { Loading } from "./shared";
+import { WalletDialog } from "./wallet-dialog";
 
 /* ============================================================
    تسجيل طالب سريع v2 — بضغطتين (مشتركة: الهيدر/الرئيسية/الاستقبال)
@@ -46,10 +48,13 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
     gradeId: preset?.gradeId ?? "", groupIds: preset?.groupId ? [preset.groupId] : [],
   });
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<"form" | "pay">("form");
+  const [step, setStep] = useState<"form" | "pay" | "paid">("form");
   const [created, setCreated] = useState<{ id: string; code: string; name: string } | null>(null);
   const [method, setMethod] = useState<"CASH" | "TRANSFER">("CASH");
   const [amount, setAmount] = useState("");
+  // §5 دفع كاش تلقائي — اتسجل لحظة إنشاء الطالب (لو فيه مستحق) + فتحة المحفظة
+  const [autoPaid, setAutoPaid] = useState<{ pi: number; receipt: string | null } | null>(null);
+  const [walletOpen, setWalletOpen] = useState(false);
   const finishedRef = useRef(false);
 
   useEffect(() => {
@@ -81,6 +86,10 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
   }
 
   async function save() {
+    // السيرفر بيطالب بموبايل الطالب إجباري في /api/students — نتحقق قبل ما نضيع ضغطة على 400 صامت (بق مؤكد 2026-12-22)
+    const phoneDigits = normalizeDigits(form.phone);
+    if (!phoneDigits) { toast.error("اكتب موبايل الطالب — مطلوب."); return; }
+    if (!/^01[0125]\d{8}$/.test(phoneDigits)) { toast.error("الموبايل لازم 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015."); return; }
     setBusy(true);
     try {
       if (target) {
@@ -110,14 +119,33 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
         if (res.student) { finishedRef.current = true; onCreated(res.student); }
         return;
       }
-      // ===== التسجيل العادي: الطالب يتسجل وبعدها سؤال الدفع في نفس الدايلوج =====
+      // ===== التسجيل العادي: الطالب يتسجل → دفعة كاش تلقائية فورًا (لو فيه مستحق) =====
       const res = await api<{ student: { id: string; code: string; name: string } }>("/api/students", {
         method: "POST",
         body: { ...form, parentName: inferDad(form.name) || "ولي أمر الطالب" },
       });
       setCreated(res.student);
-      setAmount(dueEgp > 0 ? String(dueEgp) : "");
-      setStep("pay");
+      if (dueEgp > 0) {
+        // §5 تلقائي: كاش بقيمة المستحق (تمن الحصة) — فشلها بيرجّع فلو الدفع اليدوي زي ما هو
+        try {
+          const pay = await api<{ receipt: { number: string | number } | null }>("/api/payments", {
+            method: "POST",
+            body: {
+              studentId: res.student.id, amount: dueEgp, method: "CASH", type: "PAYMENT",
+              note: "دفعة كاش تلقائية — التسجيل", idemKey: `autocash:${res.student.id}`,
+            },
+          });
+          setAutoPaid({ pi: duePi, receipt: pay.receipt ? String(pay.receipt.number) : null });
+          window.dispatchEvent(new CustomEvent("nk-payments-changed"));
+          setStep("paid");
+        } catch {
+          setAmount(String(dueEgp));
+          setStep("pay");
+        }
+      } else {
+        setAmount("");
+        setStep("pay");
+      }
     } catch { /* toast shown */ } finally { setBusy(false); }
   }
 
@@ -155,7 +183,8 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
   const inputCls = "w-full h-12 rounded-xl border-2 border-input bg-card px-3.5 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-[color:var(--c-primary)]";
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => { if (step === "pay") finish(); else onClose(); }}>
+    <>
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => { if (step === "form") onClose(); else finish(); }}>
       <div
         className="bg-card w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto nk-scroll"
         onClick={(e) => e.stopPropagation()}
@@ -194,7 +223,7 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
                 <div className="grid grid-cols-2 gap-3">
                   <input
                     className={inputCls}
-                    placeholder="موبايل الطالب"
+                    placeholder="موبايل الطالب (مطلوب)"
                     inputMode="tel"
                     dir="ltr"
                     value={form.phone}
@@ -254,6 +283,35 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
                 </button>
               </div>
             )}
+          </>
+        ) : step === "paid" && created && autoPaid ? (
+          <>
+            {/* ═══ §5 خطوة «خلص»: الدفعة الكاش التلقائية اتسجلت + المحفظة جنبها ═══ */}
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-lg flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" /> التسجيل خلص — والدفع اتسجل تلقائي
+              </h3>
+              <button onClick={finish} className="rounded-full hover:bg-muted p-2 text-muted-foreground" aria-label="إغلاق">
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm font-extrabold rounded-xl px-3 py-2 border border-emerald-200 bg-emerald-50 text-emerald-800">
+              {created.name} اتسجل — كوده <b className="nk-num">{created.code}</b> · اتسجل دفع كاش تلقائي{" "}
+              <b className="nk-num">{(autoPaid.pi / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 })}</b> ج
+              {autoPaid.receipt ? <> — إيصال <b className="nk-num">#{autoPaid.receipt}</b></> : null}
+            </p>
+            <button onClick={() => setWalletOpen(true)}
+              className="w-full rounded-xl border-2 border-border bg-card font-extrabold px-4 py-3.5 flex items-center justify-center gap-2 hover:bg-muted transition active:scale-[0.99]">
+              <Wallet className="w-4.5 h-4.5" />
+              محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)
+            </button>
+            <button onClick={finish} disabled={busy}
+              className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3.5 shadow active:scale-[0.99] flex items-center justify-center gap-2">
+              <CheckCircle2 className="w-5 h-5" /> تمام — قفل
+            </button>
+            <p className="text-[11px] font-bold text-muted-foreground text-center">
+              الدفعة اتسجلت كاش على الزر تلقائي — لو الدفع حصل بطريقة تانية عدّلها من كشف حساب الطالب.
+            </p>
           </>
         ) : (
           <>
@@ -345,5 +403,17 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
         )}
       </div>
     </div>
+    {/* §5 محفظة الطالب — شحن يدوي أو صرف تمن الحصة الجاهز */}
+    {created && walletOpen && (
+      <WalletDialog
+        open={walletOpen}
+        onOpenChange={setWalletOpen}
+        studentId={created.id}
+        studentName={created.name}
+        defaultWithdrawPi={duePi}
+        canSettle={false}
+      />
+    )}
+    </>
   );
 }

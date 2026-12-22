@@ -35,13 +35,15 @@ export function WalletDialog(props: {
   /** سعر حصة اليوم الحالية (قرش) — لو موجود نعرض كارت كفاية الرصيد + سداد من المحفظة */
   lessonPricePi?: number | null;
   lessonLabel?: string | null;
+  /** §5 تمن الحصة الجاهز للصرف (قرش) — بيملى خانة الصرف تلقائيًا أول ما تفتحها */
+  defaultWithdrawPi?: number | null;
   /** استدعاء حضور + سداد من المحفظة (payMode WALLET) — الرحلة للسيرفر في مستدعي الأب */
   onLessonPayFromWallet?: () => Promise<void>;
   lessonPayBusy?: boolean;
   canSettle: boolean;
   onBalanceChanged?: () => void;
 }) {
-  const { open, onOpenChange, studentId, studentName, lessonPricePi, lessonLabel, onLessonPayFromWallet, lessonPayBusy, canSettle, onBalanceChanged } = props;
+  const { open, onOpenChange, studentId, studentName, lessonPricePi, lessonLabel, defaultWithdrawPi, onLessonPayFromWallet, lessonPayBusy, canSettle, onBalanceChanged } = props;
   const [data, setData] = useState<WalletData | null>(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<"lesson" | "add" | "withdraw" | "settle">(lessonPricePi ? "lesson" : "add");
@@ -112,7 +114,11 @@ export function WalletDialog(props: {
 
         <div className="flex gap-1.5 px-3 pt-3 overflow-x-auto nk-scroll">
           {([["lesson", "سداد الحصة"], ["add", "شحن"], ["withdraw", "صرف نقدي"], ...(canSettle ? [["settle", "تسوية"] as const] : [])] as [string, string][]).map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k as typeof tab)}
+            <button key={k} onClick={() => {
+              setTab(k as typeof tab);
+              // §5: تمن الحصة جاهز — أول فتح لتاب الصرف يملى المبلغ تلقائيًا لو فاضي
+              if (k === "withdraw" && !amount && defaultWithdrawPi) setAmount(String(defaultWithdrawPi / 100));
+            }}
               className={cn("rounded-lg px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition", tab === k ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
               {label}
             </button>
@@ -175,6 +181,11 @@ export function WalletDialog(props: {
           {tab === "withdraw" && (
             <>
               <p className="text-[11px] font-bold text-muted-foreground px-1">بيرجّع للطالب فلوسه من الرصيد كاش — بيتحسب صادر في خزنة اليوم.</p>
+              {!!defaultWithdrawPi && (
+                <p className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400 px-1">
+                  تمن الحصة الجاهز: <b className="nk-num">{fmtEGP(defaultWithdrawPi)}</b> ج — اتملى تلقائي، ويقدر يعدّله.
+                </p>
+              )}
               <input inputMode="decimal" placeholder="المبلغ بالجنيه" value={amount} onChange={(e) => setAmount(e.target.value)}
                 className="w-full rounded-xl border border-border bg-card px-3 py-3 text-sm font-extrabold" />
               <button disabled={!validAmount || busyKey === "withdraw"} onClick={async () => {

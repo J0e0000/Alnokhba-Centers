@@ -118,6 +118,20 @@ export function NovaShell({
 
   const flatViews = useMemo(() => groups.flatMap((g) => g.views), [groups]);
 
+  // §6 طوي القايمة الجانبية بضغطة على اللوجو (فوق يمين) — الصفحات تتوسع، وضغطة تانية ترجّعها
+  // الحالة متحفظة لكل جهاز في localStorage، والقارئة في effect عشان الـhydration مايتلخبطش.
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  useEffect(() => {
+    try { setNavCollapsed(localStorage.getItem("nk-nav-collapsed") === "1"); } catch { /* متصفح بلا تخزين */ }
+  }, []);
+  function toggleNav() {
+    setNavCollapsed((v) => {
+      const next = !v;
+      try { localStorage.setItem("nk-nav-collapsed", next ? "1" : "0"); } catch { /* تجاهل */ }
+      return next;
+    });
+  }
+
   const [moreOpen, setMoreOpen] = useState(false);
   const go = useCallback((v: ViewId) => {
     void prefetchApi(VIEW_PREFETCH[v]);
@@ -191,7 +205,7 @@ export function NovaShell({
     try { window.dispatchEvent(new CustomEvent("nk-tour-state", { detail: { active, decided: true } })); } catch { /* ignore */ }
   };
   useEffect(() => {
-    const t = setTimeout(() => {
+    const tourTimer = setTimeout(() => {
       const automated = typeof navigator !== "undefined" && (navigator as Navigator & { webdriver?: boolean }).webdriver === true;
       if (automated) { dispatchTourDecided(false); return; }
       const local = loadTourLocal(tourScope);
@@ -208,7 +222,7 @@ export function NovaShell({
         if (step > 0) toast.info(t("مكملين جولتك من حيث وقفت — تقدر تخطيها في أي وقت", "Resuming your tour where you left off — skip anytime"));
       }).catch(() => dispatchTourDecided(false));
     }, 700);
-    return () => clearTimeout(t);
+    return () => clearTimeout(tourTimer);
   }, [tourScope, user.id]);
   useEffect(() => {
     const onStart = () => {
@@ -336,13 +350,23 @@ export function NovaShell({
       <header className="nk-glass-bar sticky top-0 z-40 print:hidden nk-safe-top">
         <div className="w-full px-3 md:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0" data-nk-secret>
-            {center.logo ? (
-              <img src={center.logo} alt={center.name} className="w-9 h-9 rounded-lg object-cover border border-border bg-card shrink-0" />
-            ) : (
-              <span className="w-9 h-9 rounded-lg bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
-                <img src="/brand/alnokhba-mgmt-icon-tile.svg" alt="" className="w-full h-full object-contain p-[7%]" draggable={false} />
-              </span>
-            )}
+            {/* §6 اللوجو = مفتاح طوي/فتح القايمة الجانبية — ضغطة تقفل وتوسّع الصفحات، وضغطة تانية ترجّع */}
+            <button
+              type="button"
+              onClick={toggleNav}
+              aria-expanded={!navCollapsed}
+              aria-label={t(navCollapsed ? "فتح القايمة الجانبية" : "طوي القايمة الجانبية", navCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+              title={t("اضغط على اللوجو لطوي/فتح القايمة الجانبية", "Click the logo to collapse/expand the sidebar")}
+              className="shrink-0 rounded-lg transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {center.logo ? (
+                <img src={center.logo} alt={center.name} className="w-9 h-9 rounded-lg object-cover border border-border bg-card shrink-0" />
+              ) : (
+                <span className="w-9 h-9 rounded-lg bg-card border border-border grid place-items-center shrink-0 overflow-hidden" aria-hidden>
+                  <img src="/brand/alnokhba-mgmt-icon-tile.svg" alt="" className="w-full h-full object-contain p-[7%]" draggable={false} />
+                </span>
+              )}
+            </button>
             <div className="min-w-0 leading-tight">
               <div className="flex items-center gap-1.5">
                 {/* موبايل: الاسم كامل بيلف مش بيتقطع — من sm: سطرين بحد أقصى (طلب 3/12) */}
@@ -408,8 +432,11 @@ export function NovaShell({
       {/* ===== الجسم: ريل جانبي + محتوى ===== */}
       <div className="flex w-full flex-1">
         <aside
-          className="hidden lg:flex flex-col w-60 shrink-0 border-e border-border bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto nk-scroll print:hidden"
+          className={navCollapsed
+            ? "hidden lg:flex flex-col w-0 min-w-0 shrink-0 border-e-0 bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-hidden opacity-0 pointer-events-none transition-[width,opacity] duration-200 print:hidden"
+            : "hidden lg:flex flex-col w-60 shrink-0 border-e border-border bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto nk-scroll transition-[width,opacity] duration-200 print:hidden"}
           aria-label="التنقل الرئيسي"
+          aria-hidden={navCollapsed}
         >
           <nav className="flex flex-col gap-3 p-3 flex-1">
             {groups.map((g) => (

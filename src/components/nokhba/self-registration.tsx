@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Link2, QrCode, Plus, RefreshCw, Copy, Check, XCircle, Loader2,
-  PowerOff, Power, Inbox, RotateCcw, UserPlus, CloudUpload,
+  PowerOff, Power, Inbox, RotateCcw, UserPlus, CloudUpload, Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
-import { api, formatDateAR, type SessionUser } from "./lib";
+import { api, formatDateAR, userCan, type SessionUser } from "./lib";
 import { PageHeader, SectionCard, Stat, Chip, Loading, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlNokhbaMark } from "./shared";
+import { WalletDialog } from "./wallet-dialog";
 
 /* ============================================================
    التسجيل الذاتي — إدارة الروابط + صندوق التسجيلات الواردة (المدير)
@@ -31,12 +32,28 @@ type Submission = {
   id: string; name: string; studentPhone: string | null; parentName: string | null;
   parentPhone: string; gradeName: string | null; school: string | null; note: string | null;
   entityType?: string; phone?: string | null; subjectName?: string | null;
+  subjects?: string | null; teachers?: string | null; // §5 JSON arrays — اختيار الطالب في الفورم
+  autoCashPi?: number | null; enrolledGroups?: number | null; // §5 إثراء للصفوف المتزامنة
   status: string; submittedAt: string; reservedCode: string; studentCode: string | null;
   studentId: string | null; syncAttempts: number; lastError: string | null;
   syncedAt: string | null; submitIp: string | null; link: { label: string } | null;
 };
 
-type SyncOutcome = { processed: number; created: number; duplicates: number; failed: number };
+/** قراءة JSON array أسماء من حقول التسجيل (subjects/teachers) — آمنة على النص الباظ */
+function parseNames(json: string | null | undefined): string[] {
+  if (!json) return [];
+  try { const a = JSON.parse(json); return Array.isArray(a) ? a.map(String).filter(Boolean) : []; } catch { return []; }
+}
+
+function fmtEgp(pi: number): string {
+  const v = pi / 100;
+  return v.toLocaleString("en-EG", { minimumFractionDigits: v % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+type SyncOutcome = {
+  processed: number; created: number; duplicates: number; failed: number;
+  enrolledGroups?: number; autoCashPi?: number | null;
+};
 
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   PENDING: { label: "في الانتظار", cls: "bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300" },
@@ -54,7 +71,7 @@ function linkUrl(token: string): string {
   }
 }
 
-export function RegistrationManagerView(_props: { user: SessionUser }) {
+export function RegistrationManagerView({ user }: { user: SessionUser }) {
   const [links, setLinks] = useState<RegLink[] | null>(null);
   const [subs, setSubs] = useState<Submission[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -67,6 +84,7 @@ export function RegistrationManagerView(_props: { user: SessionUser }) {
   const [copied, setCopied] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<Submission | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [walletSub, setWalletSub] = useState<Submission | null>(null);
 
   const load = useCallback(async (withSync = true) => {
     setBusy(true);
@@ -117,7 +135,9 @@ export function RegistrationManagerView(_props: { user: SessionUser }) {
   async function syncOne(id: string) {
     try {
       const r = await api<{ result: SyncOutcome }>("/api/registrations", { method: "POST", body: { id } });
-      toast.success(`اتزامن: طالب جديد ${r.result.created} — موجود مسبقًا ${r.result.duplicates}${r.result.failed ? ` — فشل ${r.result.failed}` : ""}`);
+      const extra = r.result.enrolledGroups ? ` — اتسجل في ${r.result.enrolledGroups} ${r.result.enrolledGroups === 1 ? "مجموعة" : "مجموعات"}` : "";
+      const cash = r.result.autoCashPi ? ` — دفعة كاش تلقائية ${fmtEgp(r.result.autoCashPi)} ج` : "";
+      toast.success(`اتزامن: طالب جديد ${r.result.created}${extra}${cash}${r.result.duplicates ? ` — موجود مسبقًا ${r.result.duplicates}` : ""}${r.result.failed ? ` — فشل ${r.result.failed}` : ""}`);
       load(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "المزامنة فشلت — هتتعاد تلقائيًا.");
@@ -278,6 +298,8 @@ export function RegistrationManagerView(_props: { user: SessionUser }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] font-semibold text-muted-foreground">
                     {s.entityType === "TEACHER" && s.subjectName && <span>مادة: {s.subjectName}</span>}
+                    {s.entityType !== "TEACHER" && parseNames(s.subjects).length > 0 && <span>مواد: {parseNames(s.subjects).join("، ")}</span>}
+                    {s.entityType !== "TEACHER" && parseNames(s.teachers).length > 0 && <span>مدرسين: {parseNames(s.teachers).join("، ")}</span>}
                     {s.gradeName && <span>{s.gradeName}</span>}
                     {s.school && <span>مدرسة {s.school}</span>}
                     {s.note && <span>ملاحظة: {s.note}</span>}
@@ -287,6 +309,24 @@ export function RegistrationManagerView(_props: { user: SessionUser }) {
                     {s.syncAttempts > 0 && <span>محاولات مزامنة: {s.syncAttempts}</span>}
                     {s.lastError && s.status === "PENDING" && <span className="text-rose-600 dark:text-rose-400">آخر خطأ: {s.lastError}</span>}
                   </div>
+                  {s.status === "SYNCED" && s.entityType !== "TEACHER" && s.studentId && (
+                    <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                      {(s.enrolledGroups ?? 0) > 0 && (
+                        <Chip className="bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300">
+                          اتسجل في {s.enrolledGroups} {(s.enrolledGroups ?? 0) === 1 ? "مجموعة" : "مجموعات"}
+                        </Chip>
+                      )}
+                      {(s.autoCashPi ?? 0) > 0 && (
+                        <Chip className="bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300">
+                          ✓ دفع كاش تلقائي {fmtEgp(s.autoCashPi ?? 0)} ج
+                        </Chip>
+                      )}
+                      <button onClick={() => setWalletSub(s)} title="محفظة الطالب — شحن يدوي أو صرف تمن الحصة"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-extrabold hover:bg-muted transition">
+                        <Wallet className="w-3.5 h-3.5" /> المحفظة
+                      </button>
+                    </div>
+                  )}
                   {(s.status === "PENDING" || s.status === "REJECTED") && (
                     <div className="flex items-center gap-2 mt-2.5">
                       {s.status === "PENDING" && s.entityType === "TEACHER" && (
@@ -324,16 +364,28 @@ export function RegistrationManagerView(_props: { user: SessionUser }) {
         )}
       </SectionCard>
 
+      {/* ===== دايلوج محفظة الطالب (شحن يدوي / صرف تمن الحصة الجاهز) ===== */}
+      {walletSub?.studentId && (
+        <WalletDialog
+          open={!!walletSub}
+          onOpenChange={(o) => { if (!o) setWalletSub(null); }}
+          studentId={walletSub.studentId}
+          studentName={walletSub.name}
+          defaultWithdrawPi={walletSub.autoCashPi}
+          canSettle={userCan(user, "ADJUST_BALANCE")}
+        />
+      )}
+
       {/* ===== دايلوج QR ===== */}
       <Dialog open={!!qrLink} onOpenChange={(o) => { if (!o) { setQrLink(null); setQrData(null); } }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm grid-cols-1" style={{ maxWidth: "24rem" }}>
           <DialogHeader>
             <DialogTitle>QR لينك التسجيل — {qrLink?.label}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col items-center gap-3">
             <div className="rounded-2xl border border-border bg-white p-3 w-full grid place-items-center min-h-[260px]">
               {qrData
-                ? <img src={qrData} alt="QR لينك التسجيل" className="w-full max-w-[280px] rounded-lg" />
+                ? <img src={qrData} alt="QR لينك التسجيل" className="w-[280px] max-w-full h-auto rounded-lg" />
                 : <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />}
             </div>
             <div className="flex items-center gap-2 w-full">

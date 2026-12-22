@@ -1718,6 +1718,7 @@ model RegistrationSubmission {
   phone        String?   // تليفون المُسجَّل نفسه (المدرس) — للطالب يفضل studentPhone/parentPhone
   subjectName  String?   // مادة المدرس (للتسجيل كمدرس)
   subjects     String?   // §1 JSON array أسماء مواد الطالب المختارة وقت التسجيل الذاتي
+  teachers     String?   // §5 JSON array أسماء المدرسين المختارين وقت التسجيل الذاتي (اختياري) — بتحدد مجموعة الالتحاق عند الاعتماد
   parentName   String?
   parentPhone  String
   gradeName    String?   // نص حر من مراحل السنتر (اختياري)

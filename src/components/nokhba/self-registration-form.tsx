@@ -19,6 +19,8 @@ import { BrandLockup } from "./shared";
    - بعد الإرسال الطالب يشوف كوده المبدئي في نفس اللحظة.
 ============================================================ */
 
+type SubjectTeachers = { subject: string; teachers: string[] };
+
 type CenterInfo = {
   isActive: boolean;
   center: {
@@ -28,6 +30,7 @@ type CenterInfo = {
   };
   grades: string[];
   subjects?: string[]; // §1 مواد السنتر لاختيارها في الفورم
+  subjectTeachers?: SubjectTeachers[]; // §5 مدرسين كل مادة — لاختيار المدرس بعد المادة
 };
 
 type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string };
@@ -42,6 +45,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   const [form, setForm] = useState({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "", phone: "", subjectName: "" });
   const [entityType, setEntityType] = useState<"STUDENT" | "TEACHER">("STUDENT");
   const [pickedSubjects, setPickedSubjects] = useState<string[]>([]);
+  const [pickedTeachers, setPickedTeachers] = useState<string[]>([]); // §5 المدرس المختار لكل مادة (أسماء فريدة)
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
 
@@ -81,6 +85,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
         body: JSON.stringify({
           token, ...form, name, entityType,
           ...(entityType === "STUDENT" && pickedSubjects.length ? { subjects: pickedSubjects } : {}),
+          ...(entityType === "STUDENT" && pickedTeachers.length ? { teachers: pickedTeachers } : {}),
         }),
       });
       const j = await res.json().catch(() => null);
@@ -150,7 +155,12 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
           أي مشكلة أو تعديل؟ كلّم إدارة السنتر مباشرة — بيانات التسجيل موجودة عندهم.
         </p>
         <button
-          onClick={() => { setResult(null); setForm({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "" }); }}
+          onClick={() => {
+            setResult(null);
+            setForm({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "", phone: "", subjectName: "" });
+            setPickedSubjects([]);
+            setPickedTeachers([]);
+          }}
           className="text-xs font-bold text-muted-foreground underline"
         >
           تسجيل طالب تاني
@@ -272,7 +282,14 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                     {info!.subjects!.map((s) => {
                       const on = pickedSubjects.includes(s);
                       return (
-                        <button key={s} type="button" onClick={() => setPickedSubjects((p) => on ? p.filter((x) => x !== s) : [...p, s])}
+                        <button key={s} type="button"
+                          onClick={() => {
+                            const next = on ? pickedSubjects.filter((x) => x !== s) : [...pickedSubjects, s];
+                            setPickedSubjects(next);
+                            // مادة اتشالت → مدرسينها اللي مختارين يتشالوا معاها
+                            const allowed = new Set((info?.subjectTeachers ?? []).filter((st) => next.includes(st.subject)).flatMap((st) => st.teachers));
+                            setPickedTeachers((pt) => pt.filter((x) => allowed.has(x)));
+                          }}
                           className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
                           {s}
                         </button>
@@ -281,6 +298,29 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                   </div>
                 </div>
               )}
+
+              {/* §5: اختيار المدرس (اختياري) — مدرسين المواد المختارة من مجموعات السنتر */}
+              {(() => {
+                const options = [...new Set((info!.subjectTeachers ?? []).filter((st) => pickedSubjects.includes(st.subject)).flatMap((st) => st.teachers))];
+                if (options.length === 0) return null;
+                return (
+                  <div className="block space-y-1.5">
+                    <span className="text-sm font-bold">المدرس اللي عايزه يدرّسه (اختياري)</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {options.map((tch) => {
+                        const on = pickedTeachers.includes(tch);
+                        return (
+                          <button key={tch} type="button" onClick={() => setPickedTeachers((p) => on ? p.filter((x) => x !== tch) : [...p, tch])}
+                            className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
+                            {tch}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10px] font-bold text-muted-foreground">لو اختار مدرس، هيتسجل في مجموعته على طول أول ما الإدارة تعتمد التسجيل.</p>
+                  </div>
+                );
+              })()}
 
               <label className="block space-y-1.5">
                 <span className="text-sm font-bold">المدرسة (اختياري)</span>

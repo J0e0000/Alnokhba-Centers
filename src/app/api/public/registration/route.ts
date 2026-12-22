@@ -43,6 +43,7 @@ type Body = {
   phone?: string; // موبايل المدرس (§8)
   subjectName?: string; // مادة المدرس (§8)
   subjects?: unknown; // §1 مواد الطالب المختارة (array أسماء)
+  teachers?: unknown; // §5 المدرسين المختارين (array أسماء، اختياري)
   /** honeypot — لازم يفضل فاضي (بوت لو اتملأ) */
   website?: string;
 };
@@ -119,6 +120,14 @@ export const POST = handler(async (req: Request) => {
       })()
     : null;
 
+  // §5 المدرسين المختارين (اختياري) — بيتستخدموا وقت الاعتماد لتحديد مجموعة الالتحاق
+  const teachersJson = entityType === "STUDENT" && Array.isArray(body.teachers)
+    ? (() => {
+        const names = [...new Set((body.teachers as unknown[]).map((s) => String(s).replace(/\s+/g, " ").trim().slice(0, 60)).filter(Boolean))].slice(0, 10);
+        return names.length ? JSON.stringify(names) : null;
+      })()
+    : null;
+
   let phone: string | null = null;
   let subjectName: string | null = null;
   let contactPhone = parentPhone; // موبايل التواصل المحفوظ في parentPhone (مطلوب بالسكيما)
@@ -151,6 +160,7 @@ export const POST = handler(async (req: Request) => {
         phone,
         subjectName,
         subjects: subjectsJson,
+        teachers: teachersJson,
         parentName,
         parentPhone: contactPhone,
         gradeName: entityType === "STUDENT" ? gradeName : null,
@@ -236,6 +246,7 @@ export const GET = handler(async (req: Request) => {
   const link = await db.registrationLink.findUnique({
     where: { token: token.toLowerCase() },
     select: {
+      centerId: true,
       isActive: true,
       center: {
         select: {
@@ -248,6 +259,18 @@ export const GET = handler(async (req: Request) => {
     },
   });
   if (!link) return fail("رابط التسجيل ده مش موجود.", 404);
+  // §5 المدرسين لكل مادة — من مجموعات السنتر الشغالة؛ الطالب يقدر يختار المدرس بعد المادة (اختياري)
+  const centerGroups = await db.group.findMany({
+    where: { centerId: link.centerId, isActive: true },
+    select: { subject: { select: { name: true } }, teacher: { select: { name: true } } },
+  });
+  const subjTeachers = new Map<string, Set<string>>();
+  for (const g of centerGroups) {
+    if (!g.teacher) continue;
+    const set = subjTeachers.get(g.subject.name) ?? new Set<string>();
+    set.add(g.teacher.name);
+    subjTeachers.set(g.subject.name, set);
+  }
   return ok({
     isActive: link.isActive,
     center: {
@@ -261,5 +284,6 @@ export const GET = handler(async (req: Request) => {
     },
     grades: link.center.grades.map((g) => g.name),
     subjects: link.center.subjects.map((s) => s.name),
+    subjectTeachers: [...subjTeachers.entries()].map(([subject, ts]) => ({ subject, teachers: [...ts] })),
   });
 });

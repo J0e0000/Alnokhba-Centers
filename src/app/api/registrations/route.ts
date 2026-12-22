@@ -37,7 +37,7 @@ export const GET = handler(async (req: Request) => {
       take: 100,
       select: {
         id: true, name: true, studentPhone: true, parentName: true, parentPhone: true,
-        entityType: true, phone: true, subjectName: true, subjects: true,
+        entityType: true, phone: true, subjectName: true, subjects: true, teachers: true,
         gradeName: true, school: true, note: true, status: true, submittedAt: true,
         reservedCode: true, studentCode: true, studentId: true, syncAttempts: true,
         lastError: true, syncedAt: true, submitIp: true,
@@ -54,8 +54,33 @@ export const GET = handler(async (req: Request) => {
   const counts: Record<string, number> = {};
   for (const s of summary) counts[s.status] = s._count._all;
 
+  // §5 إثراء التسجيلات المتزامنة: قيمة الدفعة الكاش التلقائية + عدد المجموعات الالتحق بها
+  const syncedIds = submissions.map((s) => s.studentId).filter((v): v is string => !!v);
+  const cashByStudent = new Map<string, number>();
+  const groupsByStudent = new Map<string, number>();
+  if (syncedIds.length) {
+    const [txns, grpRows] = await Promise.all([
+      db.studentTransaction.findMany({
+        where: { centerId: user.centerId, studentId: { in: syncedIds }, idemKey: { startsWith: "autocash:" } },
+        select: { studentId: true, amount: true },
+      }),
+      // StudentGroup ملهاش centerId — العزل هنا بييجي من إن studentIds جاية من تسجيلات السنتر نفسه
+      db.studentGroup.findMany({
+        where: { studentId: { in: syncedIds }, status: "ACTIVE" },
+        select: { studentId: true },
+      }),
+    ]);
+    for (const t of txns) if (!cashByStudent.has(t.studentId)) cashByStudent.set(t.studentId, Math.abs(t.amount));
+    for (const g of grpRows) groupsByStudent.set(g.studentId, (groupsByStudent.get(g.studentId) ?? 0) + 1);
+  }
+  const enriched = submissions.map((s) => ({
+    ...s,
+    autoCashPi: s.studentId ? (cashByStudent.get(s.studentId) ?? null) : null,
+    enrolledGroups: s.studentId ? (groupsByStudent.get(s.studentId) ?? null) : null,
+  }));
+
   return ok({
-    submissions,
+    submissions: enriched,
     counts,
     pending: counts["PENDING"] ?? 0,
     synced: counts["SYNCED"] ?? 0,

@@ -6,7 +6,7 @@ import {
   UserPlus, Users, Phone, ChevronLeft, X, Loader2, GraduationCap, BookOpen,
   CheckSquare, Square, Printer, XCircle, Layers, MessageSquareText,
   Plus, Trash2, ClipboardPaste, Copy, Check, Download, MessageCircle,
-  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info, Link2,
+  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info, Link2, Wallet, CheckCircle2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl, smartPhoneDigits } from "@/lib/normalize";
@@ -20,6 +20,7 @@ import { StudentQrLinkModal } from "./student-qr-link";
 import { SmartPhoneInput } from "./smart-phone-input";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 import { SendQueueModal, type ReportStudent } from "./session-report";
+import { WalletDialog } from "./wallet-dialog";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -489,6 +490,9 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   const [qrBusy, setQrBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
+  // §5 دفع كاش تلقائي عند التسجيل + فتحة محفظة الطالب
+  const [autoPaid, setAutoPaid] = useState<{ pi: number; receipt: string | null } | null>(null);
+  const [walletOpen, setWalletOpen] = useState(false);
   // فكرة الريبو المرجعي: المجموعة هي المرجع لمرحلة الطالب + تحذير لما المرحلة تغيّر وتبیل مجموعات
   const [gradeInherited, setGradeInherited] = useState(false);
   const [droppedGroups, setDroppedGroups] = useState(0);
@@ -502,6 +506,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     if (open) {
       setErrors({}); setStep("form"); setSaved(null); setQrDataUrl(null); setCopied(false);
       setGradeInherited(false); setDroppedGroups(0); setGroupSearch("");
+      setAutoPaid(null); setWalletOpen(false);
       setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [] });
       parentTouched.current = false;
       setTimeout(() => nameRef.current?.focus(), 150);
@@ -591,6 +596,21 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
       setSaved(s);
       setStep("done");
       onCreated(s);
+      // §5 دفع كاش تلقائي بقيمة المستحق (مجموع أسعار المجموعات المختارة بالقروش) — فشلها مبيوقفش التسجيل
+      const duePiSel = academics?.groups.filter((g) => form.groupIds.includes(g.id)).reduce((acc, g) => acc + (g.price ?? 0), 0) ?? 0;
+      if (duePiSel > 0) {
+        try {
+          const pay = await api<{ receipt: { number: string | number } | null }>("/api/payments", {
+            method: "POST",
+            body: { studentId: s.id, amount: duePiSel / 100, method: "CASH", type: "PAYMENT", note: "دفعة كاش تلقائية — التسجيل", idemKey: `autocash:${s.id}` },
+          });
+          setAutoPaid({ pi: duePiSel, receipt: pay.receipt ? String(pay.receipt.number) : null });
+          window.dispatchEvent(new CustomEvent("nk-payments-changed"));
+          toast.success(`اتسجل دفع كاش تلقائي ${fmt(duePiSel)} ج${pay.receipt ? ` — إيصال #${pay.receipt.number}` : ""}`);
+        } catch { setAutoPaid(null); }
+      } else {
+        setAutoPaid(null);
+      }
       // «حفظ وتسجيل تالي» (طلب المالك 2026-11-30): المرحلة والمجموعات (والمدرسة) تبقى زي ما هي،
       // الاسم والموبايلات بس بتتظبط للطالب الجديد — تسجيل ورقة كاملة بيبقى ضغطة واحدة
       if (next) {
@@ -607,9 +627,10 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
 
   // «إضافة طالب تاني»، فورم نضيف من غير ما نقفل الدايلوج
   function addAnother() {
-    setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: defaultGradeId(academics), school: "", groupIds: [], status: "ACTIVE", notes: "" });
+    setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: defaultGradeId(academics), school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [] });
     parentTouched.current = false;
     setErrors({}); setSaved(null); setQrDataUrl(null); setCopied(false);
+    setAutoPaid(null); setWalletOpen(false);
     setGradeInherited(false); setDroppedGroups(0);
     setStep("form");
     setTimeout(() => nameRef.current?.focus(), 100);
@@ -893,6 +914,22 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
               </p>
             </div>
 
+            {/* §5 الدفعة الكاش التلقائية + زرار محفظة الطالب (شحن يدوي / صرف تمن الحصة الجاهز) */}
+            {autoPaid && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-900 px-3 py-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <p className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 flex-1 min-w-0">
+                  {t("اتسجل دفع كاش تلقائي", "Auto cash payment recorded")}{" "}
+                  <span className="nk-num">{fmt(autoPaid.pi)}</span> {t("ج", "EGP")}
+                  {autoPaid.receipt ? <> — {t("إيصال", "receipt")} <span className="nk-num">#{autoPaid.receipt}</span></> : null}
+                </p>
+                <button onClick={() => setWalletOpen(true)} title={t("محفظة الطالب — شحن بمبلغ يدوي أو صرف تمن الحصة", "Student wallet — manual deposit or ready session-price withdrawal")}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-extrabold hover:bg-muted transition">
+                  <Wallet className="w-3.5 h-3.5" /> {t("المحفظة", "Wallet")}
+                </button>
+              </div>
+            )}
+
             {/* QR، بيشفّر لينك البورتال الكامل (نفس StudentQrLinkModal) */}
             <div className="rounded-2xl border border-border bg-card p-3 grid place-items-center">
               {qrBusy ? (
@@ -968,6 +1005,17 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
           </div>
         ) : null}
       </DialogContent>
+      {/* §5 محفظة الطالب بعد التسجيل */}
+      {saved && walletOpen && (
+        <WalletDialog
+          open={walletOpen}
+          onOpenChange={setWalletOpen}
+          studentId={saved.id}
+          studentName={saved.name}
+          defaultWithdrawPi={autoPaid?.pi ?? null}
+          canSettle={userCan(user, "ADJUST_BALANCE")}
+        />
+      )}
     </Dialog>
   );
 }

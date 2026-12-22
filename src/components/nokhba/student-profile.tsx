@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronRight, Phone, User, Printer, School, StickyNote, BookOpen, Clock, QrCode,
-  Wallet, TrendingDown, TrendingUp, MessageCircle, Pencil, Loader2, Scale, Undo2, ClipboardCheck, Award,
+  Wallet, TrendingDown, TrendingUp, MessageCircle, Pencil, Loader2, Scale, Undo2, ClipboardCheck, Award, Check, XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
@@ -43,6 +43,9 @@ type Profile = {
   attendance: { id: string; date: string; startTime: string; status: string; subject: string; charged: number | null }[];
   transactions: { id: string; type: string; amount: number; method: string | null; reason: string | null; createdAt: string; byName?: string | null }[];
 };
+
+/** شكل مجموعات /api/academics (نفس Academics في students.tsx) — لدايلوج تعديل الطالب */
+type AcademicsGroups = { id: string; name: string; subject: string; subjectId: string; grade: string; gradeId: string; teacher: string | null; price: number; teacherPercent: number }[];
 
 export function StudentProfileView({ user, studentId, onBack }: {
   user: SessionUser; studentId: string; onBack: () => void;
@@ -269,7 +272,7 @@ export function StudentProfileView({ user, studentId, onBack }: {
         center={user.center}
       />
 
-      <StudentEditDialog open={editOpen} onClose={() => setEditOpen(false)} profile={data} onSaved={() => { setEditOpen(false); setReload((k) => k + 1); }} />
+      <StudentEditDialog open={editOpen} onClose={() => setEditOpen(false)} profile={data} user={user} onSaved={() => { setEditOpen(false); setReload((k) => k + 1); }} />
 
       <AdjustDialog open={adjustOpen} onClose={() => setAdjustOpen(false)} student={s} balance={data.balance} onSaved={() => { setAdjustOpen(false); setReload((k) => k + 1); }} />
 
@@ -522,34 +525,59 @@ function RequestAdjustDialog({ open, onClose, student, balance, onSent }: {
   );
 }
 
-function StudentEditDialog({ open, onClose, profile, onSaved }: {
-  open: boolean; onClose: () => void; profile: Profile; onSaved: () => void;
+function StudentEditDialog({ open, onClose, profile, user, onSaved }: {
+  open: boolean; onClose: () => void; profile: Profile; user: SessionUser; onSaved: () => void;
 }) {
-  const academics = { groups: profile.subjectStats };
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     name: "", phone: "", parentName: "", parentPhone: "", school: "", notes: "", status: "ACTIVE",
   });
+  // ===== §5 مجموعات الطالب: إضافة/إزالة من نفس الدايلوج (إعدادات الطلاب) =====
+  // PATCH /api/students/[id] بيدعم addGroupIds/removeGroupIds أصلاً — الفيص في الواجهة كان الناقص.
+  const canRemoveGroups = userCan(user, "CANCEL_SUBSCRIPTION");
+  const [allGroups, setAllGroups] = useState<AcademicsGroups | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [groupSearch, setGroupSearch] = useState("");
+  const baseGroupIds = useMemo(
+    () => profile.subjectStats.filter((g) => g.status === "ACTIVE").map((g) => g.groupId),
+    [profile],
+  );
 
   useEffect(() => {
-    if (open) {
-      setForm({
-        name: profile.student.name,
-        phone: profile.student.phone ?? "",
-        parentName: profile.student.parentName ?? "",
-        parentPhone: profile.student.parentPhone ?? "",
-        school: profile.student.school ?? "",
-        notes: profile.student.notes ?? "",
-        status: profile.student.status,
-      });
-    }
-  }, [open, profile]);
+    if (!open) return;
+    setForm({
+      name: profile.student.name,
+      phone: profile.student.phone ?? "",
+      parentName: profile.student.parentName ?? "",
+      parentPhone: profile.student.parentPhone ?? "",
+      school: profile.student.school ?? "",
+      notes: profile.student.notes ?? "",
+      status: profile.student.status,
+    });
+    setPicked(new Set(baseGroupIds));
+    setGroupSearch("");
+    api<{ groups: AcademicsGroups }>("/api/academics")
+      .then((d) => setAllGroups(d.groups))
+      .catch(() => setAllGroups(null));
+  }, [open, profile, baseGroupIds]);
+
+  const added = [...picked].filter((id) => !baseGroupIds.includes(id));
+  const removed = baseGroupIds.filter((id) => !picked.has(id));
+  const gs = groupSearch.trim().toLowerCase();
+  const visibleGroups = (allGroups ?? []).filter(
+    (g) => !gs || `${g.subject} ${g.name} ${g.teacher ?? ""}`.toLowerCase().includes(gs),
+  );
 
   async function save() {
     setBusy(true);
     try {
-      await api(`/api/students/${profile.student.id}`, { method: "PATCH", body: form });
-      toast.success("تم حفظ التعديلات.");
+      const body: Record<string, unknown> = { ...form };
+      if (added.length) body.addGroupIds = added;
+      if (removed.length) body.removeGroupIds = removed;
+      await api(`/api/students/${profile.student.id}`, { method: "PATCH", body });
+      toast.success(added.length || removed.length
+        ? `تم حفظ التعديلات${added.length ? ` — التحق في ${added.length} مجموعة` : ""}${removed.length ? ` — الخروج من ${removed.length} مجموعة` : ""}.`
+        : "تم حفظ التعديلات.");
       onSaved();
     } catch { /* toast */ } finally { setBusy(false); }
   }
@@ -573,13 +601,59 @@ function StudentEditDialog({ open, onClose, profile, onSaved }: {
             <option value="PAUSED">متوقف مؤقتاً</option>
             <option value="ARCHIVED">مؤرشف</option>
           </select>
+
+          {/* §5 المجموعات — اختيار متعدد بالبحث؛ الشيل من غير صلاحية بيتعطل */}
+          <div className="space-y-1.5">
+            <label className="text-sm font-bold">مجموعات الطالب ({picked.size})</label>
+            {!allGroups ? (
+              <p className="text-xs font-bold text-muted-foreground bg-muted/50 rounded-xl px-3 py-2">جاري تحميل قايمة المجموعات...</p>
+            ) : (
+              <>
+                {visibleGroups.length > 8 && (
+                  <input className="w-full h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold" value={groupSearch}
+                    onChange={(e) => setGroupSearch(e.target.value)} placeholder="ابحث: مادة، اسم، مدرس..." />
+                )}
+                <div className="max-h-44 overflow-y-auto nk-scroll rounded-xl border border-border p-1.5 space-y-0.5">
+                  {visibleGroups.length === 0 ? (
+                    <p className="text-xs font-bold text-muted-foreground px-2 py-2">مفيش مجموعة مطابقة.</p>
+                  ) : visibleGroups.map((g) => {
+                    const on = picked.has(g.id);
+                    const wasIn = baseGroupIds.includes(g.id);
+                    const lockOut = wasIn && !on && !canRemoveGroups;
+                    return (
+                      <button key={g.id} type="button"
+                        onClick={() => {
+                          if (lockOut) return;
+                          setPicked((p) => { const n = new Set(p); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; });
+                        }}
+                        className={cn(
+                          "w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-bold transition",
+                          on ? "nk-brand-bg text-white" : "hover:bg-muted",
+                          lockOut && "opacity-50 cursor-not-allowed",
+                        )}>
+                        <span className="truncate">{g.subject}: {g.name} <span className="opacity-70">· {g.teacher ?? "بدون مدرس"} · الحصة {fmt(g.price)} ج</span></span>
+                        <span className="shrink-0 flex items-center gap-1">
+                          {wasIn && <span className={cn("text-[10px] font-extrabold", on ? "text-white/80" : "text-muted-foreground")}>حالي</span>}
+                          {lockOut && <XCircle className="w-3.5 h-3.5" />}
+                          {on && <Check className="w-3.5 h-3.5" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {!canRemoveGroups && removed.length > 0 && (
+                  <p className="text-[10px] font-bold text-amber-600">إخراج الطالب من مجموعة محتاج صلاحية إلغاء اشتراك — هيتعطل لحد ما تتوفر.</p>
+                )}
+              </>
+            )}
+          </div>
+
           <textarea className="w-full min-h-[64px] rounded-xl border-2 border-input bg-card px-3.5 py-2.5 font-semibold text-sm resize-none" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="ملاحظات" />
           <div className="flex gap-2">
             <button onClick={save} disabled={busy} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60">{busy ? "جاري..." : "حفظ"}</button>
             <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
           </div>
         </div>
-        {academics.groups.length === 0 && null}
       </DialogContent>
     </Dialog>
   );
