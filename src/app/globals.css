@@ -387,6 +387,41 @@ html[data-theme="orbit"] :focus-visible { outline: 2px solid var(--orb-cyan); ou
 [data-mode="dark"] .nk-gold-bg-soft { background: color-mix(in srgb, var(--c-accent) 20%, var(--card)); }
 [data-mode="dark"] .nk-gold-border { border-color: color-mix(in srgb, var(--c-accent) 45%, var(--card)); }
 
+/* ===== الوضع الداكن الحقيقي للهوية Executive (جولة إصلاح الدارك 2026-12) =====
+   المشكلة: توكنز الأساس (:root) فاتحة فقط — data-mode="dark" كان بيقلب نصوص CO-1
+   والأسطح فاضلة فاتحة (نص فاتح على خلفية فاتحة = الدارك «بايظ تمامًا»).
+   الحل: توكنز shadcn الأساسية بتتقلب لكحلي عميق بنفس البراند (Navy/Cream/Gold).
+   الحماية: البوابات المقفولة على الفاتح بتعيد تأكيد توكنز الفاتح جوه
+   [data-scheme="light"] (الأقرب في الوراثة بيكسب)، والبلوك متوضع قبل بلوك Orbit
+   عشان توكنز Orbit المدروسة تكسب على نطاقها بالترتيب. */
+html[data-mode="dark"] {
+  --background: #0b1322;
+  --foreground: #e9ecf5;
+  --card: #101b30;
+  --card-foreground: #e9ecf5;
+  --popover: #101b30;
+  --popover-foreground: #e9ecf5;
+  --primary: #2e549c;
+  --primary-foreground: #f6f1e4;
+  --secondary: #1a2740;
+  --secondary-foreground: #dfe6f2;
+  --muted: #16203a;
+  --muted-foreground: #a3aec6;
+  --accent: #22304d;
+  --accent-foreground: #eef2fa;
+  --border: #27344f;
+  --input: #2e3c59;
+  --ring: #C9A24B;
+  --destructive: #ef4444;
+  color-scheme: dark;
+}
+/* الأسطح البيضاء الصلبة (bg-white ودرجاته) بقت لوحات غامقة — بنفس حماية بوابات الفاتح */
+html[data-mode="dark"] .bg-white:not([data-scheme="light"], [data-scheme="light"] *) { background-color: var(--card); }
+html[data-mode="dark"] .bg-white\/80:not([data-scheme="light"], [data-scheme="light"] *),
+html[data-mode="dark"] .bg-white\/70:not([data-scheme="light"], [data-scheme="light"] *),
+html[data-mode="dark"] .bg-white\/60:not([data-scheme="light"], [data-scheme="light"] *),
+html[data-mode="dark"] .bg-white\/50:not([data-scheme="light"], [data-scheme="light"] *) { background-color: color-mix(in srgb, var(--card) 80%, transparent); }
+
 /* =====================================================================
    إصلاح شامل للوضع الغامق (CO-1) — طبقة توافق الباليت
    =====================================================================

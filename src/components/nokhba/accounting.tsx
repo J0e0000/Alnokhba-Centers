@@ -134,6 +134,7 @@ export function AccountingView() {
                 </Field>
               </div>
               <button disabled={busy || !openingCash}
+                data-tour="acc-open-day"
                 onClick={() => action({ action: "open-day", openingCash: parseFloat(openingCash) }, "تم تحديد رصيد الصندوق.")}
                 className="rounded-xl border-2 border-border bg-background font-bold px-5 py-2.5 h-11 flex items-center gap-2 disabled:opacity-50">
                 <DoorOpen className="w-4 h-4" /> {data.cashDay ? "تحديث الافتتاحي" : "فتح اليوم"}

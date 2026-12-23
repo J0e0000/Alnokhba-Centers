@@ -27,18 +27,30 @@ export function normalizeUiColorTheme(v: string | null | undefined): UiColorThem
   return (UI_COLOR_THEMES as readonly string[]).includes(v ?? "") ? (v as UiColorTheme) : "classic";
 }
 
+/** اختيار المستخدم المحفوظ للوضع (فاتح/داكن) — هو الفيصل لو موجود.
+ *  قبل إصلاح الدارك (2026-12): applySkinTheme كان بيكتب data-mode من نوع الثيم بس
+ *  وبيتجاهل التخزين المحلي — فكل تحميل صفحة بيرجّع الكلاسيكي لفاتح قسرًا والدارك «بايظ».
+ *  دلوقتي: الاختيار الصريح للمستخدم بيكسب، ولو مفيش اختيار نرجع لطبيعة الثيم. */
+function savedNkMode(): "light" | "dark" | null {
+  try {
+    const m = localStorage.getItem("nk-mode");
+    return m === "light" || m === "dark" ? m : null;
+  } catch { /* متصفح بلا تخزين */ return null; }
+}
+
 /** طباعة ثيم اللون على <html> — idempotent وبتشتغل قبل وبعد الترطيب */
 export function applyUiColorTheme(theme: UiColorTheme): void {
   if (typeof document === "undefined") return;
   const t = normalizeUiColorTheme(theme);
   const root = document.documentElement;
-  const light = t === "white" || t === "classic";
+  const themeDefaultLight = t === "white" || t === "classic";
+  const light = savedNkMode() ? savedNkMode() === "light" : themeDefaultLight;
   root.setAttribute("data-theme", t === "classic" ? "classic" : "orbit");
   root.setAttribute("data-color", t);
   root.setAttribute("data-mode", light ? "light" : "dark");
   root.style.colorScheme = light ? "light" : "dark";
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", COLOR_META[t]);
+  if (meta) meta.setAttribute("content", light ? COLOR_META[t] : "#0d131f");
 }
 
 /** تفعيل الوضع حسب ثيم اللون الحالي — الكلاسيكي فاتح بطبيعته، المداري داكن */

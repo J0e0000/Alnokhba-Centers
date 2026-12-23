@@ -171,6 +171,7 @@ export function GroupsView() {
       {tab === "groups" && (
         <>
           <button onClick={() => setDialog({ mode: "group" })}
+            data-tour="grp-add"
             className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]">
             <Plus className="w-4.5 h-4.5" /> مجموعة جديدة
           </button>

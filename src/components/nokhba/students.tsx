@@ -144,6 +144,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 {/* الإجراء الأهم الأول (يمين RTL): إضافة طالب، بعدها الدفعة، التحديد للآخر */}
                 <button
                   onClick={() => setShowAdd(true)}
+                  data-tour="stu-add"
                   className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
                 >
                   <UserPlus className="w-4.5 h-4.5" /> {t("إضافة طالب", "Add student")}

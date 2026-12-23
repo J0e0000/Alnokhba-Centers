@@ -196,6 +196,8 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   const [scopedTarget, setScopedTarget] = useState<{ sessionId: string; label: string } | null>(null);
   // ─── ميزات الاستقبال المرخصة (من السيرفر) + حالة الاتصال الحقيقية ───
   const [features, setFeatures] = useState<Features | null>(null);
+  // ─── الجلسات الخاصة (قاعات مستأجرة) — بتظهر جنب الحصص في نفس الشاشة (2026-12) ───
+  const [privateSessions, setPrivateSessions] = useState<PrivateCard[]>([]);
   const online = useOnlineStatus();
   // ─── فتح الحصة بحماية نقرتين (§5): نغرة أولى = تحديد، ثانية خلال 3.5 ثانية = فتح ───
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -239,8 +241,9 @@ export function ReceptionView({ user }: { user: SessionUser }) {
       if (filters.subjectId) p.set("subjectId", filters.subjectId);
       if (filters.teacherId) p.set("teacherId", filters.teacherId);
       if (filters.groupId) p.set("groupId", filters.groupId);
-      const res = await api<{ cards: Card[]; features?: Features }>(`/api/reception/sessions?${p}`, { silent: true });
+      const res = await api<{ cards: Card[]; privateSessions?: PrivateCard[]; features?: Features }>(`/api/reception/sessions?${p}`, { silent: true });
       setCards(res.cards);
+      setPrivateSessions(res.privateSessions ?? []);
       if (res.features) setFeatures(res.features);
       setCardErrors({});
     } catch (e) {
@@ -525,6 +528,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           <input
             ref={searchRef}
             autoFocus
+            data-tour="rec-search"
             className="w-full h-13 rounded-2xl border-2 border-input bg-card pr-10 pl-24 py-3.5 text-base font-bold shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-[color:var(--c-primary)]"
             placeholder="ابحث باسم الطالب أو كوده أو رقم موبايله…"
             value={searchQ}
@@ -719,6 +723,9 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           ))}
         </div>
       )}
+
+      {/* ============ ③ب الجلسات الخاصة — جنب الحصص في نفس الشاشة (2026-12) ============ */}
+      <PrivateSessionsStrip sessions={privateSessions} onChanged={() => void loadCards(true)} />
 
       {/* ============ ④ الماسح ============ */}
       <Dialog open={scannerOpen} onOpenChange={setScannerOpen}>
@@ -1444,6 +1451,7 @@ function LessonCard(props: {
                     <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => void markRow(row, rowStatus)}
+                        data-tour="rec-attend"
                         disabled={pending || c.status !== "OPEN" || !row.studentStatus || !online}
                         className="nk-brand-bg text-white rounded-lg px-2.5 py-1.5 text-xs font-extrabold disabled:opacity-50 flex items-center gap-1"
                         title={c.status !== "OPEN" ? "الحصة مش مفتوحة" : features?.canRecordPayment ? "حضور + تحصيل أجرة الحصة كاش تلقائيًا" : "تسجيل حضور"}
@@ -1467,6 +1475,7 @@ function LessonCard(props: {
                       {/* §9 محفظة الطالب — دايمًا جنب الأزرار: شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز) */}
                       <button
                         onClick={() => setWalletRow(row)}
+                        data-tour="rec-wallet"
                         className="rounded-lg border px-1.5 py-1.5 hover:bg-muted disabled:opacity-50"
                         aria-label={`محفظة ${row.name}`}
                         title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
@@ -1518,6 +1527,7 @@ function LessonCard(props: {
         {c.sessionId && (
           <button
             onClick={(e) => { e.stopPropagation(); props.onCardScopedSearch(); }}
+            data-tour="rec-scan-card"
             className="mr-auto rounded-lg border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1"
             title="بحث موجّه للحصة دي — الطالب الجديد هيتسجل هنا"
           >
@@ -1527,6 +1537,7 @@ function LessonCard(props: {
         {c.sessionId && selected && (
           <button
             onClick={(e) => { e.stopPropagation(); onCardClick(); }}
+            data-tour="rec-open-session"
             className="rounded-lg nk-brand-bg text-white px-2.5 py-1.5 text-xs font-extrabold flex items-center gap-1"
             title="فتح تفاصيل الحصة"
           >
@@ -1535,13 +1546,23 @@ function LessonCard(props: {
         )}
       </div>
 
-      {/* §9 محفظة الطالب من الكارت — شحن يدوي / صرف تمن الحصة الجاهز */}
+      {/* §9 محفظة الطالب من الكارت — شحن/صرف + «سداد الحصة» بحضور تلقائي
+          (المبدأ الموحد: سداد الحصة لطالب لسه محضرش = حضور + سداد في عملية ذرية) */}
       {walletRow && (
         <WalletDialog
           open
           onOpenChange={(o) => { if (!o) setWalletRow(null); }}
           studentId={walletRow.studentId}
           studentName={walletRow.name}
+          lessonPricePi={c.sessionId && c.status === "OPEN" && !walletRow.attStatus ? c.price : null}
+          lessonLabel={c.subject}
+          lessonPayBusy={busy.has(`wlesson:${walletRow.studentId}`)}
+          onLessonPayFromWallet={async () => {
+            if (!c.sessionId) return;
+            await Promise.resolve(onAttend({ key: `wlesson:${walletRow.studentId}`, studentId: walletRow.studentId, targets: [{ sessionId: c.sessionId }], status: "PRESENT", payMode: "WALLET" }));
+            setWalletRow(null);
+            void onRefreshCard(c.sessionId);
+          }}
           defaultWithdrawPi={c.price}
           canSettle={user.role === "MANAGER"}
           onBalanceChanged={() => { if (c.sessionId) void onRefreshCard(c.sessionId); }}
@@ -1606,6 +1627,13 @@ function SessionDrawer(props: {
     const raw = payAmount[row.studentId]?.trim();
     const egp = raw ? parseFloat(raw) : remaining / 100;
     if (!Number.isFinite(egp) || egp <= 0) { toast.error("اكتب مبلغ صحيح."); return; }
+    // المبدأ الموحد (2026-12): سداد مستحق حصة لطالب لسه محضرش في حصة مفتوحة
+    // = حضور تلقائي + دفعة في نفس العملية الذرية — مش مجرد قيد مالي.
+    if (!row.attStatus && c.status === "OPEN") {
+      onAttend({ key: `pay:${row.studentId}`, studentId: row.studentId, targets: [{ sessionId: c.sessionId }], status: "PRESENT", pay: { amount: egp, wallet: 0 } });
+      setPayAmount((m) => ({ ...m, [row.studentId]: "" }));
+      return;
+    }
     await withBusy(`pay:${row.studentId}`, async () => {
       try {
         await api("/api/payments", {
@@ -1813,13 +1841,22 @@ function SessionDrawer(props: {
         </div>
       </div>
 
-      {/* §9 محفظة الطالب من الدرج — شحن يدوي / صرف تمن الحصة الجاهز */}
+      {/* §9 محفظة الطالب من الدرج — شحن/صرف + «سداد الحصة» بحضور تلقائي (نفس المبدأ الموحد) */}
       {walletRow && (
         <WalletDialog
           open
           onOpenChange={(o) => { if (!o) setWalletRow(null); }}
           studentId={walletRow.studentId}
           studentName={walletRow.name}
+          lessonPricePi={c.sessionId && c.status === "OPEN" && !walletRow.attStatus ? c.price : null}
+          lessonLabel={c.subject}
+          lessonPayBusy={busy.has(`wlesson:${walletRow.studentId}`)}
+          onLessonPayFromWallet={async () => {
+            if (!c.sessionId) return;
+            await Promise.resolve(onAttend({ key: `wlesson:${walletRow.studentId}`, studentId: walletRow.studentId, targets: [{ sessionId: c.sessionId }], status: "PRESENT", payMode: "WALLET" }));
+            setWalletRow(null);
+            void onRefreshCard(c.sessionId);
+          }}
           defaultWithdrawPi={c.price}
           canSettle={user.role === "MANAGER"}
           onBalanceChanged={() => { if (c.sessionId) void onRefreshCard(c.sessionId); }}
@@ -1869,6 +1906,243 @@ function ManagerSuggestions({ features, role }: { features: Features | null; rol
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/* ============================ الجلسات الخاصة جنب الحصص (2026-12) ============================
+   نفس عمليات شاشة الجلسات الخاصة بالظبط (فتح/قفل/إلغاء/تحصيل أجرة) بس مدموجة في
+   شاشة الاستقبال عشان الكاشير يشوف يومه كله من مكان واحد. التسجيل بعدد الحضور
+   الكلي من بورتال المدرس — بره نظام الحضور الفردي (بدون أسماء/طلاب).
+============================================================================ */
+
+type PrivateCard = {
+  id: string;
+  teacherName: string;
+  room: string | null;
+  startTime: string;
+  endTime: string | null;
+  status: string;
+  attendanceCount: number | null;
+  feeAmount: number | null;
+  feeStatus: string | null;
+  feeMethod: string | null;
+  notes: string | null;
+  roomCapacity: number | null;
+};
+
+const PRIVATE_STATUS_META: Record<string, { label: string; cls: string }> = {
+  ACTIVE: { label: "شغالة", cls: "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300" },
+  CLOSED: { label: "مقفولة", cls: "bg-muted border-border text-muted-foreground" },
+  CANCELLED: { label: "ملغاة", cls: "bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300" },
+};
+
+function PrivateSessionsStrip({ sessions, onChanged }: { sessions: PrivateCard[]; onChanged: () => void }) {
+  // الصلاحيات من السيرفر — الأزرار بيظهر والأكواد بترجع 403 برسالة واضحة (نفس نمط شاشة الجلسات الخاصة)
+  const [createOpen, setCreateOpen] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<PrivateCard | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [form, setForm] = useState({ teacherId: "", roomId: "", startTime: "", endTime: "", notes: "", feeEgp: "", feeMethod: "CASH" });
+  const [refs, setRefs] = useState<{ teachers: { id: string; name: string }[]; rooms: { id: string; name: string; capacity: number | null }[] } | null>(null);
+
+  const openCreate = () => {
+    setCreateOpen(true);
+    api<{ teachers: { id: string; name: string }[]; rooms: { id: string; name: string; capacity: number | null }[] }>(`/api/private-sessions?date=${todayStr()}&days=1`, { silent: true })
+      .then((d) => setRefs({ teachers: d.teachers ?? [], rooms: d.rooms ?? [] }))
+      .catch(() => setRefs({ teachers: [], rooms: [] }));
+  };
+
+  async function patch(body: Record<string, unknown>, okMsg: string, id: string) {
+    setBusyId(id);
+    try {
+      await api("/api/private-sessions", { method: "PATCH", body });
+      toast.success(okMsg);
+      onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "حصل خطأ في عملية الجلسة.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function createSession() {
+    setBusyId("create");
+    try {
+      await api("/api/private-sessions", {
+        method: "POST",
+        body: {
+          teacherId: form.teacherId, roomId: form.roomId || undefined, date: todayStr(),
+          startTime: form.startTime, endTime: form.endTime || undefined, notes: form.notes || undefined,
+          feeEgp: form.feeEgp || undefined, feeMethod: form.feeMethod,
+        },
+      });
+      toast.success("الجلسة الخاصة اتفتحت — ظاهرة دلوقتي جنب الحصص، والمدرس هيلاقيها في بورتاله ✅");
+      setCreateOpen(false);
+      setForm({ teacherId: "", roomId: "", startTime: "", endTime: "", notes: "", feeEgp: "", feeMethod: "CASH" });
+      onChanged();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "حصل خطأ في فتح الجلسة.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  const inputCls2 = "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const egp = (pi: number) => (pi / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 });
+
+  return (
+    <div data-tour="rec-private" className="rounded-2xl border bg-card p-3 shadow-sm space-y-2.5">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs font-extrabold text-muted-foreground flex items-center gap-1.5">
+          <DoorOpen className="w-4 h-4 nk-brand-text" />الجلسات الخاصة (قاعات مستأجرة)
+        </span>
+        <span className="text-[10px] font-bold text-muted-foreground hidden sm:inline">— العدد الكلي للحضور بيتسجل من بورتال المدرس</span>
+        <button
+          onClick={openCreate}
+          data-tour="rec-private-new"
+          className="mr-auto nk-brand-bg text-white rounded-xl px-3.5 py-2 text-xs font-extrabold flex items-center gap-1.5 transition active:scale-[0.97]"
+        >
+          <UserPlus className="w-3.5 h-3.5" />جلسة خاصة جديدة
+        </button>
+      </div>
+
+      {sessions.length > 0 && (
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 items-start">
+          {sessions.map((s) => {
+            const chip = PRIVATE_STATUS_META[s.status] ?? PRIVATE_STATUS_META.ACTIVE;
+            return (
+              <div key={s.id} className="rounded-xl border border-border bg-muted/30 px-3 py-2.5 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <b className="text-sm font-extrabold">{s.teacherName}</b>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold border", chip.cls)}>{chip.label}</span>
+                  <span className="text-[11px] font-bold text-muted-foreground">{formatTimeRange12(s.startTime, s.endTime ?? "")}</span>
+                  {s.room && <span className="text-[11px] font-bold text-muted-foreground">· {s.room}</span>}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold text-muted-foreground">
+                  {s.attendanceCount !== null && (
+                    <span className={cn("font-extrabold", s.roomCapacity !== null && s.attendanceCount > s.roomCapacity ? "text-amber-600 dark:text-amber-400" : "text-sky-600 dark:text-sky-400")}>
+                      حضور: {s.attendanceCount}{s.roomCapacity !== null ? ` / ${s.roomCapacity}` : ""}{s.roomCapacity !== null && s.attendanceCount > s.roomCapacity && " ⚠ فوق السعة"}
+                    </span>
+                  )}
+                  {s.feeAmount !== null && s.feeAmount > 0 && (
+                    <span className={s.feeStatus === "PAID" ? "text-emerald-600 dark:text-emerald-400 font-extrabold" : "text-amber-600 dark:text-amber-400 font-extrabold"}>
+                      أجرة {egp(s.feeAmount)} ج {s.feeStatus === "PAID" ? "محصلة ✓" : "غير محصلة"}
+                    </span>
+                  )}
+                  {s.status === "ACTIVE" && s.attendanceCount === null && <span className="text-amber-600 dark:text-amber-400">المدرس لسه ماسجلش العدد</span>}
+                </div>
+                {s.status === "ACTIVE" && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <button
+                      onClick={() => void patch({ id: s.id, action: "close" }, "الجلسة اتقفلت واتسجلت في التقارير ✅", s.id)}
+                      disabled={busyId === s.id}
+                      className="nk-brand-bg text-white rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold disabled:opacity-50 flex items-center gap-1"
+                    >
+                      {busyId === s.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <DoorOpen className="w-3 h-3" />}قفل الجلسة
+                    </button>
+                    <button
+                      onClick={() => { setCancelTarget(s); setCancelReason(""); }}
+                      className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-rose-100 dark:hover:bg-rose-900"
+                    >
+                      إلغاء
+                    </button>
+                    {s.feeAmount !== null && s.feeAmount > 0 && s.feeStatus !== "PAID" && (
+                      <button
+                        onClick={() => void patch({ id: s.id, action: "collect-fee" }, `أجرة القاعة اتحصلت (${egp(s.feeAmount ?? 0)} ج) ✅`, s.id)}
+                        disabled={busyId === s.id}
+                        className="rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-emerald-100 dark:hover:bg-emerald-900 disabled:opacity-50"
+                      >
+                        تحصيل الأجرة
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* دايلوج فتح جلسة خاصة */}
+      <Dialog open={createOpen} onOpenChange={(o) => { if (!o) setCreateOpen(false); }}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><DoorOpen className="w-4 h-4 nk-brand-text" />فتح جلسة خاصة</DialogTitle></DialogHeader>
+          <div className="space-y-2.5">
+            <label className="block">
+              <span className="text-xs font-extrabold block mb-1">المدرس المستأجر</span>
+              <select className={inputCls2} value={form.teacherId} onChange={(e) => setForm((f) => ({ ...f, teacherId: e.target.value }))}>
+                <option value="">{refs === null ? "جاري التحميل..." : "اختار المدرس..."}</option>
+                {(refs?.teachers ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              {refs !== null && refs.teachers.length === 0 && <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 block">مفيش مدرسين نشطين — ضيف المدرس الأول من تاب المدرسين.</span>}
+            </label>
+            <label className="block">
+              <span className="text-xs font-extrabold block mb-1">القاعة (اختياري)</span>
+              <select className={inputCls2} value={form.roomId} onChange={(e) => setForm((f) => ({ ...f, roomId: e.target.value }))}>
+                <option value="">من غير قاعة محددة</option>
+                {(refs?.rooms ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}{r.capacity ? ` (سعة ${r.capacity})` : ""}</option>)}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="text-xs font-extrabold block mb-1">وقت البداية</span>
+                <input type="time" className={inputCls2} value={form.startTime} onChange={(e) => setForm((f) => ({ ...f, startTime: e.target.value }))} />
+              </label>
+              <label className="block">
+                <span className="text-xs font-extrabold block mb-1">وقت النهاية (اختياري)</span>
+                <input type="time" className={inputCls2} value={form.endTime} onChange={(e) => setForm((f) => ({ ...f, endTime: e.target.value }))} />
+              </label>
+            </div>
+            <label className="block">
+              <span className="text-xs font-extrabold block mb-1">أجرة القاعة (اختياري — جنيه)</span>
+              <input type="number" min={0} step="0.01" className={inputCls2} value={form.feeEgp} onChange={(e) => setForm((f) => ({ ...f, feeEgp: e.target.value }))} placeholder="مثال: 300" />
+            </label>
+            <label className="block">
+              <span className="text-xs font-extrabold block mb-1">طريقة التحصيل</span>
+              <select className={inputCls2} value={form.feeMethod} onChange={(e) => setForm((f) => ({ ...f, feeMethod: e.target.value }))}>
+                <option value="CASH">كاش</option>
+                <option value="VODAFONE">فودافون كاش</option>
+                <option value="INSTAPAY">انستا باي</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-extrabold block mb-1">ملاحظة (اختياري)</span>
+              <input className={inputCls2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="مثال: مراجعة فيزياء — قاعة 2" />
+            </label>
+            <div className="flex gap-2 justify-end pt-1">
+              <button onClick={() => setCreateOpen(false)} className="rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-extrabold hover:bg-muted">إلغاء</button>
+              <button onClick={() => void createSession()} disabled={busyId === "create" || !form.teacherId || !form.startTime}
+                className="nk-brand-bg text-white rounded-xl px-4 py-2.5 text-xs font-extrabold flex items-center gap-1.5 disabled:opacity-50">
+                {busyId === "create" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DoorOpen className="w-3.5 h-3.5" />}فتح الجلسة
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* تأكيد الإلغاء */}
+      <Dialog open={!!cancelTarget} onOpenChange={(o) => { if (!o) setCancelTarget(null); }}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader><DialogTitle>إلغاء جلسة خاصة — {cancelTarget?.teacherName}</DialogTitle></DialogHeader>
+          <div className="space-y-2.5">
+            <label className="block">
+              <span className="text-xs font-extrabold block mb-1">سبب الإلغاء (مطلوب وبيتسجل في التدقيق)</span>
+              <input className={inputCls2} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="مثال: المدرس أنسحب" />
+            </label>
+            <div className="flex gap-2 justify-end pt-1">
+              <button onClick={() => setCancelTarget(null)} className="rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-extrabold hover:bg-muted">رجوع</button>
+              <button
+                onClick={() => { if (!cancelTarget) return; void patch({ id: cancelTarget.id, action: "cancel", reason: cancelReason }, "الجلسة اتلغت ومسجلة بالسبب ✅", cancelTarget.id).then(() => setCancelTarget(null)); }}
+                disabled={busyId === cancelTarget?.id || !cancelReason.trim()}
+                className="rounded-xl bg-rose-600 text-white px-4 py-2.5 text-xs font-extrabold disabled:opacity-50"
+              >
+                تأكيد الإلغاء
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -289,6 +289,31 @@ export const GET = handler(async (req: Request) => {
   const overlapMap = markOverlaps(cards.map((c) => ({ id: c.id, startTime: c.startTime, endTime: c.endTime })));
   const cardsWithOverlap = cards.map((c) => ({ ...c, overlap: overlapMap.get(c.id) ?? [] }));
 
+  // الجلسات الخاصة (قاعات مستأجرة) — بتظهر جنب الحصص في نفس شاشة الاستقبال (2026-12)
+  // بتاعة اليوم بس (الشاشة التشغيلية)، والسجل الكامل متاح في تاب الجلسات الخاصة.
+  const privateRows = await db.privateSession.findMany({
+    where: { centerId: user.centerId, date },
+    orderBy: { startTime: "asc" },
+  });
+  const roomCapMap = new Map(
+    (await db.room.findMany({ where: { centerId: user.centerId }, select: { id: true, capacity: true } }))
+      .map((r) => [r.id, r.capacity]),
+  );
+  const privateSessions = privateRows.map((s) => ({
+    id: s.id,
+    teacherName: s.teacherName,
+    room: s.room,
+    startTime: s.startTime,
+    endTime: s.endTime,
+    status: s.status,
+    attendanceCount: s.attendanceCount,
+    feeAmount: s.feeAmount,
+    feeStatus: s.feeStatus,
+    feeMethod: s.feeMethod,
+    notes: s.notes,
+    roomCapacity: s.roomId ? roomCapMap.get(s.roomId) ?? null : null,
+  }));
+
   const walkinCfg = caps.rec_walkin.config;
   const walkinRoles = String(walkinCfg.roles ?? "MANAGER,RECEPTIONIST");
   return ok({
@@ -296,6 +321,7 @@ export const GET = handler(async (req: Request) => {
     cairoDate: cairoDateStr(new Date()),
     nowMin,
     cards: cardsWithOverlap,
+    privateSessions,
     // الميزات المرخصة — الواجهة بتتكيف بيها والمصدر سيرفر (صلاحيات + قدرات معًا)
     features: {
       autoDetect: caps.rec_auto_detect.enabled,

@@ -1321,6 +1321,7 @@ function DetailsDialog({ slot, flags, isManager, canOpenSessions, isToday, alrea
           <div className="grid grid-cols-2 gap-2">
             {isToday && canOpenSessions && (
               <button onClick={() => onOpenToday(slot)} disabled={alreadyOpen}
+                data-tour="sch-open"
                 className="col-span-2 nk-brand-bg text-white font-extrabold rounded-xl py-3 flex items-center justify-center gap-2 disabled:opacity-50 shadow">
                 <Play className="w-4 h-4" /> {alreadyOpen ? "الحصة مفتوحة النهاردة" : "افتح الحصة النهاردة"}
               </button>

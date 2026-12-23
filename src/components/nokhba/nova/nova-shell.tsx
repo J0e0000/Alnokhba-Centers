@@ -495,7 +495,7 @@ export function NovaShell({
                 aria-label={activeLessons.length === 1 ? `حصة شغالة: ${activeLessons[0].label}` : `${activeLessons.length} حصص شغالة`}
                 title={activeLessons.length === 1 ? activeLessons[0].label : `${activeLessons.length} حصص شغالة`}
               >
-                <span className="absolute inline-flex w-full h-full rounded-full animate-ping opacity-30" style={{ background: "var(--nv-sage)" }} aria-hidden />
+                {/* مؤشر ثابت من غير وميض — الحركة المتكررة (ping/pulse) كانت بتتقري كعيب بصري */}
                 <CalendarClock className="w-5 h-5 relative" aria-hidden />
                 {activeLessons.length > 1 && (
                   <span className="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full text-[9px] font-black text-white grid place-items-center" style={{ background: "var(--nv-sage-deep)" }} aria-hidden>
@@ -530,7 +530,7 @@ export function NovaShell({
             background: "var(--nv-navy)",
           }}
         >
-          <span className="w-2.5 h-2.5 rounded-full animate-pulse shrink-0" style={{ background: "var(--nv-sage)" }} />
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: "var(--nv-sage)" }} />
           <span className="text-xs font-extrabold">
             {activeLessons.length === 1
               ? `${activeLessons[0].label.split("، ")[0]}، الحصة شغالة`

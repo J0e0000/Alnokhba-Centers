@@ -60,6 +60,10 @@ async function main(): Promise<void> {
   check("المحتوى الافتراضي = استقبال الحضور (مش لوحة اليوم)", mainHasReception.includes("استقبال") || mainHasReception.includes("حضور"));
   const subBarPills = await page.locator('[role="tablist"] button[role="tab"]').count();
   check(`شريط التابات الداخلي ظاهر لاستقبال الحضور (4 تابات) — الفعلي ${subBarPills}`, subBarPills === 4);
+  const privBtn = await page.locator('[data-tour="rec-private-new"]').count();
+  check("زرار «جلسة خاصة جديدة» ظاهر جنب الحصص في الاستقبال", privBtn >= 1);
+  const pingCount = await page.locator('aside .animate-ping').count();
+  check("مفيش blink في الريل (صفر animate-ping)", pingCount === 0);
   await page.screenshot({ path: "/tmp/render/ui-desktop-reception.jpg", type: "jpeg", quality: 55 });
 
   // المالية: 4 تابات داخلية (الدفع/الحسابات/المصروفات/الأكواد والكتب)
@@ -93,6 +97,25 @@ async function main(): Promise<void> {
   check(`الناف السفلي: 4 تابات + المزيد — الفعلي ${mobileItems}`, mobileItems === 5);
   await mpage.screenshot({ path: "/tmp/render/ui-mobile.jpg", type: "jpeg", quality: 55 });
   await mctx.close();
+
+  // ===== دارك مود: نفس الرحلة بوضع غامق (localStorage nk-mode=dark قبل الإقلاع) =====
+  const dctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "ar-EG" });
+  await dctx.addCookies([{ name: "nokhba_session", value: token, domain: "127.0.0.1", path: "/", httpOnly: true }]);
+  await dctx.addInitScript(() => { try { localStorage.setItem("nk-mode", "dark"); } catch { /* تجاهل */ } });
+  const dpage = await dctx.newPage();
+  await dpage.goto(`${baseUrl}/app`, { waitUntil: "networkidle" });
+  await dpage.waitForTimeout(1600);
+  await dpage.screenshot({ path: "/tmp/render/ui-dark-reception.jpg", type: "jpeg", quality: 55 });
+  await dpage.goto(`${baseUrl}/app#students`, { waitUntil: "networkidle" });
+  await dpage.reload({ waitUntil: "networkidle" });
+  await dpage.waitForTimeout(1800);
+  await dpage.screenshot({ path: "/tmp/render/ui-dark-students.jpg", type: "jpeg", quality: 55 });
+  // المبدأ: خلفية الجسم فعلًا غامقة (مش فاتحة قصدي الـlight cream)
+  const darkBg = await dpage.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const darkCard = await dpage.evaluate(() => { const el = document.querySelector('main .bg-card, main .rounded-2xl'); return el ? getComputedStyle(el).backgroundColor : ""; });
+  check(`الدارك: خلفية الجسم غامقة — الفعلي ${darkBg}`, darkBg !== "rgb(246, 241, 228)");
+  check(`الدارك: أسطح الكروت غامقة — الفعلي ${darkCard}`, !darkCard.startsWith("rgb(255") && darkCard !== "rgb(246, 241, 228)");
+  await dctx.close();
 
   check(`صفر أخطاء JS في الصفحة — الفعلي ${errors.length}`, errors.length === 0);
   await browser.close();
