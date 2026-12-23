@@ -13,7 +13,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus, Moon, Sun,
+  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,7 @@ import { UndoRedoButtons } from "../undo-buttons";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import {
   NAV_ICONS, VIEW_TO_MODULE, VIEW_TO_PERM,
-  tabsForRole, navLabel, navTabLabel, navTabShort,
+  tabsForRole, navLabel, navShort, hubTitle, hubShort,
   type ViewId,
 } from "../shell";
 import { t, useLang } from "@/lib/lang";
@@ -43,6 +43,7 @@ import { t, useLang } from "@/lib/lang";
 const VIEW_PREFETCH: Record<string, string> = {
   home: "/api/dashboard",
   today: "/api/today",
+  reception: "/api/reception/sessions",
   schedule: "/api/schedule",
   students: "/api/students?pageSize=24",
   payments: "/api/payments",
@@ -99,38 +100,35 @@ export function NovaShell({
   }, [zakiModuleOn]);
 
   useLang();
-  /* التابات الجديدة (IA موحدة من shell.tsx) + فلترة صلاحيات دقيقة + أقسام الحساب */
+  /* التابات المدموجة (IA موحدة من shell.tsx) + فلترة صلاحيات دقيقة + أقسام الحساب */
   const roleTabs = useMemo(() => tabsForRole(role), [role]);
   const groups = useMemo(() => {
     return roleTabs
       .map((tab) => ({
         id: tab.id,
         icon: tab.icon,
-        views: tab.subs.filter((v) => {
+        label: tab.label,
+        en: tab.en,
+        short: tab.short,
+        enShort: tab.enShort,
+        subs: tab.subs.filter((v) => {
           const perm = VIEW_TO_PERM[v];
           if (perm && !userCan(user, perm)) return false;
           const mod = VIEW_TO_MODULE[v];
           return !mod || userModules?.[mod]?.enabled !== false;
         }),
       }))
-      .filter((g) => g.views.length > 0);
+      .filter((g) => g.subs.length > 0);
   }, [roleTabs, userModules, user]);
 
-  const flatViews = useMemo(() => groups.flatMap((g) => g.views), [groups]);
+  const flatViews = useMemo(() => groups.flatMap((g) => g.subs), [groups]);
 
-  // §6 طوي القايمة الجانبية بضغطة على اللوجو (فوق يمين) — الصفحات تتوسع، وضغطة تانية ترجّعها
-  // الحالة متحفظة لكل جهاز في localStorage، والقارئة في effect عشان الـhydration مايتلخبطش.
-  const [navCollapsed, setNavCollapsed] = useState(false);
+  // التاب النشط حاليًا + آخر شاشة اتفتحت جوه كل تاب — ضغطة الأيقونة بترجّعك لآخر مكان كنت فيه
+  const activeHub = useMemo(() => groups.find((g) => g.subs.includes(view)) ?? null, [groups, view]);
+  const lastVisited = useRef<Partial<Record<string, ViewId>>>({});
   useEffect(() => {
-    try { setNavCollapsed(localStorage.getItem("nk-nav-collapsed") === "1"); } catch { /* متصفح بلا تخزين */ }
-  }, []);
-  function toggleNav() {
-    setNavCollapsed((v) => {
-      const next = !v;
-      try { localStorage.setItem("nk-nav-collapsed", next ? "1" : "0"); } catch { /* تجاهل */ }
-      return next;
-    });
-  }
+    if (activeHub) lastVisited.current[activeHub.id] = view;
+  }, [activeHub, view]);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const go = useCallback((v: ViewId) => {
@@ -138,6 +136,9 @@ export function NovaShell({
     setView(v);
     setMoreOpen(false);
   }, [setView]);
+  const openHub = useCallback((hubId: string, primary: ViewId) => {
+    go(lastVisited.current[hubId] ?? primary);
+  }, [go]);
 
   useEffect(() => {
     applyCenterBranding(center);
@@ -186,7 +187,7 @@ export function NovaShell({
     if (activeLessons.length === 1) {
       window.dispatchEvent(new CustomEvent("nk-open-session", { detail: { id: activeLessons[0].id } }));
     } else {
-      go("today");
+      go("reception");
     }
   }, [activeLessons, go]);
 
@@ -294,9 +295,10 @@ export function NovaShell({
     window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
   }, []);
 
-  /* الشريط السفلي: أول 4 تابات من نفس بنية السايدبار + «المزيد» بالباقي مقسّم */
+  /* الشريط السفلي: أول 4 تابات من نفس بنية الريل + «المزيد» بالباقي (لو فيه) */
   const mobileTabs = useMemo(() => groups.slice(0, 4), [groups]);
   const moreTabs = useMemo(() => groups.slice(4), [groups]);
+  const mobileCols = mobileTabs.length + (moreTabs.length > 0 ? 1 : 0);
 
   const initials = useMemo(() => user.name.split(" ").slice(0, 2).map((w) => w[0]).join(""), [user.name]);
 
@@ -350,15 +352,8 @@ export function NovaShell({
       <header className="nk-glass-bar sticky top-0 z-40 print:hidden nk-safe-top">
         <div className="w-full px-3 md:px-5 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0" data-nk-secret>
-            {/* §6 اللوجو = مفتاح طوي/فتح القايمة الجانبية — ضغطة تقفل وتوسّع الصفحات، وضغطة تانية ترجّع */}
-            <button
-              type="button"
-              onClick={toggleNav}
-              aria-expanded={!navCollapsed}
-              aria-label={t(navCollapsed ? "فتح القايمة الجانبية" : "طوي القايمة الجانبية", navCollapsed ? "Expand sidebar" : "Collapse sidebar")}
-              title={t("اضغط على اللوجو لطوي/فتح القايمة الجانبية", "Click the logo to collapse/expand the sidebar")}
-              className="shrink-0 rounded-lg transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            {/* هوية السنتر — الريل الجانبي بقى أيقونات دايمًا (جولة تبسيط القايمة)، فاللوجو مش مفتاح طوي تاني */}
+            <div className="shrink-0">
               {center.logo ? (
                 <img src={center.logo} alt={center.name} className="w-9 h-9 rounded-lg object-cover border border-border bg-card shrink-0" />
               ) : (
@@ -366,7 +361,7 @@ export function NovaShell({
                   <img src="/brand/alnokhba-mgmt-icon-tile.svg" alt="" className="w-full h-full object-contain p-[7%]" draggable={false} />
                 </span>
               )}
-            </button>
+            </div>
             <div className="min-w-0 leading-tight">
               <div className="flex items-center gap-1.5">
                 {/* موبايل: الاسم كامل بيلف مش بيتقطع — من sm: سطرين بحد أقصى (طلب 3/12) */}
@@ -429,62 +424,95 @@ export function NovaShell({
         </div>
       </header>
 
-      {/* ===== الجسم: ريل جانبي + محتوى ===== */}
+      {/* ===== شريط التابات الداخلية للتاب المفتوح (استقبال: استقبال/مسح/خاصة/لوحة اليوم — المالية: دفع/حسابات/مصروفات/أكواد) ===== */}
+      {activeHub && activeHub.subs.length > 1 && (
+        <div className="nk-glass-bar sticky top-14 z-30 border-b border-border print:hidden" role="tablist" aria-label="أقسام الشاشة">
+          <div className="w-full px-3 md:px-5 py-2 flex gap-1.5 overflow-x-auto nk-scroll">
+            {activeHub.subs.map((v) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                data-tour={`nav-${v}`}
+                onClick={() => go(v)}
+                onPointerEnter={() => void prefetchApi(VIEW_PREFETCH[v])}
+                className={cn(
+                  "shrink-0 rounded-full px-3.5 h-8 inline-flex items-center text-xs font-extrabold transition active:scale-[0.97]",
+                  view === v
+                    ? "nk-brand-bg text-white shadow-sm"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent hover:border-border",
+                )}
+              >
+                {navLabel(v)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ===== الجسم: ريل أيقونات + محتوى — جولة تبسيط القايمة: ٦ أيقونات بدل ٢٧ صف ===== */}
       <div className="flex w-full flex-1">
         <aside
-          className={navCollapsed
-            ? "hidden lg:flex flex-col w-0 min-w-0 shrink-0 border-e-0 bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-hidden opacity-0 pointer-events-none transition-[width,opacity] duration-200 print:hidden"
-            : "hidden lg:flex flex-col w-60 shrink-0 border-e border-border bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto nk-scroll transition-[width,opacity] duration-200 print:hidden"}
+          className="hidden lg:flex flex-col w-[58px] shrink-0 border-e border-border bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto nk-scroll print:hidden"
           aria-label="التنقل الرئيسي"
-          aria-hidden={navCollapsed}
         >
-          <nav className="flex flex-col gap-3 p-3 flex-1">
-            {groups.map((g) => (
-              <div key={g.id} className="grid gap-0.5">
-                <span className="nv-nav-group px-2 pb-0.5">{navTabLabel(g.id)}</span>
-                {g.views.map((v) => <NavItem key={v} v={v} />)}
-              </div>
-            ))}
+          <nav className="flex flex-col items-center gap-1.5 p-2 flex-1">
+            {groups.map((g) => {
+              const active = g.subs.includes(view);
+              const title = hubTitle(g);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => openHub(g.id, g.subs[0])}
+                  onPointerEnter={() => void prefetchApi(VIEW_PREFETCH[g.subs[0]])}
+                  data-active={active}
+                  data-tour={`rail-${g.id}`}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={title}
+                  title={title}
+                  className={cn(
+                    "relative grid place-items-center w-10 h-10 rounded-xl transition active:scale-95 shrink-0",
+                    active
+                      ? "nk-brand-bg text-white shadow-sm"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <span className="[&>svg]:w-5 [&>svg]:h-5">{g.icon}</span>
+                  {active && <span className="absolute -start-1 top-1/2 -translate-y-1/2 w-1 h-6 rounded-full nk-brand-bg" aria-hidden />}
+                </button>
+              );
+            })}
           </nav>
 
-          {/* الحصص الشغالة + كارت المستخدم */}
-          <div className="p-3 grid gap-2 border-t border-border mt-auto">
+          {/* الحصص الشغالة — مؤشر نابض أسفل الريل (الكارت الكامل هيّن على الموبايل زي ما كان) */}
+          <div className="p-2 border-t border-border grid place-items-center">
             {activeLessons.length > 0 && (
               <button
                 onClick={openActiveLesson}
-                className="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start transition hover:shadow-sm"
-                style={{
-                  background: "var(--nv-sage-surface)",
-                  borderColor: "color-mix(in srgb, var(--nv-sage) 50%, transparent)",
-                }}
+                className="relative grid place-items-center w-10 h-10 rounded-xl transition active:scale-95"
+                style={{ background: "var(--nv-sage-surface)", color: "var(--nv-sage-deep)" }}
+                aria-label={activeLessons.length === 1 ? `حصة شغالة: ${activeLessons[0].label}` : `${activeLessons.length} حصص شغالة`}
+                title={activeLessons.length === 1 ? activeLessons[0].label : `${activeLessons.length} حصص شغالة`}
               >
-                <span className="relative flex w-2.5 h-2.5 shrink-0">
-                  <span className="absolute inline-flex w-full h-full rounded-full animate-ping" style={{ background: "var(--nv-sage)" }} />
-                  <span className="relative inline-flex w-full h-full rounded-full" style={{ background: "var(--nv-sage-deep)" }} />
-                </span>
-                <span className="text-xs font-extrabold truncate" style={{ color: "var(--nv-sage-deep)" }}>
-                  {activeLessons.length === 1
-                    ? (activeLessons[0].label.length > 24 ? "حصة شغالة دلوقتي" : `${activeLessons[0].label}، شغالة`)
-                    : `${activeLessons.length} حصص شغالة`}
-                </span>
+                <span className="absolute inline-flex w-full h-full rounded-full animate-ping opacity-30" style={{ background: "var(--nv-sage)" }} aria-hidden />
+                <CalendarClock className="w-5 h-5 relative" aria-hidden />
+                {activeLessons.length > 1 && (
+                  <span className="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full text-[9px] font-black text-white grid place-items-center" style={{ background: "var(--nv-sage-deep)" }} aria-hidden>
+                    {activeLessons.length}
+                  </span>
+                )}
               </button>
             )}
-            <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card p-2.5">
-              <span className="w-9 h-9 rounded-lg nk-brand-grad text-white grid place-items-center text-xs font-black shrink-0">{initials}</span>
-              <span className="min-w-0 flex-1 leading-tight">
-                <b className="block text-xs font-extrabold truncate">{user.name}</b>
-                <small className="block text-[10px] font-bold text-muted-foreground">{roleLabel}</small>
-              </span>
-              <button onClick={logout} className="nv-icon-btn !w-8 !h-8" aria-label="تسجيل الخروج">
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            </div>
           </div>
         </aside>
 
         <main className="flex-1 min-w-0 px-3 md:px-6 py-4 md:py-6 pb-36 lg:pb-8">
-        {/* قائمة «ابدأ من هنا»: تقدم حقيقي من داتا السنتر — كانت مبرمجة ومش مربوطة (اتفعّلت) */}
-        {view === "home" ? <OnboardingQuest user={user} setView={(v) => go(v as ViewId)} zakiEnabled={zakiModuleOn} /> : null}
+        {/* قائمة «ابدأ من هنا»: على الشاشة الرئيسية للتشغيل (استقبال الحضور) للمدير —
+            والمدرس يشوفها على لوحة يومه زي ما كانت. الاستقبال من غيرها عشان سرعة الكاشير */}
+        {(role === "TEACHER" ? view === "home" : view === "reception" && role === "MANAGER") ? (
+          <OnboardingQuest user={user} setView={(v) => go(v as ViewId)} zakiEnabled={zakiModuleOn} />
+        ) : null}
           <div className="mx-auto max-w-[1200px] w-full">
             {children}
           </div>
@@ -520,49 +548,51 @@ export function NovaShell({
         style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }}
         aria-label="التنقل الرئيسي"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(mobileCols, 1)}, minmax(0, 1fr))` }}>
           {mobileTabs.map((g) => (
             <button
               key={g.id}
               className="nv-mobile-item"
-              data-active={g.views.includes(view)}
-              data-tour={`nav-${g.views[0]}`}
-              onClick={() => go(g.views[0])}
-              aria-current={g.views.includes(view) ? "page" : undefined}
+              data-active={g.subs.includes(view)}
+              data-tour={`nav-${g.subs[0]}`}
+              onClick={() => go(g.subs[0])}
+              aria-current={g.subs.includes(view) ? "page" : undefined}
             >
               <span className="grid place-items-center shrink-0 [&>svg]:w-5 [&>svg]:h-5">{g.icon}</span>
-              <span className="leading-none whitespace-nowrap">{navTabShort(g.id)}</span>
+              <span className="leading-none whitespace-nowrap">{hubShort(g)}</span>
               <span className="nv-mob-dot" aria-hidden />
             </button>
           ))}
-          <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-            <SheetTrigger
-              className={cn(
-                "nv-mobile-item",
-                moreTabs.some((g) => g.views.includes(view)) && "text-foreground font-extrabold",
-              )}
-            >
-              <MoreHorizontal className="w-5 h-5 shrink-0" />
-              <span className="leading-none">{t("المزيد", "More")}</span>
-              <span className="nv-mob-dot" aria-hidden />
-            </SheetTrigger>
-            <SheetContent side="bottom" className="rounded-t-3xl px-4 pb-8 pt-3">
-              <div className="flex items-center justify-between mb-2">
-                <SheetTitle className="text-start">{t("كل الشاشات", "All screens")}</SheetTitle>
-                <button onClick={() => setMoreOpen(false)} className="nv-icon-btn !w-8 !h-8" aria-label={t("إغلاق", "Close")}>
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="grid gap-2 max-h-[60vh] overflow-y-auto nk-scroll">
-                {moreTabs.map((g) => (
-                  <div key={g.id} className="grid gap-0.5">
-                    <span className="nv-nav-group px-2 pb-0.5">{navTabLabel(g.id)}</span>
-                    {g.views.map((v) => <NavItem key={v} v={v} compact />)}
-                  </div>
-                ))}
-              </div>
-            </SheetContent>
-          </Sheet>
+          {moreTabs.length > 0 && (
+            <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+              <SheetTrigger
+                className={cn(
+                  "nv-mobile-item",
+                  moreTabs.some((g) => g.subs.includes(view)) && "text-foreground font-extrabold",
+                )}
+              >
+                <MoreHorizontal className="w-5 h-5 shrink-0" />
+                <span className="leading-none">{t("المزيد", "More")}</span>
+                <span className="nv-mob-dot" aria-hidden />
+              </SheetTrigger>
+              <SheetContent side="bottom" className="rounded-t-3xl px-4 pb-8 pt-3">
+                <div className="flex items-center justify-between mb-2">
+                  <SheetTitle className="text-start">{t("كل الشاشات", "All screens")}</SheetTitle>
+                  <button onClick={() => setMoreOpen(false)} className="nv-icon-btn !w-8 !h-8" aria-label={t("إغلاق", "Close")}>
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid gap-2 max-h-[60vh] overflow-y-auto nk-scroll">
+                  {moreTabs.map((g) => (
+                    <div key={g.id} className="grid gap-0.5">
+                      <span className="nv-nav-group px-2 pb-0.5">{hubTitle(g)}</span>
+                      {g.subs.map((v) => <NavItem key={v} v={v} compact />)}
+                    </div>
+                  ))}
+                </div>
+              </SheetContent>
+            </Sheet>
+          )}
         </div>
       </nav>
 

@@ -34,10 +34,10 @@ export function CommandPalette({ user, setView, onOpenStudent }: {
   const listRef = useRef<HTMLDivElement>(null);
 
   const navIds: ViewId[] = user.role === "MANAGER"
-    ? ["home", "today", "scan", "approvals", "schedule", "groups", "students", "teachers", "payments", "messages", "books", "accounting", "emergency", "settings"]
+    ? ["reception", "home", "scan", "approvals", "schedule", "groups", "students", "teachers", "payments", "messages", "books", "accounting", "emergency", "settings", "help"]
     : user.role === "TEACHER"
-      ? ["home", "schedule"]
-      : ["home", "today", "scan", "students", "payments", "books", "messages", "schedule", "teachers"];
+      ? ["home", "schedule", "messages"]
+      : ["reception", "home", "scan", "students", "payments", "books", "messages", "schedule", "teachers", "help"];
 
   // فتح/قفل بـ Ctrl+K أو ⌘K
   useEffect(() => {

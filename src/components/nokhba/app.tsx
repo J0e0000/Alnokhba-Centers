@@ -62,6 +62,7 @@ const TeacherMyScheduleView = dynamic(() => import("./teacher-my-schedule").then
 const ExpensesView = dynamic(() => import("./expenses-view").then((m) => m.ExpensesView), { loading: () => <ViewLoading /> });
 const PrivateSessionsView = dynamic(() => import("./private-sessions-view").then((m) => m.PrivateSessionsView), { loading: () => <ViewLoading /> });
 const RegistrationManagerView = dynamic(() => import("./self-registration").then((m) => m.RegistrationManagerView), { loading: () => <ViewLoading /> });
+const GuideView = dynamic(() => import("./guide").then((m) => m.GuideView), { loading: () => <ViewLoading /> });
 // سدة أمان: أي خطأ وقت تشغيل في فيو مبيهدمش التطبيق كله (كان بيكسر /app في تاب الجلسات الخاصة)
 import { ViewBoundary } from "./view-boundary";
 
@@ -137,9 +138,11 @@ export function App() {
   // مزامنة الشاشة مع الـ hash، الريفرش أو الـ undo (اللي بيعمل reload) ما يرميكش على الرئيسية
   // وتضيع مكانك في وسط شغل (مدفوعات/ملف طالب/مراجعة حصة)
   const setView = useCallback((v: ViewId) => {
-    _setView(v);
+    // جولة تبسيط القايمة: «حصص اليوم» ادمجت في استقبال الحضور — أي استدعاء قديم بيتحول لوحده
+    const target: ViewId = v === "today" ? "reception" : v;
+    _setView(target);
     try {
-      const url = v === "home" ? window.location.pathname + window.location.search : `#${v}`;
+      const url = target === "home" ? window.location.pathname + window.location.search : `#${target}`;
       history.replaceState(null, "", url);
     } catch { /* ignore */ }
   }, []);
@@ -162,7 +165,16 @@ export function App() {
 
   useEffect(() => {
     api<{ user: SessionUser | null }>("/api/auth", { silent: true })
-      .then((d) => setUser(d.user))
+      .then((d) => {
+        setUser(d.user);
+        const u = d.user;
+        if (!u) return;
+        // الرئيسية الجديدة للموظفين = استقبال الحضور (جولة تبسيط القايمة):
+        // أول فتحة من غير hash → استقبال، ولينك #today القديم → استقبال برضه.
+        // المدرس زي ما هو (لوحة يومه هي الرئيسية بتاعته).
+        const h = window.location.hash.replace("#", "");
+        if (h === "today" || (!h && u.role !== "TEACHER")) _setView("reception");
+      })
       .catch(() => setUser(null));
   }, []);
 
@@ -434,6 +446,9 @@ export function App() {
         break;
       case "myschedule":
         content = <TeacherMyScheduleView user={user} />;
+        break;
+      case "help":
+        content = <GuideView user={user} />;
         break;
       default:
         content = <NovaDashboard user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />;

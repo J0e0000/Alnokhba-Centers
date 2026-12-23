@@ -6,7 +6,7 @@ import {
   Calculator, BarChart3, Settings, LogOut, MoreHorizontal, ChevronLeft,
   Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
-  CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2,
+  CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2, BookOpenCheck,
   ConciergeBell, SearchCheck, Moon, Sun, DoorOpen, Link2,  } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 const VIEW_PREFETCH: Record<string, string> = {
   home: "/api/dashboard",
   today: "/api/today",
+  reception: "/api/reception/sessions",
   schedule: "/api/schedule",
   students: "/api/students?pageSize=24",
   payments: "/api/payments",
@@ -55,9 +56,53 @@ export type ViewId =
   | "groups" | "books" | "messages" | "accounting" | "settings"
   | "emergency" | "approvals" | "teachers"
   | "teachrequests" | "myschedule"
-  | "expenses" | "private" | "reglink";
+  | "expenses" | "private" | "reglink"
+  | "help";
 
-export type TabId = "dashboard" | "today" | "classes" | "people" | "finance" | "teachers" | "settings";
+/* ============================================================
+   HUBS — بنية التنقل المدموجة (جولة تبسيط القايمة 2026-12):
+   ٦ أيقونات في الريل بدل ٢٧ صف، وكل أيقونة بتفتح شاشة رئيسية
+   بشرائط تابات داخلية (نفس نمط الشاشات المدموجة FinanceTabsView
+   و ScheduleTabsView اللي جوه app.tsx):
+   - «استقبال الحضور» هي الرئيسية: فيها الاستقبال + المسح + الجلسات
+     الخاصة + لوحة اليوم (الرئيسية القديمة كمكوّن، مش كتاب مستقل)
+   - «المالية» تاب واحد وجوه ٤ تابات: الدفع/الحسابات/المصروفات/الأكواد
+   - «حصص اليوم» اتبلعت في استقبال الحضور — أي لينك قديم #today
+     بيتحوّل لوحده (VIEW_REDIRECT تحت)
+============================================================ */
+
+export type HubId = "home" | "reception" | "people" | "finance" | "classes" | "teachers" | "settings";
+
+export type StaffRole = "MANAGER" | "RECEPTIONIST" | "TEACHER";
+
+export type HubDef = {
+  id: HubId;
+  label: string;
+  en: string;
+  /** ليفل قصير للناف السفلي في الموبايل، الاسم الطويل كان بيلفّ لسطرين ويطلع بره الشريط */
+  short: string;
+  enShort: string;
+  icon: ReactNode;
+  /** الأدوار اللي التاب ده ليها أصلًا — لو مش موجود: متاح للجميع والفلترة النهائية بالـsubs */
+  roles?: StaffRole[];
+  /** الشاشات جوه التاب — أول واحد هو اللي بيفتح بضغطة على الأيقونة */
+  subs: ViewId[];
+};
+
+export const HUBS: HubDef[] = [
+  {
+    id: "reception", label: "استقبال الحضور", en: "Reception", short: "الاستقبال", enShort: "Reception",
+    icon: <ConciergeBell className="w-5 h-5" />, roles: ["MANAGER", "RECEPTIONIST"],
+    subs: ["reception", "scan", "private", "home"],
+  },
+  { id: "people", label: "الطلاب والتواصل", en: "People", short: "الطلاب", enShort: "People", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
+  { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "expenses", "books"] },
+  { id: "classes", label: "مجموعات وجداول", en: "Groups & schedules", short: "المجموعات", enShort: "Groups", icon: <Layers className="w-5 h-5" />, subs: ["groups", "schedule", "myschedule"] },
+  { id: "teachers", label: "المدرسين", en: "Teachers", short: "المدرسين", enShort: "Teachers", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachrequests"] },
+  { id: "settings", label: "الإعدادات وإدارة المركز", en: "Settings & management", short: "الإعدادات", enShort: "Settings", icon: <Settings className="w-5 h-5" />, subs: ["settings", "approvals", "emergency", "reglink"] },
+  // المدرس: الرئيسية بتاعته لوحدها (مش له استقبال حضور) — التاب ده للمدرس بس
+  { id: "home", label: "الرئيسية", en: "Home", short: "الرئيسية", enShort: "Home", icon: <LayoutDashboard className="w-5 h-5" />, roles: ["TEACHER"], subs: ["home"] },
+];
 
 export const NAV_ICONS: Record<ViewId, ReactNode> = {
   home: <LayoutDashboard className="w-5 h-5" />,
@@ -80,6 +125,7 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   expenses: <Receipt className="w-5 h-5" />,
   private: <DoorOpen className="w-5 h-5" />,
   reglink: <Link2 className="w-5 h-5" />,
+  help: <BookOpenCheck className="w-5 h-5" />,
 };
 
 /* الإنجليزي — تقييم وقت الرسم عبر navLabel()/navShort() (اللغة بتتغير من غير reload) */
@@ -90,6 +136,7 @@ const EN_NAV: Record<ViewId, string> = {
   emergency: "Emergency", approvals: "Approvals", teachers: "Teachers",
   teachrequests: "Teacher requests", myschedule: "My schedule",
   expenses: "Expenses", private: "Private sessions", reglink: "Self registration",
+  help: "Guide & FAQ",
 };
 
 export function navLabel(v: ViewId | string): string {
@@ -130,19 +177,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   expenses: "المصروفات",
   private: "الجلسات الخاصة",
   reglink: "التسجيل الذاتي",
-};
-
-type TabDef = { id: TabId; label: string; icon: ReactNode; subs: ViewId[] };
-
-/** ليفل قصير للناف السفلي في الموبايل، الاسم الطويل كان بيلفّ لسطرين ويطلع بره الشريط */
-const TAB_SHORT_LABELS: Record<TabId, string> = {
-  dashboard: "الرئيسية",
-  today: "اليوم",
-  classes: "الحصص",
-  people: "الطلاب",
-  finance: "المالية",
-  teachers: "المدرسين",
-  settings: "الإعدادات",
+  help: "الدليل والأسئلة",
 };
 
 /** ليفل قصير لناف الأدمن في الموبايل، نفس الحكاية */
@@ -161,55 +196,43 @@ const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
   seo: "SEO",
 };
 
-const TABS: TabDef[] = [
-  { id: "dashboard", label: "الرئيسية", icon: <LayoutDashboard className="w-5 h-5" />, subs: ["home"] },
-  { id: "today", label: "اليوم", icon: <CalendarClock className="w-5 h-5" />, subs: ["today", "scan", "reception", "approvals", "emergency", "private"] },
-  { id: "people", label: "الطلاب", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
-  { id: "finance", label: "المالية", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "expenses", "books"] },
-  { id: "teachers", label: "المدرسين", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachrequests"] },
-  { id: "classes", label: "الحصص", icon: <Layers className="w-5 h-5" />, subs: ["schedule", "myschedule", "groups"] },
-  { id: "settings", label: "الإعدادات", icon: <Settings className="w-5 h-5" />, subs: ["settings", "reglink"] },
-];
-
 /** الوظائف المسموحة لكل دور، نفس قواعد النظام القديم بالظبط
  *  الاستقبال: «التقارير» مش في القائمة تاريخيًا، بس كانت متاحة بالرابط المباشر
- *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد */
-const ROLE_ALLOWED: Record<"MANAGER" | "RECEPTIONIST" | "TEACHER", ViewId[]> = {
-  MANAGER: TABS.flatMap((t) => t.subs),
-  RECEPTIONIST: ["home", "today", "scan", "reception", "students", "payments", "books", "messages", "schedule", "teachers", "teachrequests", "expenses", "private"],
-  // المدرس: home + جدوله + جدولي + طلباته (السيرفر بيفرض ملكية كل حاجة)
-  TEACHER: ["home", "schedule", "messages", "myschedule"],
+ *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد
+ *  (المدير بياخد كل شاشات الـHUBS — الطوارئ والموافقات بقوا جوه تاب الإعدادات وإدارة المركز) */
+const ROLE_ALLOWED: Record<StaffRole, ViewId[]> = {
+  MANAGER: HUBS.flatMap((h) => h.subs),
+  RECEPTIONIST: ["reception", "scan", "private", "home", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests"],
+  // المدرس: home + رسايله + الجداول + جدولي (السيرفر بيفرض ملكية كل حاجة)
+  TEACHER: ["home", "messages", "schedule", "myschedule"],
 };
 
 /** مُصدّرة كمان لواجهة Nova، نفس قواعد الأدوار بالظبط بدون تكرار المنطق */
-export function tabsForRole(role: "MANAGER" | "RECEPTIONIST" | "TEACHER"): TabDef[] {
+export function tabsForRole(role: StaffRole): HubDef[] {
   const allowed = ROLE_ALLOWED[role] ?? ROLE_ALLOWED.RECEPTIONIST;
-  return TABS
-    .map((t) => ({ ...t, subs: t.subs.filter((s) => allowed.includes(s)) }))
-    .filter((t) => t.subs.length > 0);
+  return HUBS
+    .filter((h) => !h.roles || h.roles.includes(role))
+    .map((h) => ({ ...h, subs: h.subs.filter((s) => allowed.includes(s)) }))
+    .filter((h) => h.subs.length > 0);
 }
 
-export function tabOfView(view: ViewId, role: "MANAGER" | "RECEPTIONIST" | "TEACHER"): TabDef | null {
-  return tabsForRole(role).find((t) => t.subs.includes(view)) ?? null;
+export function hubOfView(view: ViewId, role: StaffRole): HubDef | null {
+  return tabsForRole(role).find((h) => h.subs.includes(view)) ?? null;
 }
 
-/** ليفل التاب بالكامل — تقييم وقت الرسم (اللغة بتتغير من غير reload) */
-export function navTabLabel(id: TabId): string {
-  const en: Record<TabId, string> = {
-    dashboard: "Home", today: "Today", classes: "Sessions", people: "People",
-    finance: "Finance", teachers: "Teachers", settings: "Settings",
-  };
-  const ar = TABS.find((t) => t.id === id)?.label ?? id;
-  return t(ar, en[id] ?? ar);
+/** لينكات قديمة/عميقة بعد الدمج — «حصص اليوم» بقت جزء من استقبال الحضور */
+export const VIEW_REDIRECT: Partial<Record<ViewId, ViewId>> = {
+  today: "reception",
+};
+
+/** ليفل التاب للعرض: لو التاب فيه شاشة واحدة بس بعد فلترة الدور، اسم الشاشة نفسه أوضح */
+export function hubTitle(hub: HubDef): string {
+  return hub.subs.length === 1 ? navLabel(hub.subs[0]) : t(hub.label, hub.en);
 }
 
-/** ليفل التاب القصير لناف الموبايل */
-export function navTabShort(id: TabId): string {
-  const en: Record<TabId, string> = {
-    dashboard: "Home", today: "Today", classes: "Sessions", people: "People",
-    finance: "Finance", teachers: "Teachers", settings: "Settings",
-  };
-  return t(TAB_SHORT_LABELS[id] ?? id, en[id] ?? id);
+/** ليفل التاب القصير لناف الموبايل، بنفس منطق hubTitle */
+export function hubShort(hub: HubDef): string {
+  return hub.subs.length === 1 ? navShort(hub.subs[0]) : t(hub.short, hub.enShort);
 }
 
 /** خريطة الشاشة ← قسم المنتج المسؤول عنها، عشان إخفاء الأقسام المقفولة للحساب */

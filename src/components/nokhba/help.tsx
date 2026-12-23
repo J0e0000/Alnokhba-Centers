@@ -116,6 +116,21 @@ export function HelpButton({
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto nk-scroll p-4 space-y-5">
+            {/* الدليل الكامل — صفحة واحدة بكل الشاشات والأسئلة */}
+            <button
+              onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "help" } })); }}
+              className="w-full rounded-2xl border border-border bg-card p-4 flex items-center gap-3 text-start hover:bg-muted/50 transition active:scale-[0.99]"
+            >
+              <span className="w-11 h-11 rounded-xl nk-brand-bg grid place-items-center shrink-0">
+                <BookOpenCheck className="w-5.5 h-5.5 text-white" aria-hidden />
+              </span>
+              <span className="flex-1">
+                <span className="block font-extrabold text-sm">افتح الدليل الكامل والأسئلة</span>
+                <span className="block text-[11px] text-muted-foreground mt-0.5">شرح كل تاب وشاشاته + كل الأسئلة في صفحة واحدة</span>
+              </span>
+              <ChevronDown className="w-4 h-4 text-muted-foreground -rotate-90" aria-hidden />
+            </button>
+
             {/* زرار الجولة */}
             <button
               onClick={() => { setOpen(false); window.dispatchEvent(new Event("nk-start-tour")); }}
