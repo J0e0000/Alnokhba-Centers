@@ -1,4 +1,5 @@
 import "server-only";
+import { appendFileSync } from "node:fs";
 import { db } from "@/lib/db";
 import { logAudit, AUDIT } from "@/lib/audit";
 import type { SessionUser } from "@/lib/auth";
@@ -38,10 +39,13 @@ const NeedInfoSchema = z.object({
   options: z.array(z.string().max(120)).max(8).optional(),
 });
 // need_info هو الاسم الرسمي — needInfo alias بيتقبل عشان بعض الموديلات تكتبه camelCase
+// ونفس الكلام: text alias لـsay، و tool:null صريح بتتقبل من بعض الموديلات —
+// تصليح البروتوكول هنا أرخص من إعادة المحاولة على حساب المستخدم
 const TurnSchema = z.object({
   say: z.string().max(1200).default(""),
+  text: z.string().max(1200).optional(),
   plan: z.array(z.string().max(200)).max(6).optional(),
-  tool: z.object({ name: z.string().max(80), args: z.record(z.string(), z.unknown()) }).optional(),
+  tool: z.object({ name: z.string().max(80), args: z.record(z.string(), z.unknown()) }).nullish(),
   need_info: NeedInfoSchema.optional(),
   needInfo: NeedInfoSchema.optional(),
   done: z.boolean().optional(),
@@ -50,9 +54,9 @@ const TurnSchema = z.object({
 function parseTurn(text: string): AgentTurn | null {
   const raw = TurnSchema.parse(extractJson(text));
   const turn: AgentTurn = {
-    say: raw.say,
+    say: raw.say || raw.text || "",
     plan: raw.plan,
-    tool: raw.tool,
+    tool: raw.tool ?? undefined,
     need_info: raw.need_info ?? raw.needInfo,
     done: raw.done,
   };
@@ -343,15 +347,18 @@ async function agentLoop(opts: {
     const llmDriven = !!taskRow?.provider && taskRow.provider.includes(":");
 
     // ==== ترتيب العقول ====
-    // المخ الحتمي (regex) سريع ومجاني لكنه بيفهم صيغ محددة بس. لو فيه موديل متوصل، المخ بيتصرف لوحده في:
-    // ردود جاهزة (تحية/شكر/رفض أمني)، متابعة وسط مهمة، أو طلب قصير وواضح (≤ 6 كلمات).
-    // أي طلب أطول/أحر بيروح للموديل الأول، والمخ الحتمي بيبقى شبكة الأمان لو الموديل فشل.
-    // NK_AGENT_BRAIN_FIRST=1 بيرجّع الترتيب القديم بالكامل.
+    // الموديل الذكي هو العقل الافتراضي لكل طلب لما يكون متوصل: بيفهم أي صياغة،
+    // بيوصل لأي أداة في الكتالوج، وبيجاوب على الأسئلة العامة والنصايح طبيعي —
+    // ده اللي يخلي زكي يرد على «أي سؤال» مش بس الصيغ الجاهزة.
+    // المخ الحتمي (regex) سريع ومجاني لكنه بيفهم صيغ محددة بس → شبكة أمان بس:
+    // لما الموديل مش متوصل (مفيش مفتاح/شبكة واقعة/ميزانية خلصت) أو فشل بروتوكوله.
+    // NK_AGENT_BRAIN_FIRST=1 بيرجّع وضع التوفير القديم (المخ الأول للمطابقات الجاهزة).
+    const llm = budgetExceeded ? null : await getLLM(user.centerId);
 
-    // ==== مسار الأسئلة الجاهزة (يخمّن الجملة) — أول جولة من غير أدوات متشغلة ====
-    // عتبة قوية (score ≥ 6): جملة مرادف صريحة أو زوج كلمات مؤكد بس — عشان ميخطفش
-    // أسئلة تحليلية أعمق بيحسن يجاوب عليها المخ الحتمي أو الموديل.
-    if (iterations === 1 && observations.length === 0 && !llmDriven) {
+    // ==== مسار الأسئلة الجاهزة — بس لو مفيش موديل متوصل (سريع ومجاني) ====
+    // عتبة قوية (score ≥ 6): جملة مرادف صريحة أو زوج كلمات مؤكد بس. مع وجود موديل
+    // المسار ده متعطل — الموديل بيجاوب نفس الأسئلة بإجابة أغنى وطبيعية أكتر.
+    if (iterations === 1 && observations.length === 0 && !llmDriven && !llm) {
       const presetKey = resolveZakiKey(userText, 6);
       if (presetKey) {
         const ans = await answerZaki(user.centerId, presetKey);
@@ -366,15 +373,13 @@ async function agentLoop(opts: {
     }
 
     const brainPlan = fallbackPlan(userText, { selectedStudent: ctx.selectedStudent, lastStudent: ctx.lastStudent, goal: taskGoal }, observations);
-    const llm = budgetExceeded ? null : await getLLM(user.centerId);
     // مهمة بدأها الموديل بتكمل بالموديل ما دام متوصل — المخ مبيسبقهاش عشان ميخطفهاش في النص؛
     // بس لو الموديل مش متوصل أصلًا (اتشال من الإعدادات/شبكة واقعة) المخ يرجع يشتغل عادي.
     const brainTurn: AgentTurn | null = llmDriven && llm ? null : brainPlan;
-    const wordCount = userText.trim().split(/\s+/).filter(Boolean).length;
-    const brainIsEnough = !!brainTurn && (
-      !llm || process.env.NK_AGENT_BRAIN_FIRST === "1" ||
-      !!brainTurn.done || observations.length > 0 || wordCount <= 6
-    );
+    // لو فيه موديل متوصل → هو اللي بيقرر في الجولة دي دايمًا: أسئلة قصيرة وطويلة،
+    // ومتابعة وسط مهمة بعد الأدوات، وكل حاجة — عشان الرد يفضل طبيعي ومتصل.
+    // المخ الحتمي بيدخل بس لما الموديل مش متوصل أو في وضع التوفير القديم (فوق).
+    const brainIsEnough = !!brainTurn && (!llm || process.env.NK_AGENT_BRAIN_FIRST === "1");
     let turn: AgentTurn | null = brainIsEnough ? brainTurn : null;
     let provider = "brain";
 
@@ -405,16 +410,25 @@ async function agentLoop(opts: {
           });
           if (process.env.NK_AGENT_DEBUG === "1") {
             console.error("[agent:debug] raw model reply:", res.text.slice(0, 400));
+            // stderr بيتبلع في السيرفر المستقل — الملف بيضمن إن التشخيص متاح في الاختبارات
+            try { appendFileSync("/tmp/nk-agent-debug.log", `\n=== ${new Date().toISOString()} task=${taskId} attempt=${attempt + 1} ===\n${res.text}\n`); } catch { /* تجاهل */ }
           }
           const parsed = parseTurn(res.text);
           if (parsed) {
             turn = parsed;
             console.info(`[agent] llm ok ${res.provider}:${res.model} ${Date.now() - t0}ms in=${res.usage?.inputTokens ?? "?"} out=${res.usage?.outputTokens ?? "?"} attempt=${attempt + 1}`);
             await db.agentTask.update({ where: { id: taskId }, data: { provider: `${res.provider}:${res.model}` } });
+          } else {
+            // خرق البروتوكول كان بيقع بصمت — دلوقتي بيتسجل (بدون نص المستخدم، عشان الأمان)
+            console.error(`[agent] protocol violation from ${res.provider} (attempt ${attempt + 1}): ${res.text.slice(0, 160).replace(/\n/g, " ")}`);
           }
         } catch (e) {
           // لوج التشخيص سيرفري — بيبين لو الموديل باظ بروتوكوله أو المدخلات غلط
-          console.error(`[agent] llm turn failed (${Date.now() - t0}ms):`, e instanceof Error ? e.message : e);
+          const err = e instanceof Error ? e.message : String(e);
+          console.error(`[agent] llm turn failed (${Date.now() - t0}ms):`, err);
+          if (process.env.NK_AGENT_DEBUG === "1") {
+            try { appendFileSync("/tmp/nk-agent-debug.log", `\n=== ${new Date().toISOString()} task=${taskId} EXCEPTION ===\n${err}\n`); } catch { /* تجاهل */ }
+          }
           turn = null; // هنجرب تاني أو ننزل للمخ الحتمي
         }
       }
@@ -449,7 +463,9 @@ async function agentLoop(opts: {
         }
       }
     }
-    if (provider !== "llm" && taskRow?.provider !== provider) {
+    // نسبة العقل: أول عقل حقيقي قاد المهمة هو اللي بيتسجل — جولات شبكة الأمان
+    // الأخيرة (مخ حتمي/فول باك) مبتمسحش نسبة الموديل، وإلا تتبع العقول يبقى مضلل
+    if (provider !== "llm" && taskRow?.provider !== provider && !taskRow?.provider?.includes(":")) {
       await db.agentTask.update({ where: { id: taskId }, data: { provider } }).catch(() => {});
     }
 
@@ -486,9 +502,12 @@ async function agentLoop(opts: {
       return;
     }
 
-    if (turn.say || turn.plan) {
+    if ((turn.say || turn.plan) && !turn.tool) {
       emit({ type: "message", id: msgId, kind: turn.plan ? "plan" : "text", text: turn.say, plan: turn.plan });
     }
+    // الجولة اللي فيها أداة: الـsay بيتخزن في الترانسكريبت بس مش بيتبث —
+    // الموديل بيميل يكتب «الإجابة» المتلفقة في الـsay قبل ما الأداة تنفذ،
+    // والنتيجة الحقيقية بتبعته جولة لما الأداة ترجع.
 
     if (turn.tool) {
       if (++toolCount > MAX_TOOLS) {

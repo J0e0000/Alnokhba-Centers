@@ -45,6 +45,8 @@ export const GET = handler(async () => {
       hasKey: !!center?.agentLlmApiKey,
       keyTail: center?.agentLlmApiKey ? center.agentLlmApiKey.slice(-4) : "",
       envConfigured: !!(process.env.AGENT_LLM_BASE_URL?.trim() && process.env.AGENT_LLM_MODEL?.trim()) || !!process.env.GROQ_API_KEY?.trim(),
+      // مفتاح عقل GLM المدمج من البيئة (ZAI_API_KEY) — حالة منفصلة عشان الواجهة تعرضها صح
+      zaiKeyConfigured: !!process.env.ZAI_API_KEY?.trim(),
     },
     // تحويل الصوت لنص (whisper) — نفس مفتاح العقل بيشتغل، الموديل قابل للتهيئة
     // (agentSttModel ممكن يكون لسه مش متزامن على الإنتاج — بنرجع فاضي بدل ما نكسر GET)

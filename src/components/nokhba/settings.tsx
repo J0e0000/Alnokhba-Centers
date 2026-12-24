@@ -133,7 +133,7 @@ function WhatsAppAlertsCard() {
    المفتاح بيتخزن سيرفري ومش بيرجع للعرض، الذيل بس.
 ============================================================ */
 function AgentBrainTab() {
-  const [cfg, setCfg] = useState<{ baseUrl: string; model: string; hasKey: boolean; keyTail: string; envConfigured: boolean } | null>(null);
+  const [cfg, setCfg] = useState<{ baseUrl: string; model: string; hasKey: boolean; keyTail: string; envConfigured: boolean; zaiKeyConfigured?: boolean } | null>(null);
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -190,7 +190,7 @@ function AgentBrainTab() {
       <SectionCard title="موديل زكي اللغوي (اختياري)" icon={<Sparkles className="w-4 h-4" />}>
         <div className="space-y-3">
           <div className="rounded-xl border nk-brand-border nk-brand-bg-soft p-3.5 text-xs font-bold leading-relaxed space-y-1">
-            <p className="font-black text-sm">زكي شغال دلوقتي بـ: {cfg.envConfigured ? "موديل من إعدادات السيرفر" : cfg.baseUrl && cfg.model ? "الموديل الموصّل من هنا" : "المخ المدمج (بدون موديل خارجي)"}</p>
+            <p className="font-black text-sm">زكي شغال دلوقتي بـ: {cfg.envConfigured ? "موديل من إعدادات السيرفر" : cfg.baseUrl && cfg.model ? "الموديل الموصّل من هنا" : cfg.zaiKeyConfigured ? "عقل GLM المدمج بمفتاح ZAI من إعدادات السيرفر" : "المخ المدمج (بدون موديل خارجي)"}</p>
             <p className="text-muted-foreground">
               المخ المدمج بيفهم الطلبات الشائعة وينفذها بنفس الأدوات والصلاحيات والتأكيد.
               لو توصّلت موديل ذكي (OpenAI أو OpenRouter أو Groq أو أي خدمة متوافقة، أو سيرفر محلي زي Ollama)، زكي هيفهم أي صيغة وتلقائية أكتر.

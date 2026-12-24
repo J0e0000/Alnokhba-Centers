@@ -36,6 +36,8 @@
 ## الاختبارات
 - `npx tsx scripts/spec-tests/instant-pay-flow.mts` — التمويل والحضور (47 فحص).
 - `npx tsx scripts/spec-tests/tenant-isolation.mts` — العزل بين المستأجرين (31 فحص).
+- `npx tsx scripts/test-zaki-key.mts` — مفتاح عقل زكي (ZAI بوابة) + جولة حقيقية (7 فحص) — محتاج `ZAI_*` في البيئة وbuild أوله.
+- `npx tsx scripts/test-zaki-brain.mts` — عقل زكي على داتا seed حقيقية: أسئلة تحليلية/مالية/امتحانات/نصايح (10 فحص) — نفس الشروط، وبالفاصل بين الأسئلة (حد معدل البوابة).
 - بيشتغلوا على سيرفر standalone معزول — **بالترتيب، مش بالتوازي** (بيتنافسوا على .next).
 - أي تغيير على راوتات الداتا لازم يعدي عزل المستأجرين قبل الـpush.
 

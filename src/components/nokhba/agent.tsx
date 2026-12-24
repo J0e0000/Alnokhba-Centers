@@ -868,7 +868,7 @@ export function AgentDock({ user, view }: { user: SessionUser; view: string }) {
                           </div>
                           <p className="font-black text-base">أنا زكي، وكيل سنترك</p>
                           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed max-w-[32ch] mx-auto">
-                            اسألني عن أي حاجة في سنترك، غياب، مديونية، تحصيل، حصص، مصروفات، مستحقات المدرسين، مبيعات الكتب، وهجاوبك بأرقام حقيقية من الداتا.
+                            اسألني عن أي حاجة في سنترك، غياب، مديونية، تحصيل، حصص، مصروفات، مستحقات المدرسين، مبيعات الكتب، امتحانات ونتايجها، أو أي سؤال عام — وهجاوبك بأرقام حقيقية من الداتا.
                           </p>
                           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed max-w-[32ch] mx-auto">
                             وكمان بنفّذ شغل فعلي: تسجيل دفعة، تعديل حضور، إلغاء حصة، رسالة لمدرس، وبطلب تأكيدك قبل أي خطوة حساسة.

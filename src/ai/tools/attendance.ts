@@ -247,7 +247,7 @@ register({
         take: 30,
       });
       return {
-        summary: `النهاردة في ${studs.length} طالب مسجل ومحضرش في حصص اليوم.`,
+        summary: `النهاردة في ${studs.length} ${studs.length === 1 ? "طالب مسجل ومحضرش" : "طلاب مسجلين ومحضرش"} في حصص اليوم: ${studs.slice(0, 8).map((s) => `${s.name} (${s.code})`).join("، ")}.`,
         data: { absentees: studs.map((s) => ({ id: s.id, name: s.name, code: s.code })) },
         cards: [{
           type: "students",

@@ -8,6 +8,7 @@ import "./dashboard";
 import "./schedule";
 import "./finance";
 import "./operations";
+import "./exams";
 import { allTools } from "./registry";
 
 /* ============================================================

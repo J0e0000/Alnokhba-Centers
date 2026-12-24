@@ -472,3 +472,44 @@ register({
     return null;
   },
 });
+
+register({
+  name: "group.students",
+  group: "groups",
+  requiredModule: "students",
+  description: "أسماء وأكواد طلاب مجموعة محددة بالترتيب — عشان أسئلة «مين الطلاب في المجموعة دي؟»",
+  usageHint: "محتاج group (الاسم أو المادة) أو groupId — ممنوع تخترع أسماء طلاب: الأداة دي هي مصدر الأسماء الوحيد",
+  input: z.object({
+    group: z.string().optional().describe("اسم المجموعة أو المادة بالعربي زي ما المستخدم قال"),
+    groupId: z.string().optional(),
+  }),
+  risk: "LOW",
+  requiredPermission: "VIEW_STUDENTS",
+  permissionLabel: "عرض الطلاب",
+  async handler(args, ctx): Promise<ToolOutput> {
+    if (!args.group && !args.groupId) {
+      throw new ToolError("VALIDATION", "حدد المجموعة (اسمها أو groupId).");
+    }
+    const g = args.groupId
+      ? await db.group.findFirst({
+          where: { id: args.groupId, centerId: ctx.centerId },
+          select: { id: true, name: true, subject: { select: { name: true } }, grade: { select: { name: true } } },
+        })
+      : await resolveGroupFlexible(args.group ?? "", ctx.centerId);
+    if (!g) throw new ToolError("NOT_FOUND", "المجموعة دي مش موجودة في السنتر.");
+    const rows = await db.studentGroup.findMany({
+      where: { groupId: g.id, status: "ACTIVE" },
+      select: { student: { select: { name: true, code: true, status: true } } },
+      orderBy: { createdAt: "asc" },
+      take: 60,
+    });
+    const students = rows.map((r) => ({ name: r.student.name, code: r.student.code }));
+    if (!students.length) {
+      return { summary: `مجموعة «${g.name}» مفيهاش طلاب مسجلين لسه.`, data: { group: g.name, count: 0 } };
+    }
+    return {
+      summary: `طلاب «${g.subject} — ${g.name}» (${students.length}): ${students.map((s) => `${s.name} (${s.code})`).join("، ")}.`,
+      data: { group: { id: g.id, name: g.name, subject: g.subject }, count: students.length, students },
+    };
+  },
+});
