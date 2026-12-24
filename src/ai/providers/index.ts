@@ -1,6 +1,6 @@
 import "server-only";
 import type { LLMProvider } from "./llm-provider";
-import { ZaiProvider } from "./zai-provider";
+import { ZaiProvider, zaiProviderFromEnv } from "./zai-provider";
 import { OpenAICompatibleProvider } from "./openai-compatible";
 import { AnthropicProvider } from "./anthropic-provider";
 import { FailoverProvider } from "./failover-provider";
@@ -72,9 +72,13 @@ async function centerProvider(centerId?: string): Promise<OpenAICompatibleProvid
   return null;
 }
 
-/** ZAI المدمج — بيترجع لو متاح بس (على Vercel بيكون مش متاح فبيتسقط بالكامل) */
+/** ZAI المدمج — الأولوية لمفتاح البيئة الصريح (ZAI_API_KEY)، ولو مفيش بيرجع
+ *  لاعتماد البيئة الحالية (.z-ai-config عبر الـSDK). على Vercel الـSDK مش متاح،
+ *  فالمفتاح الصريح هو اللي بيخلي زكي شغال بعقل GLM حقيقي هناك. */
 async function builtinProvider(): Promise<ZaiProvider | null> {
   try {
+    const envProvider = zaiProviderFromEnv();
+    if (envProvider) return (await envProvider.isAvailable()) ? envProvider : null;
     const zai = new ZaiProvider();
     return (await zai.isAvailable()) ? zai : null;
   } catch {
