@@ -18,3 +18,11 @@
    - alnokhba-centers-a81x (دومين **teachers.center** + www.teachers.center!) — محتاج قرار مالك: فصل أو حذف.
 6. للنشر CLI المنصة: `cd <نسخة بدون .git> && npx vercel deploy --prod --yes --token=$(cat ...)` — ممنوع طباعة التوكن.
 7. لوجين جديد لو التوكنات اتمسحت (secret scrub بين الجلسات): device flow بنفس سكريبت vercel_device_poll_now.sh (client_id cl_HYyOPBNtFMfHhaUn9L4QPfTZz6TP47bp).
+
+## محاولة 24 ديسمبر: ضبط ZAI_* على الإنتاج أوتوماتيك
+- التوكنات المحلية (.vercel-token/.vercel_tokens.json) اتمسحت في scrub بين الجلسات — غير قابلة للاسترجاع.
+- PAT الريبو مالوش صلاحية Actions secrets (403) → مينفعش أضيف SETUP_ZAI_* secrets أو أشغل workflow بيقرا VERCEL_TOKEN.
+- القيم اتجهزت محليًا في scratch/zai_{api_key,token,base_url}.txt (chmod 600) — محتاجة تسجيل يدوي في
+  Vercel (youssefs-projects → alnokhba-centers → Settings → Environment Variables، targets: الكل) ثم Redeploy.
+- draft الـworkflow جاهز محليًا: .github/workflows/vercel-env-zaki-setup.yml (متسجلش — بيفشل بنداء واضح لو الـsecrets مش موجودة).
+- للجلسات الجاية: لو الـPAT اترفع له صلاحية secrets أو فيه Vercel token جديد، السكريبتات scripts/add_gh_secrets_multi.py + vercel_env_upsert.sh كاملة وجاهزة.
