@@ -167,6 +167,20 @@ function AgentBrainTab() {
     } catch { /* toast من api */ } finally { setBusy(false); }
   }
 
+  // مسح الإعداد الخارجي بالكامل (رابط + موديل + مفتاح) — «حفظ الإعداد» متقفل لما الحقول فاضية،
+  // فالمسح محتاج نداء صريح: الـAPI بيتعامل مع الحقل الفاضي كـnull وبيفصل الموديل الخارجي
+  // وبيرجّع زكي لعقل السيرفر (GLM المدمج) فورًا.
+  async function clearExternalModel() {
+    setBusy(true);
+    setTestResult(null);
+    try {
+      await api("/api/settings", { method: "PATCH", body: { agentLlmBaseUrl: "", agentLlmModel: "", agentLlmClearKey: true } });
+      setBaseUrl(""); setModel(""); setApiKey("");
+      toast.success("اتمسح الإعداد الخارجي — زكي هيشتغل بعقل السيرفر (GLM المدمج) من أول محادثة جديدة.");
+      await load();
+    } catch { /* toast من api */ } finally { setBusy(false); }
+  }
+
   async function test() {
     setTesting(true);
     setTestResult(null);
@@ -253,6 +267,12 @@ function AgentBrainTab() {
               <button onClick={() => save(true)} disabled={busy}
                 className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-extrabold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 disabled:opacity-40">
                 <Trash className="w-4 h-4" /> شيل المفتاح
+              </button>
+            )}
+            {(cfg.baseUrl || cfg.model) && (
+              <button onClick={clearExternalModel} disabled={busy}
+                className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-extrabold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 disabled:opacity-40">
+                <Trash2 className="w-4 h-4" /> مسح الإعداد الخارجي
               </button>
             )}
           </div>
