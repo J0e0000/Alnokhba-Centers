@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-# مراقبة نشر 3590d1f: ستاتس GitHub + بصمة النسخة الحية على nine — النتيجة النهائية في scratch/poll_result.txt
+# مراقبة نشر commit: ستاتس GitHub + بصمة النسخة الحية على nine — النتيجة في scratch/poll_result.txt
+# الاستخدام: python3 poll_deploy_3590d1f.py <sha> <baseline_fingerprint>
 import re, subprocess, sys, time, hashlib, json, urllib.request
 from pathlib import Path
 
-SHA = "3590d1f"
+SHA = sys.argv[1] if len(sys.argv) > 1 else "3590d1f"
 BASE = "https://alnokhba-centers-nine.vercel.app"
-BASELINE_FP = "be49d41ea9eac684"
+BASELINE_FP = sys.argv[2] if len(sys.argv) > 2 else "be49d41ea9eac684"
 DEADLINE = time.time() + 9.2 * 60
 OUT = Path("/home/z/my-project/scratch/poll_result.txt")
 
