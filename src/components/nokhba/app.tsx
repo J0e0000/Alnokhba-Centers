@@ -49,6 +49,7 @@ const TeachersView = dynamic(() => import("./teachers").then((m) => m.TeachersVi
 const ScheduleView = dynamic(() => import("./schedule").then((m) => m.ScheduleView), { loading: () => <ViewLoading /> });
 const GroupsView = dynamic(() => import("./groups").then((m) => m.GroupsView), { loading: () => <ViewLoading /> });
 const BooksView = dynamic(() => import("./books").then((m) => m.BooksView), { loading: () => <ViewLoading /> });
+const LedgerView = dynamic(() => import("./ledger").then((m) => m.LedgerView), { loading: () => <ViewLoading /> });
 const MessagesView = dynamic(() => import("./message-queue").then((m) => m.MessagesView), { loading: () => <ViewLoading /> });
 const AccountingView = dynamic(() => import("./accounting").then((m) => m.AccountingView), { loading: () => <ViewLoading /> });
 const ReportsView = dynamic(() => import("./reports").then((m) => m.ReportsView), { loading: () => <ViewLoading /> });
@@ -409,6 +410,9 @@ export function App() {
         break;
       case "books":
         content = <BooksView user={user} />;
+        break;
+      case "ledger":
+        content = <LedgerView user={user} />;
         break;
       case "messages":
         content = <MessagesView user={user} />;

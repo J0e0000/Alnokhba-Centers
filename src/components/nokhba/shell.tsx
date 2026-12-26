@@ -4,7 +4,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard, ScanLine, CreditCard, Users, CalendarDays, Layers,
   Calculator, BarChart3, Settings, LogOut, MoreHorizontal, ChevronLeft,
-  Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText,
+  Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText, BookText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
   CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2, BookOpenCheck,
   ConciergeBell, SearchCheck, Moon, Sun, DoorOpen, Link2,  } from "lucide-react";
@@ -54,6 +54,7 @@ const VIEW_PREFETCH: Record<string, string> = {
 export type ViewId =
   | "home" | "today" | "scan" | "reception" | "payments" | "students" | "schedule"
   | "groups" | "books" | "messages" | "accounting" | "settings"
+  | "ledger"
   | "emergency" | "approvals" | "teachers"
   | "teachrequests" | "myschedule"
   | "expenses" | "private" | "reglink"
@@ -96,7 +97,7 @@ export const HUBS: HubDef[] = [
     subs: ["reception", "scan", "private", "home"],
   },
   { id: "people", label: "الطلاب والتواصل", en: "People", short: "الطلاب", enShort: "People", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
-  { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "expenses", "books"] },
+  { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "ledger", "accounting", "expenses", "books"] },
   { id: "classes", label: "مجموعات وجداول", en: "Groups & schedules", short: "المجموعات", enShort: "Groups", icon: <Layers className="w-5 h-5" />, subs: ["groups", "schedule", "myschedule"] },
   { id: "teachers", label: "المدرسين", en: "Teachers", short: "المدرسين", enShort: "Teachers", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachrequests"] },
   { id: "settings", label: "الإعدادات وإدارة المركز", en: "Settings & management", short: "الإعدادات", enShort: "Settings", icon: <Settings className="w-5 h-5" />, subs: ["settings", "approvals", "emergency", "reglink"] },
@@ -114,6 +115,7 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   schedule: <CalendarDays className="w-5 h-5" />,
   groups: <Layers className="w-5 h-5" />,
   books: <BookOpen className="w-5 h-5" />,
+  ledger: <BookText className="w-5 h-5" />,
   messages: <MessageSquareText className="w-5 h-5" />,
   accounting: <Calculator className="w-5 h-5" />,
   settings: <Settings className="w-5 h-5" />,
@@ -133,6 +135,7 @@ const EN_NAV: Record<ViewId, string> = {
   home: "Home", today: "Today", scan: "Attendance", reception: "Reception",
   payments: "Payments", students: "Students", schedule: "Schedule", groups: "Groups",
   books: "Books & codes", messages: "Messages", accounting: "Accounts", settings: "Settings",
+  ledger: "Ledger",
   emergency: "Emergency", approvals: "Approvals", teachers: "Teachers",
   teachrequests: "Teacher requests", myschedule: "My schedule",
   expenses: "Expenses", private: "Private sessions", reglink: "Self registration",
@@ -166,6 +169,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   schedule: "الجداول",
   groups: "المجموعات",
   books: "الأكواد والكتب",
+  ledger: "الدفتر المالي",
   messages: "الرسائل",
   accounting: "الحسابات",
   settings: "الإعدادات",
@@ -244,6 +248,7 @@ export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").Modu
   groups: "students",
   schedule: "sessions",
   books: "books",
+  ledger: "finance",
   messages: "communications",
   settings: "settings",
 };
