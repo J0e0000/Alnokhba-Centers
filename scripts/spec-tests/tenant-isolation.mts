@@ -169,16 +169,20 @@ async function main(): Promise<void> {
 
   /* ═══ 5) سجل الدومينات + الهوست جيت ═══ */
   console.log("\n━━━ 5) سجل الدومينات وحاجز الهوست ━━━");
-  const reg0 = await (await call("/api/tenant-registry", { as: null })).json();
-  check("السجل العام فيه هوستات المنصة بس قبل التسجيل", !JSON.stringify(reg0).includes(domainA));
+  const reg0 = await call("/api/tenant-registry", { as: null });
+  check("السجل مش عام — من غير الهيدر الداخلي = 404 (brief F1)", reg0.status === 404, `got ${reg0.status}`);
   const addDom = await call("/api/admin/tenant-domains", { as: "admin", method: "POST", body: { centerId: idA, domain: domainA } });
   check("أدمن المنصة بيسجل دومين A → 201", addDom.status === 201, `got ${addDom.status} ${JSON.stringify(await addDom.clone().text())}`);
   const domRow = (await addDom.json()).domain;
   // توثيق مباشر في الداتابيز (محاكاة المرور برابط التحقق على الدومين نفسه)
   await db.tenantDomain.update({ where: { id: domRow.id }, data: { verified: true, verifiedAt: new Date() } });
-  // السجل بيتخزن كاش 60ث في السيرفر — إعادة التشغيل مش ممكنة هنا، فنتحقق من الراوتر مباشرة
-  const reg1 = await fetch(`${baseUrl}/api/tenant-registry`, { headers: { "x-forwarded-host": domainA } });
-  check("راوت السجل عام ويشتغل من أي هوست", reg1.status === 200);
+  // السجل بقى إجابة بنعم/لا لهوست واحد بس (brief F1) — الهيدر الداخلي مطلوب، مفيش أي قايمة بترجع
+  const reg1 = await fetch(`${baseUrl}/api/tenant-registry?host=${encodeURIComponent(domainA)}`, { headers: { "x-nk-internal": "1" } });
+  check("السجل الداخلي بيجاوب {verified:true} للدومين الموثق", reg1.status === 200 && (await reg1.clone().json()).verified === true);
+  const regBogus = await fetch(`${baseUrl}/api/tenant-registry?host=bogus-host.example.com`, { headers: { "x-nk-internal": "1" } });
+  check("هوست مجهول بيرجع {verified:false} بدون أي قايمة", regBogus.status === 200 && (await regBogus.json()).verified === false);
+  const regNoHeader = await fetch(`${baseUrl}/api/tenant-registry`, { headers: { "x-forwarded-host": domainA } });
+  check("السجل من غير الهيدر الداخلي = 404 حتى ليهوست موثق", regNoHeader.status === 404);
   const brand = await fetch(`${baseUrl}/api/tenant/branding`, { headers: { "x-forwarded-host": domainA } });
   const brandJson = await brand.json();
   check("branding من دومين A بيرجع هوية السنتر", brandJson.tenant?.centerId === idA || brandJson.tenant?.name?.includes("سنتر A"), JSON.stringify(brandJson).slice(0, 120));
