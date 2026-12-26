@@ -54,6 +54,11 @@ model Center {
   // بسيرفري بس ومش بيرجع للعميل أبدًا.
   dedicatedDb           Boolean  @default(false)
   dbUrlEnv              String?
+  // خطة كود الطالب (brief الإنتاج A2 — قرار المالك 26/12/2026):
+  // STAGE_GRADE_5 = مرحلة(1) + صف داخل المرحلة(1) + تسلسلي 3 خانات → 5 خانات
+  // PREFIX_4 = البادئة + تسلسلي 4 خانات (النظام القديم — للسنترات اللي كروتها مطبوعة به)
+  // الافتراضي للكل STAGE_GRADE_5 — والاختيار مش جزء من خطوات التسجيل.
+  codeScheme            String   @default("STAGE_GRADE_5")
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
@@ -62,6 +67,7 @@ model Center {
   teachers                 Teacher[]
   subjects                 Subject[]
   grades                   Grade[]
+  stages                   Stage[]
   rooms                    Room[]
   groups                   Group[]
   schedules                ScheduleSlot[]
@@ -178,16 +184,19 @@ model Grade {
   id       String    @id @default(cuid())
   centerId String
   name     String // "الأول الثانوي"
-  code     String? // بادئة كود المرحلة القابلة للتهيئة (مثال: 11 ابتدائي · 21 إعدادي · 91 ثانوي) — أمثلة مش قيم ثابتة
-  stage    String? // المرحلة التعليمية: ابتدائي | إعدادي | ثانوي | أخرى — للعرض والتجميع وسكيمات البادئات المقترحة
+  code     String? // كود الصف داخل خطة STAGE_GRADE_5 = رقمين (11..16 ابتدائي · 21..23 إعدادي · 31..33 ثانوي)
+  stage    String? // المرحلة التعليمية كنص للعرض (اتركه متزامن مع stageRef.name) — التوافق مع القديم
+  stageId  String? // المرحلة الفعلية (Stage) — لازمة في الكود الجديد وبتتعبى بالـ backfill للسنترات القديمة
   order    Int       @default(0)
   center   Center    @relation(fields: [centerId], references: [id])
+  stageRef Stage?    @relation(fields: [stageId], references: [id])
   groups   Group[]
   students Student[]
   books    Book[]
   codeCounter GradeCodeCounter?
 
   @@unique([centerId, name])
+  @@index([centerId, stageId])
 }
 
 // عدّاد الأكواد التسلسلية لكل صف (نظام الأكواد الهرمي):
@@ -204,14 +213,36 @@ model GradeCodeCounter {
   @@index([centerId])
 }
 
+// ============================= STAGES (المراحل — brief الإنتاج A1) =============================
+// مرحلة فعلية لكل سنتر (ابتدائي/إعدادي/ثانوي) — الصفوف بتتبنى تحتها،
+// وكود المرحلة هو الرقم الأول في كود الطالب (1 ابتدائي · 2 إعدادي · 3 ثانوي).
+// اسم المرحلة فريد داخل السنتر عشان الغلطة المطبعية ما تقسمش المرحلة لاتنين.
+model Stage {
+  id        String   @id @default(cuid())
+  centerId  String
+  name      String // "ابتدائي"
+  order     Int      @default(0) // 1 ابتدائي · 2 إعدادي · 3 ثانوي
+  code      String? // الرقم الأول في كود الطالب ("1" | "2" | "3")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  center    Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  grades    Grade[]
+
+  @@unique([centerId, name])
+  @@index([centerId])
+}
+
 model Subject {
-  id         String      @id @default(cuid())
-  centerId   String
-  name       String // "فيزياء"
-  center     Center      @relation(fields: [centerId], references: [id])
-  groups     Group[]
-  books      Book[]
-  exemptions Exemption[]
+  id             String      @id @default(cuid())
+  centerId       String
+  name           String // "فيزياء"
+  // أقل ترتيب صف (من سلّم المراحل القياسي 1..12) بيظهر عنده المقرر —
+  // null = بيظهر لكل الصفوف (السلوك القديم — مواد السنترات الموجودة فاضية عمدًا)
+  fromGradeOrder Int?
+  center         Center      @relation(fields: [centerId], references: [id])
+  groups         Group[]
+  books          Book[]
+  exemptions     Exemption[]
 
   @@unique([centerId, name])
 }

@@ -376,8 +376,7 @@ export async function loadTeacherTimes(
   const names = [...new Set(teacherNames.map((n) => String(n).trim()).filter(Boolean))].slice(0, 20);
   if (!names.length) return {};
 
-  const read = unstable_cache(
-    async (): Promise<Record<string, TeacherTimeChip[]>> => {
+  const readFresh = async (): Promise<Record<string, TeacherTimeChip[]>> => {
       const teachers = await db.teacher.findMany({
         where: { centerId, isActive: true, name: { in: names } },
         select: { id: true, name: true },
@@ -404,6 +403,10 @@ export async function loadTeacherTimes(
       });
 
       const out: Record<string, TeacherTimeChip[]> = {};
+      // كل مدرس حقيقي بيبدأ بمصفوفة فاضية — عشان الواجهة تعرض
+      // «المواعيد هتتأكد من الاستقبال» للمدرس المسجل من غير مواعيد،
+      // والاسم اللي مش مدرس حقيقي بيفضل غايب من الرد خالص.
+      for (const t of teachers) out[t.name] = [];
       for (const s of slots) {
         const g = byGroup.get(s.groupId);
         const t = teachers.find((x) => x.id === g?.teacherId);
@@ -422,9 +425,15 @@ export async function loadTeacherTimes(
         if (list.length > 12) list.length = 12; // سقف الحمولة — المدرس دايمًا له مواعيد قليلة أصلًا
       }
       return out;
-    },
-    ["teacher-times-v1", centerId, names.join("|")],
-    { revalidate: 60 },
-  );
-  return read();
+  };
+
+  // كاش 60 ثانية جوه Next (route handler/server component) — وخارج Next
+  // (سكريبتات التشخيص/الاختبارات) unstable_cache مش متاح فبيرجع للقراءة المباشرة.
+  try {
+    const cached = unstable_cache(readFresh, ["teacher-times-v1", centerId, names.join("|")], { revalidate: 60 });
+    return await cached();
+  } catch (e) {
+    if (String(e).includes("incrementalCache missing")) return readFresh();
+    throw e;
+  }
 }

@@ -45,6 +45,12 @@ case "$DATABASE_URL" in
     done
     if [ "$push_ok" = "1" ]; then
       echo "── db push: schema in sync ✓"
+
+      echo "── Backfill: مراحل/صفوف السنترات الموجودة (idempotent + checksum طلاب — brief A1/A2)"
+      # آمن بطبيعته: dry-run افتراضي، --confirm فقط، و checksum الطلاب بيكسر السكريبت لو اتغير.
+      # فشله مش حاجز للنشر — هيعاد تلقائيًا في النشر الجاي.
+      DATABASE_URL="$PUSH_URL" timeout 120 npx tsx scripts/backfill-stages-grades.mts --confirm \
+        || echo "   backfill: فشل — غير حاجز للنشر (هيعاد في النشر الجاي)"
     else
       echo "── db push: FAILED after 3 attempts — ABORTING the deploy (exit 1)."
       echo "   ليه؟ كود جديد على سكيما قديمة = انفصام (حصل فعلًا: Expense.createdByName"

@@ -23,11 +23,17 @@ import { ApiError, generateStudentCode } from "@/lib/auth";
      5 خانات) — صفر تغيير للسلوك الموجود.
 ============================================================ */
 
-const SEQ_MIN_WIDTH = 4; // أقل عدد خانات للرقم التسلسلي — بيتوسع تلقائيًا فوقه
+const SEQ_MIN_WIDTH = 4; // PREFIX_4 (النظام القديم) — أقل عدد خانات للرقم التسلسلي، بيتوسع تلقائيًا فوقه
+const SEQ_WIDTH_STAGE_GRADE_5 = 3; // STAGE_GRADE_5 (قرار المالك 26/12/2026): مرحلة(1)+صف(1)+تسلسلي 3 → 5 خانات
 
-/** شكل الكود من بادئة + رقم تسلسلي: padStart مش بيقص أبدًا → التوسيع تلقائي */
-export function hierarchicalCode(prefix: string, seq: number): string {
-  return `${prefix}${String(seq).padStart(SEQ_MIN_WIDTH, "0")}`;
+/**
+ * شكل الكود من بادئة + رقم تسلسلي: padStart مش بيقص أبدًا → التوسيع تلقائي.
+ * الـwidth بيتحدد من خطة السنتر: STAGE_GRADE_5 (3 خانات) أو PREFIX_4 (4 خانات).
+ * فوق 999 التسلسلي بيكبر لـ4 خانات لوحده (6 خانات إجمالي) — تسجيل عمره ما بيفشل
+ * ولا رقم بيتعاد استخدامه (قرار المالك: التوسيع بدل الفشل).
+ */
+export function hierarchicalCode(prefix: string, seq: number, width: number = SEQ_WIDTH_STAGE_GRADE_5): string {
+  return `${prefix}${String(seq).padStart(width, "0")}`;
 }
 
 /** أكبر رقم تسلسلي موجود بالفعل بنفس البادئة في السنتر كله (أكواد حية) */
@@ -82,6 +88,16 @@ export async function generateStudentCodeInTx(
   }
   const prefix = grade.code;
 
+  // عرض التسلسلي من خطة السنتر (brief الإنتاج A2): STAGE_GRADE_5 = 3 خانات
+  // (مرحلة+صف+تسلسلي → 5 خانات) — PREFIX_4 = النظام القديم 4 خانات.
+  // السكيمة بتتقرا من جوه المعاملة (findUnique عادي — مش hasCapability
+  // اللي بيوجع على SQLite) فالمستدعين مش محتاجين حاجة.
+  const centerRow = await tx.center.findUnique({
+    where: { id: centerId },
+    select: { codeScheme: true },
+  });
+  const seqWidth = centerRow?.codeScheme === "PREFIX_4" ? SEQ_MIN_WIDTH : SEQ_WIDTH_STAGE_GRADE_5;
+
   // عدّاد الصف — أول تشغيل؟ بذر من بعد أكبر كود حي بنفس البادئة (مش عدّ)
   let counter = await tx.gradeCodeCounter.findUnique({ where: { gradeId } });
   if (!counter) {
@@ -109,7 +125,7 @@ export async function generateStudentCodeInTx(
     data: { next: { increment: 1 } },
     select: { next: true },
   });
-  return { code: hierarchicalCode(prefix, bumped.next - 1), hierarchical: true };
+  return { code: hierarchicalCode(prefix, bumped.next - 1, seqWidth), hierarchical: true };
 }
 
 /** إزاحة عدّاد الصف للأمام فقط (إدارة المدير) — الرجوع لورا ممنوع (مفيش إعادة استخدام) */

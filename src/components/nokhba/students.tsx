@@ -50,6 +50,8 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
   const [status, setStatus] = useState("");
   // فلاتر المرحلة والمجموعة (فكرة الريبو المرجعي، مدموجة مع مجموعات النخبة)
   const [gradeId, setGradeId] = useState("");
+  // brief الإنتاج A1 — فلتر المرحلة (السنة) الأول: بيضيّف شيبس الصفوف تحته
+  const [stageFilter, setStageFilter] = useState("");
   const [groupId, setGroupId] = useState("");
   const academics = useAcademics();
   const [data, setData] = useState<{ students: StudentRow[]; total: number; activeCount?: number } | null>(null);
@@ -205,6 +207,43 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
       {(academics?.grades.length ?? 0) > 0 && (
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="flex gap-1.5 overflow-x-auto nk-scroll">
+            {/* brief الإنتاج A1 — المرحلة الأول ثم الصف: شيبس السنوات بضيّف شيبس الصفوف */}
+            {(() => {
+              const stages = [...new Set(academics!.grades.map((g) => g.stage).filter(Boolean))] as string[];
+              if (stages.length < 2) return null;
+              return (
+                <>
+                  <button
+                    onClick={() => setStageFilter("")}
+                    className={cn(
+                      "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition",
+                      !stageFilter ? "nk-brand-grad text-white border-transparent" : "bg-card border-border text-muted-foreground"
+                    )}
+                  >
+                    {t("كل السنوات", "All stages")}
+                  </button>
+                  {stages.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => {
+                        setStageFilter(s === stageFilter ? "" : s);
+                        if (s !== stageFilter) {
+                          const inStage = new Set(academics!.grades.filter((g) => g.stage === s).map((g) => g.id));
+                          if (gradeId && !inStage.has(gradeId)) { setGradeId(""); setGroupId(""); }
+                        }
+                      }}
+                      className={cn(
+                        "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition",
+                        stageFilter === s ? "nk-brand-grad text-white border-transparent" : "bg-card border-border text-muted-foreground"
+                      )}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                  <span aria-hidden className="w-px shrink-0 bg-border mx-1" />
+                </>
+              );
+            })()}
             <button
               onClick={() => { setGradeId(""); setGroupId(""); }}
               className={cn(
@@ -214,10 +253,10 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
             >
               <GraduationCap className="w-3.5 h-3.5" /> {t("كل المراحل", "All grades")}
             </button>
-            {academics!.grades.map((g) => (
+            {academics!.grades.filter((g) => !stageFilter || g.stage === stageFilter).map((g) => (
               <button
                 key={g.id}
-                onClick={() => { setGradeId(g.id === gradeId ? "" : g.id); setGroupId(""); }}
+                onClick={() => { setGradeId(g.id === gradeId ? "" : g.id); setGroupId(""); if (g.id !== gradeId && g.stage) setStageFilter(g.stage); }}
                 className={cn(
                   "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition",
                   gradeId === g.id ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground"
@@ -456,7 +495,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
 // =====================================================================
 
 type Academics = {
-  grades: { id: string; name: string }[];
+  grades: { id: string; name: string; stage?: string | null }[];
   subjects: { id: string; name: string }[];
   groups: { id: string; name: string; subject: string; subjectId: string; grade: string; gradeId: string; teacher: string | null; price: number; teacherPercent: number }[];
 };
@@ -496,6 +535,16 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   const [walletOpen, setWalletOpen] = useState(false);
   // فكرة الريبو المرجعي: المجموعة هي المرجع لمرحلة الطالب + تحذير لما المرحلة تغيّر وتبیل مجموعات
   const [gradeInherited, setGradeInherited] = useState(false);
+  // brief الإنتاج A1 — المرحلة قبل الصف في الفورم: بتضيّف قايمة الصفوف
+  const [formStage, setFormStage] = useState("");
+  const formStageList = [...new Set((academics?.grades ?? []).map((g) => g.stage).filter(Boolean))] as string[];
+  function changeFormStage(v: string) {
+    setFormStage(v);
+    if (v) {
+      const inStage = new Set((academics?.grades ?? []).filter((g) => g.stage === v).map((g) => g.id));
+      if (form.gradeId && !inStage.has(form.gradeId)) changeGrade("");
+    }
+  }
   const [droppedGroups, setDroppedGroups] = useState(0);
   const firstErrorRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
@@ -509,6 +558,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
       setGradeInherited(false); setDroppedGroups(0); setGroupSearch("");
       setAutoPaid(null); setWalletOpen(false);
       setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [] });
+      setFormStage("");
       parentTouched.current = false;
       setTimeout(() => nameRef.current?.focus(), 150);
     }
@@ -780,10 +830,18 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                       <WaHint phone={form.parentPhone} error={!!errors.parentPhone} />
                     </>
                   </Field>
+                  {formStageList.length > 1 && (
+                    <Field label={t("السنة الدراسية", "Stage")}>
+                      <select className={inputCls(false)} value={formStage} onChange={(e) => changeFormStage(e.target.value)}>
+                        <option value="">{t("كل السنوات", "All stages")}</option>
+                        {formStageList.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </Field>
+                  )}
                   <Field label={t("المرحلة الدراسية", "Grade")} required error={errors.gradeId} ref={errors.gradeId ? firstErrorRef : undefined}>
                     <select className={inputCls(!!errors.gradeId)} value={form.gradeId} onChange={(e) => changeGrade(e.target.value)}>
                       <option value="">{t("اختار المرحلة...", "Pick a grade...")}</option>
-                      {academics.grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                      {academics.grades.filter((g) => !formStage || g.stage === formStage).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </select>
                   </Field>
                 </div>
@@ -1143,6 +1201,16 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
     setGradeId((g) => g || defaultGradeId(academics));
   }, [open, academics]);
 
+  // brief الإنتاج A1 — فلتر السنة للدفعة: بضيّف قايمة الصفوف تحت (اختياري)
+  const [bulkStage, setBulkStage] = useState("");
+  const bulkStageList = [...new Set((academics?.grades ?? []).map((g) => g.stage).filter(Boolean))] as string[];
+  useEffect(() => {
+    if (bulkStage && gradeId) {
+      const inStage = new Set((academics?.grades ?? []).filter((g) => g.stage === bulkStage).map((g) => g.id));
+      if (!inStage.has(gradeId)) { setGradeId(""); setGroupIds([]); }
+    }
+  }, [bulkStage]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const gradeGroups = useMemo(
     () => academics?.groups.filter((g) => !gradeId || g.gradeId === gradeId) ?? [],
     [academics, gradeId]
@@ -1437,10 +1505,18 @@ function BulkAddDialog({ open, onClose, onSaved, centerName }: {
               <>
                 {/* المرحلة والمجموعات، مرة واحدة للدفعة كلها بدل سؤال كل صف */}
                 <div className="grid sm:grid-cols-2 gap-3">
+                  {bulkStageList.length > 1 && (
+                    <Field label={t("السنة الدراسية", "Stage")}>
+                      <select className={inputCls(false)} value={bulkStage} onChange={(e) => setBulkStage(e.target.value)}>
+                        <option value="">{t("كل السنوات", "All stages")}</option>
+                        {bulkStageList.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </Field>
+                  )}
                   <Field label={t("المرحلة الدراسية (للدفعة كلها)", "Grade (for the whole batch)")}>
                     <select className={inputCls(false)} value={gradeId} onChange={(e) => { setGradeId(e.target.value); setGroupIds([]); }}>
                       <option value="">{t("بدون مرحلة، تقدر تضيفها بعدين", "No grade — you can add it later")}</option>
-                      {(academics?.grades ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                      {(academics?.grades ?? []).filter((g) => !bulkStage || g.stage === bulkStage).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </select>
                   </Field>
                 </div>
