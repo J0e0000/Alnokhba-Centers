@@ -125,8 +125,10 @@ export function ReportsView({ user }: { user: SessionUser }) {
         subtitle="تقارير مالية شاملة، بالفلاتر والتصدير"
         action={
           <div className="flex gap-2">
-            {/* التصدير للإدارة العامة بس (حارس سيرفر-سايد requireExportAdmin) — CSV و Excel (.xlsx) بنفس الشروط */}
-            {user.role === "ADMIN" && (
+            {/* التصدير لسنتر الدفع ببياناته هو (brief الإنتاج F2) — الحارس سيرفر-سايد
+                requireCenterExport: المدير دايمًا، والموظف صاحب «تصدير التقارير».
+                الأدمن العام يقدر يصدّر أي سنتر بـ?centerId= زي ما هو. */}
+            {(user.role === "ADMIN" || user.role === "MANAGER" || user.permissions.includes("EXPORT_REPORTS")) && (
               <>
                 <a href={`/api/reports?${query}&export=csv&centerId=${user.centerId ?? ""}`}
                   className="border border-border bg-card font-bold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm hover:bg-muted/60">

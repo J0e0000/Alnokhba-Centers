@@ -55,3 +55,68 @@ export function scopeAdminToCenter(grant: ExportGrant, centerId: string): Sessio
 export function centerParam(url: URL): string | null {
   return url.searchParams.get("centerId");
 }
+
+/* ============================================================
+   حارس تصدير بيانات السنتر نفسه (brief الإنتاج F2/B3.4 — 26/12/2026)
+   ------------------------------------------------------------
+   سنتر دافع مش مينفعش يبقى ممنوع من تصدير بياناته هو. القاعدة:
+   - ADMIN → أي سنتر (بـ?centerId= زي ما هو).
+   - MANAGER → سنتره هو بس، دايمًا.
+   - موظف (استقبال/مدرس) → سنتره هو بس *لو* معاه صلاحية EXPORT_REPORTS
+     («تصدير التقارير» من كتالوج الصلاحيات — نفس الصلاحية الموجودة،
+     بدل اختراع معرّف جديد).
+   - البوابات العامة (حزم الطوارئ/النسخ الاحتياطي/الكروت بالجملة/
+     أي تصدير عابر للسنترات) بتفضل على requireExportAdmin — الأدمن العام بس.
+   كل رفض = تدقيق EXPORT_DENIED + رسالة عربية واضحة.
+============================================================ */
+
+export async function requireCenterExport(opts: {
+  what: string;               // نوع التصدير للتدقيق — مثال: "reports-xlsx"
+  centerId?: string | null;   // نطاق مطلوب من الـ URL — للمدير العام بس
+}): Promise<ExportGrant> {
+  const user = await getSessionUser();
+  if (!user) throw new ApiError("محتاج تسجيل دخول.", 401);
+
+  const roleAllowed =
+    user.role === "ADMIN" ||
+    user.role === "MANAGER" ||
+    ((user.role === "RECEPTIONIST" || user.role === "TEACHER") &&
+      user.permissions.includes("EXPORT_REPORTS"));
+  if (!roleAllowed) {
+    await logAudit({
+      user,
+      action: AUDIT.EXPORT_DENIED,
+      entity: "EXPORT",
+      entityId: opts.what,
+      reason: `محاولة تصدير (${opts.what}) من غير صلاحية التصدير — رفض سيرفر-سايد`,
+    }).catch(() => {});
+    throw new ApiError("التصدير محتاج صلاحية «تصدير التقارير» — كلم مدير السنتر يضيفهالك من إدارة الموظفين.", 403);
+  }
+
+  const requested = opts.centerId?.trim() || null;
+  if (user.role === "ADMIN") {
+    // أدمن المنصة: أي سنتر بينه صراحة (زي الحارس العام) — التحقق هنا
+    if (requested) {
+      const center = await db.center.findUnique({
+        where: { id: requested },
+        select: { id: true, name: true, status: true },
+      });
+      if (!center) throw new ApiError("السنتر المطلوب تصديره مش موجود.", 404);
+    }
+    return { user, centerId: requested };
+  }
+
+  // أدوار السنتر: سنترهم هو بس — أي نطاق تاني مرفوض حتى لو صاحي صلاحية
+  if (requested && requested !== user.centerId) {
+    await logAudit({
+      user,
+      action: AUDIT.EXPORT_DENIED,
+      entity: "EXPORT",
+      entityId: opts.what,
+      reason: `محاولة تصدير سنتر تاني (${requested}) — رفض سيرفر-سايد`,
+    }).catch(() => {});
+    throw new ApiError("التصدير متاح لبيانات سنترك بس.", 403);
+  }
+  if (!user.centerId) throw new ApiError("حسابك مش مربوط بسنتر — مفيش نطاق تصدير.", 403);
+  return { user, centerId: user.centerId };
+}

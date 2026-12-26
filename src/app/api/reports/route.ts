@@ -4,7 +4,7 @@ import { requireModule } from "@/lib/entitlements";
 import { requireCenterUser, ApiError, type SessionUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { requireExportAdmin, centerParam } from "@/lib/export-guard";
+import { requireCenterExport, centerParam } from "@/lib/export-guard";
 import { todayStr, cairoDateStr, cairoDayBounds } from "@/lib/normalize";
 
 export const dynamic = "force-dynamic";
@@ -140,13 +140,15 @@ export const GET = handler(async (req: Request) => {
   }
   const exportFormat: "csv" | "xlsx" | null = exportParam as "csv" | "xlsx" | null;
 
-  // فك التشابك: التصدير (ملف CSV/Excel بالجملة) = أدمن المنصة بس (spec المرحلة 1)
-  // والمشاهدة على الشاشة (JSON للواجهة) بتفضل لطاقم السنتر بصلاحية VIEW_REPORTS.
-  // الصيغتين بيمروا بنفس الحارس (requireExportAdmin): غير الأدمن = 403 + تدقيق EXPORT_DENIED.
+  // فك التشابك (حدّث 26/12/2026 — brief الإنتاج F2/B3.4): التصدير (ملف CSV/Excel)
+  // بقا متاح لسنتر الدفع ببياناته هو — requireCenterExport: أدمن المنصة بأي
+  // نطاق (?centerId=)، المدير سنتره دايمًا، والموظف صاحب صلاحية «تصدير
+  // التقارير» سنتره هو. المشاهدة على الشاشة زي ما هي (VIEW_REPORTS).
+  // التصدير العابر للسنترات/الحزم العامة لسه requireExportAdmin (أدمن بس).
   let user: SessionUser;
   let centerId: string;
   if (exportFormat) {
-    const grant = await requireExportAdmin({ what: `reports-${exportFormat}`, centerId: centerParam(url) });
+    const grant = await requireCenterExport({ what: `reports-${exportFormat}`, centerId: centerParam(url) });
     if (!grant.centerId) throw new ApiError("حدد السنتر المطلوب تصدير تقريره — أضف ?centerId=<معرف السنتر>.", 400);
     user = grant.user;
     centerId = grant.centerId;

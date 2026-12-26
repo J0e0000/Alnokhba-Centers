@@ -69,8 +69,6 @@ export const PRIVATE_PATHS = [
   "/a/",
   "/c/",
   "/prototypes",
-  "/zaki-preview",
-  "/ux-lab",
   "/seo", // مركز تحكم SEO — أدمن المنصة فقط، noindex ومستثنى من الـsitemap
 ] as const;
 

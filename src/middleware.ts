@@ -22,9 +22,11 @@ const SINGLE_TENANT = process.env.NK_SINGLE_TENANT === "1";
 /** المسارات اللي بتشتغل على أي هوست (حتى المجهول) — إثبات الملكية + الصفحة نفسها */
 const OPEN_PATHS = ["/api/tenant/verify", "/api/tenant-registry", "/blocked-host"];
 
-type CacheEntry = { at: number; hosts: Set<string> };
-let registryCache: CacheEntry | null = null;
+type CacheEntry = { at: number; verified: boolean };
+const hostCache = new Map<string, CacheEntry>();
 const REGISTRY_TTL_MS = 60_000;
+// سقف الكاش — هوستات مجهولة كتير (سكان/بوتات) ماتحولش لحفظ غير محدود
+const HOST_CACHE_CAP = 500;
 
 function normalizeHost(raw: string | null | undefined): string {
   if (!raw) return "";
@@ -48,20 +50,26 @@ function isPlatformHost(host: string): boolean {
   );
 }
 
-/** استعلام سجل الدومينات الموثّقة — كاش لكل isolate مش لكل طلب */
-async function verifiedHosts(origin: string): Promise<Set<string> | null> {
+/**
+ * استعلام الدومينات الموثّقة — تغيير أمني 26/12/2026 (brief الإنتاج F1):
+ * الراوت بيرجّع {verified} لهوست واحد بس (القايمة الكاملة اتشالت) —
+ * سؤال لكل هوست بكاش 60ث لكل isolate. ترتيب الحجم: سؤال boolean بدل قايمة.
+ */
+async function verifiedHost(origin: string, host: string): Promise<boolean | null> {
   const now = Date.now();
-  if (registryCache && now - registryCache.at < REGISTRY_TTL_MS) return registryCache.hosts;
+  const hit = hostCache.get(host);
+  if (hit && now - hit.at < REGISTRY_TTL_MS) return hit.verified;
   try {
-    const res = await fetch(`${origin}/api/tenant-registry`, {
+    const res = await fetch(`${origin}/api/tenant-registry?host=${encodeURIComponent(host)}`, {
       headers: { "x-nk-internal": "1" },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as { hosts?: string[] };
-    const hosts = new Set((json.hosts ?? []).map((h) => normalizeHost(h)).filter(Boolean));
-    registryCache = { at: now, hosts };
-    return hosts;
+    const json = (await res.json()) as { verified?: boolean };
+    const verified = json.verified === true;
+    if (hostCache.size >= HOST_CACHE_CAP) hostCache.clear();
+    hostCache.set(host, { at: now, verified });
+    return verified;
   } catch {
     return null; // فشل — المتصل يقرر fail-open لأصحاب المنصة / fail-closed للغرباء
   }
@@ -104,8 +112,8 @@ export async function middleware(req: NextRequest) {
 
   if (isPlatformHost(host)) return NextResponse.next();
 
-  const hosts = await verifiedHosts(req.nextUrl.origin);
-  if (hosts?.has(host)) {
+  const verified = await verifiedHost(req.nextUrl.origin, host);
+  if (verified === true) {
     // دومين سنتر موثّق — الصفحة الرئيسية "/" تتبدل بموقع السنتر (/center-home)،
     // والقرار النهائي للداتا بيفضل من الجلسة على السيرفر.
     if (pathname === "/") {
