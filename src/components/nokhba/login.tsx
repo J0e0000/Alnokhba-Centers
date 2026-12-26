@@ -257,6 +257,13 @@ export function LoginScreen({ onLogin }: { onLogin: (user: SessionUser) => void 
             {t("مدرس؟ افتح بورتال المدرس من هنا", "Teacher? Open the teacher portal here")}
           </a>
         </div>
+        {/* روابط قانونية (brief الإنتاج F8) — صغيرة ومحايدة تحت الكارت */}
+        <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-6 text-[11px] font-bold text-muted-foreground" aria-label="روابط قانونية">
+          <a href="/terms" className="hover:text-foreground transition">الشروط والأحكام</a>
+          <a href="/privacy" className="hover:text-foreground transition">الخصوصية</a>
+          <a href="/refund" className="hover:text-foreground transition">الاسترداد</a>
+          <a href="/pricing" className="hover:text-foreground transition">الأسعار</a>
+        </nav>
       </div>
 
       {/* ===== تسجيل حساب جديد (طلب انضمام، بيمشي للأدمن موافقة) ===== */}
