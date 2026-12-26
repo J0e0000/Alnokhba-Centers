@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { verifiedTenantDomains, normalizeHost } from "@/lib/tenant";
 
@@ -344,4 +345,86 @@ export function centerSiteJsonLd(site: CenterSiteData, host: string | null): Rec
   const sameAs = [...new Set([site.profile.facebook, site.center.facebook].filter((x): x is string => !!x))];
   if (sameAs.length) data.sameAs = sameAs;
   return data;
+}
+
+/* ---------------- مواعيد المدرسين لمنتقي التسجيل (/enroll — brief الإنتاج C) ---------------- */
+
+export type TeacherTimeChip = {
+  day: number; // 0=الأحد .. 6=السبت (نفس dayOfWeek في الجدول)
+  start: string; // "17:00"
+  end: string; // "18:30"
+  grade: string;
+  subject: string;
+  group: string;
+};
+
+/**
+ * مواعيد المدرسين الفعلية من الجدول الحي (ScheduleSlot × المجموعات النشطة
+ * لكل مدرس) — بتظهر شيبس تحت كارت كل مدرس في منتقي التسجيل العام.
+ * - كاش 60 ثانية (unstable_cache لكل سنتر+قايمة أسماء) — تعديل موعد في
+ *   الجدول بيوصل للصفحة العامة خلال دقيقة.
+ * - حمولة عامة ومقصورة على المعروض: اليوم/الوقت/الصف/المادة/اسم المجموعة —
+ *   صفر تليفونات وصفر أسعار وصفر وصلات واتساب وصفر عدادات طلاب.
+ * - المدرس اللي مالوش مواعيد → مفتاحه بمصفوفة فاضية (الواجهة بتعرض
+ *   «المواعيد هتتأكد من الاستقبال»)، والاسم اللي مش مدرس حقيقي → مش موجود
+ *   أصلًا في الرد.
+ */
+export async function loadTeacherTimes(
+  centerId: string,
+  teacherNames: string[],
+): Promise<Record<string, TeacherTimeChip[]>> {
+  const names = [...new Set(teacherNames.map((n) => String(n).trim()).filter(Boolean))].slice(0, 20);
+  if (!names.length) return {};
+
+  const read = unstable_cache(
+    async (): Promise<Record<string, TeacherTimeChip[]>> => {
+      const teachers = await db.teacher.findMany({
+        where: { centerId, isActive: true, name: { in: names } },
+        select: { id: true, name: true },
+      });
+      if (!teachers.length) return {};
+
+      const groups = await db.group.findMany({
+        where: { centerId, isActive: true, teacherId: { in: teachers.map((t) => t.id) } },
+        select: {
+          id: true,
+          name: true,
+          teacherId: true,
+          subject: { select: { name: true } },
+          grade: { select: { name: true } },
+        },
+      });
+      if (!groups.length) return {};
+
+      const byGroup = new Map(groups.map((g) => [g.id, g]));
+      const slots = await db.scheduleSlot.findMany({
+        where: { centerId, isActive: true, groupId: { in: groups.map((g) => g.id) } },
+        orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
+        select: { groupId: true, dayOfWeek: true, startTime: true, endTime: true },
+      });
+
+      const out: Record<string, TeacherTimeChip[]> = {};
+      for (const s of slots) {
+        const g = byGroup.get(s.groupId);
+        const t = teachers.find((x) => x.id === g?.teacherId);
+        if (!g || !t) continue;
+        (out[t.name] ??= []).push({
+          day: s.dayOfWeek,
+          start: s.startTime,
+          end: s.endTime,
+          grade: g.grade?.name ?? "",
+          subject: g.subject?.name ?? "",
+          group: g.name,
+        });
+      }
+      for (const list of Object.values(out)) {
+        list.sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
+        if (list.length > 12) list.length = 12; // سقف الحمولة — المدرس دايمًا له مواعيد قليلة أصلًا
+      }
+      return out;
+    },
+    ["teacher-times-v1", centerId, names.join("|")],
+    { revalidate: 60 },
+  );
+  return read();
 }

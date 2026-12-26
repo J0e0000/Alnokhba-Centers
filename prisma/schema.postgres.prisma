@@ -185,12 +185,12 @@ model Grade {
   centerId String
   name     String // "الأول الثانوي"
   code     String? // بادئة كود المرحلة القابلة للتهيئة (مثال: 11 ابتدائي · 21 إعدادي · 91 ثانوي) — أمثلة مش قيم ثابتة
+  stage    String? // المرحلة التعليمية: ابتدائي | إعدادي | ثانوي | أخرى — للعرض والتجميع وسكيمات البادئات المقترحة
   order    Int       @default(0)
   center   Center    @relation(fields: [centerId], references: [id])
   groups   Group[]
   students Student[]
   books    Book[]
-  // §7 عدّاد الأكواد الهرمي — كان ناقصًا هنا (schism) فكان /api/academics بيرجع 500 في الإنتاج
   codeCounter GradeCodeCounter?
 
   @@unique([centerId, name])
@@ -379,6 +379,7 @@ model Student {
   notifications        NotificationAttempt[]
   queueItems           MessageQueueItem[]
   portalSessions       StudentPortalSession[]
+  portalEntryTokens    PortalEntryToken[]
   studentNotifications StudentNotification[]
   examAttempts         ExamAttempt[]
   quizAttempts         QuizAttempt[]
@@ -934,6 +935,27 @@ model StudentPortalSession {
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@index([studentId])
+}
+
+// ============================= PORTAL ENTRY (دخول البورتال بعد التسجيل) =============================
+// توكن دخول قصير العمر (15 دقيقة، استخدام واحد، opaque بدون أي PII) — بيجي في لينك
+// زر «افتح بوابة الطالب» على شاشة نجاح التسجيل من الموقع، فولي الأمر يلاقي البورتال
+// مفتوح من غير ما يكتب أي حاجة. مش بديل عن الكود + الموبايل — ده مدخل لمرة واحدة.
+// الاستخدام بيتقفل ذريًا (updateMany على usedAt: null) فإعادة فتح نفس اللينك بترجع
+// للدخول العادي برسالة واضحة.
+model PortalEntryToken {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  studentId String
+  centerId  String // نصي/مفهرس بدون FK — السنتر معروف من الطالب أصلاً
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([centerId])
+  @@index([expiresAt])
 }
 
 // ============================= ANNOUNCEMENTS (إعلانات السنتر) =============================

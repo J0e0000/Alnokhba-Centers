@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { UserPlus, X, Check, Loader2, MousePointerClick, RefreshCcw, Search } from "lucide-react";
-import type { CenterProfileTeacherGroup } from "@/lib/center-site";
+import { UserPlus, X, Check, Loader2, MousePointerClick, RefreshCcw, Search, Clock } from "lucide-react";
+import { toast } from "sonner";
+import type { CenterProfileTeacherGroup, TeacherTimeChip } from "@/lib/center-site";
 
 /* ============================================================
    جزيرة التسجيل من الموقع (/center-home) — نسخ السنترات المباعة
@@ -25,6 +26,9 @@ type EnrollResponse = {
   status: "created" | "existing";
   name?: string;
   code?: string;
+  /** توكن دخول البورتال الفوري (15 دقيقة/استخدام واحد) — brief الإنتاج D */
+  entryToken?: string | null;
+  phoneTail?: string;
 };
 
 const INPUT_CLS =
@@ -55,6 +59,51 @@ export function SiteEnrollCta({ className = "", label = "سجّل عندنا م�
 }
 
 /* ============================================================
+   شيبس مواعيد المدرس (brief الإنتاج C) — من الجدول الحي
+   أول 3 شيبس + «+N مواعيد» تتوسع بالضغط. المدرس المسجل في
+   الجدول من غير مواعيد → «المواعيد هتتأكد من الاستقبال» بدل
+   مكان فاضي، والاسم اللي مش مدرس حقيقي من غير سطر خلاص.
+============================================================ */
+const DAY_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
+function TeacherScheduleBlock({ chips }: { chips: TeacherTimeChip[] | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!chips) return null;
+  if (!chips.length) {
+    return (
+      <p className="text-[10px] font-bold text-muted-foreground/80 leading-snug px-1">
+        المواعيد هتتأكد من الاستقبال
+      </p>
+    );
+  }
+  const shown = open ? chips : chips.slice(0, 3);
+  return (
+    <div className="rounded-lg border border-border/70 bg-muted/40 px-2 py-1.5" dir="rtl">
+      <div className="flex flex-wrap gap-1">
+        {shown.map((c, i) => (
+          <span
+            key={i}
+            className="text-[10px] font-bold text-muted-foreground rounded-md bg-background/80 border border-border/60 px-1.5 py-0.5 whitespace-nowrap"
+          >
+            {DAY_AR[c.day] ?? ""} {c.start} · {c.grade || c.subject || c.group}
+          </span>
+        ))}
+      </div>
+      {chips.length > 3 && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="mt-1 text-[10px] font-extrabold nk-brand-text inline-flex items-center gap-0.5"
+        >
+          <Clock className="w-2.5 h-2.5" aria-hidden />
+          {open ? "أقل" : `+${chips.length - 3} مواعيد`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
    منتقي المدرسين — بحث سريع + فلتر بالمادة + كروت مريحة
    ------------------------------------------------------------
    - كانت رصّة شيبس صغيرة (زحمة) — دلوقتي:
@@ -71,6 +120,7 @@ function TeacherPicker({
   onClear,
   cols = 2,
   tall = false,
+  schedules,
 }: {
   teachers: CenterProfileTeacherGroup[];
   picked: string[];
@@ -79,6 +129,8 @@ function TeacherPicker({
   cols?: 2 | 3;
   /** page = صفحة /enroll — القايمة بتتعرض كاملة من غير سكرول داخلي */
   tall?: boolean;
+  /** مواعيد المدرسين الحقيقية من الجدول (اختياري — المودال بيمشي من غيرها) */
+  schedules?: Record<string, TeacherTimeChip[]>;
 }) {
   const [q, setQ] = useState("");
   const [subj, setSubj] = useState("");
@@ -188,18 +240,18 @@ function TeacherPicker({
                 {g.names.map((n) => {
                   const active = picked.includes(n);
                   return (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => onToggle(n)}
-                      aria-pressed={active}
-                      title={n}
-                      className={
-                        active
-                          ? "flex items-center gap-2 min-w-0 rounded-xl border border-transparent nk-brand-bg-soft ring-2 ring-[color:var(--c-primary)]/60 px-2.5 py-2.5 text-start shadow-sm transition active:scale-[0.98]"
-                          : "flex items-center gap-2 min-w-0 rounded-xl border border-border bg-background px-2.5 py-2.5 text-start hover:border-[color:var(--c-primary)]/50 hover:bg-[color:var(--c-primary)]/5 hover:shadow-sm transition active:scale-[0.98]"
-                      }
-                    >
+                    <div key={n} className="min-w-0 space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onToggle(n)}
+                        aria-pressed={active}
+                        title={n}
+                        className={
+                          active
+                            ? "flex items-center gap-2 min-w-0 w-full rounded-xl border border-transparent nk-brand-bg-soft ring-2 ring-[color:var(--c-primary)]/60 px-2.5 py-2.5 text-start shadow-sm transition active:scale-[0.98]"
+                            : "flex items-center gap-2 min-w-0 w-full rounded-xl border border-border bg-background px-2.5 py-2.5 text-start hover:border-[color:var(--c-primary)]/50 hover:bg-[color:var(--c-primary)]/5 hover:shadow-sm transition active:scale-[0.98]"
+                        }
+                      >
                       <span
                         aria-hidden
                         className={
@@ -223,7 +275,9 @@ function TeacherPicker({
                       >
                         <Check className="w-3 h-3" />
                       </span>
-                    </button>
+                      </button>
+                      <TeacherScheduleBlock chips={schedules?.[n]} />
+                    </div>
                   );
                 })}
               </div>
@@ -245,6 +299,7 @@ export function EnrollForm({
   initialPicked = [],
   variant = "modal",
   onClose,
+  schedules,
 }: {
   centerName: string;
   teachers: CenterProfileTeacherGroup[];
@@ -253,6 +308,8 @@ export function EnrollForm({
   /** modal = جوه المودال (زرار تمام يقفل) — page = صفحة /enroll المستقلة */
   variant?: "modal" | "page";
   onClose?: () => void;
+  /** مواعيد المدرسين من الجدول الحي — صفحة /enroll بتبعتها، المودال ممكن لأ */
+  schedules?: Record<string, TeacherTimeChip[]>;
 }) {
   const [picked, setPicked] = useState<string[]>(initialPicked);
   const [name, setName] = useState("");
@@ -327,11 +384,27 @@ export function EnrollForm({
         setError(data?.error || "حصلت مشكلة — جرب تاني أو كلمنا واتساب.");
         return;
       }
-      setResult({ status: data.status, name: data.name, code: data.code });
+      setResult({
+        status: data.status,
+        name: data.name,
+        code: data.code,
+        entryToken: data.entryToken ?? null,
+        phoneTail: data.phoneTail,
+      });
     } catch {
       setError("الاتصال فشل — اتأكد من النت وجرب تاني، أو كلمنا واتساب.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** نسخ لينك البورتال العادي (بدون أي توكن) — brief الإنتاج D */
+  async function copyPortalLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/portal`);
+      toast.success("اتنسخ لينك بوابة الطالب — الدخول بالكود + آخر 4 أرقام من موبايل ولي الأمر.");
+    } catch {
+      toast.error("النسخ مش شغال على المتصفح ده — انسخ اللينك من شريط العنوان: /portal");
     }
   }
 
@@ -357,6 +430,34 @@ export function EnrollForm({
                 <p className="nk-num text-3xl font-black nk-brand-text mt-1 tracking-widest" dir="ltr">{result.code}</p>
               </div>
             )}
+            {result.entryToken ? (
+              <div className="mt-4 rounded-xl border border-border bg-card p-3.5 text-start">
+                <p className="text-sm font-extrabold">بوابة الطالب — جاهزة دلوقتي</p>
+                <p className="text-xs font-bold text-muted-foreground mt-1 leading-relaxed">
+                  شوف رصيد الطالب وجدوله ونشاطه في أي وقت. الزرار ده بيفتحها من غير أي تسجيل —
+                  بيشتغل مرة واحدة ولمدة 15 دقيقة بس.
+                </p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <a
+                    href={`/api/portal/entry?token=${result.entryToken}`}
+                    className="h-10 px-5 rounded-xl nk-btn-brand text-sm font-extrabold inline-flex items-center gap-1.5"
+                  >
+                    افتح بوابة الطالب
+                  </a>
+                  <button
+                    type="button"
+                    onClick={copyPortalLink}
+                    className="h-10 px-5 rounded-xl border border-border bg-card text-sm font-extrabold text-muted-foreground inline-flex items-center gap-1.5"
+                  >
+                    انسخ اللينك العادي
+                  </button>
+                </div>
+                <p className="text-[10.5px] font-bold text-muted-foreground mt-2.5 leading-relaxed">
+                  اللينك العادي بيفتح البورتال بالكود ({result.code}) + آخر 4 أرقام من موبايل ولي الأمر
+                  {result.phoneTail ? ` (••••${result.phoneTail})` : ""}.
+                </p>
+              </div>
+            ) : null}
             <p className="text-xs font-bold text-muted-foreground mt-4 leading-relaxed">
               الكاشير هيكلمك قريب لتثبيت المجموعة والمواعيد وتحصيل أول حصة — معلش الكارت بيتبعت بعد التأكيد.
             </p>
@@ -401,6 +502,7 @@ export function EnrollForm({
         onClear={() => setPicked([])}
         cols={variant === "page" ? 3 : 2}
         tall={variant === "page"}
+        schedules={schedules}
       />
 
       <div>
@@ -526,12 +628,16 @@ export function EnrollPageIsland({
   centerName,
   teachers,
   stages,
+  schedules,
 }: {
   centerName: string;
   teachers: CenterProfileTeacherGroup[];
   stages: string[];
+  schedules?: Record<string, TeacherTimeChip[]>;
 }) {
-  return <EnrollForm centerName={centerName} teachers={teachers} stages={stages} variant="page" />;
+  return (
+    <EnrollForm centerName={centerName} teachers={teachers} stages={stages} variant="page" schedules={schedules} />
+  );
 }
 
 export function TeachersEnrollIsland({

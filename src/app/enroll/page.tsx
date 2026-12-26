@@ -4,7 +4,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { GraduationCap, LogIn, MessageCircle, Phone, UserPlus } from "lucide-react";
 import { normalizeHost, isSingleTenantMode } from "@/lib/tenant";
-import { loadCenterSiteByHost, waLink, telLink } from "@/lib/center-site";
+import { loadCenterSiteByHost, loadTeacherTimes, waLink, telLink } from "@/lib/center-site";
 import { EnrollPageIsland } from "@/components/nokhba/center-enroll";
 
 /* ============================================================
@@ -50,6 +50,8 @@ export default async function EnrollPage() {
   const waPhone = profile.phones.whatsapp || center.whatsapp || mainPhone;
   const teacherCount = profile.teachers.reduce((n, t) => n + t.names.length, 0);
   const subjectCount = profile.teachers.length;
+  // مواعيد المدرسين من الجدول الحي (كاش 60ث) — شيبس تحت كل كارت مدرس (brief الإنتاج C)
+  const schedules = await loadTeacherTimes(center.id, profile.teachers.flatMap((g) => g.names));
 
   return (
     <main data-scheme="light" className="min-h-screen bg-background relative overflow-hidden nk-safe-top">
@@ -122,6 +124,7 @@ export default async function EnrollPage() {
             centerName={center.name}
             teachers={profile.teachers}
             stages={profile.stages.map((s) => s.name)}
+            schedules={schedules}
           />
         </div>
 

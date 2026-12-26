@@ -690,6 +690,14 @@ function PortalLogin({ onSuccess, qrNotice }: { onSuccess: () => void; qrNotice?
   const [code, setCode] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  // لينك الدخول الفوري (بعد التسجيل من الموقع) انتهى أو اتستخدم — brief الإنتاج D
+  const [entryNotice, setEntryNotice] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("entry") === "failed") {
+      setEntryNotice(true);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -720,6 +728,13 @@ function PortalLogin({ onSuccess, qrNotice }: { onSuccess: () => void; qrNotice?
       {qrNotice && (
         <div className="w-full max-w-sm mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-900" role="alert" dir="rtl">
           <p className="text-sm font-extrabold leading-relaxed m-0">{qrNotice}</p>
+        </div>
+      )}
+      {entryNotice && (
+        <div className="w-full max-w-sm mb-4 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-900" role="alert" dir="rtl">
+          <p className="text-sm font-extrabold leading-relaxed m-0">
+            لينك الدخول الفوري انتهى أو اتستخدم من قبل — سجّل عادي بالكود ورقم الموبايل تحت.
+          </p>
         </div>
       )}
       <div aria-hidden className="pointer-events-none absolute -top-24 -start-24 w-96 h-96 rounded-full opacity-[0.16] nk-brand-bg blur-3xl" />

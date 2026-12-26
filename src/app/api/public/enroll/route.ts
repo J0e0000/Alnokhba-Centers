@@ -8,6 +8,7 @@ import { notifyStaff } from "@/lib/staff-notify";
 import { isSingleTenantMode } from "@/lib/tenant";
 import { loadCenterSiteByHost } from "@/lib/center-site";
 import { PRICING } from "@/lib/pricing";
+import { randomBytes } from "crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -195,6 +196,25 @@ export const POST = handler(async (req: Request) => {
     });
   });
 
+  // ===== توكن دخول البورتال الفوري (brief الإنتاج D) =====
+  // 15 دقيقة، استخدام واحد، مربوط بالطالب — شاشة النجاح بتحوله لزر
+  // «افتح بوابة الطالب». الفشل هنا مش مسموح يكسر التسجيل (لو جدول التوكن
+  // لسه متزامنش على الإنتاج مثلًا) — بنرجع token=null والشاشة ترجع للجملة العادية.
+  let entryToken: string | null = null;
+  try {
+    entryToken = randomBytes(24).toString("hex");
+    await db.portalEntryToken.create({
+      data: {
+        token: entryToken,
+        studentId: created.id,
+        centerId: center.id,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      },
+    });
+  } catch {
+    entryToken = null;
+  }
+
   // ===== إشعار الكاشير (الاستقبال) + المدير =====
   // best-effort — فشله عمره ما بيكسر التسجيل (staff-notify بيمسك بنفسه)
   await notifyStaff(
@@ -202,7 +222,7 @@ export const POST = handler(async (req: Request) => {
     {
       type: "ENROLLMENT",
       title: `طالب جديد من الموقع — ${created.name} (كود ${created.code})`,
-      body: `${parentName} سجّل الطالب من موقع السنتر: ${detailsLine}. موبايل ولي الأمر: ${parentPhone}. الكاشير يكمل: اختيار المجموعة، تحصيل أول حصة/اشتراك، وطباعة الكارت.`,
+      body: `${parentName} سجّل الطالب من موقع السنتر: ${detailsLine}. موبايل ولي الأمر: ${parentPhone}. بوابة الطالب: يدخل بالكود (${created.code}) + آخر 4 أرقام من موبايل ولي الأمر (••••${parentPhone.slice(-4)}) — ابعتله اللينك ده لو احتاج. الكاشير يكمل: اختيار المجموعة، تحصيل أول حصة/اشتراك، وطباعة الكارت.`,
       link: "students",
       refId: `site-enroll-${created.id}`,
     },
@@ -219,7 +239,14 @@ export const POST = handler(async (req: Request) => {
   });
 
   return ok(
-    { status: "created", name: created.name, code: created.code, qrToken: created.qrToken },
+    {
+      status: "created",
+      name: created.name,
+      code: created.code,
+      qrToken: created.qrToken,
+      entryToken, // لينك دخول فوري للبورتال (15 دقيقة/استخدام واحد) — brief الإنتاج D
+      phoneTail: parentPhone.slice(-4),
+    },
     { status: 201 },
   );
 });
