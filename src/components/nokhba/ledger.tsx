@@ -123,7 +123,8 @@ function PrintableStatement({ data }: { data: StatementData }) {
 
 export function LedgerView({ user }: { user: SessionUser }) {
   const print = usePrint();
-  const [from, setFrom] = useState(shiftDays(0));
+  const monthStart = todayStr().slice(0, 8) + "01";
+  const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(shiftDays(0));
   const [type, setType] = useState("");
   const [method, setMethod] = useState("");
@@ -160,7 +161,7 @@ export function LedgerView({ user }: { user: SessionUser }) {
 
   const wThis = data?.weekly.thisWeek;
   const wLast = data?.weekly.lastWeek;
-  const delta = (a: number, b: number) => (b === 0 ? (a === 0 ? 0 : null) : Math.round(((a - b) / Math.abs(b)) * 100));
+  const delta = (a: number, b: number) => (b <= 0 || a <= 0 ? null : Math.round(((a - b) / Math.abs(b)) * 100));
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
@@ -179,19 +180,26 @@ export function LedgerView({ user }: { user: SessionUser }) {
         )}>
           {data.consistency.status === "OK"
             ? <><span aria-hidden>✓</span> فحص الاتساق الليلي سليم — آخر فحص {formatDateAR(data.consistency.at.slice(0, 10))} ({data.consistency.studentsChecked} طالب)</>
-            : <><TriangleAlert className="w-4 h-4" aria-hidden /> آخر فحص اتساق فيه {data.consistency.issues} ملاحظة ({data.consistency.critical} حرجة) — {formatDateAR(data.consistency.at.slice(0, 10))}</>}
+            : <><TriangleAlert className="w-4 h-4" aria-hidden /> آخر مراجعة للدفتر فيها ملاحظات تحتاج متابعة من الدعم الفني — {formatDateAR(data.consistency.at.slice(0, 10))}</>}
         </div>
       )}
 
       {/* ملخص الأسبوعين (brief B3.4) */}
-      {wThis && (
+      {wThis && (() => {
+        const collectedDelta = delta(wThis.collected, wLast?.collected ?? 0);
+        return (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MoneyStat label="تحصيل الأسبوع" piastres={wThis.collected} hint={delta(wThis.collected, wLast?.collected ?? 0) === null ? "—" : `${delta(wThis.collected, wLast?.collected ?? 0)! > 0 ? "+" : ""}${delta(wThis.collected, wLast?.collected ?? 0)}% عن الأسبوع الماضي`} />
+          <MoneyStat
+            label="تحصيل الأسبوع"
+            piastres={wThis.collected}
+            hint={collectedDelta === null ? (wLast?.collected ? `الأسبوع الماضي: ${fmt(wLast.collected)}` : undefined) : `${collectedDelta > 0 ? "+" : ""}${collectedDelta}% عن الأسبوع الماضي`}
+          />
           <MoneyStat label="رسوم مسجلة" piastres={wThis.charges} tone="muted" hint={`الأسبوع الماضي: ${fmt(wLast?.charges ?? 0)}`} />
           <MoneyStat label="استردادات" piastres={wThis.refunds} tone="warning" hint={`الأسبوع الماضي: ${fmt(wLast?.refunds ?? 0)}`} />
-          <MoneyStat label="الصافي" piastres={wThis.net} tone={wThis.net >= 0 ? "success" : "danger"} hint={`الأسبوع الماضي: ${fmt(wLast?.net ?? 0)}`} />
+          <MoneyStat label="الصافي" piastres={wThis.net} tone={wThis.net > 0 ? "success" : wThis.net < 0 ? "danger" : "muted"} hint={`الأسبوع الماضي: ${fmt(wLast?.net ?? 0)}`} />
         </div>
-      )}
+        );
+      })()}
 
       {/* الفلاتر + التصدير */}
       <div className="flex flex-wrap items-end gap-2">
