@@ -43,6 +43,29 @@ case "$DATABASE_URL" in
       echo "── db push: attempt $attempt failed — retrying in 15s"
       sleep 15
     done
+    if [ "$push_ok" != "1" ]; then
+      # سلسلة التعافي (Batch 2): push ممكن يعلق على الـpooler مع DDL كتير (6 جداول جديدة).
+      # 1) فرق dry بين قاعدة الإنتاج والسكيما — لو فاضي يبقى متزامن أصلًا وبنكمل.
+      # 2) لو فيه اختلاف: ممنوع أي DROP/ALTER destructive — نطبع ونخرج فشل (حماية بيانات).
+      # 3) اختلاف إضافي فقط → db execute يطبق السكريبت مباشرة (محادثة واحدة، أقصر من push).
+      echo "── db push: failed 3× — trying the dry-diff fallback (additive-only DDL)"
+      if DATABASE_URL="$PUSH_URL" timeout 120 npx prisma migrate diff --from-url "$PUSH_URL" --to-schema-datamodel prisma/schema.postgres.prisma --script > /tmp/pending.sql 2>/dev/null; then
+        if [ ! -s /tmp/pending.sql ]; then
+          echo "── db push fallback: the live schema is ALREADY in sync — continuing deploy ✓"
+          push_ok=1
+        elif grep -qE "DROP TABLE|DROP COLUMN|ALTER COLUMN|DELETE FROM|UPDATE " /tmp/pending.sql; then
+          echo "── db push fallback: the diff has DESTRUCTIVE ops — ABORTING (data protection)."
+          head -20 /tmp/pending.sql
+          exit 1
+        else
+          echo "── db push fallback: applying additive DDL directly ($(grep -c "CREATE TABLE\|ALTER TABLE" /tmp/pending.sql || true) statements)"
+          if DATABASE_URL="$PUSH_URL" timeout 300 npx prisma db execute --url "$PUSH_URL" --file /tmp/pending.sql; then
+            echo "── db push fallback: additive DDL applied ✓"
+            push_ok=1
+          fi
+        fi
+      fi
+    fi
     if [ "$push_ok" = "1" ]; then
       echo "── db push: schema in sync ✓"
 
