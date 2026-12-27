@@ -55,7 +55,7 @@ type ScheduleData = {
   days: { dayOfWeek: number; slots: Slot[] }[];
   rooms: Room[];
   conflicts?: { type: string; label: string; detail: string }[];
-  groups: { id: string; name: string; subject: string; grade: string; teacher: string | null; price: number; teacherPercent: number; room: string | null; teacherId: string | null }[];
+  groups: { id: string; name: string; subject: string; grade: string; teacher: string | null; price: number; teacherPercent: number; room: string | null; teacherId: string | null; students?: number }[];
 };
 
 type TodaySession = {
@@ -1031,7 +1031,14 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
                   value={form.room}
                   onChange={(e) => setForm({ ...form, room: e.target.value })}>
                   <option value="">بدون قاعة</option>
-                  {roomOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                  {roomOptions.map((name) => {
+                    const rm = rooms.find((r) => r.name === name);
+                    return (
+                      <option key={name} value={name}>
+                        {name}{rm?.capacity != null ? ` (سعة ${rm.capacity})` : ""}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div className="space-y-1.5">
@@ -1045,6 +1052,19 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
                   value={form.teacherPercent} onChange={(e) => setForm({ ...form, teacherPercent: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} />
               </div>
             </div>
+            {(() => {
+              const chosenRoom = form.room ? rooms.find((r) => r.name === form.room) : null;
+              const groupCount = slot?.expectedCount ?? selectedGroup?.students ?? slot?.students ?? 0;
+              if (chosenRoom?.capacity == null || groupCount <= chosenRoom.capacity) return null;
+              return (
+                <div className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2.5 text-xs font-extrabold text-amber-900 flex items-start gap-2 dark:bg-amber-500/15 dark:border-amber-500/50 dark:text-amber-200" role="alert">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    تحذير سعة القاعة: عدد طلاب المجموعة ({groupCount}) أكبر من سعة قاعة «{chosenRoom.name}» ({chosenRoom.capacity} طالب). يُفضّل اختيار قاعة أكبر أو زيادة السعة.
+                  </span>
+                </div>
+              );
+            })()}
             <p className="text-[11px] text-muted-foreground font-semibold">
               السعر والنسبة بيتحفظوا على المجموعة كلها (بيتسجلو في سجل التغييرات).
             </p>

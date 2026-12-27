@@ -41,7 +41,7 @@ export const GET = handler(async () => {
     }),
     db.group.findMany({
       where: { centerId: user.centerId, isActive: true },
-      include: { subject: true, grade: true, teacher: true },
+      include: { subject: true, grade: true, teacher: true, _count: { select: { students: true } } },
       orderBy: { createdAt: "asc" },
     }),
     db.room.findMany({
@@ -49,6 +49,8 @@ export const GET = handler(async () => {
       orderBy: [{ order: "asc" }, { createdAt: "asc" }],
     }),
   ]);
+
+  const roomCapMap = new Map(rooms.map((r) => [r.name, r.capacity]));
 
   const days = DAY_ORDER.map((dow) => ({
     dayOfWeek: dow,
@@ -92,6 +94,16 @@ export const GET = handler(async () => {
             detail: `يوم ${dayNameAR(dow)}: ${a.group.subject.name} (${a.startTime}) مع ${b.group.subject.name} (${b.startTime})`,
           });
         }
+      }
+      const s = daySlots[i];
+      const cap = s.room ? roomCapMap.get(s.room) ?? null : null;
+      const count = s.expectedCount ?? s.group._count.students;
+      if (cap != null && count > cap) {
+        conflicts.push({
+          type: "CAPACITY",
+          label: `تجاوز سعة القاعة — ${s.room}`,
+          detail: `يوم ${dayNameAR(dow)}: ${s.group.subject.name} (${s.group.name}) فيها ${count} طالب وسعة القاعة ${cap}`,
+        });
       }
     }
   }
@@ -138,6 +150,7 @@ export const GET = handler(async () => {
     grade: g.grade.name, gradeId: g.gradeId,
     teacher: g.teacher?.name ?? null, teacherId: g.teacherId,
     price: g.sessionPrice, teacherPercent: g.teacherPercent, room: g.room,
+    students: g._count.students,
   })) });
 });
 
