@@ -311,21 +311,39 @@ export function ReportsView({ user }: { user: SessionUser }) {
           {/* chart، نظرة بيانية على الصفوف المالية (spec §6: charts where useful) */}
           {(() => {
             const labelCol = data.columns[0]?.key;
-            const moneyCol = data.columns.find((c) => c.type === "money")?.key;
-            if (!labelCol || !moneyCol || data.rows.length < 2) return null;
+            const moneyCols = data.columns.filter((c) => c.type === "money");
+            if (!labelCol || moneyCols.length === 0 || data.rows.length === 0) return null;
+            const preferred = moneyCols.find((c) => c.key === "revenue" && data.rows.some((r) => Math.abs(Number(r[c.key] ?? 0)) > 0))
+              ?? moneyCols.find((c) => c.key === "collected" && data.rows.some((r) => Math.abs(Number(r[c.key] ?? 0)) > 0))
+              ?? moneyCols.find((c) => data.rows.some((r) => Math.abs(Number(r[c.key] ?? 0)) > 0))
+              ?? moneyCols[0];
+            const moneyCol = preferred.key;
             const series = data.rows.slice(0, 14).map((r) => ({
               name: String(r[labelCol] ?? "—").slice(0, 18),
               value: Math.abs(Number(r[moneyCol] ?? 0)) / 100,
             }));
+            const maxVal = series.reduce((m, s) => Math.max(m, s.value), 0);
+            if (maxVal <= 0) {
+              return (
+                <div className="nk-card rounded-2xl p-6 print:hidden text-center">
+                  <h3 className="text-xs font-extrabold text-muted-foreground mb-1">نظرة بيانية ({preferred.label})</h3>
+                  <p className="text-xs font-bold text-muted-foreground">مفيش قيم مالية في الفترة دي لعرض الرسم البياني.</p>
+                </div>
+              );
+            }
             return (
               <div className="nk-card rounded-2xl p-4 print:hidden">
-                <h3 className="text-xs font-extrabold text-muted-foreground mb-3">نظرة بيانية (أول 14 صف، بالجنيه)</h3>
+                <h3 className="text-xs font-extrabold text-muted-foreground mb-3">نظرة بيانية — {preferred.label} (أول 14 صف، بالجنيه)</h3>
                 <div className="h-56" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={series} margin={{ bottom: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--orb-line)" opacity={0.6} />
                       <XAxis dataKey="name" tick={{ fontSize: 10, fill: "var(--orb-mut-strong)" }} interval={0} angle={-20} textAnchor="end" height={55} />
-                      <YAxis tick={{ fontSize: 10, fill: "var(--orb-mut-strong)" }} />
+                      <YAxis
+                        domain={[0, Math.ceil(maxVal * 1.1)]}
+                        tick={{ fontSize: 10, fill: "var(--orb-mut-strong)" }}
+                        tickFormatter={(v: number) => v.toLocaleString("en-EG")}
+                      />
                       <Tooltip
                         formatter={(v: number | string) => `${Number(v).toLocaleString("en-EG")} ج`}
                         contentStyle={{
@@ -339,7 +357,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
                         labelStyle={{ color: "var(--muted-foreground)", fontWeight: 800, marginBottom: 4 }}
                         cursor={{ fill: "color-mix(in srgb, var(--c-primary) 10%, transparent)" }}
                       />
-                      <Bar dataKey="value" fill="var(--c-primary)" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="value" fill="var(--c-primary)" radius={[6, 6, 0, 0]} maxBarSize={64} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
