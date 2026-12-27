@@ -5,7 +5,7 @@ import { PRICING } from "@/lib/pricing";
 
 export const metadata: Metadata = { title: "الأسعار — منظومة النخبة" };
 
-const egp = (pi: number) => (pi / 100).toLocaleString("ar-EG", { maximumFractionDigits: 2 });
+const egp = (pi: number) => (pi / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 });
 
 export default function PricingPage() {
   return (
@@ -20,7 +20,7 @@ export default function PricingPage() {
       <div className="rounded-2xl border-2 border-[#0B1F3A] p-5 bg-white/60">
         <p className="text-3xl font-black text-[#0B1F3A]">{egp(PRICING.baseMonthly)} ج / شهر</p>
         <p className="text-sm font-bold text-slate-600 mt-1">
-          شامل أول {PRICING.baseIncludedStudents} طالب — وسعة قصوى {PRICING.hardLimitStudents.toLocaleString("ar-EG")} طالب لكل سنتر.
+          شامل أول {PRICING.baseIncludedStudents} طالب — وسعة قصوى {PRICING.hardLimitStudents.toLocaleString("en-EG")} طالب لكل سنتر.
         </p>
       </div>
 
