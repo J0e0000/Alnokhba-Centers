@@ -448,6 +448,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [regenBusy, setRegenBusy] = useState(false);
+  // إنشاء المجموعة في خطوتين (brief الإنتاج ٤.٣): ١ الأساسيات (اسم/صف/مادة/سعر) ثم ٢ الموعد والمدرس والقاعة
+  const [step, setStep] = useState(0);
   const existing = useMemoExisting(mode, editId, data, groupsList);
   // initial state computed once on mount، dialog is conditionally rendered so it remounts
   const [form, setForm] = useState(() => {
@@ -588,6 +590,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto nk-scroll">
         <DialogHeader><DialogTitle>{editId ? `تعديل ${title}` : `${title} جديد`}</DialogTitle></DialogHeader>
+        {mode === "group" && (
+          <div className="flex items-center gap-2 text-[11px] font-extrabold" aria-label="خطوات إنشاء المجموعة">
+            <span className={cn("rounded-full px-3 py-1 transition", step === 0 ? "nk-brand-bg text-white" : "bg-muted text-muted-foreground")}>١ — الأساسيات</span>
+            <span className="text-muted-foreground">←</span>
+            <span className={cn("rounded-full px-3 py-1 transition", step === 1 ? "nk-brand-bg text-white" : "bg-muted text-muted-foreground")}>٢ — الموعد والمدرس</span>
+          </div>
+        )}
         <div className="space-y-3.5">
           {mode === "group" ? (
             <>
@@ -608,6 +617,27 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                   </select>
                 </Field>
               </div>
+              {step === 0 && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="سعر الحصة (ج)" required>
+                      <input dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num")} value={form.price}
+                        onChange={(e) => setForm({ ...form, price: e.target.value.replace(/[^\d.]/g, "") })} placeholder="65" />
+                    </Field>
+                    <Field label="% المدرس" required hint="الباقي للسنتر">
+                      <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.teacherPercent}
+                        onChange={(e) => setForm({ ...form, teacherPercent: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} placeholder="70" />
+                    </Field>
+                  </div>
+                  <button type="button" onClick={() => setStep(1)}
+                    disabled={!form.name.trim() || !form.gradeId || !form.subjectId || !form.price}
+                    className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3 text-sm shadow disabled:opacity-60">
+                    التالي: الموعد والمدرس
+                  </button>
+                </>
+              )}
+              {step === 1 && (
+              <>
               <Field label="المدرس" required hint={teacherOptions.length !== data.teachers.length ? "مدرسين المادة دي في الصف ده بس — من نطاق المدرسين" : undefined}>
                 <select className={inputCls(false)} value={teacherOptions.some((t) => t.id === form.teacherId) ? form.teacherId : ""}
                   onChange={(e) => setForm({ ...form, teacherId: e.target.value })}>
@@ -641,14 +671,6 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 </div>
               </Field>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="سعر الحصة (ج)" required>
-                  <input dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num")} value={form.price}
-                    onChange={(e) => setForm({ ...form, price: e.target.value.replace(/[^\d.]/g, "") })} placeholder="65" />
-                </Field>
-                <Field label="% المدرس" required hint="الباقي للسنتر">
-                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.teacherPercent}
-                    onChange={(e) => setForm({ ...form, teacherPercent: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} placeholder="70" />
-                </Field>
                 <Field label="القاعة" hint={editId ? "للاجازي — القاعة الفعلية من جدول القاعات بتبقى موجودة في المجموعة" : "من جدول القاعات — بتتحجز في فحص التعارض تلقائيًا"}>
                   {editId ? (
                     <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
@@ -676,6 +698,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 <input dir="ltr" className={cn(inputCls(false), "text-xs")} value={form.whatsapp}
                   onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} placeholder="https://chat.whatsapp.com/AbCdEf..." />
               </Field>
+              </>
+              )}
             </>
           ) : mode === "teacher" ? (
             <>
@@ -808,12 +832,21 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
             </Field>
           )}
 
+          {mode === "group" && step === 0 ? (
+            <div className="flex gap-2">
+              <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+            </div>
+          ) : (
           <div className="flex gap-2">
+            {mode === "group" && step === 1 && (
+              <button onClick={() => setStep(0)} className="rounded-xl border border-border bg-card font-bold px-5">رجوع</button>
+            )}
             <button onClick={save} disabled={busy} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
               {busy && <Loader2 className="w-4.5 h-4.5 animate-spin" />} حفظ
             </button>
             <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
           </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
