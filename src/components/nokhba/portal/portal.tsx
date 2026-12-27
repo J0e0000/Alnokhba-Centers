@@ -623,7 +623,7 @@ export function PortalApp() {
       )}
 
       {/* ===== content ===== */}
-      <main className="flex-1 w-full mx-auto max-w-lg px-4 py-4 pb-28">
+      <main className="flex-1 w-full mx-auto max-w-lg px-4 py-4 pb-28 md:max-w-3xl md:pb-10">
         {/* حركة دخول لكل تابة، المفتاح بيعيد التشغيل مع كل تنقل */}
         <div key={tab} className="nk-anim-view">
           {tab === "home" && <PortalHome data={home} onGoTab={setTab} onRefresh={refreshHome} refreshing={homeRefreshing} caps={caps} />}
@@ -634,8 +634,8 @@ export function PortalApp() {
       </main>
 
       {/* ===== bottom nav، تابات: الرئيسية / جدولي / الإعلانات / الرسائل ===== */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل الطالب">
-        <div className="mx-auto max-w-lg grid grid-cols-4 h-16">
+      <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t md:inset-y-0 md:bottom-auto md:end-auto md:start-0 md:w-16 md:border-t-0 md:border-e" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل الطالب">
+        <div className="mx-auto max-w-lg grid grid-cols-4 h-16 md:max-w-none md:grid-cols-1 md:h-auto md:grid-rows-4 md:gap-1.5 md:py-3">
           {([
               { id: "home", label: "الرئيسية", icon: <Home className="w-5 h-5" /> },
               { id: "schedule", label: "جدولي", icon: <CalendarDays className="w-5 h-5" /> },
