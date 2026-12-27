@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Building2, BadgeCheck, GraduationCap, Receipt, MonitorCog, Activity,
-  MoreHorizontal, RefreshCcw, AlertTriangle, Users, CalendarDays, Wallet, Loader2,
+  MoreHorizontal, RefreshCcw, AlertTriangle, Users, CalendarDays, Wallet, Loader2, Check,
   UserCog, HardDriveDownload, DatabaseBackup, ShieldCheck, LifeBuoy, UserPlus, UserMinus, ArchiveRestore, FileSpreadsheet, Download, Eye,
   Grid3x3,
 } from "lucide-react";
@@ -258,6 +258,105 @@ function AdminAccountsCard({ data, reload }: { data: AdminData; reload: () => vo
   );
 }
 
+
+/* ============================================================
+   Batch 2 Phase 2c+2d — صفحة الانتشار (الـ16 بند قبل/بعد)
+   + شاشة صحة البيانات لكل سنتر — فحص بالعين من لوحة الأدمن
+============================================================ */
+type PropagationData = {
+  items: { key: string; name: string; before: string; after: string; stats: { total: number; linked: number; missing: number } }[];
+  health: { centerId: string; centerName: string; status: string; clean: boolean; checks: { key: string; label: string; value: number; ok: boolean }[] }[];
+};
+
+function AdminPropagationCard() {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<PropagationData | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    setBusy(true);
+    try {
+      setData(await api<PropagationData>("/api/admin/propagation"));
+    } catch { /* toast */ }
+    setBusy(false);
+  }
+
+  if (!open) {
+    return (
+      <button onClick={() => { setOpen(true); if (!data) load(); }}
+        className="inline-flex items-center gap-2 text-sm font-extrabold border border-border rounded-xl px-4 py-2.5 hover:bg-muted/60">
+        <Grid3x3 className="w-4 h-4" /> النموذج المترابط وصحة البيانات
+      </button>
+    );
+  }
+  return (
+    <SectionCard title="النموذج المترابط — الانتشار والصحة" icon={<Grid3x3 className="w-4 h-4" />}>
+      {busy && !data ? (
+        <Loading />
+      ) : !data ? (
+        <EmptyState icon={<Grid3x3 className="w-6 h-6" />} title="مفيش بيانات" />
+      ) : (
+        <div className="space-y-5">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-start text-muted-foreground">
+                  <th className="text-start font-extrabold px-2 py-2">البند</th>
+                  <th className="text-start font-extrabold px-2 py-2">قبل (القديم)</th>
+                  <th className="text-start font-extrabold px-2 py-2">بعد (مصدر الحقيقة)</th>
+                  <th className="text-center font-extrabold px-2 py-2">متصل / الإجمالي</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((it) => (
+                  <tr key={it.key} className="border-t border-border">
+                    <td className="px-2 py-2 font-extrabold">{it.name}</td>
+                    <td className="px-2 py-2 text-muted-foreground font-bold">{it.before}</td>
+                    <td className="px-2 py-2 font-bold">{it.after}</td>
+                    <td className={`px-2 py-2 text-center nk-num font-black ${it.stats.missing > 0 ? "text-amber-600" : "text-emerald-600"}`}>
+                      {it.stats.linked} / {it.stats.total}{it.stats.missing > 0 ? ` (ناقص ${it.stats.missing})` : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <p className="text-sm font-black mb-2">صحة البيانات لكل سنتر</p>
+            <div className="space-y-2">
+              {data.health.map((h) => (
+                <div key={h.centerId} className="rounded-xl border border-border px-3 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-extrabold">
+                      {h.centerName}
+                      {h.status !== "ACTIVE" && <span className="text-[10px] font-bold text-muted-foreground"> ({h.status})</span>}
+                    </p>
+                    {h.clean
+                      ? <span className="text-[11px] font-black text-emerald-600 inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> سليم بالكامل</span>
+                      : <span className="text-[11px] font-black text-amber-600">فيه فجوات</span>}
+                  </div>
+                  {!h.clean && (
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {h.checks.filter((x) => !x.ok).map((x) => (
+                        <span key={x.key} className="rounded-full border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-[10.5px] font-extrabold nk-num">
+                          {x.label}: {x.value}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <button onClick={() => setOpen(false)} className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-1">إقفال</button>
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
 export function AdminCentersView({ data, reload }: { data: AdminData | null; reload: () => void }) {
   const [detail, setDetail] = useState<AdminData["centers"][number] | null>(null);
   const [supportFor, setSupportFor] = useState<AdminData["users"][number] | null>(null);
@@ -303,6 +402,7 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
       {/* ===== Batch 2 — طلبات المالك: إضافة سنتر مباشر + إدارة حسابات الأدمن ===== */}
       <AdminCreateCenterCard reload={reload} />
       <AdminAccountsCard data={data} reload={reload} />
+      <AdminPropagationCard />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="عدد السنترات" value={data.totals.centers} tone="brand" icon={<Building2 className="w-4 h-4" />} />

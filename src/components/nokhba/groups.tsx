@@ -649,8 +649,19 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                   <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.teacherPercent}
                     onChange={(e) => setForm({ ...form, teacherPercent: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} placeholder="70" />
                 </Field>
-                <Field label="القاعة">
-                  <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
+                <Field label="القاعة" hint={editId ? "للاجازي — القاعة الفعلية من جدول القاعات بتبقى موجودة في المجموعة" : "من جدول القاعات — بتتحجز في فحص التعارض تلقائيًا"}>
+                  {editId ? (
+                    <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
+                  ) : (data.rooms ?? []).length > 0 ? (
+                    <select className={inputCls(false)} value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}>
+                      <option value="">بدون قاعة</option>
+                      {(data.rooms ?? []).map((r) => (
+                        <option key={r.id} value={r.id}>{r.name}{r.capacity != null ? ` (${r.capacity} مقعد)` : ""}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
+                  )}
                 </Field>
                 {/* §8 سعة المجموعة — عدد المقاعد، فاضية = بدون حد */}
                 <Field label="السعة (اختياري)" hint="عدد المقاعد — الفاضي = بدون حد. التسجيل بيتمنع تلقائيًا لما المجموعة تكتمل">

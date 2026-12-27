@@ -289,10 +289,568 @@ function TeacherPicker({
   );
 }
 
+
 /* ============================================================
-   فورم التسجيل المشترك — بيشتغل جوه المودال وفي صفحة /enroll
+   Batch 2 Phase 2a — التسجيل خطوة بخطوة (النموذج المترابط)
+   ------------------------------------------------------------
+   كل خطوة بتعرف بس اللي تابع للخطوة اللي قبلها، والرجوع بيفضّل
+   اختياراتك: المرحلة → الصف → الشعبة (لو ليها) → المواد المتاحة في
+   الصف → المدرسين اللي بيدرّسوا المادة دي في الصف ده → مواعيد
+   المدرس كـchips يوم/وقت → بيانات الطالب → لينك البورتال.
+   كل القوايم مقيدة سيرفريًا من /api/public/enroll-options (نطاق
+   المدرسين + مصفوفة الصف→مادة + الجدول الحي) — سنتر من غير سلّم
+   بيرجع للفورم القديم بالظبط (LegacyEnrollForm).
 ============================================================ */
-export function EnrollForm({
+
+type EnrollOptions = {
+  stages?: string[];
+  grades?: { id: string; name: string }[];
+  streams?: { id: string; name: string }[];
+  subjects?: { subjectId: string; name: string; electiveGroup: string | null }[];
+  teachers?: { id: string; name: string; section: string | null }[];
+  teachersFallback?: boolean;
+  groups?: {
+    groupId: string; groupName: string; subjectName: string; price: number;
+    seatsLeft: number | null;
+    slots: { day: number; label: string; room: string | null }[];
+  }[];
+};
+
+const STEP_TITLES = ["المرحلة", "الصف", "الشعبة", "المادة", "المدرس", "الموعد", "بيانات الطالب"];
+
+function EnrollForm({
+  centerName,
+  teachers,
+  stages,
+  initialPicked = [],
+  variant = "modal",
+  onClose,
+  schedules,
+}: {
+  centerName: string;
+  teachers: CenterProfileTeacherGroup[];
+  stages: string[];
+  initialPicked?: string[];
+  variant?: "modal" | "page";
+  onClose?: () => void;
+  schedules?: Record<string, TeacherTimeChip[]>;
+}) {
+  const [mode, setMode] = useState<"loading" | "steps" | "legacy">("loading");
+  const [step, setStep] = useState(0);
+  const [opts, setOpts] = useState<EnrollOptions>({});
+  const [busyStep, setBusyStep] = useState(false);
+  const [stepError, setStepError] = useState("");
+  // الاختيارات — الرجوع بيفضّلها كلها
+  const [stage, setStage] = useState("");
+  const [gradeId, setGradeId] = useState("");
+  const [gradeName, setGradeName] = useState("");
+  const [streamId, setStreamId] = useState("");
+  const [streamName, setStreamName] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+  const [subjectName, setSubjectName] = useState("");
+  const [teacherId, setTeacherId] = useState("");
+  const [teacherName, setTeacherName] = useState("");
+  const [groupId, setGroupId] = useState("");
+  const [groupLabel, setGroupLabel] = useState("");
+  const [groupNoTime, setGroupNoTime] = useState(false);
+
+  async function fetchOpts(qs: string): Promise<EnrollOptions> {
+    const res = await fetch(`/api/public/enroll-options${qs}`);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(data?.error || "مشكلة في تحميل الخيارات — جرب تاني.");
+    }
+    return (await res.json()) as EnrollOptions;
+  }
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const first = await fetchOpts("");
+        if (!alive) return;
+        if ((first.stages ?? []).length > 0) {
+          setOpts(first);
+          setMode("steps");
+          setStep(0);
+        } else {
+          setMode("legacy");
+        }
+      } catch {
+        if (alive) setMode("legacy"); // API فشل → السلوك القديم زي ما هو
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  async function pickStage(name: string) {
+    setBusyStep(true); setStepError("");
+    try {
+      setStage(name);
+      const next = await fetchOpts(`?stage=${encodeURIComponent(name)}`);
+      setOpts(next);
+      setStep(1);
+    } catch (e) { setStepError((e as Error).message); }
+    setBusyStep(false);
+  }
+  async function pickGrade(g: { id: string; name: string }) {
+    setBusyStep(true); setStepError("");
+    try {
+      setGradeId(g.id); setGradeName(g.name);
+      setStreamId(""); setStreamName(""); setSubjectId(""); setSubjectName("");
+      setTeacherId(""); setTeacherName(""); setGroupId(""); setGroupLabel(""); setGroupNoTime(false);
+      const next = await fetchOpts(`?gradeId=${encodeURIComponent(g.id)}`);
+      setOpts(next);
+      // الصف من غير شعب أو بشعبة واحدة → الشعبة بتختار لوحدها ونكمل للمواد
+      const st = next.streams ?? [];
+      if (st.length <= 1) {
+        setStreamId(st[0]?.id ?? "");
+        setStreamName(st[0]?.name ?? "");
+        setStep(3);
+      } else {
+        setStep(2);
+      }
+    } catch (e) { setStepError((e as Error).message); }
+    setBusyStep(false);
+  }
+  async function pickStream(s: { id: string; name: string }) {
+    setStreamId(s.id); setStreamName(s.name); setStep(3);
+  }
+  async function pickSubject(sub: { subjectId: string; name: string }) {
+    setBusyStep(true); setStepError("");
+    try {
+      setSubjectId(sub.subjectId); setSubjectName(sub.name);
+      setTeacherId(""); setTeacherName(""); setGroupId(""); setGroupLabel(""); setGroupNoTime(false);
+      const next = await fetchOpts(`?gradeId=${encodeURIComponent(gradeId)}&subjectId=${encodeURIComponent(sub.subjectId)}`);
+      setOpts(next);
+      setStep(4);
+    } catch (e) { setStepError((e as Error).message); }
+    setBusyStep(false);
+  }
+  async function pickTeacher(t: { id: string; name: string }) {
+    setBusyStep(true); setStepError("");
+    try {
+      setTeacherId(t.id); setTeacherName(t.name);
+      setGroupId(""); setGroupLabel(""); setGroupNoTime(false);
+      const next = await fetchOpts(`?gradeId=${encodeURIComponent(gradeId)}&subjectId=${encodeURIComponent(subjectId)}&teacherId=${encodeURIComponent(t.id)}`);
+      setOpts(next);
+      setStep(5);
+    } catch (e) { setStepError((e as Error).message); }
+    setBusyStep(false);
+  }
+  function pickGroup(g: NonNullable<EnrollOptions["groups"]>[number]) {
+    setGroupId(g.groupId);
+    setGroupLabel(g.slots.map((s) => s.label).join(" + "));
+    setGroupNoTime(false);
+    setStep(6);
+  }
+  function pickNoGroup() {
+    setGroupId(""); setGroupLabel(""); setGroupNoTime(true); setStep(6);
+  }
+  function goBack() {
+    setStepError("");
+    // الرجوع مش بييمسح الاختيارات — غير لما ترجع لخطوة قبل اختيارها
+    setStep((s) => Math.max(0, s - 1));
+  }
+
+  const crumbs = [
+    stage && STEP_TITLES[0], gradeName && STEP_TITLES[1], streamName && STEP_TITLES[2],
+    subjectName && STEP_TITLES[3], teacherName && STEP_TITLES[4], (groupLabel || groupNoTime) && STEP_TITLES[5],
+  ].filter(Boolean) as string[];
+
+  if (mode === "loading") {
+    return (
+      <div className="py-10 text-center">
+        <Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" aria-hidden />
+        <p className="text-xs font-bold text-muted-foreground mt-3">جهّزنا خطوات التسجيل...</p>
+      </div>
+    );
+  }
+
+  if (mode === "legacy") {
+    return (
+      <LegacyEnrollForm
+        centerName={centerName} teachers={teachers} stages={stages}
+        initialPicked={initialPicked} variant={variant} onClose={onClose} schedules={schedules}
+      />
+    );
+  }
+
+  const Chip = ({
+    active, onClick, title, sub,
+  }: { active?: boolean; onClick: () => void; title: string; sub?: string }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busyStep}
+      className={`rounded-xl border px-4 py-3 text-start font-extrabold transition disabled:opacity-60 ${
+        active
+          ? "border-transparent nk-brand-bg text-white shadow"
+          : "border-border bg-card hover:bg-muted/60 text-foreground"
+      }`}
+    >
+      <span className="text-sm block">{title}</span>
+      {sub && <span className={`text-[11px] font-bold mt-0.5 block ${active ? "text-white/85" : "text-muted-foreground"}`}>{sub}</span>}
+    </button>
+  );
+
+  const StepHeader = ({ title, hint }: { title: string; hint?: string }) => (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <p className="text-sm font-black nk-brand-text">{title}</p>
+        {hint && <p className="text-[11px] font-bold text-muted-foreground mt-0.5">{hint}</p>}
+      </div>
+      {crumbs.length > 0 && (
+        <p className="text-[11px] font-bold text-muted-foreground">
+          {crumbs.join(" › ")}
+        </p>
+      )}
+    </div>
+  );
+
+  const BackBar = ({ show }: { show: boolean }) => (
+    show ? (
+      <button type="button" onClick={goBack} className="text-xs font-extrabold text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+        <RefreshCcw className="w-3.5 h-3.5" aria-hidden /> رجوع — اختياراتك محفوظة
+      </button>
+    ) : null
+  );
+
+  const gridCols = variant === "page" ? "grid sm:grid-cols-3 gap-2.5" : "grid grid-cols-2 gap-2.5";
+
+  return (
+    <div className={variant === "page" ? "space-y-4" : "px-5 py-5 space-y-4"}>
+      {/* شريط الخطوات */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {STEP_TITLES.map((t, i) => (
+          <span
+            key={t}
+            className={`text-[10.5px] font-extrabold rounded-full px-2 py-0.5 ${
+              i === step ? "nk-brand-bg text-white" : i < step ? "bg-muted text-muted-foreground" : "text-muted-foreground/50"
+            }`}
+          >
+            {i + 1}. {t}
+          </span>
+        ))}
+      </div>
+
+      {stepError && (
+        <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 px-3.5 py-2.5 text-xs font-bold leading-relaxed">
+          {stepError}
+        </p>
+      )}
+
+      {step === 0 && (
+        <>
+          <StepHeader title="اختار المرحلة" hint="هنوريك الصفوف بتاعتها بس" />
+          <div className={gridCols}>
+            {(opts.stages ?? []).map((st) => <Chip key={st} active={stage === st} title={st} onClick={() => pickStage(st)} />)}
+          </div>
+        </>
+      )}
+
+      {step === 1 && (
+        <>
+          <StepHeader title="اختار الصف" />
+          <div className={gridCols}>
+            {(opts.grades ?? []).map((g) => <Chip key={g.id} active={gradeId === g.id} title={g.name} onClick={() => pickGrade(g)} />)}
+          </div>
+          <BackBar show />
+        </>
+      )}
+
+      {step === 2 && (
+        <>
+          <StepHeader title="اختار الشعبة / المسار" hint="لو «عام» معناها لسه مش محدد شعبة — وهتشوف المواد كلها" />
+          <div className={gridCols}>
+            {(opts.streams ?? []).map((st) => <Chip key={st.id} active={streamId === st.id} title={st.name} onClick={() => pickStream(st)} />)}
+          </div>
+          <BackBar show />
+        </>
+      )}
+
+      {step === 3 && (
+        <>
+          <StepHeader title="اختار المادة" hint="المواد المعروضة في الصف ده بس — من المنهج المسجل" />
+          <div className={gridCols}>
+            {(opts.subjects ?? []).map((s) => (
+              <Chip key={s.subjectId} active={subjectId === s.subjectId} title={s.name}
+                sub={s.electiveGroup ? "اختياري — من مجموعة مواد" : undefined}
+                onClick={() => pickSubject(s)} />
+            ))}
+          </div>
+          <BackBar show />
+        </>
+      )}
+
+      {step === 4 && (
+        <>
+          <StepHeader title="اختار المدرس" hint="مدرسين المادة دي في الصف ده بس — من نطاق المدرسين" />
+          <div className={gridCols}>
+            {(opts.teachers ?? []).map((t) => (
+              <Chip key={t.id} active={teacherId === t.id} title={t.name}
+                sub={t.section === "ARABIC" ? "قسم عربي" : t.section === "ENGLISH" ? "قسم إنجليزي" : t.section === "BOTH" ? "عربي وإنجليزي" : undefined}
+                onClick={() => pickTeacher(t)} />
+            ))}
+          </div>
+          {(opts.teachers ?? []).length === 0 && !busyStep && (
+            <p className="text-xs font-bold text-muted-foreground">مفيش مدرسين مسجلين للمادة دي في الصف ده لسه — كلم السنتر وهنضيفك.</p>
+          )}
+          <BackBar show />
+        </>
+      )}
+
+      {step === 5 && (
+        <>
+          <StepHeader title="اختار الموعد" hint="مواعيد المدرس من الجدول الحي — المقاعد المتاحة ظاهرة" />
+          <div className="grid gap-2.5">
+            {(opts.groups ?? []).flatMap((g) =>
+              g.slots.map((slot) => (
+                <button
+                  key={`${g.groupId}-${slot.label}`}
+                  type="button"
+                  disabled={busyStep}
+                  onClick={() => pickGroup({ ...g, slots: [slot] })}
+                  className={`rounded-xl border px-4 py-3 text-start transition disabled:opacity-60 ${
+                    groupId === g.groupId && groupLabel === slot.label
+                      ? "border-transparent nk-brand-bg text-white shadow"
+                      : "border-border bg-card hover:bg-muted/60"
+                  }`}
+                >
+                  <span className="text-sm font-extrabold inline-flex items-center gap-2">
+                    <Clock className="w-4 h-4" aria-hidden /> {slot.label}
+                  </span>
+                  <span className={`text-[11px] font-bold mt-0.5 block ${groupId === g.groupId && groupLabel === slot.label ? "text-white/85" : "text-muted-foreground"}`}>
+                    {g.subjectName} — {g.groupName}
+                    {slot.room ? ` · ${slot.room}` : ""}
+                    {g.price ? ` · ${g.price} ج/حصة` : ""}
+                    {g.seatsLeft != null ? ` · متبقي ${g.seatsLeft} مقعد` : ""}
+                  </span>
+                </button>
+              )),
+            )}
+            <button
+              type="button"
+              onClick={pickNoGroup}
+              className={`rounded-xl border px-4 py-3 text-start font-extrabold text-sm transition ${
+                groupNoTime ? "border-transparent nk-brand-bg text-white shadow" : "border-border bg-card hover:bg-muted/60"
+              }`}
+            >
+              هظبط الموعد مع الإدارة
+              <span className={`text-[11px] font-bold mt-0.5 block ${groupNoTime ? "text-white/85" : "text-muted-foreground"}`}>
+                سجل بياناتك والإدارة هتتكلمك وتثبت المجموعة المناسبة
+              </span>
+            </button>
+          </div>
+          {(opts.groups ?? []).length === 0 && (
+            <p className="text-xs font-bold text-muted-foreground">مفيش مواعيد مسجلة للمدرس ده لسه — اختار «هظبط الموعد مع الإدارة».</p>
+          )}
+          <BackBar show />
+        </>
+      )}
+
+      {step === 6 && (
+        <>
+          <StepHeader title="بيانات الطالب" hint={`التسجيل: ${[gradeName, streamName, subjectName, teacherName].filter(Boolean).join(" — ")}`} />
+          <StepDataForm
+            variant={variant}
+            onBack={goBack}
+            payload={{
+              name: "", studentPhone: "", parentName: "", parentPhone: "",
+              school: "", note: "",
+              gradeId, streamId: streamId || undefined,
+              subjectId: subjectId || undefined,
+              groupId: groupId || undefined,
+            }}
+            groupLabel={groupLabel}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/* فورم بيانات الطالب (الخطوة الأخيرة) — نفس قواعد الفورم القديم */
+function StepDataForm({
+  variant, payload, groupLabel, onBack,
+}: {
+  variant: "modal" | "page";
+  payload: Record<string, string | undefined>;
+  groupLabel: string;
+  onBack: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [studentPhone, setStudentPhone] = useState("");
+  const [parentName, setParentName] = useState("");
+  const [parentPhone, setParentPhone] = useState("");
+  const [school, setSchool] = useState("");
+  const [note, setNote] = useState("");
+  const [hp, setHp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<EnrollResponse | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    if (name.replace(/\s+/g, " ").trim().length < 5) {
+      setError("اكتب اسم الطالب الكامل (3 أسماء على الأقل زي: أحمد محمد علي).");
+      return;
+    }
+    const parent = normalizeEgyptPhone(parentPhone);
+    if (!parent) {
+      setError("موبايل ولي الأمر لازم يبدأ بـ 010 أو 011 أو 012 أو 015.");
+      return;
+    }
+    if (studentPhone && !normalizeEgyptPhone(studentPhone)) {
+      setError("موبايل الطالب مش صح — اكتب رقم مصري مظبوط أو سيبه فاضي.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/public/enroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...payload,
+          name: name.replace(/\s+/g, " ").trim(),
+          studentPhone: studentPhone.trim(),
+          parentName: parentName.trim(),
+          parentPhone: parent,
+          school: school.trim(),
+          note: note.trim(),
+          website: hp,
+        }),
+      });
+      const data = (await res.json()) as EnrollResponse & { error?: string };
+      if (!res.ok) {
+        setError(data?.error || "حصلت مشكلة — جرب تاني أو كلمنا واتساب.");
+        return;
+      }
+      setResult({ status: data.status, name: data.name, code: data.code, entryToken: data.entryToken ?? null, phoneTail: data.phoneTail });
+    } catch {
+      setError("الاتصال فشل — اتأكد من النت وجرب تاني، أو كلمنا واتساب.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (result) {
+    return (
+      <div className="px-1 py-4 text-center">
+        <div className="w-16 h-16 rounded-2xl mx-auto bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 grid place-items-center mb-4">
+          <Check className="w-8 h-8" aria-hidden />
+        </div>
+        <h4 className="font-extrabold text-lg nk-brand-text">
+          {result.status === "created" ? "تم استلام طلب التسجيل" : "الطالب مسجل عندنا بالفعل"}
+        </h4>
+        {result.status === "created" && (
+          <>
+            <p className="text-sm font-bold text-muted-foreground mt-2 leading-relaxed">
+              سجّلنا {result.name ?? "الطالب"}{groupLabel ? ` على موعد ${groupLabel}` : ""} — وإشعار الكاشير وصل لحظةً بطلبك.
+            </p>
+            {result.code && (
+              <div className="mt-4 rounded-xl border border-border bg-muted/50 p-3.5">
+                <p className="text-xs font-extrabold text-muted-foreground">كود الطالب — استخدمه مع الموبايل للدخول على بورتال الطالب:</p>
+                <p className="nk-num text-3xl font-black nk-brand-text mt-1 tracking-widest" dir="ltr">{result.code}</p>
+              </div>
+            )}
+            {result.entryToken && (
+              <div className="mt-4 rounded-xl border border-border bg-card p-3.5 text-start">
+                <p className="text-sm font-extrabold">بوابة الطالب — جاهزة دلوقتي</p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <a href={`/api/portal/entry?token=${result.entryToken}`}
+                    className="h-10 px-5 rounded-xl nk-btn-brand text-sm font-extrabold inline-flex items-center gap-1.5">
+                    افتح بوابة الطالب
+                  </a>
+                </div>
+                <p className="text-[10.5px] font-bold text-muted-foreground mt-2.5 leading-relaxed">
+                  الزيارة دي مرة واحدة ولمدة 15 دقيقة — وبعدها الدخول بالكود + آخر 4 أرقام من موبايل ولي الأمر.
+                </p>
+              </div>
+            )}
+            <p className="text-xs font-bold text-muted-foreground mt-4 leading-relaxed">
+              الكاشير هيكلمك قريب لتثبيت المجموعة والتحصيل وطباعة الكارت.
+            </p>
+          </>
+        )}
+        <button type="button" onClick={onBack}
+          className="mt-4 text-xs font-extrabold text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+          <RefreshCcw className="w-3.5 h-3.5" aria-hidden /> سجّل طالب تاني بنفس الاختيارات
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3.5">
+      <input type="text" name="website" value={hp} onChange={(e) => setHp(e.target.value)}
+        tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+      <div>
+        <label htmlFor={`${variant}-st-name`} className={LABEL_CLS}>اسم الطالب *</label>
+        <input id={`${variant}-st-name`} value={name} onChange={(e) => setName(e.target.value)}
+          placeholder="أحمد محمد علي" className={INPUT_CLS} autoComplete="name" required />
+      </div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label htmlFor={`${variant}-st-pp`} className={LABEL_CLS}>موبايل ولي الأمر *</label>
+          <input id={`${variant}-st-pp`} value={parentPhone} onChange={(e) => setParentPhone(e.target.value)}
+            placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" className={`${INPUT_CLS} text-start`} autoComplete="tel" required />
+        </div>
+        <div>
+          <label htmlFor={`${variant}-st-sp`} className={LABEL_CLS}>موبايل الطالب (اختياري)</label>
+          <input id={`${variant}-st-sp`} value={studentPhone} onChange={(e) => setStudentPhone(e.target.value)}
+            placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" className={`${INPUT_CLS} text-start`} autoComplete="tel" />
+        </div>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label htmlFor={`${variant}-st-pn`} className={LABEL_CLS}>اسم ولي الأمر (اختياري)</label>
+          <input id={`${variant}-st-pn`} value={parentName} onChange={(e) => setParentName(e.target.value)}
+            placeholder="لو فاضي هنستنتجه من الاسم" className={INPUT_CLS} autoComplete="off" />
+        </div>
+        <div>
+          <label htmlFor={`${variant}-st-school`} className={LABEL_CLS}>المدرسة (اختياري)</label>
+          <input id={`${variant}-st-school`} value={school} onChange={(e) => setSchool(e.target.value)}
+            placeholder="اسم مدرسة الطالب" className={INPUT_CLS} autoComplete="off" />
+        </div>
+      </div>
+      <div>
+        <label htmlFor={`${variant}-st-note`} className={LABEL_CLS}>ملاحظات (اختياري)</label>
+        <textarea id={`${variant}-st-note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2}
+          placeholder="حاجة عايز تقولها للسنتر؟" className={`${INPUT_CLS} h-auto py-2.5 resize-none`} />
+      </div>
+      {error && (
+        <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 px-3.5 py-2.5 text-xs font-bold leading-relaxed">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={busy}
+        className="w-full h-12 rounded-xl nk-btn-brand text-sm font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed transition">
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <UserPlus className="w-4 h-4" aria-hidden />}
+        {busy ? "جاري الإرسال..." : "ابعت طلب التسجيل"}
+      </button>
+      <button type="button" onClick={onBack}
+        className="w-full text-xs font-extrabold text-muted-foreground hover:text-foreground inline-flex items-center justify-center gap-1">
+        <RefreshCcw className="w-3.5 h-3.5" aria-hidden /> رجوع للمواعيد — اختياراتك محفوظة
+      </button>
+      <p className="text-[11px] font-bold text-muted-foreground text-center leading-relaxed">
+        بياناتك بتستخدم لإتمام التسجيل في السنتر بس — ووصول إشعار للموظف المسؤول فورًا.
+      </p>
+    </form>
+  );
+}
+
+/* ============================================================
+   نسخة صفحة /enroll المستقلة — نفس الفورم من غير مودال
+============================================================ */
+
+/* ============================================================
+   الفورم القديم (legacy) — لسنترات من غير سلّم مبذور: قايمة مدرسين من
+   محتوى الموقع + بيانات — نفس السلوك حرفيًا زي ما كان.
+============================================================ */
+function LegacyEnrollForm({
   centerName,
   teachers,
   stages,

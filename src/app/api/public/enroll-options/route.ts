@@ -96,7 +96,8 @@ export const GET = handler(async (req: Request) => {
   }
 
   // ===== الخطوة 4: المدرسين — من نطاقهم، مع fallback لمدرسين مجموعات فعلية (سنترات قبل البذر) =====
-  if (subjectId) {
+  // (لما teacherId يكون موجود بنساب للخطوة 5 — مجموعات المدرس بمواعيده)
+  if (subjectId && !teacherId) {
     const scoped = await db.teacherSubject.findMany({
       where: { centerId, subjectId },
       select: {
