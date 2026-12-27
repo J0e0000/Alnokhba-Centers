@@ -6,6 +6,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { toPiastres, cleanRaw } from "@/lib/normalize";
 import { generateTeacherCode } from "@/lib/teacher-auth";
 import { bumpScheduleCache } from "@/lib/schedule-cache";
+import { createGroup, setTeacherScope } from "@/lib/academic";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -92,9 +93,9 @@ export const GET = handler(async (req: Request) => {
     : sort === "students" ? [{ students: { _count: "asc" } }, { name: "asc" }]
     : [{ order: "asc" }, { name: "asc" }]; // الترتيب المحفوظ (سحب وإفلات بيتحفظ في القاعدة)
 
-  const [grades, subjects, teachers, groups, counters, teacherUsers] = await Promise.all([
+  const [grades, subjects, teachers, groups, counters, teacherUsers, stages, streams, subjectGrades, teacherScopeRows, teacherSubjectRows, rooms] = await Promise.all([
     db.grade.findMany({ where: { centerId: user.centerId }, orderBy: { order: "asc" } }),
-    db.subject.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
+    db.subject.findMany({ where: { centerId: user.centerId }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
     db.teacher.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } }),
     db.group.findMany({
       where,
@@ -114,13 +115,50 @@ export const GET = handler(async (req: Request) => {
     db.gradeCodeCounter.findMany({ where: { centerId: user.centerId }, select: { gradeId: true, next: true } }),
     // §9: أي مدرس له حساب موظف مربوط — عشان زر «عمل حساب» يظهر بس للي مفيش حساب
     db.user.findMany({ where: { centerId: user.centerId, teacherRefId: { not: null } }, select: { teacherRefId: true } }),
+    // ===== Batch 2 — النموذج المترابط للواجهات =====
+    db.stage.findMany({ where: { centerId: user.centerId }, orderBy: { order: "asc" } }),
+    db.stream.findMany({ where: { centerId: user.centerId }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
+    db.subjectGrade.findMany({
+      where: { centerId: user.centerId },
+      orderBy: { order: "asc" },
+      select: {
+        id: true, gradeId: true, subjectId: true, streamId: true,
+        counted: true, marks: true, periods: true, isOffered: true, electiveGroup: true, order: true,
+      },
+    }),
+    db.teacherGrade.findMany({ where: { centerId: user.centerId }, select: { teacherId: true, gradeId: true } }),
+    db.teacherSubject.findMany({ where: { centerId: user.centerId }, select: { teacherId: true, subjectId: true } }),
+    db.room.findMany({ where: { centerId: user.centerId, isActive: true }, orderBy: { order: "asc" }, select: { id: true, name: true, capacity: true } }),
   ]);
   const teacherIdsWithUser = new Set(teacherUsers.map((u) => u.teacherRefId as string));
 
   return ok({
     grades: grades.map((g) => ({ id: g.id, name: g.name, order: g.order, code: g.code, stage: g.stage })),
     counters: Object.fromEntries(counters.map((c) => [c.gradeId, c.next])),
-    subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
+    subjects: subjects.map((s) => ({ id: s.id, name: s.name, key: s.key, isActive: s.isActive, order: s.order })),
+    // ===== Batch 2 — النموذج المترابط =====
+    stages: stages.map((s) => ({ id: s.id, name: s.name, code: s.code, order: s.order })),
+    // شعب كل صف — قايمة «الشعبة» بتختار لوحدها لما يكون فيه واحدة بس
+    streamsByGrade: streams.reduce<Record<string, { id: string; key: string; name: string; system: string | null; isActive: boolean }[]>>((acc, s) => {
+      (acc[s.gradeId] ??= []).push({ id: s.id, key: s.key, name: s.name, system: s.system, isActive: s.isActive });
+      return acc;
+    }, {}),
+    // مصفوفة الصف→مادة — فلتر المادة/المدرس/المجموعة في كل الشاشات
+    subjectGrades: subjectGrades.map((r) => ({
+      id: r.id, gradeId: r.gradeId, subjectId: r.subjectId, streamId: r.streamId,
+      counted: r.counted, marks: r.marks, periods: r.periods,
+      isOffered: r.isOffered, electiveGroup: r.electiveGroup, order: r.order,
+    })),
+    // نطاق كل مدرس — بطاقة «رياضيات — إعدادي وثانوي — عربي» وفلتر إنشاء المجموعات
+    teacherScopes: teacherScopeRows.reduce<Record<string, string[]>>((acc, r) => {
+      (acc[r.teacherId] ??= []).push(r.gradeId);
+      return acc;
+    }, {}),
+    teacherSubjectScopes: teacherSubjectRows.reduce<Record<string, string[]>>((acc, r) => {
+      (acc[r.teacherId] ??= []).push(r.subjectId);
+      return acc;
+    }, {}),
+    rooms: rooms.map((r) => ({ id: r.id, name: r.name, capacity: r.capacity })),
     // كود دخول المدرس للبورتال بيتوزع للمدير بس — موظف الاستقبال/الامتحانات ميشوفوش
     teachers: teachers.map((t) => ({
       id: t.id, name: t.name, phone: t.phone, isActive: t.isActive,
@@ -155,13 +193,20 @@ type CreateBody = {
   whatsapp?: string; // لينك جروب واتساب أولياء الأمور (فاضي = مسح)
   codes?: string[]; // §7 أكواد المجموعة (متعددة) — فريدة داخل السنتر
   capacity?: number | null; // §8 سعة المجموعة (عدد المقاعد — null = بدون حد)
+  // Batch 2: مواعيد المجموعة الإجبارية (يوم 0..6 + وقت HH:MM) — مجموعة من غير وقت = رفض
+  slots?: { dayOfWeek: number; start: string; end: string }[];
+  roomId?: string | null;
+  // teacher — نطاق المدرس (Batch 2 §5): صفوف + مواد + شعب + قسم لغوي
+  grades?: string[];
+  subjectIds?: string[];
+  streamKeys?: string[];
+  languageSection?: string; // ARABIC | ENGLISH | BOTH
+  phone?: string;
+  regenCode?: boolean; // توليد كود جديد لبورتال المدرس
   // grade
   code?: string; // بادئة كود المرحلة (مثال: 11 / 21 / 91 — أمثلة مش قيم ثابتة)
   stage?: string; // المرحلة التعليمية: ابتدائي | إعدادي | ثانوي | أخرى
   nextSeq?: number; // إزاحة عدّاد الأكواد الهرمية للأمام فقط (إدارة المدير)
-  // teacher
-  phone?: string;
-  regenCode?: boolean; // توليد كود جديد لبورتال المدرس
   // reorder — إعادة ترتيب المجموعات (سحب وإفلات)
   action?: "reorder";
   orderedIds?: string[];
@@ -269,48 +314,45 @@ export const POST = handler(async (req: Request) => {
     const teacher = await db.teacher.create({
       data: { centerId: user.centerId, name, phone: cleanRaw(String(body.phone ?? "")) || null, loginCode },
     });
+    // نطاق المدرس (Batch 2 §5.3): صفوف + مواد + شعب + قسم لغوي في معاملة واحدة —
+    // رفض أي زوج غير صحيح قبل أي كتابة («فيزياء لأولى ابتدائي» مستحيلة).
+    await setTeacherScope(user.centerId, teacher.id, {
+      grades: Array.isArray(body.grades) ? body.grades.map(String) : [],
+      subjects: Array.isArray(body.subjectIds) ? body.subjectIds.map(String) : [],
+      streams: Array.isArray(body.streamKeys) ? body.streamKeys.map(String) : [],
+      languageSection: String(body.languageSection ?? ""),
+    }, { id: user.id, name: user.name, centerId: user.centerId });
     // التدقيق أنواع وIDs بس — الكود نفسه عمره ما يتسجل (موافقة المالك 2026-12-01)
     await logAudit({ user, action: AUDIT.TEACHER_CREATED, entity: "TEACHER", entityId: teacher.id, after: { event: "teacher-code-issued" } });
     return ok({ teacher: { id: teacher.id, loginCode } }, { status: 201 });
   }
 
   if (body.type === "group") {
-    const grade = await db.grade.findFirst({ where: { id: String(body.gradeId), centerId: user.centerId } });
-    if (!grade) throw new ApiError("اختار المرحلة.");
-    const subject = await db.subject.findFirst({ where: { id: String(body.subjectId), centerId: user.centerId } });
-    if (!subject) throw new ApiError("اختار المادة.");
-    const teacher = body.teacherId
-      ? await db.teacher.findFirst({ where: { id: String(body.teacherId), centerId: user.centerId } })
-      : null;
-    if (body.teacherId && !teacher) throw new ApiError("المدرس ده مش موجود.");
-
+    // Batch 2 §6.2 — القواعد كلها سيرفريًا عبر createGroup():
+    // مادة معروضة في الصف (subjectGrade) + مدرس إجباري من نطاقه + موعد إجباري
+    // + فحص تعارض مدرس/قاعة (409) + group+slot في معاملة واحدة.
     const price = toPiastres(Number(body.price ?? 0));
     if (price <= 0) throw new ApiError("سعر الحصة لازم يكون أكبر من صفر.");
     if (price > toPiastres(2000)) throw new ApiError("سعر الحصة كبير بشكل غير منطقي — راجعه.");
 
-    const pct = Number(body.teacherPercent ?? 50);
-    if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ApiError("نسبة المدرس لازم تكون رقم صحيح من 0 لـ 100.");
-
-    // §8 السعة الاختيارية — عدد صحيح ≥ 0 أو null (بدون حد)
     const capacity = parseCapacity(body.capacity);
-
-    const group = await db.group.create({
-      data: {
-        centerId: user.centerId, name,
-        gradeId: grade.id, subjectId: subject.id, teacherId: teacher?.id ?? null,
-        sessionPrice: price, teacherPercent: pct, room: body.room?.trim() || null,
-        whatsappUrl: normalizeWhatsapp(body.whatsapp),
-        ...(capacity !== undefined ? { capacity } : {}),
-      },
-    });
-    await logAudit({
-      user, action: AUDIT.GROUP_CREATED, entity: "GROUP", entityId: group.id,
-      after: { name, subject: subject.name, grade: grade.name, price, teacherPercent: pct },
-    });
+    const res = await createGroup(user.centerId, {
+      gradeId: String(body.gradeId ?? ""),
+      subjectId: String(body.subjectId ?? ""),
+      teacherId: String(body.teacherId ?? ""),
+      slots: Array.isArray(body.slots) ? body.slots : [],
+      roomId: body.roomId ?? null,
+      streamId: body.streamId ?? null,
+      price,
+      teacherPercent: Number(body.teacherPercent ?? 50),
+      name,
+      whatsappUrl: normalizeWhatsapp(body.whatsapp),
+      ...(capacity !== undefined ? { capacity } : {}),
+    }, { id: user.id, name: user.name, centerId: user.centerId });
     // §7 أكواد المجموعة — فريدة داخل السنتر (بتترفض برسالة واضحة لو مكررة)
-    await syncGroupCodes(user.centerId, group.id, body.codes);
-    bumpScheduleCache(user.centerId); // المجموعة الجديدة ممكن تاخد سلوتات — إبطال فوري
-    return ok({ group: { id: group.id } }, { status: 201 });
+    await syncGroupCodes(user.centerId, res.groupId, body.codes);
+    bumpScheduleCache(user.centerId); // الجدول بيتحدّث فورًا — المجموعة اتولدت بسلوتاتها
+    return ok({ group: { id: res.groupId } }, { status: 201 });
   }
 
   throw new ApiError("نوع العنصر مش معروف.");
@@ -383,6 +425,16 @@ export const PATCH = handler(async (req: Request) => {
       data.loginCode = await generateTeacherCode(user.centerId);
     }
     await db.teacher.update({ where: { id }, data: data as never });
+    // نطاق المدرس (Batch 2) — تبعت الصفوف والمواد كاملة = استبدال النطاق كله
+    // بفحص التماسك (المادة معروضة في صف مختار + الشعب للصفوف الثانوية بس)
+    if (Array.isArray(body.grades) || Array.isArray(body.subjectIds) || body.languageSection !== undefined) {
+      await setTeacherScope(user.centerId, id, {
+        grades: Array.isArray(body.grades) ? body.grades.map(String) : [],
+        subjects: Array.isArray(body.subjectIds) ? body.subjectIds.map(String) : [],
+        streams: Array.isArray(body.streamKeys) ? body.streamKeys.map(String) : [],
+        languageSection: String(body.languageSection ?? ""),
+      }, { id: user.id, name: user.name, centerId: user.centerId });
+    }
     // التدقيق أنواع وIDs بس — الكود القديم والجديد عمرهما ما يتسجلوا
     await logAudit({ user, action: AUDIT.GROUP_UPDATED, entity: "TEACHER", entityId: id, after: data.loginCode ? { event: "teacher-code-regenerated" } : data });
     return ok({ ok: true, loginCode: (data.loginCode as string) ?? teacher.loginCode });

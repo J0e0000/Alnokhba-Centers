@@ -175,9 +175,9 @@ async function main() {
     console.log("\n━━━ §7 أكواد المراحل والمجموعات + البحث بالكود ━━━");
     const gradeDup = await call(srv, mgr.token, "/api/academics", { method: "POST", body: { type: "grade", name: "تالتة إعدادي", code: "91" } });
     check("بادئة مرحلة مكررة → 422", gradeDup.status === 422, JSON.stringify(gradeDup.json));
-    const grpC = await call(srv, mgr.token, "/api/academics", { method: "POST", body: { type: "group", name: "C", gradeId: grade.id, subjectId: subject.id, price: 50, teacherPercent: 50, codes: ["111", "91A2"] } });
+    const grpC = await call(srv, mgr.token, "/api/academics", { method: "POST", body: { type: "group", name: "C", gradeId: grade.id, subjectId: subject.id, teacherId: teacherA.id, price: 50, teacherPercent: 50, slots: [{ dayOfWeek: 6, start: "18:00", end: "19:30" }], codes: ["111", "91A2"] } });
     check("مجموعة بأكواد متعددة 201", grpC.status === 201, JSON.stringify(grpC.json));
-    const grpDup = await call(srv, mgr.token, "/api/academics", { method: "POST", body: { type: "group", name: "D", gradeId: grade.id, subjectId: subject.id, price: 50, teacherPercent: 50, codes: ["111"] } });
+    const grpDup = await call(srv, mgr.token, "/api/academics", { method: "POST", body: { type: "group", name: "D", gradeId: grade.id, subjectId: subject.id, teacherId: teacherA.id, price: 50, teacherPercent: 50, slots: [{ dayOfWeek: 0, start: "16:00", end: "17:30" }], codes: ["111"] } });
     check("كود مجموعة مكرر → 422 برسالة واضحة", grpDup.status === 422 && String(grpDup.json.error).includes("111"), JSON.stringify(grpDup.json).slice(0, 100));
     const hit = await call(srv, recep.token, "/api/reception/search?q=111");
     check("بحث بكود المجموعة → GROUP_HIT ببياناتها", hit.status === 200 && hit.json.kind === "GROUP_HIT" && hit.json.group?.code === "111", JSON.stringify(hit.json).slice(0, 140));

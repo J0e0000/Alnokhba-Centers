@@ -74,14 +74,14 @@ async function main() {
     console.log("\n━━━ §8: السعة — إنشاء + تسجيل + منع الامتلاء ━━━");
     const g = await call(srv, mgr.token, "/api/academics", {
       method: "POST",
-      body: { type: "group", name: "A", gradeId: grade.id, subjectId: subject.id, teacherId: teacher.id, price: 65, teacherPercent: 50, capacity: 2 },
+      body: { type: "group", name: "A", gradeId: grade.id, subjectId: subject.id, teacherId: teacher.id, price: 65, teacherPercent: 50, capacity: 2, slots: [{ dayOfWeek: 6, start: "16:00", end: "17:30" }] },
     });
     check("إنشاء مجموعة بسعة 2 (200)", g.status === 201 || g.status === 200, g);
     const groupId = String((g.json as { group?: { id?: string } }).group?.id ?? "");
     check("السعة اتحفظت في القاعدة", (await db.group.findUnique({ where: { id: groupId } }))?.capacity === 2);
     const gBad = await call(srv, mgr.token, "/api/academics", {
       method: "POST",
-      body: { type: "group", name: "B2", gradeId: grade.id, subjectId: subject.id, teacherId: teacher.id, price: 65, teacherPercent: 50, capacity: -3 },
+      body: { type: "group", name: "B2", gradeId: grade.id, subjectId: subject.id, teacherId: teacher.id, price: 65, teacherPercent: 50, capacity: -3, slots: [{ dayOfWeek: 5, start: "16:00", end: "17:30" }] },
     });
     check("سعة سالبة → 400/422 برسالة واضحة", gBad.status === 400 || gBad.status === 422, gBad);
 

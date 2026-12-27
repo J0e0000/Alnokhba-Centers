@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import { requireAdmin, createSupportSession, ApiError } from "@/lib/auth";
+import { requireAdmin, createSupportSession, ApiError, hashPassword } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { todayStr, toPiastres } from "@/lib/normalize";
 import { pricingBreakdown, monthlyBillPiastres, PRICING } from "@/lib/pricing";
@@ -9,6 +9,8 @@ import { MODULE_CATALOG, MODULE_KEYS, isModuleKey, moduleOverrideKey, type Modul
 import { invalidateEntitlements, planFeaturesList, safePlanFeaturesRaw, parseUserModuleGrants } from "@/lib/entitlements";
 import { PERMISSION_CATALOG, resolvePermissions, type PermissionId } from "@/lib/permissions";
 import { invalidateCenterCapabilities } from "@/lib/center-capabilities";
+import { seedCenterCurriculum } from "@/lib/curriculum-seed";
+import { ensureAcademicLadder } from "@/lib/academic-ladder";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +88,13 @@ export const GET = handler(async () => {
     select: { id: true, name: true, username: true, role: true, isActive: true, centerId: true, permissions: true, modules: true },
     orderBy: { centerId: "asc" },
   });
+  // Batch 2: حسابات أدمن المنصة (centerId = null) — لشاشة «حسابات الأدمن»
+  const platformAdmins = await db.user.findMany({
+    where: { role: "ADMIN", centerId: null },
+    select: { id: true, name: true, username: true, role: true, isActive: true, centerId: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const allUsers = [...platformAdmins, ...users];
   const centerNameById = new Map(centers.map((c) => [c.id, c.name]));
   // الصلاحيات المحسومة + الأقسام الفعلية لكل حساب (لعرضها في محرر الأدمن) — pure على حالة كل سنتر
   const { getEffectiveModules, applyUserModuleGrants, parseUserModuleGrants } = await import("@/lib/entitlements");
@@ -202,15 +211,18 @@ export const GET = handler(async () => {
       id: l.id, userName: l.userName, action: l.action, reason: l.reason,
       createdAt: l.createdAt, centerId: l.centerId,
     })),
-    users: users.map((u) => {
+    users: allUsers.map((u) => {
       const cm = u.centerId ? centerModulesById.get(u.centerId) : undefined;
+      // أدمن المنصة بيجي من query منفصل بدون permissions/modules — null = الافتراضي للدور
+      const perms = "permissions" in u ? (u.permissions as string | null) : null;
+      const mods = "modules" in u ? (u.modules as string | null) : null;
       return {
         id: u.id, name: u.name, username: u.username, role: u.role,
-        isActive: u.isActive, centerId: u.centerId, centerName: centerNameById.get(u.centerId ?? "") ?? "—",
+        isActive: u.isActive, centerId: u.centerId, centerName: centerNameById.get(u.centerId ?? "") ?? (u.centerId ? "—" : "المنصة"),
         // محرر الصلاحيات/الأقسام في لوحة الأدمن — نفس نظام المدير بالظبط
-        permissions: [...resolvePermissions(u)].sort(),
-        modules: cm ? applyUserModuleGrants(cm, u.role, u.modules) : null,
-        moduleGrants: parseUserModuleGrants(u.modules),
+        permissions: [...resolvePermissions({ role: u.role, permissions: perms })].sort(),
+        modules: cm ? applyUserModuleGrants(cm, u.role, mods) : null,
+        moduleGrants: parseUserModuleGrants(mods),
       };
     }),
     teams: teams.map((t) => ({
@@ -229,7 +241,8 @@ type AdminAction = {
     | "request-assign" | "request-reject"
     | "sub-lifecycle" | "sub-events"
     | "set-plan-features" | "set-center-modules"
-    | "set-user-permissions" | "set-user-modules" | "set-user-status";
+    | "set-user-permissions" | "set-user-modules" | "set-user-status"
+    | "center-create" | "admin-create" | "admin-remove";
   centerId?: string; planId?: string; months?: number;
   status?: string; markPaid?: boolean;
   // support access
@@ -247,6 +260,11 @@ type AdminAction = {
   // تحرير حساب موظف من لوحة الأدمن (لكل حساب — مش عرض بس)
   permissions?: Record<string, boolean>; // أي صلاحية من الكتالوج
   userStatus?: boolean; // isActive للحساب
+  // Batch 2 — إضافة سنتر مباشر
+  slug?: string; fullCurriculum?: boolean;
+  managerUsername?: string; managerPassword?: string;
+  // Batch 2 — إدارة حسابات الأدمن
+  newUsername?: string; newName?: string; newPassword?: string;
 };
 
 /** POST /api/admin — renew / plan / status / support access / teams */
@@ -384,6 +402,110 @@ export const POST = handler(async (req: Request) => {
       reason: `من لوحة المنصة — ${target.name} (${targetCenterName})`,
     });
     return ok({ ok: true, action: body.action });
+  }
+
+  // =================== Batch 2 — طلبات المالك: إضافة سنتر مباشرة + إدارة حسابات الأدمن ===================
+  if (body.action === "center-create") {
+    // المالك بيضيف سنتر بنفسه من لوحة الأدمن — سنتر + سلّم/منهج + مدير اختياري في معاملة منطقية واحدة
+    const name = String(body.name ?? "").trim();
+    if (name.length < 3) throw new ApiError("اسم السنتر قصير — 3 حروف على الأقل.", 422);
+    const rawSlug = String(body.slug ?? "")
+      .trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-").replace(/^-|-$/g, "");
+    let slug = rawSlug || `center-${Date.now().toString(36)}`;
+    const slugClash = await db.center.findUnique({ where: { slug } });
+    if (slugClash) throw new ApiError(`المعرف «${slug}» مستخدم لسنتر تاني — اختار معرف تاني.`, 409);
+
+    const managerUsername = String(body.managerUsername ?? "").trim().toLowerCase();
+    const managerPassword = String(body.managerPassword ?? "");
+    if (managerUsername && managerUsername.length < 3) throw new ApiError("اسم مستخدم المدير قصير — 3 حروف على الأقل.", 422);
+    if (managerPassword && managerPassword.length < 8) throw new ApiError("كلمة سر المدير لازم تكون 8 حروف على الأقل.", 422);
+    if (managerUsername && !managerPassword) throw new ApiError("اكتب كلمة سر للمدير (8 حروف على الأقل).", 422);
+    if (managerUsername) {
+      const unameClash = await db.user.findUnique({ where: { username: managerUsername } });
+      if (unameClash) throw new ApiError(`اسم المستخدم «${managerUsername}» مستخدم قبل كده — اختار تاني.`, 409);
+    }
+
+    const center = await db.center.create({
+      data: { name, slug, status: "ACTIVE", codeScheme: "STAGE_GRADE_5" },
+    });
+    // السلّم القياسي أو المنهج المصري الكاني (القرار: مين يختار — المالك من نفس الفورم)
+    const fullCurriculum = body.fullCurriculum === true;
+    let seedSummary: Record<string, number>;
+    if (fullCurriculum) {
+      const res = await seedCenterCurriculum(center.id);
+      seedSummary = res.created;
+    } else {
+      const ladder = await ensureAcademicLadder(center.id);
+      seedSummary = { stages: ladder.stages, grades: ladder.grades, subjects: ladder.subjects, streams: 0, subjectGrades: 0 };
+    }
+    if (managerUsername && managerPassword) {
+      await db.user.create({
+        data: {
+          centerId: center.id,
+          username: managerUsername,
+          passwordHash: hashPassword(managerPassword),
+          name: `${name} — مدير`,
+          role: "MANAGER",
+          isActive: true,
+        },
+      });
+    }
+    await logAudit({
+      user,
+      action: "إضافة سنتر مباشر من لوحة الأدمن",
+      entity: "CENTER",
+      entityId: center.id,
+      after: { name, slug, curriculum: fullCurriculum ? "full-egypt" : "standard", seedSummary, manager: managerUsername || null },
+    });
+    return ok({
+      ok: true,
+      center: { id: center.id, name: center.name, slug: center.slug },
+      seedSummary,
+      managerCreated: Boolean(managerUsername && managerPassword),
+    }, { status: 201 });
+  }
+
+  if (body.action === "admin-create") {
+    // حساب أدمن منصة جديد — كلمة السر من المالك نفسه (عمره ما بيتولد ولا بيتخزن في أي لوج)
+    const username = String(body.newUsername ?? "").trim().toLowerCase();
+    const displayName = String(body.newName ?? "").trim();
+    const password = String(body.newPassword ?? "");
+    if (username.length < 3) throw new ApiError("اسم المستخدم قصير — 3 حروف على الأقل.", 422);
+    if (!displayName) throw new ApiError("اكتب اسم صاحب الحساب.", 422);
+    if (password.length < 8) throw new ApiError("كلمة السر لازم تكون 8 حروف على الأقل.", 422);
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      throw new ApiError("كلمة السر لازم فيها حروف وأرقام على الأقل.", 422);
+    }
+    const clash = await db.user.findUnique({ where: { username } });
+    if (clash) throw new ApiError(`اسم المستخدم «${username}» مستخدم قبل كده — اختار تاني.`, 409);
+    const created = await db.user.create({
+      data: { username, passwordHash: hashPassword(password), name: displayName, role: "ADMIN", isActive: true },
+      select: { id: true, username: true, name: true },
+    });
+    await logAudit({ user, action: "إنشاء حساب أدمن منصة", entity: "USER", entityId: created.id, after: { username } });
+    return ok({ ok: true, admin: created }, { status: 201 });
+  }
+
+  if (body.action === "admin-remove") {
+    // إزالة حساب أدمن قديم — بحمايات: مش نفسك، مش آخر أدمن نشط، وسجل التدقيق بيفضل (userName محفوظ)
+    const target = await db.user.findUnique({ where: { id: String(body.targetUserId ?? "") } });
+    if (!target) throw new ApiError("الحساب مش موجود.", 404);
+    if (target.role !== "ADMIN" || target.centerId !== null) throw new ApiError("ده مش حساب أدمن منصة.", 400);
+    if (target.id === user.id) throw new ApiError("مينفعش تمسح حسابك انت — ادخل بحساب تاني وامسحه من هناك.", 400);
+    const activeAdmins = await db.user.count({ where: { role: "ADMIN", centerId: null, isActive: true } });
+    if (activeAdmins <= 1) throw new ApiError("ده آخر حساب أدمن نشط — أنشئ حساب جديد الأول وبعدين امسح القديم.", 409);
+    try {
+      // تنظيف ما بيتمنعش بالحذف: جلسات الدعم (FK required) والجلسات الفعالة (Cascade أصلًا احتياط)
+      await db.$transaction([
+        db.supportSession.deleteMany({ where: { adminId: target.id } }),
+        db.authSession.deleteMany({ where: { userId: target.id } }),
+        db.user.delete({ where: { id: target.id } }),
+      ]);
+    } catch {
+      throw new ApiError("الحساب مرتبط بسجلات اعتماد/فرق مش ممكن تتمسح معاها — اعمله غير نشط من نفس الشاشة بدل الحذف.", 409);
+    }
+    await logAudit({ user, action: "إزالة حساب أدمن منصة", entity: "USER", entityId: target.id, after: { username: target.username, deleted: true } });
+    return ok({ ok: true });
   }
 
   const center = await db.center.findUnique({ where: { id: String(body.centerId ?? "") } });

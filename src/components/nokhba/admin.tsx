@@ -77,6 +77,187 @@ export type AdminData = {
   }[];
 };
 
+/* ============================================================
+   Batch 2 — طلبات المالك:
+   1) إضافة سنتر مباشر من اللوحة (سنتر + سلّم قياسي أو منهج كامل + مدير اختياري)
+   2) إدارة حسابات الأدمن (إنشاء جديد / إزالة القديم — بحماية آخر أدمن وممنوع نفسك)
+============================================================ */
+function AdminCreateCenterCard({ reload }: { reload: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [fullCurriculum, setFullCurriculum] = useState(true);
+  const [mgrUser, setMgrUser] = useState("");
+  const [mgrPass, setMgrPass] = useState("");
+
+  async function submit() {
+    if (busy) return;
+    if (name.trim().length < 3) { toast.error("اسم السنتر 3 حروف على الأقل."); return; }
+    setBusy(true);
+    try {
+      const res = await api<{ center: { name: string; slug: string }; seedSummary: Record<string, number>; managerCreated: boolean }>("/api/admin", {
+        method: "POST",
+        body: {
+          action: "center-create",
+          name: name.trim(),
+          slug: slug.trim(),
+          fullCurriculum,
+          ...(mgrUser.trim() && mgrPass ? { managerUsername: mgrUser.trim(), managerPassword: mgrPass } : {}),
+        },
+      });
+      const s = res.seedSummary;
+      toast.success(
+        `اتعمل سنتر «${res.center.name}»: ${s.stages ?? 0} مراحل · ${s.grades ?? 0} صف · ${s.subjects ?? 0} مادة` +
+        (s.streams ? ` · ${s.streams} شعب` : "") + (res.managerCreated ? " — وحساب المدير جاهز" : ""),
+        { duration: 8000 },
+      );
+      setName(""); setSlug(""); setMgrUser(""); setMgrPass("");
+      setOpen(false);
+      reload();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)}
+        className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow hover:brightness-95">
+        <Building2 className="w-4 h-4" /> إضافة سنتر جديد
+      </button>
+    );
+  }
+  const inputCls2 = "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--brand)]/40";
+  return (
+    <SectionCard title="إضافة سنتر جديد" icon={<Building2 className="w-4 h-4" />}>
+      <div className="space-y-3">
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="space-y-1.5">
+            <span className="text-xs font-extrabold text-muted-foreground">اسم السنتر *</span>
+            <input className={inputCls2} value={name} onChange={(e) => setName(e.target.value)} placeholder="سنتر النور" />
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-xs font-extrabold text-muted-foreground">المعرف (اختياري — لينكات اللوج)</span>
+            <input dir="ltr" className={cn(inputCls2, "text-left nk-num")} value={slug} onChange={(e) => setSlug(e.target.value.replace(/[^a-zA-Z0-9-]/g, ""))} placeholder="al-nour" />
+          </label>
+        </div>
+        <div className="grid gap-2 md:grid-cols-2">
+          <button type="button" onClick={() => setFullCurriculum(true)}
+            className={cn("rounded-xl border px-3 py-2.5 text-start text-xs font-bold transition",
+              fullCurriculum ? "nk-brand-bg text-white border-transparent shadow" : "border-border hover:bg-muted/60")}>
+            المنهج المصري الكاني (Batch 2)
+            <span className={cn("block mt-0.5 font-bold", fullCurriculum ? "text-white/85" : "text-muted-foreground")}>
+              3 مراحل · 12 صف · شعب/مسارات · 37 مادة بالمصفوفة الكاملة
+            </span>
+          </button>
+          <button type="button" onClick={() => setFullCurriculum(false)}
+            className={cn("rounded-xl border px-3 py-2.5 text-start text-xs font-bold transition",
+              !fullCurriculum ? "nk-brand-bg text-white border-transparent shadow" : "border-border hover:bg-muted/60")}>
+            السلّم القياسي المبسط
+            <span className={cn("block mt-0.5 font-bold", !fullCurriculum ? "text-white/85" : "text-muted-foreground")}>
+              3 مراحل · 12 صف · مواد أساسية — للمجموعات العادية
+            </span>
+          </button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="space-y-1.5">
+            <span className="text-xs font-extrabold text-muted-foreground">مدير للسنتر (اختياري — اسم المستخدم)</span>
+            <input dir="ltr" className={cn(inputCls2, "text-left nk-num")} value={mgrUser} onChange={(e) => setMgrUser(e.target.value.trim().toLowerCase())} placeholder="nour-manager" />
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-xs font-extrabold text-muted-foreground">كلمة سر المدير (8+ حروف وأرقام — لو كتبت اسم مستخدم)</span>
+            <input dir="ltr" type="password" className={cn(inputCls2, "text-left nk-num")} value={mgrPass} onChange={(e) => setMgrPass(e.target.value)} placeholder="••••••••" />
+          </label>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={submit} disabled={busy}
+            className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow disabled:opacity-60">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Building2 className="w-4 h-4" />}
+            اعمل السنتر
+          </button>
+          <button onClick={() => setOpen(false)} disabled={busy}
+            className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
+        </div>
+      </div>
+    </SectionCard>
+  );
+}
+
+function AdminAccountsCard({ data, reload }: { data: AdminData; reload: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
+  const admins = data.users.filter((u) => u.role === "ADMIN" && u.centerId === null);
+
+  async function createAdmin() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "admin-create", newUsername: username.trim(), newName: displayName.trim(), newPassword: password } });
+      toast.success(`اتعمل حساب الأدمن «${username.trim()}» — ادخل بيه وامسح القديم.`);
+      setUsername(""); setDisplayName(""); setPassword("");
+      reload();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  async function removeAdmin(id: string, uname: string) {
+    if (!confirm(`هتتمسح حساب الأدمن «${uname}» نهائيًا — وسجل العمليات بيفضل باسمه. متأكد؟`)) return;
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "admin-remove", targetUserId: id } });
+      toast.success("الحساب اتمسح، والجلسات اتقفلت.");
+      reload();
+    } catch { /* toast */ }
+  }
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-2 text-sm font-extrabold border border-border rounded-xl px-4 py-2.5 hover:bg-muted/60">
+        <ShieldCheck className="w-4 h-4" /> حسابات الأدمن ({admins.filter((a) => a.isActive).length})
+      </button>
+    );
+  }
+  const inputCls2 = "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--brand)]/40";
+  return (
+    <SectionCard title="حسابات أدمن المنصة" icon={<ShieldCheck className="w-4 h-4" />}>
+      <div className="space-y-3">
+        <div className="space-y-2">
+          {admins.map((a) => (
+            <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2">
+              <div>
+                <p className="text-sm font-extrabold">{a.name} {!a.isActive && <span className="text-xs font-bold text-rose-600">(غير نشط)</span>}</p>
+                <p dir="ltr" className="text-xs font-bold text-muted-foreground nk-num">{a.username}</p>
+              </div>
+              <button onClick={() => removeAdmin(a.id, a.username)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 hover:bg-rose-50 dark:border-rose-800 dark:hover:bg-rose-950/40">
+                <UserMinus className="w-3.5 h-3.5" /> إزالة
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-border pt-3 space-y-3">
+          <p className="text-xs font-extrabold text-muted-foreground">حساب أدمن جديد — كلمة السر معاك انت بس، مش بتتولد ولا تتخزن في أي لوج:</p>
+          <div className="grid gap-3 md:grid-cols-3">
+            <input dir="ltr" className={cn(inputCls2, "text-left nk-num")} value={username} onChange={(e) => setUsername(e.target.value.trim().toLowerCase())} placeholder="اسم المستخدم الجديد" />
+            <input className={inputCls2} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="اسم صاحب الحساب" />
+            <input dir="ltr" type="password" className={cn(inputCls2, "text-left nk-num")} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="كلمة سر (8+ حروف وأرقام)" />
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={createAdmin} disabled={busy || !username || !displayName || !password}
+              className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow disabled:opacity-60">
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+              أنشئ الحساب
+            </button>
+            <button onClick={() => setOpen(false)} disabled={busy}
+              className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إقفال</button>
+          </div>
+        </div>
+      </div>
+    </SectionCard>
+  );
+}
+
 export function AdminCentersView({ data, reload }: { data: AdminData | null; reload: () => void }) {
   const [detail, setDetail] = useState<AdminData["centers"][number] | null>(null);
   const [supportFor, setSupportFor] = useState<AdminData["users"][number] | null>(null);
@@ -118,6 +299,10 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
   return (
     <div className="space-y-4">
       <PageHeader title="السناتر" subtitle={`${data.totals.activeCenters} سنتر شغال من ${data.totals.centers}`} />
+
+      {/* ===== Batch 2 — طلبات المالك: إضافة سنتر مباشر + إدارة حسابات الأدمن ===== */}
+      <AdminCreateCenterCard reload={reload} />
+      <AdminAccountsCard data={data} reload={reload} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="عدد السنترات" value={data.totals.centers} tone="brand" icon={<Building2 className="w-4 h-4" />} />

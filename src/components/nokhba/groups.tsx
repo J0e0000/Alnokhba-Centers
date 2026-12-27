@@ -17,8 +17,15 @@ import {
 type Academics = {
   grades: { id: string; name: string; code: string | null; stage: string | null; order: number }[];
   counters?: Record<string, number>; // عدّاد الأكواد الهرمية — الرقم الجاي لكل صف
-  subjects: { id: string; name: string }[];
+  subjects: { id: string; name: string; key?: string | null; isActive?: boolean; order?: number }[];
   teachers: { id: string; name: string; phone: string | null; isActive: boolean; loginCode: string | null }[];
+  // ===== Batch 2 — النموذج المترابط =====
+  stages?: { id: string; name: string; code: string | null; order: number }[];
+  streamsByGrade?: Record<string, { id: string; key: string; name: string; system: string | null; isActive: boolean }[]>;
+  subjectGrades?: { id: string; gradeId: string; subjectId: string; streamId: string | null; isOffered: boolean; electiveGroup: string | null }[];
+  teacherScopes?: Record<string, string[]>; // teacherId → gradeIds
+  teacherSubjectScopes?: Record<string, string[]>; // teacherId → subjectIds
+  rooms?: { id: string; name: string; capacity: number | null }[];
   groups: {
     id: string; name: string; subject: string; subjectId: string; grade: string; gradeId: string;
     teacher: string | null; teacherId: string | null; price: number; teacherPercent: number;
@@ -452,6 +459,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
       gradeCode: "", // بادئة الكود الهرمي للمرحلة
       gradeStage: "", // المرحلة التعليمية
       gradeNext: "", // إزاحة عدّاد الأكواد للأمام (اختياري — للتعديل فقط)
+      // ===== Batch 2 =====
+      roomId: "", // القاعة من جدول القاعات (اختياري)
+      day: "6", start: "16:00", end: "17:30", // موعد المجموعة الإجباري (الافتراضي: السبت 4:00-5:30)
+      streamId: "", // شعبة المجموعة (للصفوف المقيدة بالشعب)
+      // نطاق المدرس (الإنشاء الجديد)
+      teacherGrades: [] as string[], teacherSubjects: [] as string[], teacherStreams: [] as string[],
+      teacherSection: "ARABIC",
     };
     if (mode === "group" && existing) {
       const g = existing as Academics["groups"][number];
@@ -490,8 +504,26 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           // §7 أكواد المجموعة — مفصولة بفواصل عربية/إنجليزية/مسافات
           codes: form.codes.split(/[،,؛;\s]+/).map((c) => c.trim()).filter(Boolean),
         });
+        // Batch 2: المجموعة بتتولد بموعدها في نفس النبضة — إنشاء بدون وقت بيرفضه
+        // السيرفر («لازم وقت للمجموعة»). التعديل الزمني بيفضل من شاشة الجدول.
+        if (!editId) {
+          body.slots = [{ dayOfWeek: parseInt(form.day, 10), start: form.start, end: form.end }];
+          if (form.roomId) body.roomId = form.roomId;
+          if (form.streamId) body.streamId = form.streamId;
+        }
       }
-      if (mode === "teacher") Object.assign(body, { phone: form.phone });
+      if (mode === "teacher") {
+        Object.assign(body, { phone: form.phone });
+        // Batch 2: نطاق المدرس — إنشاء دايمًا بيبعته (إجباري)، تعديل بيبعته
+        // بس لما يكون فيه نطاق مكتمل عشان ما يمسحش نطاق موجود بالغلط
+        const fullScope = form.teacherGrades.length > 0 && form.teacherSubjects.length > 0;
+        if (!editId || fullScope) {
+          body.grades = form.teacherGrades;
+          body.subjectIds = form.teacherSubjects;
+          body.streamKeys = form.teacherStreams;
+          body.languageSection = form.teacherSection;
+        }
+      }
       if (mode === "grade") {
         Object.assign(body, {
           code: form.gradeCode.trim(), // فاضي = مسح البادئة (الصف يرجع للنظام العادي)
@@ -520,6 +552,38 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
 
   const title = mode === "group" ? "مجموعة" : mode === "subject" ? "مادة" : mode === "grade" ? "مرحلة" : "مدرس";
 
+  // ===== Batch 2 — القوايم المقيدة (النموذج المترابط) =====
+  // المواد: لو الصف عنده مصفوفة منهج → المواد المعروضة فيه بس؛ الصف القديم
+  // من غير مصفوفة → كل المواد (زي السلوك القديم — والسيرفر بيتصرف)
+  const gradeMatrix = (data.subjectGrades ?? []).filter((r) => r.gradeId === form.gradeId && r.isOffered);
+  const subjectOptions = gradeMatrix.length > 0
+    ? data.subjects.filter((s) => gradeMatrix.some((r) => r.subjectId === s.id))
+    : data.subjects;
+  // المدرسين: لو فيه نطاق مدخل للمدرسين خالص → مدرسين المادة في الصف ده بس؛
+  // سنتر مدرسينه لسه من غير نطاق → القايمة كلها (والسيرفر بيتحقق برضه)
+  const effectiveSubjectId = subjectOptions.some((s) => s.id === form.subjectId) ? form.subjectId : (subjectOptions[0]?.id ?? "");
+  const anyScope = data.teacherScopes && Object.keys(data.teacherScopes).length > 0;
+  const teacherOptions = anyScope && effectiveSubjectId
+    ? data.teachers.filter((t) => t.isActive
+        && (data.teacherScopes?.[t.id]?.includes(form.gradeId) ?? false)
+        && (data.teacherSubjectScopes?.[t.id]?.includes(effectiveSubjectId) ?? false))
+    : data.teachers.filter((t) => t.isActive);
+  // شعب الصفوف الثانوية المختارة في نطاق المدرس — قايمة الشيبس
+  const teacherStreamOptions = (data.streamsByGrade ?? {});
+  const chosenSecondaryStreams = Object.fromEntries(
+    Object.entries(teacherStreamOptions).filter(([gradeId, list]) =>
+      form.teacherGrades.includes(gradeId) && list.length > 1),
+  );
+  const streamChips = [...new Map(
+    Object.values(chosenSecondaryStreams).flat().filter((s) => s.isActive).map((s) => [s.key, s]),
+  ).values()];
+  // شعب الصف المختار — للمجموعات: الصف المقيد بالشعب لازم يشيل شعبة المجموعة
+  const gradeStreams = (data.streamsByGrade ?? {})[form.gradeId]?.filter((s) => s.isActive) ?? [];
+  const subjectRowsForGrade = gradeMatrix.filter((r) => r.subjectId === effectiveSubjectId);
+  const hasAllStreamRow = subjectRowsForGrade.some((r) => !r.streamId);
+  const streamValue = gradeStreams.some((s) => s.id === form.streamId) ? form.streamId : "";
+  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto nk-scroll">
@@ -531,22 +595,50 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="A" />
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="المرحلة" required>
-                  <select className={inputCls(false)} value={form.gradeId} onChange={(e) => setForm({ ...form, gradeId: e.target.value })}>
+                <Field label="الصف" required>
+                  <select className={inputCls(false)} value={form.gradeId} onChange={(e) => setForm({ ...form, gradeId: e.target.value, subjectId: "", teacherId: "", streamId: "" })}>
                     {data.grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                   </select>
                 </Field>
-                <Field label="المادة" required>
-                  <select className={inputCls(false)} value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })}>
-                    {data.subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                <Field label="المادة" required hint={gradeMatrix.length > 0 ? "مواد الصف ده المعروضة بس — من المنهج المسجل" : undefined}>
+                  <select className={inputCls(false)} value={subjectOptions.some((s) => s.id === form.subjectId) ? form.subjectId : (subjectOptions[0]?.id ?? "")}
+                    onChange={(e) => setForm({ ...form, subjectId: e.target.value, teacherId: "" })}>
+                    {subjectOptions.length === 0 && <option value="">المواد لسه متسجلة للصف ده</option>}
+                    {subjectOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </Field>
               </div>
-              <Field label="المدرس">
-                <select className={inputCls(false)} value={form.teacherId} onChange={(e) => setForm({ ...form, teacherId: e.target.value })}>
-                  <option value="">بدون مدرس</option>
-                  {data.teachers.filter((t) => t.isActive).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              <Field label="المدرس" required hint={teacherOptions.length !== data.teachers.length ? "مدرسين المادة دي في الصف ده بس — من نطاق المدرسين" : undefined}>
+                <select className={inputCls(false)} value={teacherOptions.some((t) => t.id === form.teacherId) ? form.teacherId : ""}
+                  onChange={(e) => setForm({ ...form, teacherId: e.target.value })}>
+                  <option value="">— اختار المدرس —</option>
+                  {teacherOptions.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
+              </Field>
+              {/* شعبة المجموعة — بتظهر بس للصفوف المقيدة بالشعب/المسارات */}
+              {gradeStreams.length > 1 && (
+                <Field label="الشعبة / المسار" required={!hasAllStreamRow}
+                  hint={hasAllStreamRow ? "«كل الشعب» متاحة للمادة دي — أو قيّد المجموعة بشعبة واحدة" : "المادة دي مقيدة بشعب محددة — اختار شعبة المجموعة"}>
+                  <select className={inputCls(false)} value={streamValue}
+                    onChange={(e) => setForm({ ...form, streamId: e.target.value })}>
+                    {hasAllStreamRow && <option value="">كل الشعب</option>}
+                    {gradeStreams.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </Field>
+              )}
+              {/* Batch 2: موعد المجموعة الإجباري — المجموعة من غير وقت مش بتتحفظ أصلًا */}
+              <Field label="موعد الحصة" required hint="الجدول بيتحدث لوحده بمجرد الحفظ — لو المدرس أو القاعة محجوزين بنفس الوقت هيترد عليك باسم المجموعة المتعارضة">
+                <div className="grid grid-cols-3 gap-2">
+                  <select className={inputCls(false)} value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })}>
+                    {[["0", "الأحد"], ["1", "الإتنين"], ["2", "التلات"], ["3", "الأربع"], ["4", "الخميس"], ["5", "الجمعة"], ["6", "السبت"]].map(([v, l]) => (
+                      <option key={v} value={v}>{l}</option>
+                    ))}
+                  </select>
+                  <input dir="ltr" type="time" className={cn(inputCls(false), "text-center nk-num")} value={form.start}
+                    onChange={(e) => setForm({ ...form, start: e.target.value })} />
+                  <input dir="ltr" type="time" className={cn(inputCls(false), "text-center nk-num")} value={form.end}
+                    onChange={(e) => setForm({ ...form, end: e.target.value })} />
+                </div>
               </Field>
               <div className="grid grid-cols-3 gap-3">
                 <Field label="سعر الحصة (ج)" required>
@@ -582,6 +674,61 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
               <Field label="الموبايل" hint="لازم عشان يدخل بورتال المدرس">
                 <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "nk-num")} value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/[^\d]/g, "").slice(0, 11) })} placeholder="01xxxxxxxxx" />
+              </Field>
+              {/* ===== Batch 2: نطاق المدرس — الصفوف والمواد والشعب والقسم اللغوي ===== */}
+              <Field label="الصفوف اللي بيدرّسها" required hint="المرحلة بتتشتق من الصفوف — واختيار الصف بيقيد المواد اللي تظهر بعده">
+                <div className="flex flex-wrap gap-1.5">
+                  {data.grades.map((g) => (
+                    <button key={g.id} type="button" onClick={() => setForm({ ...form, teacherGrades: toggle(form.teacherGrades, g.id), teacherStreams: [] })}
+                      className={cn("rounded-full border px-2.5 py-1 text-xs font-bold transition",
+                        form.teacherGrades.includes(g.id)
+                          ? "nk-brand-bg text-white border-transparent shadow"
+                          : "border-border text-muted-foreground hover:bg-muted/60")}>
+                      {g.name}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <Field label="المواد اللي بيدرّسها" required hint="ممنوع مادة مش بتُدرَّس في صفوفه — السيرفر بيرفض الزوج الغلط">
+                <div className="flex flex-wrap gap-1.5">
+                  {(form.teacherGrades.length === 0
+                    ? data.subjects
+                    : data.subjects.filter((s) => {
+                        const matrix = (data.subjectGrades ?? []).filter((r) => form.teacherGrades.includes(r.gradeId));
+                        return matrix.length === 0 ? true : matrix.some((r) => r.subjectId === s.id && r.isOffered);
+                      })
+                  ).map((s) => (
+                    <button key={s.id} type="button" onClick={() => setForm({ ...form, teacherSubjects: toggle(form.teacherSubjects, s.id) })}
+                      className={cn("rounded-full border px-2.5 py-1 text-xs font-bold transition",
+                        form.teacherSubjects.includes(s.id)
+                          ? "nk-brand-bg text-white border-transparent shadow"
+                          : "border-border text-muted-foreground hover:bg-muted/60")}>
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              {Object.keys(chosenSecondaryStreams).length > 0 && (
+                <Field label="الشعب (للصفوف الثانوية)" required hint="«عام» معناها بيدرّس كل الشعب">
+                  <div className="flex flex-wrap gap-1.5">
+                    {streamChips.map((s) => (
+                      <button key={s.key} type="button" onClick={() => setForm({ ...form, teacherStreams: toggle(form.teacherStreams, s.key) })}
+                        className={cn("rounded-full border px-2.5 py-1 text-xs font-bold transition",
+                          form.teacherStreams.includes(s.key)
+                            ? "nk-brand-bg text-white border-transparent shadow"
+                            : "border-border text-muted-foreground hover:bg-muted/60")}>
+                        {s.name}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+              )}
+              <Field label="القسم اللغوي" required hint="عربي/إنجليزي بيحدد مين يظهر لمن في التسجيل — منفصلة تمامًا عن شعبة الصف">
+                <select className={inputCls(false)} value={form.teacherSection} onChange={(e) => setForm({ ...form, teacherSection: e.target.value })}>
+                  <option value="ARABIC">عربي</option>
+                  <option value="ENGLISH">إنجليزي</option>
+                  <option value="BOTH">الاثنين</option>
+                </select>
               </Field>
               {editId && (
                 <div className="rounded-xl border border-dashed border-border bg-muted/40 p-3.5 space-y-2">

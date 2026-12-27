@@ -3,6 +3,7 @@ import { ok, handler, readJson } from "@/lib/api";
 import { requireModule } from "@/lib/entitlements";
 import { assertStudentQuotaTx } from "@/lib/entitlements";
 import { requireCenterUser, canRegisterStudents, generateQrToken, ApiError } from "@/lib/auth";
+import { enrollStudentTx } from "@/lib/academic";
 import { generateStudentCodeInTx } from "@/lib/student-codes";
 import { hasCapability } from "@/lib/center-capabilities";
 import { hasPermission } from "@/lib/permissions";
@@ -99,6 +100,8 @@ type CreateBody = {
   name?: string; phone?: string; parentName?: string; parentPhone?: string;
   gradeId?: string; school?: string; groupIds?: string[]; status?: string; notes?: string; code?: string;
   subjects?: unknown; // §1 مواد الطالب (array أسماء) — اختياري
+  // Batch 2: شعبة/مسار الطالب (إجباري في الواجهة لصفوف الثانوي — سيرفريًا بيتحقق إنه من الصف)
+  streamId?: string;
 };
 
 /** POST /api/students — register new student with smart validation */
@@ -137,6 +140,13 @@ export const POST = handler(async (req: Request) => {
   if (!gradeId) throw new ApiError("اختار مرحلة الطالب.");
   const grade = await db.grade.findFirst({ where: { id: gradeId, centerId: user.centerId } });
   if (!grade) throw new ApiError("المرحلة اللي اخترتها مش موجودة في السنتر ده.");
+
+  // Batch 2: شعبة الطالب — لازم تكون من صفه فعلًا (الفلترة كلها بتتقيد بيها)
+  const streamId = String(body.streamId ?? "");
+  if (streamId) {
+    const stream = await db.stream.findFirst({ where: { id: streamId, centerId: user.centerId, gradeId, isActive: true } });
+    if (!stream) throw new ApiError("الشعبة اللي اخترتها مش من الصف ده.", 422);
+  }
 
   const groupIds = Array.isArray(body.groupIds) ? body.groupIds.map(String) : [];
   const groups = groupIds.length
@@ -194,6 +204,7 @@ export const POST = handler(async (req: Request) => {
         parentName,
         parentPhone: parentPhoneNorm,
         gradeId,
+        ...(streamId ? { streamId } : {}),
         school: body.school?.trim() || null,
         // §1 مواد الطالب (JSON أسماء) — بتحدد المجموعات المؤهلة والجدول
         ...(subjectsJson(body.subjects) ? { subjects: subjectsJson(body.subjects) } : {}),
@@ -209,9 +220,15 @@ export const POST = handler(async (req: Request) => {
         422
       );
     }
+    // Batch 2 §7.3: مسار الكتابة الموحد — عضوية المجموعة + المادة بالمصفوفة + المرآة
+    // من enrollStudentTx (نفس المسار اللي بيستخدمه التسجيل الذاتي والموافقة بضغطة)
     for (const g of groups) {
-      await tx.studentGroup.create({
-        data: { studentId: st.id, groupId: g.id, registeredBy: user.id },
+      await enrollStudentTx(tx, user.centerId, {
+        studentId: st.id,
+        groupId: g.id,
+        approved: true,
+        registeredBy: user.id,
+        streamId: streamId || null,
       });
     }
     return { st, hier };

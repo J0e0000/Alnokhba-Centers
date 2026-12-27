@@ -58,6 +58,19 @@ case "$DATABASE_URL" in
       # فشله مش حاجز للنشر — بيتكرر تلقائيًا مع كل نشر (upsert بالـslug).
       DATABASE_URL="$PUSH_URL" timeout 120 npx tsx scripts/seed-teachers-center.ts --confirm --skip-manager \
         || echo "   seed: فشل — غير حاجز للنشر (هيعاد في النشر الجاي)"
+
+      echo "── Backfill: ربط النموذج المترابط (Batch 2 — إضافة فقط + checksum أكواد الطلاب)"
+      # stageId + startMin/endMin + القاعات + StudentGroup.centerId + StudentSubject.
+      # checksum كود الطالب/QR بيكسر السكريبت لو اتغيّر — فشله مش حاجز للنشر.
+      DATABASE_URL="$PUSH_URL" timeout 180 npx tsx scripts/backfill-academic-links.mts --confirm \
+        || echo "   backfill-links: فشل — غير حاجز للنشر (هيعاد في النشر الجاي)"
+
+      echo "── Seed: سنتر إكسبريس + المنهج المصري الكاني (Batch 2 §3 — idempotent)"
+      # سنتر + 3 مراحل + 12 صف + الشعب + 37 مادة + مصفوفة — بدون طلاب/مجموعات.
+      # --skip-manager: حساب المدير بيتعمل من أدمن المنصة (رقم الموبايل مش في البيئة)
+      # أو يدوي بـEXPRESS_MANAGER_PHONE. فشله مش حاجز للنشر — بيتكرر مع كل نشر.
+      DATABASE_URL="$PUSH_URL" timeout 180 npx tsx scripts/seed-center-express.ts --confirm --skip-manager \
+        || echo "   seed-express: فشل — غير حاجز للنشر (هيعاد في النشر الجاي)"
     else
       echo "── db push: FAILED after 3 attempts — ABORTING the deploy (exit 1)."
       echo "   ليه؟ كود جديد على سكيما قديمة = انفصام (حصل فعلًا: Expense.createdByName"

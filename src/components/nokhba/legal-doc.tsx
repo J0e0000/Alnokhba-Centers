@@ -28,6 +28,12 @@ export function LegalDoc({
           <p className="text-xs font-extrabold text-[#8A6D2F] mb-2">منظومة النخبة — AlNokhba Management</p>
           <h1 className="text-2xl md:text-3xl font-black text-[#0B1F3A]">{title}</h1>
           <p className="text-xs font-bold text-slate-500 mt-2">آخر مراجعة: {updated}</p>
+          {/* Batch 2 §9: الـplaceholders المعلنة ظاهرة ومش مخفية — لحد ما المالك يبعت القيم الرسمية */}
+          {LEGAL.pendingCompletion && (
+            <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-800">
+              الصفحة قيد الاستكمال — بيانات الكيان القانوني الرسمية لسه ما وصلتش، والبديل ظاهر بين أقواس [ ] لحد ما تُستكمل.
+            </p>
+          )}
         </header>
 
         <div className="space-y-5 [&_h2]:text-lg [&_h2]:font-black [&_h2]:text-[#0B1F3A] [&_h2]:mt-8 [&_h2]:mb-2
