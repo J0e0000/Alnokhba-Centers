@@ -315,21 +315,32 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
         }
       />
 
-      {/* ===== تنبيهات الجدول الذكية ===== */}
+      {/* ===== تنبيهات الجدول الذكية (سطر واحد قابل للفتح) ===== */}
       {data.conflicts && data.conflicts.length > 0 && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2 dark:bg-amber-500/10 dark:border-amber-500/40">
-          <button onClick={() => setAlertsOpen(!alertsOpen)} className="w-full font-extrabold text-sm flex items-center gap-2 text-amber-800 dark:text-amber-300" aria-expanded={alertsOpen}>
-            <AlertTriangle className="w-4 h-4" /> تنبيهات الجدول: {data.conflicts.length} ملاحظة
-            <span className="ms-auto text-[11px] font-bold">{alertsOpen ? "إخفاء" : "عرض"}</span>
+        <div className="rounded-xl border border-amber-300/70 bg-amber-50/80 dark:bg-amber-500/10 dark:border-amber-500/40">
+          <button
+            type="button"
+            onClick={() => setAlertsOpen(!alertsOpen)}
+            className="w-full px-3 py-2 font-bold text-xs flex items-center gap-2 text-amber-800 dark:text-amber-300"
+            aria-expanded={alertsOpen}
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">تنبيهات الجدول: {data.conflicts.length} ملاحظة</span>
+            <span className="ms-auto text-[11px] font-extrabold shrink-0">{alertsOpen ? "إخفاء" : "عرض التفاصيل"}</span>
           </button>
           {alertsOpen && (
-            <div className="space-y-1.5">
+            <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-amber-200/70 dark:border-amber-500/20">
               {data.conflicts.slice(0, 8).map((c, i) => (
-                <div key={i} className="rounded-xl bg-white/70 px-3 py-2 dark:bg-white/5">
+                <div key={i} className="rounded-lg bg-white/70 px-2.5 py-1.5 dark:bg-white/5">
                   <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200">{c.label}</p>
                   <p className="text-[11px] font-bold text-amber-800/80 dark:text-amber-300/80">{c.detail}</p>
                 </div>
               ))}
+              {data.conflicts.length > 8 && (
+                <p className="text-[10px] font-bold text-amber-800/80 dark:text-amber-300/80">
+                  +{data.conflicts.length - 8} ملاحظة إضافية.
+                </p>
+              )}
               <p className="text-[10px] font-bold text-amber-800/70 dark:text-amber-300/70">
                 التنبيهات استشارية بس، مفيش أي تغيير تلقائي على جدولك.
               </p>
