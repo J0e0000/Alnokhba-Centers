@@ -49,7 +49,7 @@ export default function PricingPage() {
       </ul>
 
       <p className="text-sm font-bold text-slate-500">
-        الأسعار دي المعتمدة من إدارة المنصة (آخر تحديث: 2026-08-27) وقابلة للتعديل
+        الأسعار دي المعتمدة من إدارة المنصة (آخر مراجعة للأسعار: {LEGAL.lastReviewed}) وقابلة للتعديل
         بإبلاغ السنترات المشتركة مسبقًا. الاسترداد وفق صفحة{" "}
         <a href="/refund" className="underline">سياسة الاسترداد</a>.
       </p>
