@@ -16,10 +16,17 @@
 # SQLite (local): standard generate.
 set -e
 
+# التشخيص عبر AuditLog (مفيش توكن Vercel للـlogs) — كل خطوة بتكتب سطر، الفشل بيسجل سبه
+blog() {
+  DATABASE_URL="${PUSH_URL:-$DATABASE_URL}" timeout 60 npx tsx scripts/build-log.mts "$1" 2>/dev/null || true
+}
+
 case "$DATABASE_URL" in
   postgres*)
     echo "── Prisma: PostgreSQL detected — generating client from schema.postgres.prisma"
-    npx prisma generate --schema=prisma/schema.postgres.prisma
+    blog "step1: generate start (schema.postgres)"
+    npx prisma generate --schema=prisma/schema.postgres.prisma || { blog "FAILED: prisma generate — $(npx prisma generate --schema=prisma/schema.postgres.prisma 2>&1 | tail -3 | tr '\n' ' ')"; exit 1; }
+    blog "step1: generate ✓"
 
     echo "── Prisma: schema sync (db push — additive only, 3 attempts × 180s)"
     # الانفصام ده حصل فعلًا: بوش واحد فشل والكود انشر بيه → كل راوتس الاستحقاق 500.
@@ -34,12 +41,15 @@ case "$DATABASE_URL" in
         echo "── db push: using SESSION pooler (5432) for DDL instead of transaction pooler"
         ;;
     esac
+    blog "step2: db push start (PUSH_URL port: $(printf '%s' "$PUSH_URL" | sed 's/.*:\([0-9]*\)\/.*/\1/'))"
     push_ok=0
     for attempt in 1 2 3; do
-      if DATABASE_URL="$PUSH_URL" timeout 180 npx prisma db push --schema=prisma/schema.postgres.prisma --skip-generate; then
+      if DATABASE_URL="$PUSH_URL" timeout 180 npx prisma db push --schema=prisma/schema.postgres.prisma --skip-generate 2>/tmp/push-err.txt; then
         push_ok=1
+        blog "step2: db push ✓ (attempt $attempt)"
         break
       fi
+      blog "step2: db push attempt $attempt FAILED — $(tail -2 /tmp/push-err.txt 2>/dev/null | tr '\n' ' ' | head -c 300)"
       echo "── db push: attempt $attempt failed — retrying in 15s"
       sleep 15
     done
@@ -54,6 +64,7 @@ case "$DATABASE_URL" in
           echo "── db push fallback: the live schema is ALREADY in sync — continuing deploy ✓"
           push_ok=1
         elif grep -qE "DROP TABLE|DROP COLUMN|ALTER COLUMN|DELETE FROM|UPDATE " /tmp/pending.sql; then
+          blog "FAILED: push fallback — destructive ops in diff (data protection)"
           echo "── db push fallback: the diff has DESTRUCTIVE ops — ABORTING (data protection)."
           head -20 /tmp/pending.sql
           exit 1
@@ -61,7 +72,10 @@ case "$DATABASE_URL" in
           echo "── db push fallback: applying additive DDL directly ($(grep -c "CREATE TABLE\|ALTER TABLE" /tmp/pending.sql || true) statements)"
           if DATABASE_URL="$PUSH_URL" timeout 300 npx prisma db execute --url "$PUSH_URL" --file /tmp/pending.sql; then
             echo "── db push fallback: additive DDL applied ✓"
+            blog "step2-fallback: additive DDL applied ✓"
             push_ok=1
+          else
+            blog "FAILED: push fallback db execute — $(tail -2 /tmp/exec-err.txt 2>/dev/null | tr '\n' ' ' | head -c 300)"
           fi
         fi
       fi
@@ -95,6 +109,7 @@ case "$DATABASE_URL" in
       DATABASE_URL="$PUSH_URL" timeout 180 npx tsx scripts/seed-center-express.ts --confirm --skip-manager \
         || echo "   seed-express: فشل — غير حاجز للنشر (هيعاد في النشر الجاي)"
     else
+      blog "FAILED: db push after 3 attempts + fallback — deploying ABORTED"
       echo "── db push: FAILED after 3 attempts — ABORTING the deploy (exit 1)."
       echo "   ليه؟ كود جديد على سكيما قديمة = انفصام (حصل فعلًا: Expense.createdByName"
       echo "   مش موجودة → كل شاشات الحسابات/المصروفات 500). النشر القديم بيفضل شغال"
@@ -127,7 +142,9 @@ rm -rf qae scratch backups db scripts/showcase scripts/showcase_build scripts/mo
 rm -f scripts/*.pdf scripts/*.png scripts/*.jpg scripts/*.jpeg scripts/*.webp 2>/dev/null || true
 
 echo "── Next.js build"
+blog "step3: next build start"
 # Turbopack persistent cache خدعتنا مرة: البناء طلع CSS قديم من كاش Vercel البعيد
 # مع أسماء chunk جديدة — فالنشر شكلته صح ومحتواه قديم. البناء النضيف دايمًا أضمن.
 rm -rf .next
-NODE_OPTIONS=--max-old-space-size=3072 npx next build
+NODE_OPTIONS=--max-old-space-size=3072 npx next build 2>/tmp/next-err.txt || { blog "FAILED: next build — $(tail -4 /tmp/next-err.txt 2>/dev/null | tr '\n' ' ' | head -c 380)"; exit 1; }
+blog "step3: next build ✓"
