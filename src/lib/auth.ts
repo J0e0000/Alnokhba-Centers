@@ -71,6 +71,8 @@ export type SessionUser = {
   role: "ADMIN" | "MANAGER" | "RECEPTIONIST" | "TEACHER";
   centerId: string | null;
   canAddStudents: boolean;
+  // كلمة سر مؤقتة — إجبار تغييرها عند أول دخول (brief الإنتاج ١.٢)
+  mustChangePassword: boolean;
   // ربط حساب المدرس بكيانه في الجدول (TEACHER بس) — الداشبورد يفلتر لحصصه به
   teacherRefId: string | null;
   // الصلاحيات الدقيقة المحسومة (للواجهات + لفحوص السيرفر في كل مكان)
@@ -304,6 +306,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     role: role as SessionUser["role"],
     centerId: u.centerId,
     canAddStudents: u.canAddStudents,
+    mustChangePassword: u.mustChangePassword === true,
     teacherRefId: u.teacherRefId ?? null,
     permissions: permissionsForClient(u),
     modules: u.modules ?? null,

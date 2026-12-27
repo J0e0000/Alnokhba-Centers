@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { cn } from "@/lib/utils";
 import { AlNokhbaMark } from "./shared";
 import { api, applyCenterBranding, type SessionUser } from "./lib";
 import { AdminShell, NAV_LABELS, type ViewId, type AdminViewId } from "./shell";
@@ -34,6 +35,65 @@ function ViewLoading() {
       <div className="flex flex-col items-center gap-3">
         <AlNokhbaMark size={44} />
         <span className="w-6 h-6 rounded-full border-[3px] border-[var(--c-primary)] border-t-transparent animate-spin" />
+      </div>
+    </div>
+  );
+}
+
+/** بوابة إجبار تغيير كلمة السر المؤقتة (brief الإنتاج ١.٢) — المستخدم اللي الأدمن عيّنله
+ *  كلمة سر مؤقتة مش هيوصل لأي شاشة قبل ما يكتب كلمة سر جديدة من عنده. */
+function ForcedPasswordGate({ user, onLogout, onDone }: { user: SessionUser; onLogout: () => void; onDone: (u: SessionUser) => void }) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit() {
+    if (busy) return;
+    setError("");
+    if (next.length < 8) { setError("كلمة السر الجديدة لازم 8 حروف على الأقل — الأطول أقوى."); return; }
+    if (!/[A-Za-z]/.test(next) || !/\d/.test(next)) { setError("الكلمة الجديدة لازم فيها حروف وأرقام على الأقل."); return; }
+    if (next !== confirmPw) { setError("الكلمتين مش متطابقتين."); return; }
+    if (next === current) { setError("الكلمة الجديدة لازم تكون مختلفة عن المؤقتة."); return; }
+    setBusy(true);
+    try {
+      const res = await api<{ ok: boolean; user: SessionUser | null }>("/api/auth", {
+        method: "POST",
+        body: { action: "change-password", currentPassword: current, newPassword: next },
+      });
+      if (res.user) { onDone(res.user); } else { window.location.reload(); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "حصل خطأ — جرب تاني.");
+    } finally { setBusy(false); }
+  }
+
+  const inputCls = "w-full rounded-xl border border-border bg-card px-3.5 py-3 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--c-primary)]/40";
+  return (
+    <div className="min-h-screen grid place-items-center bg-background px-4" dir="rtl">
+      <div className="w-full max-w-sm space-y-5">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <AlNokhbaMark size={48} />
+          <h1 className="text-lg font-extrabold">حوّل كلمة السر المؤقتة</h1>
+          <p className="text-xs font-bold text-muted-foreground leading-relaxed">
+            أهلاً {user.name} — حسابك اتعمله كلمة سر مؤقتة من الإدارة. اكتب كلمة سر جديدة من عندك عشان تكمل، ودي آخر مرة تسمع عن الموضوع ده.
+          </p>
+        </div>
+        <div className="space-y-2.5">
+          <input dir="ltr" type="password" autoComplete="current-password" className={cn(inputCls, "text-left")}
+            value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="كلمة السر المؤقتة الحالية" />
+          <input dir="ltr" type="password" autoComplete="new-password" className={cn(inputCls, "text-left")}
+            value={next} onChange={(e) => setNext(e.target.value)} placeholder="كلمة السر الجديدة (8+ حروف وأرقام)" />
+          <input dir="ltr" type="password" autoComplete="new-password" className={cn(inputCls, "text-left")}
+            value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} placeholder="أعد كتابة كلمة السر الجديدة" />
+          {error && <p className="text-xs font-extrabold text-rose-600 leading-relaxed">{error}</p>}
+          <button onClick={submit} disabled={busy || !current || !next || !confirmPw}
+            className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3.5 text-sm shadow disabled:opacity-60">
+            {busy ? "جاري الحفظ…" : "احفظ وادخل"}
+          </button>
+          <button onClick={onLogout}
+            className="w-full text-xs font-bold text-muted-foreground hover:text-foreground py-2">تسجيل خروج</button>
+        </div>
       </div>
     </div>
   );
@@ -316,6 +376,11 @@ export function App() {
         </div>
       </div>
     );
+  }
+
+  // كلمة سر مؤقتة معيّنة من الأدمن/المدير — مفيش أي شاشة قبل ما المستخدم يغيّرها (brief الإنتاج ١.٢)
+  if (user.mustChangePassword) {
+    return <ForcedPasswordGate user={user} onLogout={onLogout} onDone={(u) => setUser(u)} />;
   }
 
   if (user.role === "ADMIN") {

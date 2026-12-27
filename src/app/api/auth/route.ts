@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
+import { cookies } from "next/headers";
 import { ok, handler, readJson } from "@/lib/api";
-import { createSession, destroySession, getSessionUser, verifyPassword, rateLimit, ApiError, hashPassword, endSupportSession, durableRateLimit } from "@/lib/auth";
+import { createSession, destroySession, getSessionUser, verifyPassword, rateLimit, ApiError, hashPassword, endSupportSession, durableRateLimit, SESSION_COOKIE } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits } from "@/lib/normalize";
 import { notifyAdmins } from "@/lib/staff-notify";
@@ -10,13 +11,16 @@ export const dynamic = "force-dynamic";
 type AuthBody = {
   username?: string;
   password?: string;
-  action?: "update-prefs" | "support-exit" | "signup";
+  action?: "update-prefs" | "support-exit" | "signup" | "change-password";
   // prefs
   autoPrintReceipt?: boolean;
   receiptFormat?: string;
   // signup
   name?: string;
   phone?: string;
+  // change-password (إجبار تغيير كلمة السر المؤقتة — brief الإنتاج ١.٢)
+  currentPassword?: string;
+  newPassword?: string;
 };
 
 /** POST /api/auth — login (password) + prefs */
@@ -37,6 +41,42 @@ export const POST = handler(async (req: Request) => {
     });
     const restored = await getSessionUser();
     return ok({ ok: true, user: restored });
+  }
+
+  // ---------- تغيير كلمة السر من المستخدم نفسه (إجبار الكلمة المؤقتة عند أول دخول) ----------
+  if (action === "change-password") {
+    const current = await getSessionUser();
+    if (!current) throw new ApiError("لازم تسجل دخول الأول.", 401);
+    const currentPassword = String(body.currentPassword ?? "");
+    const newPassword = String(body.newPassword ?? "");
+    if (!currentPassword || !newPassword) throw new ApiError("اكتب كلمة السر الحالية والجديدة.", 422);
+    if (newPassword.length < 8) throw new ApiError("كلمة السر الجديدة لازم 8 حروف على الأقل — الأطول أقوى.", 422);
+    if (!/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      throw new ApiError("كلمة السر الجديدة لازم فيها حروف وأرقام على الأقل.", 422);
+    }
+    if (newPassword === currentPassword) throw new ApiError("الكلمة الجديدة لازم تكون مختلفة عن الحالية.", 422);
+    const row = await db.user.findUnique({ where: { id: current.id }, select: { passwordHash: true, mustChangePassword: true } });
+    if (!row || !verifyPassword(currentPassword, row.passwordHash)) {
+      throw new ApiError("كلمة السر الحالية غلط.", 401);
+    }
+    const actorToken = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+    await db.$transaction([
+      db.user.update({
+        where: { id: current.id },
+        data: { passwordHash: hashPassword(newPassword), mustChangePassword: false },
+      }),
+      // كل الجلسات القديمة تموت — غير جلسة المستخدم الحالية عشان ما يتفصلش هو
+      db.authSession.deleteMany({ where: { userId: current.id, token: { not: actorToken } } }),
+    ]);
+    await logAudit({
+      user: current,
+      action: "تغيير كلمة السر من المستخدم",
+      entity: "USER",
+      entityId: current.id,
+      after: { forced: row.mustChangePassword === true }, // الكلمة نفسها عمره ما بتتسجل
+    });
+    const fresh = await getSessionUser();
+    return ok({ ok: true, user: fresh });
   }
 
   // ---------- تحديث إعدادات الطباعة الشخصية (أي مستخدم مسجل) ----------

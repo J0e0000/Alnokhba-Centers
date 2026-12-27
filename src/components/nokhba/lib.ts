@@ -119,6 +119,8 @@ export type SessionUser = {
   id: string; name: string; username: string;
   role: "ADMIN" | "MANAGER" | "RECEPTIONIST" | "TEACHER";
   centerId: string | null; canAddStudents: boolean;
+  /** كلمة سر مؤقتة معيّنة من الأدمن — إجبار تغييرها قبل أي شغل (brief الإنتاج ١.٢) */
+  mustChangePassword?: boolean;
   // الصلاحيات الدقيقة المحسومة من السيرفر (الواجهة بتتكيف بيها — الفحص الحقيقي سيرفر-سايد)
   permissions?: string[];
   // إعدادات الطباعة الشخصية (طباعة تلقائية بعد الدفع)

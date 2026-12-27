@@ -88,8 +88,8 @@ export const GET = handler(async () => {
     where: { centerId: { not: null } },
     select: {
       id: true, name: true, username: true, role: true, isActive: true, centerId: true, permissions: true, modules: true,
-      // شاشة الحسابات: حساب مدرس مربوط بكيانه في جدول المدرسين (اسم الكيان للعرض)
-      teacherRefId: true, teacherRef: { select: { name: true } },
+      // شاشة الحسابات: كلمة سر مؤقتة معلّقة (إجبار تغيير عند أول دخول) + حساب مدرس مربوط بكيانه
+      mustChangePassword: true, teacherRefId: true, teacherRef: { select: { name: true } },
       createdAt: true,
     },
     orderBy: { centerId: "asc" },
@@ -97,7 +97,7 @@ export const GET = handler(async () => {
   // Batch 2: حسابات أدمن المنصة (centerId = null) — لشاشة «حسابات الأدمن»
   const platformAdmins = await db.user.findMany({
     where: { role: "ADMIN", centerId: null },
-    select: { id: true, name: true, username: true, role: true, isActive: true, centerId: true },
+    select: { id: true, name: true, username: true, role: true, isActive: true, centerId: true, mustChangePassword: true },
     orderBy: { createdAt: "asc" },
   });
   const allUsers = [...platformAdmins, ...users];
@@ -269,7 +269,8 @@ type AdminAction = {
     | "sub-lifecycle" | "sub-events"
     | "set-plan-features" | "set-center-modules"
     | "set-user-permissions" | "set-user-modules" | "set-user-status"
-    | "center-create" | "admin-create" | "admin-remove";
+    | "center-create" | "admin-create" | "admin-remove"
+    | "center-create-staff";
   centerId?: string; planId?: string; months?: number;
   status?: string; markPaid?: boolean;
   // support access
@@ -294,6 +295,10 @@ type AdminAction = {
   newUsername?: string; newName?: string; newPassword?: string;
   // شاشة الحسابات — تعيين كلمة سر أي حساب (generate=true ⇒ توليد قوي ويرجع مرة واحدة)
   generate?: boolean;
+  // إجبار تغيير الكلمة المؤقتة عند أول دخول (brief الإنتاج ١.٢) — undefined ⇒ true مع التوليد
+  mustChange?: boolean;
+  // إنشاء حساب موظف لسنتر موجود
+  username?: string; role?: string;
 };
 
 /** POST /api/admin — renew / plan / status / support access / teams */
@@ -560,16 +565,81 @@ export const POST = handler(async (req: Request) => {
     if (password.length < 8) throw new ApiError("كلمة السر لازم 8 حروف على الأقل.", 422);
     if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) throw new ApiError("كلمة السر لازم فيها حروف وأرقام على الأقل.", 422);
     await db.$transaction([
-      db.user.update({ where: { id: target.id }, data: { passwordHash: hashPassword(password) } }),
+      db.user.update({
+        where: { id: target.id },
+        data: {
+          passwordHash: hashPassword(password),
+          // إجبار تغيير الكلمة المؤقتة عند أول دخول — افتراضيًا مع التوليد، واليدوي بقرار الأدمن (brief الإنتاج ١.٢)
+          mustChangePassword: body.mustChange === undefined ? body.generate === true : body.mustChange === true,
+        },
+      }),
       // قفل أي جلسة مفتوحة بالحساب — كلمة السر الجديدة هي المفتاح الوحيد
       db.authSession.deleteMany({ where: { userId: target.id } }),
     ]);
     await logAudit({
       user, action: target.id === user.id ? "تغيير كلمة سر حسابي" : "تعيين كلمة سر حساب",
       entity: "USER", entityId: target.id,
-      after: { username: target.username, generated: body.generate === true }, // الباسورد نفسه عمره ما بيتخزن في اللوج
+      after: { username: target.username, generated: body.generate === true, mustChange: body.mustChange === undefined ? body.generate === true : body.mustChange === true }, // الباسورد نفسه عمره ما بيتخزن في اللوج
     });
     return ok({ ok: true, ...(body.generate ? { password } : {}) });
+  }
+
+  if (body.action === "center-create-staff") {
+    // إنشاء حساب مدير/موظف لسنتر موجود من لوحة الأدمن — كلمة سر مؤقتة تظهر مرة واحدة
+    // + إجبار تغييرها عند أول دخول (brief الإنتاج ١.٢). الكلمة عمره ما بتتخزن في أي لوج.
+    const centerStaff = await db.center.findUnique({ where: { id: String(body.centerId ?? "") } });
+    if (!centerStaff) throw new ApiError("السنتر ده مش موجود.", 404);
+    const name = String(body.name ?? "").trim();
+    const username = String(body.username ?? "").trim().toLowerCase();
+    const role = String(body.role ?? "MANAGER").toUpperCase();
+    if (name.length < 3) throw new ApiError("اكتب اسم صاحب الحساب (3 حروف على الأقل).", 422);
+    if (!/^[a-z0-9_.]{3,20}$/.test(username)) {
+      throw new ApiError("اسم المستخدم لازم يكون حروف إنجليزية أو أرقام (3-20 حرف) من غير مسافات.", 422);
+    }
+    if (!["MANAGER", "RECEPTIONIST"].includes(role)) throw new ApiError("الوظيفة لازم تكون مدير أو استقبال.", 422);
+    const unameClash = await db.user.findUnique({ where: { username } });
+    if (unameClash) throw new ApiError(`اسم المستخدم «${username}» مستخدم قبل كده — اختار تاني.`, 409);
+    if (role === "MANAGER") {
+      const activeManager = await db.user.count({ where: { centerId: centerStaff.id, role: "MANAGER", isActive: true } });
+      if (activeManager >= 1) throw new ApiError("السنتر ده عليه مدير نشط بالفعل — عايز تعيين كلمة سر له من شاشة الحسابات بدل ده.", 409);
+    }
+    let password = String(body.newPassword ?? "");
+    const generated = body.generate === true || !password;
+    if (generated) {
+      // نفس مولّد تعيين الكلمة: 16 خانة بدون أحرف متشابهة — حروف وأرقام مضمونة
+      const alpha = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ";
+      const digits = "23456789";
+      const all = alpha + digits;
+      const chars = [alpha[randomInt(alpha.length)], alpha[randomInt(alpha.length)], digits[randomInt(digits.length)], digits[randomInt(digits.length)]];
+      for (let i = 0; i < 12; i++) chars.push(all[randomInt(all.length)]);
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = randomInt(i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+      }
+      password = chars.join("");
+    } else {
+      if (password.length < 8) throw new ApiError("كلمة السر لازم 8 حروف على الأقل.", 422);
+      if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) throw new ApiError("كلمة السر لازم فيها حروف وأرقام على الأقل.", 422);
+    }
+    const created = await db.user.create({
+      data: {
+        centerId: centerStaff.id,
+        username,
+        name,
+        role,
+        passwordHash: hashPassword(password),
+        isActive: true,
+        canAddStudents: true,
+        mustChangePassword: true, // الكلمة المؤقتة بتتغير إجباريًا عند أول دخول
+      },
+      select: { id: true, username: true, name: true, role: true },
+    });
+    await logAudit({
+      user, action: "إنشاء حساب موظف سنتر من لوحة الأدمن",
+      entity: "USER", entityId: created.id,
+      after: { username, role, centerId: centerStaff.id, center: centerStaff.name, generated }, // الكلمة المؤقتة مش بتتسجل
+    });
+    return ok({ ok: true, staff: created, password }, { status: 201 });
   }
 
   const center = await db.center.findUnique({ where: { id: String(body.centerId ?? "") } });

@@ -68,6 +68,8 @@ export type AdminData = {
   users: {
     id: string; name: string; username: string; role: string; isActive: boolean; centerId: string; centerName: string;
     permissions?: string[];
+    // كلمة سر مؤقتة معلّقة — إجبار تغييرها عند أول دخول (brief الإنتاج ١.٢)
+    mustChangePassword?: boolean;
     modules?: Record<string, { enabled: boolean; lockedBy?: string }> | null;
     moduleGrants?: Record<string, boolean>;
     // شاشة الحسابات — المدرس المرتبط (role=TEACHER) + تاريخ الإنشاء (أدمن المنصة بيجي بدونها فnull)
@@ -286,6 +288,8 @@ function PasswordSetDialog({ target, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [generated, setGenerated] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // إجبار تغيير الكلمة المؤقتة عند أول دخول (brief الإنتاج ١.٢) — افتراضيًا مفعّل
+  const [mustChange, setMustChange] = useState(true);
 
   async function save() {
     if (busy) return;
@@ -295,7 +299,7 @@ function PasswordSetDialog({ target, onClose, onSaved }: {
     try {
       const res = await api<{ ok: boolean; password?: string }>("/api/admin", {
         method: "POST",
-        body: { action: "admin-set-password", targetUserId: target.id, ...(mode === "generate" ? { generate: true } : { newPassword: manual }) },
+        body: { action: "admin-set-password", targetUserId: target.id, mustChange, ...(mode === "generate" ? { generate: true } : { newPassword: manual }) },
       });
       if (mode === "generate" && res.password) {
         setGenerated(res.password);
@@ -330,7 +334,7 @@ function PasswordSetDialog({ target, onClose, onSaved }: {
                 {copied ? "اتنسخت" : "نسخ"}
               </button>
             </div>
-            <p className="text-xs font-bold text-muted-foreground">المستخدم هيدخل بيها من صفحة الدخول باسم المستخدم <span dir="ltr" className="nk-num">{target.username}</span>. الجلسات القديمة بتاعته اتقفلت فورًا.</p>
+            <p className="text-xs font-bold text-muted-foreground">المستخدم هيدخل بيها من صفحة الدخول باسم المستخدم <span dir="ltr" className="nk-num">{target.username}</span>. الجلسات القديمة بتاعته اتقفلت فورًا{mustChange ? " — وأول دخول هيعترضه ويطلب كلمة سر جديدة من عنده." : "."}</p>
             <button onClick={() => { onSaved(); onClose(); }}
               className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm shadow">تم — اقفل</button>
           </div>
@@ -367,6 +371,14 @@ function PasswordSetDialog({ target, onClose, onSaved }: {
             ? <p className="text-xs font-bold text-muted-foreground">هيتولد 16 خانة (حروف وأرقام بدون أحرف متشابهة) — هيتعرض لك مرة واحدة بزر نسخ.</p>
             : <input dir="ltr" type="text" autoComplete="off" className={cn(inputCls2, "text-left nk-num")} value={manual}
                 onChange={(e) => setManual(e.target.value)} placeholder="كلمة سر (8+ حروف وأرقام)" />}
+          <label className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/30 px-3 py-2.5 cursor-pointer">
+            <input type="checkbox" checked={mustChange} onChange={(e) => setMustChange(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-[var(--brand)]" />
+            <span className="text-xs font-bold leading-relaxed">
+              إجبار تغييرها عند أول دخول
+              <span className="block text-[11px] font-bold text-muted-foreground">المستخدم مش هيوصل لأي شاشة قبل ما يكتب كلمة سر جديدة من عنده.</span>
+            </span>
+          </label>
           <div className="flex items-center gap-2">
             <button onClick={save} disabled={busy || (mode === "manual" && !manual)}
               className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
@@ -377,6 +389,135 @@ function PasswordSetDialog({ target, onClose, onSaved }: {
               className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
           </div>
           <p className="text-[11px] font-bold text-muted-foreground">بمجرد التعيين: كل جلسات الحساب المفتوحة بتتقفل فورًا، والعملية بتتسجل في سجل العمليات (بدون كلمة السر نفسها).</p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** إنشاء حساب مدير/موظف لسنتر من لوحة الأدمن — كلمة سر مؤقتة تظهر مرة واحدة + إجبار تغييرها عند أول دخول */
+function CreateStaffDialog({ center, onClose, onSaved }: {
+  center: { id: string; name: string };
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [role, setRole] = useState<"MANAGER" | "RECEPTIONIST">("MANAGER");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ username: string; password: string; role: string } | null>(null);
+  const [copiedPw, setCopiedPw] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const loginUrl = `${window.location.origin}/login`;
+
+  async function create() {
+    if (busy) return;
+    if (name.trim().length < 3) { toast.error("اكتب اسم صاحب الحساب (3 حروف على الأقل)."); return; }
+    if (!/^[a-z0-9_.]{3,20}$/.test(username)) { toast.error("اسم المستخدم: حروف إنجليزية أو أرقام (3-20 حرف) من غير مسافات."); return; }
+    setBusy(true);
+    try {
+      const res = await api<{ ok: boolean; password: string; staff: { username: string; role: string } }>("/api/admin", {
+        method: "POST",
+        body: { action: "center-create-staff", centerId: center.id, name: name.trim(), username, role, generate: true },
+      });
+      setDone({ username: res.staff.username, password: res.password, role: res.staff.role });
+      toast.success(`حساب «${username}» اتأنشى لـ${center.name} — انقل كلمة السر المؤقتة دلوقتي.`);
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  async function copyText(text: string, which: "pw" | "link") {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (which === "pw") setCopiedPw(true); else setCopiedLink(true);
+      toast.success("اتنسخت.");
+    } catch { /* ignore */ }
+  }
+
+  if (done) {
+    return (
+      <Dialog open onOpenChange={(o) => { if (!o) { onSaved(); onClose(); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>حساب جاهز — {center.name}</DialogTitle>
+            <DialogDescription>الكلمة المؤقتة بتتعرض مرة واحدة دي بس — انقلها أو اكتبها دلوقتي، ومش هتتخزن في أي لوج.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm font-bold">
+              <span className="text-muted-foreground">اسم الدخول: </span>
+              <span dir="ltr" className="nk-num">{done.username}</span>
+              <span className="text-muted-foreground"> — الدور: </span>{ACCOUNT_ROLE_LABEL[done.role] ?? done.role}
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border-2 border-dashed border-[var(--brand)]/50 bg-muted/40 px-3 py-3">
+              <code dir="ltr" className="flex-1 text-lg font-extrabold tracking-wider text-left nk-num break-all">{done.password}</code>
+              <button onClick={() => copyText(done.password, "pw")}
+                className={cn("shrink-0 inline-flex items-center gap-1.5 text-xs font-extrabold rounded-lg px-3 py-2 border",
+                  copiedPw ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "nk-brand-bg-soft nk-brand-text border-transparent")}>
+                {copiedPw ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedPw ? "اتنسخت" : "نسخ"}
+              </button>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-border px-3 py-2.5">
+              <code dir="ltr" className="flex-1 text-xs font-bold text-left nk-num truncate">{loginUrl}</code>
+              <button onClick={() => copyText(loginUrl, "link")}
+                className={cn("shrink-0 inline-flex items-center gap-1.5 text-xs font-extrabold rounded-lg px-3 py-2 border",
+                  copiedLink ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "border-border text-muted-foreground hover:bg-muted/60")}>
+                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                نسخ رابط الدخول
+              </button>
+            </div>
+            <p className="text-xs font-bold text-muted-foreground leading-relaxed">
+              أول دخول هيعترضه بورتال النظام ويطلب منه كلمة سر جديدة من عنده — لحد ما يغيّرها مش هيوصل لأي شاشة.
+            </p>
+            <button onClick={() => { onSaved(); onClose(); }}
+              className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm shadow">تم — اقفل</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  const inputCls3 = "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--brand)]/40";
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>إنشاء حساب موظف — {center.name}</DialogTitle>
+          <DialogDescription>
+            حساب مدير أو استقبال يدخل من <span dir="ltr" className="nk-num">/login</span>. كلمة سر قوية هتتولد وبتتعرض لك مرة واحدة، والمستخدم مُجبر يغيّرها عند أول دخول.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid gap-2">
+            <input className={inputCls3} value={name} onChange={(e) => setName(e.target.value)} placeholder="اسم صاحب الحساب (اسم شخص حقيقي)" />
+            <input dir="ltr" className={cn(inputCls3, "text-left nk-num")} value={username}
+              onChange={(e) => setUsername(e.target.value.trim().toLowerCase())} placeholder="اسم الدخول (username)" />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setRole("MANAGER")}
+              className={cn("rounded-xl border px-3 py-2.5 text-sm font-extrabold transition",
+                role === "MANAGER" ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:bg-muted/60")}>
+              مدير السنتر
+            </button>
+            <button onClick={() => setRole("RECEPTIONIST")}
+              className={cn("rounded-xl border px-3 py-2.5 text-sm font-extrabold transition",
+                role === "RECEPTIONIST" ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:bg-muted/60")}>
+              موظف استقبال
+            </button>
+          </div>
+          {role === "MANAGER" && (
+            <p className="text-[11px] font-bold text-muted-foreground">السنتر الواحد عليه مدير نشط واحد بس — لو موجود، استخدم «تعيين كلمة سر» من قايمة الحسابات بدل إنشاء جديد.</p>
+          )}
+          <div className="flex items-center gap-2">
+            <button onClick={create} disabled={busy || !name || !username}
+              className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+              أنشئ الحساب وولّد الكلمة
+            </button>
+            <button onClick={onClose} disabled={busy}
+              className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
+          </div>
+          <p className="text-[11px] font-bold text-muted-foreground">العملية بتتسجل في سجل العمليات باسمك (بدون أي كلمة سر) — والحساب الجديد يقدر يتوقف أو يتفتح من نفس الشاشة.</p>
         </div>
       </DialogContent>
     </Dialog>
@@ -399,6 +540,7 @@ function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, busyId }: {
           {u.name}
           <Chip className="nk-brand-bg-soft nk-brand-text">{ACCOUNT_ROLE_LABEL[u.role] ?? u.role}</Chip>
           {!u.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300">موقوف</Chip>}
+          {u.mustChangePassword && <Chip className="bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300">كلمة سر مؤقتة</Chip>}
           {u.role === "TEACHER" && u.teacherRefName && <span className="text-[11px] font-bold text-muted-foreground">مرتبط بالمدرس: {u.teacherRefName}</span>}
         </p>
         <p dir="ltr" className="text-xs font-bold text-muted-foreground nk-num text-left">{u.username}</p>
@@ -441,6 +583,8 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
   const [supportFor, setSupportFor] = useState<AdminData["users"][number] | null>(null);
   const [supportReason, setSupportReason] = useState("");
   const [supportBusy, setSupportBusy] = useState(false);
+  // إنشاء حساب مدير/موظف لسنتر من نفس الشاشة (brief الإنتاج ١.٢)
+  const [staffFor, setStaffFor] = useState<{ id: string; name: string } | null>(null);
 
   const norm = (s: string) => s.trim().toLowerCase();
   const matchQ = (name: string, username: string) => !norm(q) || name.includes(norm(q)) || username.includes(norm(q));
@@ -538,9 +682,21 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
             const centerName = list[0]?.centerName ?? data.centers.find((c) => c.id === centerId)?.name ?? "—";
             return (
               <div key={centerId} className="space-y-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-sm font-extrabold">{centerName}</h4>
                   <Chip className="bg-muted text-muted-foreground">{list.length} {list.length === 1 ? "حساب" : "حسابات"}</Chip>
+                  <span className="flex-1" />
+                  <button onClick={() => setStaffFor({ id: centerId, name: centerName })}
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold nk-brand-text border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+                    <UserPlus className="w-3.5 h-3.5" /> إنشاء حساب
+                  </button>
+                  <button onClick={async () => {
+                    try { await navigator.clipboard.writeText(`${window.location.origin}/login`); toast.success("رابط الدخول اتنسخ — ابعتّه لصاحب الحساب."); }
+                    catch { toast.error("النسخة من المتصفح مرفوضة — انسخ الرابط يدويًا: /login"); }
+                  }}
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+                    <Copy className="w-3.5 h-3.5" /> نسخ رابط الدخول
+                  </button>
                 </div>
                 {list.map((u) => (
                   <AccountRow key={u.id} u={u} busyId={busyId}
@@ -590,6 +746,8 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
       </SectionCard>
 
       {pwFor && <PasswordSetDialog target={pwFor} onClose={() => setPwFor(null)} onSaved={reload} />}
+
+      {staffFor && <CreateStaffDialog center={staffFor} onClose={() => setStaffFor(null)} onSaved={reload} />}
 
       <Dialog open={!!supportFor} onOpenChange={(o) => { if (!o) setSupportFor(null); }}>
         <DialogContent className="max-w-md">

@@ -141,6 +141,8 @@ model User {
   role                  String // ADMIN | MANAGER | RECEPTIONIST | PENDING (طلب انضمام) | REJECTED
   canAddStudents        Boolean             @default(true) // receptionist permission
   isActive              Boolean             @default(true)
+  // كلمة سر مؤقتة معيّنة من الأدمن/المدير — إجبار تغييرها عند أول دخول (brief الإنتاج ١.٢)
+  mustChangePassword    Boolean             @default(false)
   // per-user receipt preferences
   autoPrintReceipt      Boolean             @default(false) // print receipt automatically after each payment
   receiptFormat         String              @default("THERMAL") // THERMAL (80mm) | A4
