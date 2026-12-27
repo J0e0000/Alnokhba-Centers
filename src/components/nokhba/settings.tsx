@@ -1119,17 +1119,7 @@ function PersonalPrefsTab() {
             </p>
           </div>
 
-          <div>
-            <label className="text-xs font-bold block mb-1.5">اللغة — Language</label>
-            <select
-              value={language}
-              onChange={(e) => { setLanguage(e.target.value); setLang(e.target.value === "en" ? "en" : "ar", { persistServer: true }); }}
-              className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm"
-            >
-              <option value="ar">العربية</option>
-              <option value="en">English</option>
-            </select>
-          </div>
+          {/* مبدّل اللغة مخفي مؤقتًا لحد اكتمال ترجمة باقي الشاشات الأساسية (القبول: إنجليزي كامل أو بدون مبدّل) */}
 
           <div className="rounded-xl border border-border bg-muted/30 p-3">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
