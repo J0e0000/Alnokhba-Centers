@@ -453,10 +453,10 @@ export function NovaShell({
       {/* ===== الجسم: ريل أيقونات + محتوى — جولة تبسيط القايمة: ٦ أيقونات بدل ٢٧ صف ===== */}
       <div className="flex w-full flex-1">
         <aside
-          className="hidden lg:flex flex-col w-[58px] shrink-0 border-e border-border bg-card/60 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto nk-scroll print:hidden"
-          aria-label="التنقل الرئيسي"
+          className="hidden lg:flex flex-col w-[92px] shrink-0 border-e border-border bg-card/70 sticky top-14 self-start h-[calc(100vh-3.5rem)] overflow-y-auto nk-scroll print:hidden"
+          aria-label="أقسام المنصة"
         >
-          <nav className="flex flex-col items-center gap-1.5 p-2 flex-1">
+          <nav className="flex flex-col items-stretch gap-1 p-2 flex-1">
             {groups.map((g) => {
               const active = g.subs.includes(view);
               const title = hubTitle(g);
@@ -472,14 +472,15 @@ export function NovaShell({
                   aria-label={title}
                   title={title}
                   className={cn(
-                    "relative grid place-items-center w-10 h-10 rounded-xl transition active:scale-95 shrink-0",
+                    "relative flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 transition active:scale-95 shrink-0 text-center",
                     active
                       ? "nk-brand-bg text-white shadow-sm"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
                   <span className="[&>svg]:w-5 [&>svg]:h-5">{g.icon}</span>
-                  {active && <span className="absolute -start-1 top-1/2 -translate-y-1/2 w-1 h-6 rounded-full nk-brand-bg" aria-hidden />}
+                  <span className="text-[10.5px] font-extrabold leading-tight line-clamp-1">{hubShort(g)}</span>
+                  {active && <span className="absolute -start-1 top-1/2 -translate-y-1/2 w-1 h-7 rounded-full nk-brand-bg" aria-hidden />}
                 </button>
               );
             })}
