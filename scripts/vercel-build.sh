@@ -44,12 +44,12 @@ case "$DATABASE_URL" in
     blog "step2: db push start (PUSH_URL port: $(printf '%s' "$PUSH_URL" | sed 's/.*:\([0-9]*\)\/.*/\1/'))"
     push_ok=0
     for attempt in 1 2 3; do
-      if DATABASE_URL="$PUSH_URL" timeout 180 npx prisma db push --schema=prisma/schema.postgres.prisma --skip-generate 2>/tmp/push-err.txt; then
+      if DATABASE_URL="$PUSH_URL" timeout 180 npx prisma db push --schema=prisma/schema.postgres.prisma --skip-generate > /tmp/push-err.txt 2>&1; then
         push_ok=1
         blog "step2: db push ✓ (attempt $attempt)"
         break
       fi
-      blog "step2: db push attempt $attempt FAILED — $(grep -vE 'npm warn|Unknown env|^\s*$' /tmp/push-err.txt 2>/dev/null | head -4 | tr '\n' ' ' | head -c 340)"
+      blog "step2: db push attempt $attempt FAILED — $(grep -E 'warning|drop|Drop|removed|removed column|column|table|truncate' /tmp/push-err.txt 2>/dev/null | head -4 | tr '\n' ' ' | head -c 340)"
       echo "── db push: attempt $attempt failed — retrying in 15s"
       sleep 15
     done
@@ -63,8 +63,8 @@ case "$DATABASE_URL" in
         if [ ! -s /tmp/pending.sql ]; then
           echo "── db push fallback: the live schema is ALREADY in sync — continuing deploy ✓"
           push_ok=1
-        elif grep -qE "DROP TABLE|DROP COLUMN|ALTER COLUMN|DELETE FROM|UPDATE " /tmp/pending.sql; then
-          blog "FAILED: destructive diff matched $(grep -oE 'DROP TABLE|DROP COLUMN|ALTER COLUMN|DELETE FROM|UPDATE ' /tmp/pending.sql | head -1) → content: $(grep -vE '^\s*--|^\s*$' /tmp/pending.sql | head -c 320)"
+        elif grep -qE "DROP TABLE|DROP COLUMN|DROP INDEX|DROP CONSTRAINT|RENAME TO" /tmp/pending.sql; then
+          blog "FAILED: destructive diff → $(grep -E 'DROP TABLE|DROP COLUMN|DROP INDEX|DROP CONSTRAINT|RENAME TO' /tmp/pending.sql | head -c 320)"
           echo "── db push fallback: the diff has DESTRUCTIVE ops — ABORTING (data protection)."
           head -20 /tmp/pending.sql
           exit 1
