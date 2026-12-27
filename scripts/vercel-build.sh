@@ -49,7 +49,7 @@ case "$DATABASE_URL" in
         blog "step2: db push ✓ (attempt $attempt)"
         break
       fi
-      blog "step2: db push attempt $attempt FAILED — $(tail -2 /tmp/push-err.txt 2>/dev/null | tr '\n' ' ' | head -c 300)"
+      blog "step2: db push attempt $attempt FAILED — $(grep -vE 'npm warn|Unknown env|^\s*$' /tmp/push-err.txt 2>/dev/null | tail -3 | tr '\n' ' ' | head -c 340)"
       echo "── db push: attempt $attempt failed — retrying in 15s"
       sleep 15
     done
@@ -64,7 +64,7 @@ case "$DATABASE_URL" in
           echo "── db push fallback: the live schema is ALREADY in sync — continuing deploy ✓"
           push_ok=1
         elif grep -qE "DROP TABLE|DROP COLUMN|ALTER COLUMN|DELETE FROM|UPDATE " /tmp/pending.sql; then
-          blog "FAILED: push fallback — destructive ops in diff (data protection)"
+          blog "FAILED: destructive diff → $(grep -E 'DROP TABLE|DROP COLUMN|ALTER COLUMN' /tmp/pending.sql | head -c 330)"
           echo "── db push fallback: the diff has DESTRUCTIVE ops — ABORTING (data protection)."
           head -20 /tmp/pending.sql
           exit 1
