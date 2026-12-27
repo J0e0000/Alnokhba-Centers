@@ -13,7 +13,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock, MessageCircle,
+  LogOut, MoreHorizontal, MoreVertical, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock, MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -33,6 +33,7 @@ import { StaffNotificationsBell } from "../staff-bell";
 const AgentDock = dynamic(() => import("../agent").then((m) => m.AgentDock), { loading: () => null });
 import { UndoRedoButtons } from "../undo-buttons";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   NAV_ICONS, VIEW_TO_MODULE, VIEW_TO_PERM,
   tabsForRole, navLabel, navShort, hubTitle, hubShort,
@@ -351,9 +352,8 @@ export function NovaShell({
 
       {/* ===== الشريط العلوي ===== */}
       <header className="nk-glass-bar sticky top-0 z-40 print:hidden nk-safe-top">
-        <div className="w-full px-3 md:px-5 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0" data-nk-secret>
-            {/* هوية السنتر — الريل الجانبي بقى أيقونات دايمًا (جولة تبسيط القايمة)، فاللوجو مش مفتاح طوي تاني */}
+        <div className="w-full px-3 md:px-5 min-h-14 py-1.5 sm:py-0 sm:h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1" data-nk-secret>
             <div className="shrink-0">
               {center.logo ? (
                 <img src={center.logo} alt={center.name} className="w-9 h-9 rounded-lg object-cover border border-border bg-card shrink-0" />
@@ -363,26 +363,25 @@ export function NovaShell({
                 </span>
               )}
             </div>
-            <div className="min-w-0 leading-tight">
+            <div className="min-w-0 flex-1 leading-tight">
               <div className="flex items-center gap-1.5">
-                {/* موبايل: الاسم كامل بيلف مش بيتقطع — من sm: سطرين بحد أقصى (طلب 3/12) */}
-                <h1 className="font-extrabold text-[12.5px] md:text-[15px] line-clamp-none sm:line-clamp-2 leading-snug nk-brand-text">{center.name}</h1>
-                <span className="nv-chip hidden sm:inline-flex" title="ثيم الألوان الحالي">{skinChip}</span>
+                <h1 className="font-extrabold text-[13px] md:text-[15px] leading-snug nk-brand-text break-words sm:line-clamp-1">{center.name}</h1>
+                <span className="nv-chip hidden sm:inline-flex shrink-0" title="ثيم الألوان الحالي">{skinChip}</span>
               </div>
-              <p className="text-[9.5px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate min-w-0">
+              <p className="text-[10px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate min-w-0">
                 {roleLabel}<span className="hidden sm:inline"> · AlNokhba Management</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {/* تسجيل سريع — الأهم أولاً: ضغطة تفتح، ضغطة حفظ، من أي شاشة */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* تسجيل سريع — الأهم أولاً */}
             {canRegister && (
               <button
                 type="button"
                 onClick={() => setQuickRegOpen(true)}
                 data-tour="quick-register"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl h-9 px-3 md:px-3.5 text-[12.5px] font-extrabold text-white transition active:scale-[0.97] shadow-sm"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl h-9 w-9 sm:w-auto sm:px-3 md:px-3.5 text-[12.5px] font-extrabold text-white transition active:scale-[0.97] shadow-sm shrink-0"
                 style={{ background: "var(--nv-navy)" }}
                 aria-label={t("تسجيل طالب جديد", "Register new student")}
                 title={t("تسجيل طالب جديد — ضغطتين", "Register new student — two clicks")}
@@ -401,13 +400,15 @@ export function NovaShell({
             >
               <Search className="w-4 h-4" />
             </button>
-            <UndoRedoButtons />
+            <div className="hidden sm:flex items-center gap-1.5">
+              <UndoRedoButtons />
+            </div>
             <StaffNotificationsBell variant="center" />
-            {/* مبدّل الوضع الداكن/الفاتح — لكل جهاز، نفس مبدّل بورتال الأدمن */}
+            {/* مبدّل الوضع الداكن/الفاتح — ديسكتوب */}
             <button
               type="button"
               onClick={toggle}
-              className="nv-icon-btn"
+              className="nv-icon-btn hidden sm:grid"
               aria-label={mode === "dark" ? t("الوضع الفاتح", "Light mode") : t("الوضع الداكن", "Dark mode")}
               aria-pressed={mode === "dark"}
               title={mode === "dark" ? t("الوضع الفاتح", "Light mode") : t("الوضع الداكن", "Dark mode")}
@@ -418,9 +419,62 @@ export function NovaShell({
               <span className="w-6 h-6 rounded-full nk-brand-grad text-white grid place-items-center text-[10px]">{initials}</span>
               <span className="max-w-[9rem] truncate">{user.name}</span>
             </span>
-            <button onClick={logout} className="nv-icon-btn" aria-label={t("تسجيل الخروج", "Log out")} title={t("تسجيل الخروج", "Log out")}>
+            <button onClick={logout} className="nv-icon-btn hidden sm:grid" aria-label={t("تسجيل الخروج", "Log out")} title={t("تسجيل الخروج", "Log out")}>
               <LogOut className="w-4 h-4" />
             </button>
+
+            {/* قائمة موحدة للأزرار الثانوية على الموبايل (تراجع/إعادة/الوضع الداكن/الدعم/الخروج) */}
+            <div className="sm:hidden">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="nv-icon-btn"
+                    aria-label="خيارات الحساب"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" sideOffset={8} className="w-56 p-2 rounded-2xl border-border shadow-xl space-y-1">
+                  <div className="flex items-center gap-2 px-2 py-2 border-b border-border mb-1">
+                    <span className="w-7 h-7 rounded-full nk-brand-grad text-white grid place-items-center text-[10px] font-bold shrink-0">{initials}</span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold truncate">{user.name}</p>
+                      <p className="text-[10px] font-bold text-muted-foreground truncate">{roleLabel}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-muted/40">
+                    <span className="text-xs font-bold text-muted-foreground">تراجع / إعادة</span>
+                    <UndoRedoButtons />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-extrabold hover:bg-muted transition"
+                  >
+                    {mode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                    <span>{mode === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}</span>
+                  </button>
+                  <a
+                    href={`https://wa.me/2${LEGAL.contactWhatsApp}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-extrabold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>محتاج مساعدة؟ (واتساب)</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-extrabold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>تسجيل الخروج</span>
+                  </button>
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
         </div>
       </header>
