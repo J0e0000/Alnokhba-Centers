@@ -13,10 +13,11 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock,
+  LogOut, MoreHorizontal, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock, MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { LEGAL } from "@/config/legal";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "../lib";
 import { useNkMode } from "../shared";
 import { QuickRegisterDialog } from "../quick-register";
@@ -496,17 +497,16 @@ export function NovaShell({
             })}
           </nav>
 
-          {/* الحصص الشغالة — مؤشر نابض أسفل الريل (الكارت الكامل هيّن على الموبايل زي ما كان) */}
-          <div className="p-2 border-t border-border grid place-items-center">
+          {/* الحصص الشغالة + رابط دعم واتساب بضغطة واحدة */}
+          <div className="p-2 border-t border-border flex flex-col items-stretch gap-1.5">
             {activeLessons.length > 0 && (
               <button
                 onClick={openActiveLesson}
-                className="relative grid place-items-center w-10 h-10 rounded-xl transition active:scale-95"
+                className="relative grid place-items-center w-10 h-10 mx-auto rounded-xl transition active:scale-95"
                 style={{ background: "var(--nv-sage-surface)", color: "var(--nv-sage-deep)" }}
                 aria-label={activeLessons.length === 1 ? `حصة شغالة: ${activeLessons[0].label}` : `${activeLessons.length} حصص شغالة`}
                 title={activeLessons.length === 1 ? activeLessons[0].label : `${activeLessons.length} حصص شغالة`}
               >
-                {/* مؤشر ثابت من غير وميض — الحركة المتكررة (ping/pulse) كانت بتتقري كعيب بصري */}
                 <CalendarClock className="w-5 h-5 relative" aria-hidden />
                 {activeLessons.length > 1 && (
                   <span className="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full text-[9px] font-black text-white grid place-items-center" style={{ background: "var(--nv-sage-deep)" }} aria-hidden>
@@ -515,6 +515,17 @@ export function NovaShell({
                 )}
               </button>
             )}
+            <a
+              href={`https://wa.me/2${LEGAL.contactWhatsApp}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="محتاج مساعدة؟ تواصل مع الدعم عبر واتساب"
+              aria-label="محتاج مساعدة؟ تواصل مع الدعم عبر واتساب"
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-2 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40 transition"
+            >
+              <MessageCircle className="w-4.5 h-4.5" aria-hidden />
+              <span className="text-[10px] font-extrabold leading-tight">مساعدة</span>
+            </a>
           </div>
         </aside>
 

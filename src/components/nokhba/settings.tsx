@@ -13,6 +13,7 @@ import { applyUiColorTheme, normalizeUiColorTheme, type UiColorTheme } from "./s
 import { PasswordInput } from "./password-input";
 import { PageHeader, Chip, Loading, SectionCard, EmptyState, useNkMode, type NkMode } from "./shared";
 import { setLang } from "@/lib/lang";
+import { LEGAL } from "@/config/legal";
 import { AttendanceTab } from "./settings-attendance";
 import { ModulesTab } from "./settings-modules";
 import { Field, inputCls } from "./students";
@@ -1138,6 +1139,22 @@ function PersonalPrefsTab() {
           <p className="text-[11px] font-bold text-muted-foreground">
             تفضيلاتك محفوظة على حسابك، بتتبعك على أي جهاز، ومش بتأثر على هوية السنتر.
           </p>
+
+          <a
+            href={`https://wa.me/2${LEGAL.contactWhatsApp}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-900 hover:bg-emerald-100/80 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 transition"
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <MessageCircle className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              <span>
+                <span className="block text-sm font-extrabold">محتاج مساعدة؟</span>
+                <span className="block text-[11px] font-bold opacity-80">تواصل مع دعم منصة النخبة على واتساب</span>
+              </span>
+            </span>
+            <span className="text-xs font-extrabold shrink-0" dir="ltr">{LEGAL.contactWhatsApp}</span>
+          </a>
         </div>
       </SectionCard>
 
