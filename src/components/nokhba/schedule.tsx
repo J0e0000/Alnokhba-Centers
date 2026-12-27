@@ -426,25 +426,31 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
         </div>
       ) : (
         <>
-          {/* ===== تابات الأيام ===== */}
-          <div className="flex gap-1.5 overflow-x-auto nk-scroll pb-1" role="tablist" aria-label="أيام الأسبوع">
-            {DAY_TABS.map((t) => {
-              const count = data.days.find((d) => d.dayOfWeek === t.dow)?.slots.length ?? 0;
-              const isToday = t.dow === cairoNow.dow;
-              return (
-                <button key={t.dow} role="tab" aria-selected={day === t.dow} onClick={() => setDay(t.dow)}
-                  className={cn(
-                    "shrink-0 rounded-2xl border px-4 py-2.5 font-extrabold text-sm transition flex items-center gap-2",
-                    day === t.dow ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:text-foreground",
-                  )}>
-                  {t.label}
-                  {isToday && <span className={cn("w-1.5 h-1.5 rounded-full", day === t.dow ? "bg-white/80" : "nk-brand-bg")} aria-label="النهاردة" />}
-                  {count > 0 && (
-                    <span className={cn("text-[10px] rounded-full px-1.5 py-0.5 font-bold nk-num", day === t.dow ? "bg-white/25" : "bg-muted")}>{count}</span>
-                  )}
-                </button>
-              );
-            })}
+          {/* ===== تابات الأيام (تمرير أفقي بمؤشر واضح على الموبايل) ===== */}
+          <div className="space-y-1">
+            <div className="relative">
+              <div className="flex gap-1.5 overflow-x-auto nk-scroll pb-1.5 snap-x snap-mandatory pe-6" role="tablist" aria-label="أيام الأسبوع">
+                {DAY_TABS.map((t) => {
+                  const count = data.days.find((d) => d.dayOfWeek === t.dow)?.slots.length ?? 0;
+                  const isToday = t.dow === cairoNow.dow;
+                  return (
+                    <button key={t.dow} role="tab" aria-selected={day === t.dow} onClick={() => setDay(t.dow)}
+                      className={cn(
+                        "shrink-0 snap-start rounded-2xl border px-3.5 sm:px-4 py-2 sm:py-2.5 font-extrabold text-xs sm:text-sm transition flex items-center gap-1.5 sm:gap-2",
+                        day === t.dow ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:text-foreground",
+                      )}>
+                      {t.label}
+                      {isToday && <span className={cn("w-1.5 h-1.5 rounded-full", day === t.dow ? "bg-white/80" : "nk-brand-bg")} aria-label="النهاردة" />}
+                      {count > 0 && (
+                        <span className={cn("text-[10px] rounded-full px-1.5 py-0.5 font-bold nk-num", day === t.dow ? "bg-white/25" : "bg-muted")}>{count}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="md:hidden pointer-events-none absolute inset-y-0 end-0 w-8 bg-gradient-to-r from-background to-transparent ltr:bg-gradient-to-l" aria-hidden />
+            </div>
+            <p className="md:hidden text-[10px] font-bold text-muted-foreground">اسحب الشريط أفقيًا للوصول لكل أيام الأسبوع ←</p>
           </div>
 
           {/* ===== الشبكة (ديسكتوب) ===== */}
