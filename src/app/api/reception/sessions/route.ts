@@ -287,7 +287,15 @@ export const GET = handler(async (req: Request) => {
 
   // تداخل زمني بين الكروت (لتحذير «حصتين بنفس الوقت» في الواجهة)
   const overlapMap = markOverlaps(cards.map((c) => ({ id: c.id, startTime: c.startTime, endTime: c.endTime })));
-  const cardsWithOverlap = cards.map((c) => ({ ...c, overlap: overlapMap.get(c.id) ?? [] }));
+  const phaseOrder: Record<string, number> = { RUNNING: 0, OPEN: 1, AVAILABLE: 2, UPCOMING: 3, PAST: 4, CLOSED: 5 };
+  const cardsWithOverlap = cards
+    .map((c) => ({ ...c, overlap: overlapMap.get(c.id) ?? [] }))
+    .sort((a, b) => {
+      const pa = phaseOrder[a.phase] ?? 9;
+      const pb = phaseOrder[b.phase] ?? 9;
+      if (pa !== pb) return pa - pb;
+      return a.startTime.localeCompare(b.startTime);
+    });
 
   // الجلسات الخاصة (قاعات مستأجرة) — بتظهر جنب الحصص في نفس شاشة الاستقبال (2026-12)
   // بتاعة اليوم بس (الشاشة التشغيلية)، والسجل الكامل متاح في تاب الجلسات الخاصة.

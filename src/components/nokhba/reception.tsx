@@ -154,6 +154,7 @@ const PHASE_META: Record<string, { label: string; cls: string }> = {
   OPEN: { label: "مفتوحة", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   AVAILABLE: { label: "متاحة للحضور", cls: "bg-sky-50 text-sky-700 border-sky-200" },
   UPCOMING: { label: "قادمة", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  PAST: { label: "لم تُفتح / انتهت", cls: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800" },
   CLOSED: { label: "مقفولة", cls: "bg-muted text-muted-foreground border-border" },
   SCHEDULED: { label: "مجدولة", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
 };
@@ -1414,7 +1415,7 @@ function LessonCard(props: {
               {c.phase === "AVAILABLE"
                 ? "الحصة متاحة للحضور — أول تسجيل هيفتحها لوحدها."
                 : c.phase === "PAST"
-                  ? "نافذة الحضور عدّت — تفضل ظاهرة كل يوم ومتاحة للتسجيل لحد ما تقفلها يدويًا (§6)."
+                  ? "عدّى وقت الحصة ولم تُفتح — تقدر تفتحها يدويًا للتسجيل."
                   : "الحصة قادمة — نافذة الحضور هتفتح قبل بدايتها."}
             </p>
             <button
