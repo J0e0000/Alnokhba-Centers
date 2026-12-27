@@ -308,7 +308,13 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
       {/* ═══ 2. شريط KPI ═══ */}
       <section className={cn("grid gap-2", isManager ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-3")}>
         <Kpi label="حصص اليوم" value={stats.sessionsCount} icon={<CalendarClock className="w-3.5 h-3.5" />} />
-        <Kpi label="طلاب اليوم" value={stats.studentsToday} icon={<Users className="w-3.5 h-3.5" />} tone="brand" />
+        <Kpi
+          label="مقاعد اليوم"
+          value={stats.studentsToday}
+          icon={<Users className="w-3.5 h-3.5" />}
+          tone="brand"
+          hint={legacy?.stats ? `إجمالي النشطين: ${legacy.stats.activeStudents.toLocaleString("en-EG")} طالب` : undefined}
+        />
         {stats.pending > 0 && pendingSession?.id ? (
           <Kpi
             label="رصد معلق"
@@ -316,10 +322,16 @@ export function NovaDashboard({ user, setView, openSession, goScanForSession }: 
             icon={<AlertTriangle className="w-3.5 h-3.5" />}
             tone="warn"
             onClick={() => openSession(pendingSession.id!)}
-            hint="اضغط لفتح الحصة"
+            hint="مقعد لم يُرصد — اضغط للفتح"
           />
         ) : (
-          <Kpi label="رصد معلق" value={stats.pending} icon={<CheckCircle2 className="w-3.5 h-3.5" />} tone={stats.pending > 0 ? "warn" : "mut"} />
+          <Kpi
+            label="رصد معلق"
+            value={stats.pending}
+            icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+            tone={stats.pending > 0 ? "warn" : "mut"}
+            hint={stats.pending > 0 ? "مقعد لم يُرصد بعد" : "كل الحضور مرصود"}
+          />
         )}
         {isManager && (
           <Kpi
