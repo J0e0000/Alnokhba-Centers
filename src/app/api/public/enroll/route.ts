@@ -4,6 +4,7 @@ import { assertStudentQuotaTx } from "@/lib/entitlements";
 import { generateStudentCode, generateQrToken, rateLimit, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits, validateEgyptianPhone, validateOptionalPhone } from "@/lib/normalize";
+import { enrollStudentTx } from "@/lib/academic";
 import { notifyStaff } from "@/lib/staff-notify";
 import { isSingleTenantMode } from "@/lib/tenant";
 import { loadCenterSiteByHost } from "@/lib/center-site";
@@ -51,6 +52,13 @@ type EnrollBody = {
   teachers?: string[];
   /** honeypot — لازم يفضل فاضي (بوت لو اتملأ) */
   website?: string;
+  // ===== Batch 2 Phase 2a — التسجيل المقيّد بالسلّم (خطوة بخطوة) =====
+  // الصف إجباري في المسار الجديد — الشعبة/المادة/المجموعة بتتحقق سيرفريًا من
+  // المصفوفة ونطاق المدرسين؛ أي قيمة برة النطاق = 422.
+  gradeId?: string;
+  streamId?: string;
+  subjectId?: string;
+  groupId?: string;
 };
 
 function clientIp(req: Request): string {
@@ -81,28 +89,36 @@ export const POST = handler(async (req: Request) => {
   if (!site) throw new ApiError("مش لاقي السنتر بتاع الدومين ده.", 404);
   const { center, profile } = site;
 
-  // ===== المدرسين: whitelist من محتوى الموقع =====
-  const teacherByKey = new Map<string, { name: string; subject: string }>();
-  for (const g of profile.teachers) {
-    for (const n of g.names) {
-      const key = n.replace(/\s+/g, " ").trim();
-      if (key && !teacherByKey.has(key)) teacherByKey.set(key, { name: key, subject: g.subject });
-    }
-  }
-
+  // ===== المسار الجديد (Batch 2): الصف/الشعبة/المادة/المجموعة من السلّم الفعلي =====
   const rawTeachers = Array.isArray(body.teachers) ? body.teachers.slice(0, 12) : [];
-  const picked: { name: string; subject: string }[] = [];
-  const seenTeacher = new Set<string>();
-  for (const t of rawTeachers) {
-    const key = String(t ?? "").replace(/\s+/g, " ").trim();
-    if (!key || seenTeacher.has(key)) continue;
-    const hit = teacherByKey.get(key);
-    if (!hit) throw new ApiError("اختار المدرسين من القايمة اللي ظاهرة في الموقع بس.", 422);
-    seenTeacher.add(key);
-    picked.push(hit);
+  const gradeIdRaw = String(body.gradeId ?? "").trim();
+  const streamIdRaw = String(body.streamId ?? "").trim();
+  const subjectIdRaw = String(body.subjectId ?? "").trim();
+  const groupIdRaw = String(body.groupId ?? "").trim();
+  const newFlow = Boolean(gradeIdRaw || subjectIdRaw || groupIdRaw);
+
+  let picked: { name: string; subject: string }[] = [];
+  if (!newFlow) {
+    // ===== المدرسين: whitelist من محتوى الموقع (السلوك القديم للسنترات من غير سلّم) =====
+    const teacherByKey = new Map<string, { name: string; subject: string }>();
+    for (const g of profile.teachers) {
+      for (const n of g.names) {
+        const key = n.replace(/\s+/g, " ").trim();
+        if (key && !teacherByKey.has(key)) teacherByKey.set(key, { name: key, subject: g.subject });
+      }
+    }
+    const seenTeacher = new Set<string>();
+    for (const t of rawTeachers) {
+      const key = String(t ?? "").replace(/\s+/g, " ").trim();
+      if (!key || seenTeacher.has(key)) continue;
+      const hit = teacherByKey.get(key);
+      if (!hit) throw new ApiError("اختار المدرسين من القايمة اللي ظاهرة في الموقع بس.", 422);
+      seenTeacher.add(key);
+      picked.push(hit);
+    }
+    if (picked.length === 0) throw new ApiError("اختار مدرس واحد على الأقل عشان نعرف تحب تسجل مع مين.", 422);
+    if (picked.length > 8) throw new ApiError("الحد الأقصى 8 مدرسين في الطلب الواحد.", 422);
   }
-  if (picked.length === 0) throw new ApiError("اختار مدرس واحد على الأقل عشان نعرف تحب تسجل مع مين.", 422);
-  if (picked.length > 8) throw new ApiError("الحد الأقصى 8 مدرسين في الطلب الواحد.", 422);
 
   // ===== بيانات الطالب (نفس قواعد تسجيل الموظفين) =====
   const name = normalizeDigits(String(body.name ?? "")).replace(/\s+/g, " ").trim();
@@ -123,17 +139,89 @@ export const POST = handler(async (req: Request) => {
     parentName = parts.length >= 2 ? parts[1] : parts[0] ?? "";
   }
 
-  // المرحلة: اختيارية ومن مراحل الموقع بس
+  // المرحلة: من مراحل الموقع بس (السلوك القديم) — المسار الجديد بيستخدم gradeId من السلّم
   const stageSet = new Set(profile.stages.map((s) => s.name));
   const stageRaw = String(body.stage ?? "").trim();
-  const stage = stageRaw && stageSet.has(stageRaw) ? stageRaw : "";
+  const stage = newFlow ? "" : (stageRaw && stageSet.has(stageRaw) ? stageRaw : "");
+
+  // ===== التحقق المقيّد للنموذج الجديد — كل خطوة بيتحقق منها سيرفريًا =====
+  let enrollGradeId: string | null = null;
+  let enrollStreamId: string | null = null;
+  let enrollSubjectId: string | null = null;
+  let enrollGroupId: string | null = null;
+  let groupLine = "";
+  if (newFlow) {
+    const grade = gradeIdRaw
+      ? await db.grade.findFirst({ where: { id: gradeIdRaw, centerId: center.id }, select: { id: true, name: true } })
+      : null;
+    if (!grade) throw new ApiError("اختار الصف من القايمة.", 422);
+    enrollGradeId = grade.id;
+
+    if (streamIdRaw) {
+      const stream = await db.stream.findFirst({
+        where: { id: streamIdRaw, centerId: center.id, gradeId: grade.id, isActive: true },
+        select: { id: true, name: true },
+      });
+      if (!stream) throw new ApiError("اختار الشعبة من قايمة الصف.", 422);
+      enrollStreamId = stream.id;
+    }
+
+    let groupSubjectId: string | null = null;
+    let groupStreamId: string | null = null;
+    if (groupIdRaw) {
+      const group = await db.group.findFirst({
+        where: { id: groupIdRaw, centerId: center.id, isActive: true, gradeId: grade.id },
+        select: {
+          id: true, name: true, subjectId: true, subjectGradeId: true, capacity: true,
+          teacher: { select: { name: true } },
+          subjectGrade: { select: { streamId: true } },
+          _count: { select: { students: { where: { status: "ACTIVE", student: { status: "ACTIVE" } } } } },
+        },
+      });
+      if (!group) throw new ApiError("المجموعة اللي اخترتها مش متاحة — حدّث الصفحة واختار من القايمة.", 422);
+      groupSubjectId = group.subjectId;
+      groupStreamId = group.subjectGrade?.streamId ?? null;
+      if (group.capacity != null && group._count.students >= group.capacity) {
+        throw new ApiError(`المجموعة «${group.name}» كملت العدد — اختار موعد تاني أو كلم السنتر.`, 409);
+      }
+      enrollGroupId = group.id;
+      groupLine = `المجموعة: ${group.name}${group.teacher ? ` (مدرس: ${group.teacher.name})` : ""}`;
+    }
+
+    if (subjectIdRaw) {
+      const sg = await db.subjectGrade.findFirst({
+        where: { centerId: center.id, gradeId: grade.id, subjectId: subjectIdRaw, isOffered: true },
+        select: { id: true, subject: { select: { name: true } } },
+      });
+      if (!sg) throw new ApiError("المادة دي مش بتُدرَّس في الصف ده.", 422);
+      enrollSubjectId = subjectIdRaw;
+    }
+    if (enrollSubjectId && groupSubjectId && enrollSubjectId !== groupSubjectId) {
+      throw new ApiError("المجموعة دي لمادة تانية من اللي اخترته — حدّد المادة صح.", 422);
+    }
+    if (!enrollSubjectId && !enrollGroupId) {
+      throw new ApiError("اختار مادة أو مجموعة قبل إتمام التسجيل.", 422);
+    }
+    if (enrollSubjectId && !groupSubjectId && enrollStreamId) {
+      const sgStream = await db.subjectGrade.findFirst({
+        where: { centerId: center.id, gradeId: grade.id, subjectId: enrollSubjectId, isOffered: true },
+        select: { streamId: true, subject: { select: { name: true } } },
+      });
+      // لو المادة مقيدة بشعب تانية ومفيش سطر «كل الشعب» → الشعبة المختارة لازم تطابق سطر موجود
+      if (sgStream && !sgStream.streamId) {
+        // سطر «كل الشعب» — مقبول مع أي شعبة
+      } else if (sgStream && sgStream.streamId && sgStream.streamId !== enrollStreamId) {
+        throw new ApiError(`شعبة الطالب مش متوافقة مع شعبة ${sgStream.subject.name} — راجع اختيارك.`, 422);
+      }
+    }
+  }
 
   const school = String(body.school ?? "").trim().slice(0, 80);
   const note = String(body.note ?? "").trim().slice(0, 200);
 
-  const teachersLine = picked.map((t) => `${t.name} (${t.subject})`).join("، ");
+  const teachersLine = picked.map((t) => `${t.name} (${t.subject})`).join("، ") || "بدون تحديد مدرس";
   const detailsLine = [
-    `مدرسين مطلوبين: ${teachersLine}`,
+    newFlow && groupLine ? groupLine : `مدرسين مطلوبين: ${teachersLine}`,
     stage ? `الصف: ${stage}` : "",
     school ? `مدرسة: ${school}` : "",
     note ? `ملاحظات: ${note}` : "",
@@ -175,12 +263,14 @@ export const POST = handler(async (req: Request) => {
     throw new ApiError("وصلنا الحد الأقصى لعدد الطلبة حاليًا — كلم السنتر تليفونًا وهنظبطك.", 409);
   }
 
-  // ===== إنشاء الطالب — معاملة واحدة =====
+  // ===== إنشاء الطالب — معاملة واحدة (الكود عبر tx — درس الـdeadlock 2026-10-15) =====
+  // المسار الجديد: العضوية المعلقة (PENDING) والمادة بالمصفوفة من enrollStudentTx —
+  // نفس مسار الكتابة الموحد، والموافقة بضغطة واحدة بتخليها ACTIVE من شاشة الاستقبال.
   const created = await db.$transaction(async (tx) => {
     await assertStudentQuotaTx(tx, center.id);
     // ⚠️ الكود بيتولد عبر tx — على db العام جوه المعاملة بيعمل deadlock (2026-10-15)
     const code = await generateStudentCode(center.id, tx);
-    return tx.student.create({
+    const st = await tx.student.create({
       data: {
         centerId: center.id,
         code,
@@ -190,10 +280,21 @@ export const POST = handler(async (req: Request) => {
         parentName,
         parentPhone,
         status: "ACTIVE",
+        ...(enrollGradeId ? { gradeId: enrollGradeId } : {}),
+        ...(enrollStreamId ? { streamId: enrollStreamId } : {}),
         notes: `تسجيل من موقع السنتر — ${detailsLine}`,
       },
       select: { id: true, name: true, code: true, qrToken: true },
     });
+    if (enrollGroupId || enrollSubjectId) {
+      await enrollStudentTx(tx, center.id, {
+        studentId: st.id,
+        groupId: enrollGroupId,
+        subjectId: enrollSubjectId ?? undefined,
+        approved: false, // PENDING — مستنية اعتماد الكاشير
+      });
+    }
+    return st;
   });
 
   // ===== توكن دخول البورتال الفوري (brief الإنتاج D) =====
