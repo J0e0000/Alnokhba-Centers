@@ -116,6 +116,15 @@ node scripts/white-label-build.mjs || echo "   white-label step failed — conti
 echo "── Function storage: تقليم الملفات الميتة قبل البناء (prisma wasm/edge + sharp منصات ميتة)"
 sh scripts/prune-function-storage.sh || echo "   prune step failed — continuing (nft fallback)"
 
+echo "── Function bundle slimming: مجلدات غير مطلوبة وقت التشغيل بره تتبع nft (حد الـfunction 250MB)"
+# qae/ نتايج اختبار الضغط (70MB) · scripts/ سكريبتات البناء والاختبار (44MB) ·
+# scratch/ وbackups/ وdb/ (ديف SQLite فقط — الإنتاج postgres) — كلها كانت بتتتبع
+# جوه باقة الـfunction ودفعت النشر فوق الحد (Deployment has failed بدون أي لوج كود).
+# بتتنقل بره مجلد المشروع قبل next build عشان nft ماتلاقيها — الكونتينر بيت discarded بعد البناء.
+for d in qae scratch backups db scripts; do
+  if [ -d "$d" ]; then mv "$d" "/tmp/nk-build-$d" 2>/dev/null || true; fi
+done
+
 echo "── Next.js build"
 # Turbopack persistent cache خدعتنا مرة: البناء طلع CSS قديم من كاش Vercel البعيد
 # مع أسماء chunk جديدة — فالنشر شكلته صح ومحتواه قديم. البناء النضيف دايمًا أضمن.
