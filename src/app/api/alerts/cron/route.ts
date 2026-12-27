@@ -1,6 +1,6 @@
 import { ok, handler } from "@/lib/api";
 import { ApiError } from "@/lib/auth";
-import { db, dbMode } from "@/lib/db";
+import { db } from "@/lib/db";
 import { computeAlerts } from "@/lib/alerts";
 import { todayStr } from "@/lib/normalize";
 import { sweepExpiredAnnouncementImages } from "@/lib/announcements";
@@ -28,12 +28,12 @@ export const GET = handler(async (req: Request) => {
     select: { id: true, name: true },
   });
 
-  const backupStale = dbMode() === "postgres";
   const today = todayStr();
   let pushed = 0;
 
   for (const center of centers) {
-    const alerts = await computeAlerts(center.id, { includeBackupStale: backupStale });
+    // تنبيهات المنصة التقنية (زي احتياطي قاعدة البيانات) للأدمن بس — مش لمدير السنتر
+    const alerts = await computeAlerts(center.id, { includeBackupStale: false });
     if (alerts.length === 0) continue;
 
     const refId = `daily-alerts-${today}`;

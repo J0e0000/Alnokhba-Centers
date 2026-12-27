@@ -47,12 +47,12 @@ export async function computeAlerts(
     alerts.push({
       key: "NEGATIVE_BALANCES",
       severity: "CRITICAL",
-      title: "طلاب مدينين (رصيد سالب)",
-      detail: `${debtors.length} طالب — إجمالي مستحق للسنتر ${totalEGP.toLocaleString("ar-EG")} ج`,
+      title: "طلاب عليهم مستحقات مالية",
+      detail: `${debtors.length} طالب — إجمالي المستحق للسنتر ${totalEGP.toLocaleString("en-EG")} ج`,
       count: debtors.length,
       items: debtors.slice(0, 5).map((s) => ({
         label: s.name,
-        sub: `كود ${s.code} · مدين ${(Math.abs(s.bal) / 100).toLocaleString("ar-EG")} ج`,
+        sub: `كود ${s.code} · مستحق ${(Math.abs(s.bal) / 100).toLocaleString("en-EG")} ج`,
       })),
     });
   }
