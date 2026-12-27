@@ -49,6 +49,7 @@ export type AdminData = {
   };
   centers: {
     id: string; name: string; slug: string; status: string; primaryColor: string; phone: string | null;
+    address?: string | null; slogan?: string | null;
     createdAt: string; activeStudents: number; totalStudents: number; staff: number; todaySessions: number;
     monthRevenue: number; teachers: number; groups: number;
     pricing: PricingInfo;
@@ -524,12 +525,13 @@ function CreateStaffDialog({ center, onClose, onSaved }: {
   );
 }
 
-function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, busyId }: {
+function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, onRename, busyId }: {
   u: AdminData["users"][number];
   onSetPw: () => void;
   onSupport: (() => void) | null;
   onToggle: (() => void) | null;
   onRemove: (() => void) | null;
+  onRename?: (() => void) | null;
   busyId: string | null;
 }) {
   const busy = busyId === u.id;
@@ -550,6 +552,12 @@ function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, busyId }: {
           className="inline-flex items-center gap-1.5 text-xs font-extrabold nk-brand-text border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
           <ShieldCheck className="w-3.5 h-3.5" /> تعيين كلمة سر
         </button>
+        {onRename && (
+          <button onClick={onRename} disabled={busy}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+            تعديل الاسم
+          </button>
+        )}
         {onSupport && (
           <button onClick={onSupport} disabled={busy}
             className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
@@ -628,6 +636,17 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
     } catch { /* toast */ } finally { setBusyId(null); }
   }
 
+  async function renameUser(u: AdminData["users"][number]) {
+    const newName = window.prompt(`الاسم المعروض الجديد لـ ${u.username} (دلوقتي: ${u.name})`, u.name);
+    if (!newName || newName.trim().length < 3) return;
+    setBusyId(u.id);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "set-user-name", targetUserId: u.id, newName: newName.trim() } });
+      toast.success("الاسم اتحدث ومسجل في سجل العمليات.");
+      reload();
+    } catch { /* toast */ } finally { setBusyId(null); }
+  }
+
   if (!data) return <Loading />;
   const totalAccounts = data.users.length;
 
@@ -668,6 +687,7 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
           {admins.map((u) => (
             <AccountRow key={u.id} u={u} busyId={busyId}
               onSetPw={() => setPwFor(u)}
+              onRename={() => renameUser(u)}
               onSupport={null}
               onToggle={null}
               onRemove={() => removeAdmin(u.id, u.username)} />
@@ -701,6 +721,7 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
                 {list.map((u) => (
                   <AccountRow key={u.id} u={u} busyId={busyId}
                     onSetPw={() => setPwFor(u)}
+                    onRename={() => renameUser(u)}
                     onSupport={u.isActive ? () => { setSupportFor(u); setSupportReason(`مساعدة ${u.name} — ${centerName}`); } : null}
                     onToggle={() => toggleActive(u)}
                     onRemove={null} />
@@ -872,6 +893,56 @@ function AdminPropagationCard() {
   );
 }
 
+/** محرر هوية السنتر من لوحة الأدمن — الاسم/العنوان/التليفون/الوصف (brief العرض ٤.١/٤.٢) */
+function IdentityEditor({ detail }: { detail: AdminData["centers"][number] }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: detail.name, address: detail.address ?? "", phone: detail.phone ?? "", slogan: detail.slogan ?? "" });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setForm({ name: detail.name, address: detail.address ?? "", phone: detail.phone ?? "", slogan: detail.slogan ?? "" });
+  }, [detail.id, detail.name, detail.address, detail.phone, detail.slogan]);
+
+  async function save() {
+    if (busy) return;
+    if (form.name.trim().length < 3) { toast.error("اسم السنتر قصير — 3 حروف على الأقل."); return; }
+    setBusy(true);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "center-update-info", centerId: detail.id, ...form } });
+      toast.success("هوية السنتر اتحدثت ومسجلة في سجل العمليات.");
+      setOpen(false);
+      setTimeout(() => window.location.reload(), 800);
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  const inputCls = "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--brand)]/40";
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)}
+        className="w-full rounded-xl border border-border px-3.5 py-2.5 text-xs font-extrabold text-muted-foreground hover:bg-muted/60 inline-flex items-center justify-center gap-1.5">
+        تعديل هوية السنتر (الاسم والعنوان والوصف)
+      </button>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-border px-3.5 py-3 space-y-2">
+      <p className="text-xs font-extrabold">هوية السنتر</p>
+      <input className={inputCls} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="اسم السنتر" />
+      <input className={inputCls} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} placeholder="العنوان" />
+      <input dir="ltr" className={cn(inputCls, "text-left nk-num")} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="التليفون" />
+      <input className={inputCls} value={form.slogan} onChange={(e) => setForm((f) => ({ ...f, slogan: e.target.value }))} placeholder="وصف قصير (سطر واحد)" />
+      <div className="flex items-center gap-2">
+        <button onClick={save} disabled={busy}
+          className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-3 py-2.5 text-xs shadow disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
+          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} حفظ
+        </button>
+        <button onClick={() => setOpen(false)} disabled={busy}
+          className="text-xs font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
+      </div>
+    </div>
+  );
+}
+
 export function AdminCentersView({ data, reload }: { data: AdminData | null; reload: () => void }) {
   const [detail, setDetail] = useState<AdminData["centers"][number] | null>(null);
   const [supportFor, setSupportFor] = useState<AdminData["users"][number] | null>(null);
@@ -879,6 +950,64 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
   const [supportBusy, setSupportBusy] = useState(false);
   const [permFor, setPermFor] = useState<EditorStaff | null>(null);
   const [modsFor, setModsFor] = useState<EditorStaff | null>(null);
+  // بذر المنهج المصري الكامل للسنتر (brief الإنتاج ٢.٤) — dry-run ثم تنفيذ، والسيرفر بيرفض لو فيه صفوف
+  const [seedBusy, setSeedBusy] = useState(false);
+
+  async function seedCurriculum() {
+    if (!detail || seedBusy) return;
+    setSeedBusy(true);
+    try {
+      const dry = await api<{ created: { stages: number; grades: number; streams: number; subjects: number; subjectGrades: number }; skipped: string[] }>(
+        "/api/admin", { method: "POST", body: { action: "center-seed-curriculum", centerId: detail.id, dryRun: true } });
+      const c = dry.created;
+      if (!confirm(
+        `الفحص المبدئي لـ«${detail.name}»: هيتضاف ${c.stages} مراحل و${c.grades} صف و${c.streams} شعبة و${c.subjects} مادة و${c.subjectGrades} ربط صف-مادة.\n` +
+        `من غير أي طلاب أو مدرسين أو مجموعات. تنفيذ فعلي؟`
+      )) return;
+      const res = await api<{ created: { stages: number; grades: number; streams: number; subjects: number; subjectGrades: number } }>(
+        "/api/admin", { method: "POST", body: { action: "center-seed-curriculum", centerId: detail.id } });
+      const r = res.created;
+      toast.success(`تم البذر: ${r.grades} صف و${r.subjects} مادة و${r.subjectGrades} ربط — الهيكل الدراسي جاهز.`);
+      reload();
+    } catch { /* toast */ } finally { setSeedBusy(false); }
+  }
+
+  // تنظيف بيانات الاختبار (brief العرض ٢ + الإنتاج ٣.٢/٣.٣): dry-run يطبع القايمة، ثم تنفيذ بالتأكيد
+  const [cleanupBusy, setCleanupBusy] = useState(false);
+  async function cleanupDemo() {
+    if (!detail || cleanupBusy) return;
+    setCleanupBusy(true);
+    try {
+      const dry = await api<{
+        plan: { archiveGroups: number; archiveStudents: number; archiveTeachers: number; deleteAnnouncements: number; markNotifs: number; manualReview: number };
+        list: {
+          groups: { id: string; name: string; students: number; sessions: number }[];
+          studentsSafe: { id: string; name: string }[];
+          studentsRisky: { id: string; name: string; transactions: number; attendances: number }[];
+          teachersSafe: { id: string; name: string }[];
+          teachersRisky: { id: string; name: string }[];
+          announcements: { id: string; title: string }[];
+        };
+      }>("/api/admin", { method: "POST", body: { action: "center-cleanup-demo", centerId: detail.id, dryRun: true } });
+      const p = dry.plan;
+      const l = dry.list;
+      const listText = [
+        l.groups.length ? `مجموعات هتتعمل أرشيف: ${l.groups.map((g) => `«${g.name}» (${g.students} طالب، ${g.sessions} حصة)`).join("، ")}` : "",
+        l.studentsSafe.length ? `طلاب هيتأرشفوا (بدون حركات): ${l.studentsSafe.map((s) => s.name).join("، ")}` : "",
+        l.studentsRisky.length ? `طلاب عليهم حركات — قرار يدوي (مش هيتلمسوا أوتوماتيك): ${l.studentsRisky.map((s) => `${s.name} (${s.transactions} حركة مالية، ${s.attendances} حضور)`).join("، ")}` : "",
+        l.teachersSafe.length ? `مدرسون هيتأرشفوا: ${l.teachersSafe.map((t) => t.name).join("، ")}` : "",
+        l.teachersRisky.length ? `مدرسون لهم ارتباط — قرار يدوي: ${l.teachersRisky.map((t) => t.name).join("، ")}` : "",
+        l.announcements.length ? `إعلانات تالفة هتتمسح: ${l.announcements.map((a) => `«${a.title}»`).join("، ")}` : "",
+        p.markNotifs ? `${p.markNotifs} إشعار غير مقروء هيُعلّم مقروء` : "",
+      ].filter(Boolean).join("\n");
+      if (!confirm(`قايمة التنظيف لـ«${detail.name}» (الحذف محصور بالسنتر ده بس):\n\n${listText || "مفيش أي بيانات اختبار — السنتر نضيف."}\n\nتنفيذ؟`)) return;
+      const res = await api<{ archivedGroups: number; archivedStudents: number; archivedTeachers: number; deletedAnnouncements: number; markedNotifs: number }>(
+        "/api/admin", { method: "POST", body: { action: "center-cleanup-demo", centerId: detail.id } });
+      toast.success(`تم التنظيف: ${res.archivedGroups} مجموعة و${res.archivedStudents} طالب و${res.archivedTeachers} مدرس اتأرشفوا، ${res.deletedAnnouncements} إعلان اتمسح، ${res.markedNotifs} إشعار اتقفل.`);
+      reload();
+    } catch { /* toast */ } finally { setCleanupBusy(false); }
+  }
+
 
   // تحرير حساب من لوحة المنصة، نفس قواعد المدير بالظبط (مُدفوع في سجل العمليات)
   async function adminUserEdit(action: "set-user-permissions" | "set-user-modules", payload: Record<string, boolean>) {
@@ -1073,6 +1202,21 @@ export function AdminCentersView({ data, reload }: { data: AdminData | null; rel
                   </li>
                 ))}
               </ul>
+            </div>
+
+            {/* تعديل هوية السنتر + تنظيف بيانات الاختبار + بذر المنهج — كلها من لوحة الأدمن */}
+            <IdentityEditor detail={detail} />
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={cleanupDemo} disabled={cleanupBusy}
+                className="rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-extrabold rounded-xl px-3 py-2.5 text-xs inline-flex items-center justify-center gap-1.5 disabled:opacity-60 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300">
+                {cleanupBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                تنظيف بيانات الاختبار
+              </button>
+              <button onClick={seedCurriculum} disabled={seedBusy}
+                className="nk-brand-bg text-white font-extrabold rounded-xl px-3 py-2.5 text-xs inline-flex items-center justify-center gap-1.5 shadow disabled:opacity-60">
+                {seedBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GraduationCap className="w-3.5 h-3.5" />}
+                بذر المنهج الكامل
+              </button>
             </div>
           </DialogContent>
         </Dialog>
