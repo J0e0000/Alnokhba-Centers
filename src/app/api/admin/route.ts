@@ -270,7 +270,8 @@ type AdminAction = {
     | "set-plan-features" | "set-center-modules"
     | "set-user-permissions" | "set-user-modules" | "set-user-status"
     | "center-create" | "admin-create" | "admin-remove"
-    | "center-create-staff";
+    | "center-create-staff" | "center-seed-curriculum"
+    | "center-cleanup-demo" | "center-update-info" | "set-user-name";
   centerId?: string; planId?: string; months?: number;
   status?: string; markPaid?: boolean;
   // support access
@@ -299,6 +300,10 @@ type AdminAction = {
   mustChange?: boolean;
   // إنشاء حساب موظف لسنتر موجود
   username?: string; role?: string;
+  // بذر المنهج للسنتر الموجود — dryRun بيجيب الأرقام من غير كتابة
+  dryRun?: boolean;
+  // تعديل هوية السنتر + تنظيف بيانات الاختبار
+  address?: string; phone?: string; slogan?: string;
 };
 
 /** POST /api/admin — renew / plan / status / support access / teams */
@@ -380,6 +385,21 @@ export const POST = handler(async (req: Request) => {
   if (body.action?.startsWith("team-")) {
     const teamAction = body.action as "team-create" | "team-rename" | "team-set-status" | "team-add-member" | "team-remove-member" | "team-set-description";
     return teamActions(teamAction, body, user);
+  }
+
+  // تعديل الاسم المعروض لأي حساب (بما فيه مدير السنتر) — brief العرض ٤.٣: اسم واقعي بدل أكواد الاختبار
+  if (body.action === "set-user-name") {
+    const target = await db.user.findUnique({ where: { id: String(body.targetUserId ?? "") } });
+    if (!target) throw new ApiError("الحساب مش موجود.", 404);
+    const newName = String(body.newName ?? "").trim();
+    if (newName.length < 3) throw new ApiError("الاسم قصير — 3 حروف على الأقل.", 422);
+    await db.user.update({ where: { id: target.id }, data: { name: newName } });
+    await logAudit({
+      user, action: "تعديل الاسم المعروض لحساب",
+      entity: "USER", entityId: target.id,
+      before: { name: target.name }, after: { name: newName, username: target.username },
+    });
+    return ok({ ok: true });
   }
 
   // =================== تحرير حساب موظف من لوحة الأدمن (لكل حساب) ===================
@@ -644,6 +664,135 @@ export const POST = handler(async (req: Request) => {
 
   const center = await db.center.findUnique({ where: { id: String(body.centerId ?? "") } });
   if (!center) throw new ApiError("السنتر ده مش موجود.", 404);
+
+  if (body.action === "center-cleanup-demo") {
+    // تنظيف بيانات العرض/الاختبار من سنتر واحد محدد بالحرف (brief العرض ٢ + الإنتاج ٣.٢/٣.٣):
+    // - المجموعات والمدرسون بأسماء اختبار → أرشفة (soft delete) مع أعداد السجلات المرتبطة
+    // - الطلاب بأسماء اختبار → أرشفة فقط لو مفيش أي حركة مالية/حضور عليهم، وإلا بيتعرضوا للقرار اليدوي
+    // - الإعلانات التالفة (نص غير مفهوم/اختبار) → حذف فعلي (الإشعارات والصور بتتمسح معاه بالسكيما)
+    // - إشعارات الموظفين غير المقروءة → تتقفل (٢.٤)
+    // dryRun=true يرجّع القايمة كاملة (اسم + ID + الأعداد) بدون أي كتابة — القايمة دي بتتحفظ في التقرير.
+    const target = await db.center.findUnique({ where: { id: String(body.centerId ?? "") } });
+    if (!target) throw new ApiError("السنتر مش موجود.", 404);
+    const dryRun = body.dryRun === true;
+    const JUNK = /(test|qae|تجربة|اختبار|فحص|لنبتشلتت)/i;
+
+    // المجموعات المرشحة + أعداد الارتباط
+    const groupsRaw = await db.group.findMany({
+      where: { centerId: target.id },
+      select: { id: true, name: true, isActive: true, _count: { select: { students: true, sessions: true, schedules: true } } },
+    });
+    const junkGroups = groupsRaw.filter((g) => JUNK.test(g.name) && g.isActive);
+    const studentsRaw = await db.student.findMany({
+      where: { centerId: target.id, status: { not: "ARCHIVED" } },
+      select: { id: true, name: true, status: true, _count: { select: { txns: true, attendance: true, registrations: true } } },
+    });
+    const junkStudents = studentsRaw.filter((s) => JUNK.test(s.name));
+    const safeStudents = junkStudents.filter((s) => s._count.txns === 0 && s._count.attendance === 0);
+    const riskyStudents = junkStudents.filter((s) => s._count.txns > 0 || s._count.attendance > 0);
+    const teachersRaw = await db.teacher.findMany({
+      where: { centerId: target.id },
+      select: { id: true, name: true, isActive: true, _count: { select: { groups: true, settlements: true } } },
+    });
+    const junkTeachers = teachersRaw.filter((t) => JUNK.test(t.name) && t.isActive);
+    const safeTeachers = junkTeachers.filter((t) => t._count.groups === 0 && t._count.settlements === 0);
+    const riskyTeachers = junkTeachers.filter((t) => t._count.groups > 0 || t._count.settlements > 0);
+    // الإعلانات التالفة: نص غير مفهوم أو أسماء اختبار
+    const announcementsRaw = await db.announcement.findMany({
+      where: { centerId: target.id },
+      select: { id: true, title: true, body: true, recipients: true, _count: { select: { notifications: true, images: true } } },
+    });
+    const junkAnnouncements = announcementsRaw.filter((a) => JUNK.test(a.title) || JUNK.test(a.body) || a.body.trim().length < 8);
+    // إشعارات الموظفين غير المقروءة
+    const unreadNotifs = await db.staffNotification.count({ where: { readAt: null, user: { centerId: target.id } } });
+
+    const list = {
+      center: { id: target.id, name: target.name },
+      groups: junkGroups.map((g) => ({ id: g.id, name: g.name, students: g._count.students, sessions: g._count.sessions, schedules: g._count.schedules })),
+      studentsSafe: safeStudents.map((s) => ({ id: s.id, name: s.name })),
+      studentsRisky: riskyStudents.map((s) => ({ id: s.id, name: s.name, transactions: s._count.txns, attendances: s._count.attendance })),
+      teachersSafe: safeTeachers.map((t) => ({ id: t.id, name: t.name })),
+      teachersRisky: riskyTeachers.map((t) => ({ id: t.id, name: t.name, groups: t._count.groups, settlements: t._count.settlements })),
+      announcements: junkAnnouncements.map((a) => ({ id: a.id, title: a.title, notifications: a._count.notifications, images: a._count.images })),
+      unreadNotifs,
+    };
+
+    if (dryRun) return ok({ ok: true, dryRun: true, list, plan: { archiveGroups: list.groups.length, archiveStudents: list.studentsSafe.length, archiveTeachers: list.teachersSafe.length, deleteAnnouncements: list.announcements.length, markNotifs: unreadNotifs, manualReview: [...list.studentsRisky, ...list.teachersRisky].length } });
+
+    // التنفيذ — كل الحذف/الأرشفة محصور بالسنتر اللي باتخد بالـ centerId
+    const [archivedGroups, archivedStudents, archivedTeachers, deletedAnnouncements, markedNotifs] = await db.$transaction([
+      ...junkGroups.map((g) => db.group.update({ where: { id: g.id }, data: { isActive: false } })),
+      ...safeStudents.map((s) => db.student.update({ where: { id: s.id }, data: { status: "ARCHIVED" } })),
+      ...safeTeachers.map((t) => db.teacher.update({ where: { id: t.id }, data: { isActive: false } })),
+      ...junkAnnouncements.map((a) => db.announcement.delete({ where: { id: a.id } })),
+      db.staffNotification.updateMany({ where: { readAt: null, user: { centerId: target.id } }, data: { readAt: new Date() } }),
+    ]);
+    await logAudit({
+      user, action: "تنظيف بيانات الاختبار من سنتر (أرشفة وحذف إعلانات تالفة)",
+      entity: "CENTER", entityId: target.id,
+      after: {
+        center: target.name,
+        archivedGroups: junkGroups.length, archivedStudents: safeStudents.length, archivedTeachers: safeTeachers.length,
+        deletedAnnouncements: junkAnnouncements.length, markedNotifs,
+        manualReview: [...riskyStudents, ...riskyTeachers].map((r) => ("name" in r ? r.name : "")),
+      },
+    });
+    return ok({
+      ok: true,
+      archivedGroups: junkGroups.length, archivedStudents: safeStudents.length, archivedTeachers: safeTeachers.length,
+      deletedAnnouncements: junkAnnouncements.length, markedNotifs,
+      manualReview: {
+        students: list.studentsRisky, teachers: list.teachersRisky,
+        note: "سجلات عليها حركات مالية/حضور — محتاجة قرار يدوي من صاحب المنتج، ممنوع المسح التلقائي.",
+      },
+    });
+  }
+
+  if (body.action === "center-update-info") {
+    // تعديل هوية السنتر (الاسم/العنوان/التليفون/الوصف) من لوحة الأدمن — من الإعدادات مش من الكود (brief العرض ٤.١/٤.٢)
+    const name = body.name !== undefined ? String(body.name).trim() : undefined;
+    const address = body.address !== undefined ? String(body.address).trim() : undefined;
+    const phone = body.phone !== undefined ? String(body.phone).trim() : undefined;
+    const slogan = body.slogan !== undefined ? String(body.slogan).trim() : undefined;
+    if (name !== undefined && name.length < 3) throw new ApiError("اسم السنتر قصير — 3 حروف على الأقل.", 422);
+    const data: Record<string, string> = {};
+    if (name !== undefined && name) data.name = name;
+    if (address !== undefined) data.address = address || null as unknown as string;
+    if (phone !== undefined) data.phone = phone || null as unknown as string;
+    if (slogan !== undefined) data.slogan = slogan || null as unknown as string;
+    if (!Object.keys(data).length) throw new ApiError("مفيش أي تغييرات.", 422);
+    await db.center.update({ where: { id: center.id }, data });
+    await logAudit({
+      user, action: "تعديل هوية سنتر من لوحة الأدمن",
+      entity: "CENTER", entityId: center.id,
+      after: { center: center.name, fields: Object.keys(data) }, // القيم القديمة/الجديدة للنصوص فقط — بدون أي أسرار
+    });
+    return ok({ ok: true });
+  }
+
+  if (body.action === "center-seed-curriculum") {
+    // بذر المنهج المصري الكامل لسنتر موجود (brief الإنتاج ٢.٤): مراحل + 12 صف + شعب + مواد + مصفوفة.
+    // آمن بالكامل: بيرفض لو السنتر عليه بيانات دراسية بالفعل (بتنفذ مرة واحدة للسنتر الجديد)،
+    // ومفيش فيه أي طلاب أو مدرسين أو مجموعات أو مدفوعات — منهج بس. dryRun=true بيجيب الأرقام من غير كتابة.
+    const dryRun = body.dryRun === true;
+    const existingGrades = await db.grade.count({ where: { centerId: center.id } });
+    const existingSubjects = await db.subject.count({ where: { centerId: center.id } });
+    if (existingGrades > 0 || existingSubjects > 0) {
+      throw new ApiError(
+        `البذر بيتنفذ مرة واحدة للسنتر الجديد — «${center.name}» عليه بيانات دراسية بالفعل (${existingGrades} صف، ${existingSubjects} مادة). التشغيل التاني مرفوض عشان مفيش تكرار. متأكد إن ده السنتر الصح؟`,
+        409,
+      );
+    }
+    const res = await seedCenterCurriculum(center.id, dryRun);
+    if (!dryRun) {
+      await logAudit({
+        user, action: "بذر المنهج المصري الكامل للسنتر",
+        entity: "CENTER", entityId: center.id,
+        after: { center: center.name, created: res.created, skipped: res.skipped.length },
+      });
+    }
+    return ok({ ok: true, dryRun, created: res.created, skipped: res.skipped });
+  }
 
   if (body.action === "renew") {
     const sub = await db.subscription.findUnique({ where: { centerId: center.id } });
