@@ -1897,14 +1897,19 @@ function ManagerSuggestions({ features, role }: { features: Features | null; rol
   return (
     <div className="space-y-1.5">
       {visible.map((s) => (
-        <div key={s.id} className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 px-3 py-2 text-xs font-extrabold">
-          <span className="flex items-center gap-1.5"><Zap className="w-3.5 h-3.5" />{s.text}</span>
-          <span className="flex items-center gap-2 shrink-0">
-            <span className="text-[10px] font-bold opacity-80">التفعيل من: الإعدادات ← الحضور ← الاستقبال الذكي</span>
-            <button onClick={() => dismiss(s.id)} className="rounded-full hover:bg-indigo-100 p-1" aria-label="تجاهل الاقتراح">
+        <div key={s.id} className="rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200 px-3 py-2.5 text-xs font-extrabold">
+          <div className="flex items-start sm:items-center justify-between gap-2">
+            <span className="flex items-start gap-1.5 flex-1 min-w-0 leading-relaxed text-start">
+              <Zap className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden />
+              <span>{s.text}</span>
+            </span>
+            <button onClick={() => dismiss(s.id)} className="rounded-full hover:bg-indigo-100 dark:hover:bg-indigo-900/60 p-1 shrink-0" aria-label="تجاهل الاقتراح">
               <X className="w-3.5 h-3.5" />
             </button>
-          </span>
+          </div>
+          <p className="text-[10.5px] font-bold opacity-80 mt-1 ps-5 text-start">
+            التفعيل من: الإعدادات ← الحضور ← الاستقبال الذكي
+          </p>
         </div>
       ))}
     </div>
