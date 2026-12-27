@@ -37,6 +37,9 @@ async function main() {
   const name = val("--name", "تيتشرز سنتر");
   const username = val("--manager", "manager").toLowerCase();
   const password = val("--password", "");
+  // --skip-manager: بذر السنتر والسلّم بس — صفر كلمات سر في أي لوج (مسار النشر التلقائي).
+  // حساب المدير بيتعمل بعدها من حساب أدمن المنصة في التطبيق، أو تشغيل يدوي بـ--password.
+  const skipManager = has("--skip-manager");
 
   // السنتر — upsert بالـslug (التكرار آمن)
   const center = await db.center.upsert({
@@ -55,27 +58,31 @@ async function main() {
   }
 
   // مدير السنتر — upsert بالـusername داخل السنتر
-  const pwd = password || randomBytes(9).toString("base64url");
-  const existing = await db.user.findFirst({ where: { centerId: center.id, username } });
-  if (existing) {
-    await db.user.update({
-      where: { id: existing.id },
-      data: { isActive: true, role: "MANAGER", ...(password ? { passwordHash: hashPassword(password) } : {}) },
-    });
-    console.log(`✓ المدير موجود: ${username} — مفعل (كلمة السر ${password ? "اتحدثت" : "زي ما هي"})`);
+  if (skipManager) {
+    console.log("• حساب المدير متخطى (--skip-manager) — اعمله من حساب أدمن المنصة في التطبيق أو شغّل يدوي بـ--password");
   } else {
-    await db.user.create({
-      data: {
-        centerId: center.id,
-        username,
-        passwordHash: hashPassword(pwd),
-        name: `${name} — مدير`,
-        role: "MANAGER",
-        isActive: true,
-      },
-    });
-    console.log(`✓ المدير اتأنشأ: ${username}`);
-    if (!password) console.log(`  ⚠️ كلمة السر المؤقتة (احفظها دلوقتي — مش هتتعرض تاني): ${pwd}`);
+    const pwd = password || randomBytes(9).toString("base64url");
+    const existing = await db.user.findFirst({ where: { centerId: center.id, username } });
+    if (existing) {
+      await db.user.update({
+        where: { id: existing.id },
+        data: { isActive: true, role: "MANAGER", ...(password ? { passwordHash: hashPassword(password) } : {}) },
+      });
+      console.log(`✓ المدير موجود: ${username} — مفعل (كلمة السر ${password ? "اتحدثت" : "زي ما هي"})`);
+    } else {
+      await db.user.create({
+        data: {
+          centerId: center.id,
+          username,
+          passwordHash: hashPassword(pwd),
+          name: `${name} — مدير`,
+          role: "MANAGER",
+          isActive: true,
+        },
+      });
+      console.log(`✓ المدير اتأنشأ: ${username}`);
+      if (!password) console.log(`  ⚠️ كلمة السر المؤقتة (احفظها دلوقتي — مش هتتعرض تاني): ${pwd}`);
+    }
   }
 
   const counts = {

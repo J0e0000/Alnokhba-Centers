@@ -501,65 +501,6 @@ async function main() {
     await ctx.close();
   }
 
-  // ============ 8) أكاديميا النخبة — مدرس + مدير (موبايل — التطبيق mobile-first) فاتح + داكن
-  {
-    const ACA_TABS_TEACHER = ["الرئيسية", "المجموعات", "الطلاب", "الامتحانات"];
-    const ACA_TABS_MANAGER = ["الرئيسية", "المجموعات", "الطلاب", "الامتحانات", "الطلبات", "التقارير"];
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await ctx.newPage();
-
-    const acaLogin = async (user: string) => {
-      await ctx.clearCookies(); // السيشن القديم بيرديّر /login على /academia — نمسحه
-      await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded", timeout: 45000 });
-      await page.waitForTimeout(1200);
-      await page.fill("#username", user);
-      await page.fill("#password", "academia123");
-      await page.click('button[type="submit"]');
-      await page.waitForURL("**/academia**", { timeout: 30000 });
-      await page.waitForTimeout(1800);
-    };
-
-    for (const [user, tabs] of [["aca-teacher1", ACA_TABS_TEACHER], ["aca-manager", ACA_TABS_MANAGER]] as const) {
-      for (const theme of ["light", "dark"] as Theme[]) {
-        try {
-          await acaLogin(user); // بيروح /academia (فاتح افتراضيًا)
-          await setTheme(page, theme); // محتاج أصل على دومين حقيقي — about:blank بيرمي SecurityError
-          await page.reload({ waitUntil: "domcontentloaded", timeout: 45000 });
-          await page.waitForTimeout(1800);
-          for (const tab of tabs) {
-            if (await clickVisibleByText(page, tab, false)) {
-              await page.waitForTimeout(1300);
-              await runScreen(`academia-${user}-${tab}`, page, theme);
-            }
-          }
-          // المزيد → فريق التحليل / الإعدادات
-          if (await clickVisibleByText(page, "المزيد", false)) {
-            await page.waitForTimeout(900);
-            for (const more of ["فريق التحليل", "الإعدادات", "سجل التدقيق"]) {
-              if (await clickVisibleByText(page, more, false)) {
-                await page.waitForTimeout(1300);
-                await runScreen(`academia-${user}-more-${more}`, page, theme);
-              }
-            }
-          }
-          // مساحة عمل الحصة — من الرئيسية افتح أول حصة
-          if (await clickVisibleByText(page, "الرئيسية", false)) {
-            await page.waitForTimeout(1200);
-            const ses = page.locator("button, a").filter({ hasText: /(ابدأ|افتح|استكمال|الحصة)/ }).first();
-            if (await ses.isVisible().catch(() => false)) {
-              await ses.click().catch(() => {});
-              await page.waitForTimeout(2200);
-              await runScreen(`academia-${user}-session`, page, theme);
-            }
-          }
-        } catch (e: any) {
-          console.error(`  ! academia ${user} [${theme}] فشل: ${e.message?.slice(0, 80)}`);
-        }
-      }
-    }
-    await ctx.close();
-  }
-
   await browser.close();
 
   // ============================================================ report

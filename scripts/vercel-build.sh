@@ -51,6 +51,13 @@ case "$DATABASE_URL" in
       # فشله مش حاجز للنشر — هيعاد تلقائيًا في النشر الجاي.
       DATABASE_URL="$PUSH_URL" timeout 120 npx tsx scripts/backfill-stages-grades.mts --confirm \
         || echo "   backfill: فشل — غير حاجز للنشر (هيعاد في النشر الجاي)"
+
+      echo "── Seed: تيتشرز سنتر (قرار المالك «اعمل run للحاجة» — idempotent + صفر بيانات وهمية)"
+      # بذر السنتر + السلّم + المواد بس (--skip-manager = صفر كلمات سر في اللوج).
+      # حساب المدير بيتعمل من حساب أدمن المنصة في التطبيق أو تشغيل يدوي بـ--password.
+      # فشله مش حاجز للنشر — بيتكرر تلقائيًا مع كل نشر (upsert بالـslug).
+      DATABASE_URL="$PUSH_URL" timeout 120 npx tsx scripts/seed-teachers-center.ts --confirm --skip-manager \
+        || echo "   seed: فشل — غير حاجز للنشر (هيعاد في النشر الجاي)"
     else
       echo "── db push: FAILED after 3 attempts — ABORTING the deploy (exit 1)."
       echo "   ليه؟ كود جديد على سكيما قديمة = انفصام (حصل فعلًا: Expense.createdByName"

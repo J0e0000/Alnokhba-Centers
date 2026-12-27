@@ -46,9 +46,9 @@ export function LegalDoc({
             ))}
           </nav>
           <p className="text-xs font-bold text-slate-500 mt-4 leading-relaxed">
-            {LEGAL.legalName} — سجل تجاري: {LEGAL.commercialRegister} · بطاقة ضريبية: {LEGAL.taxCard}
+            {LEGAL.legalName} — {LEGAL.commercialRegister} · {LEGAL.taxCard}
             <br />
-            {LEGAL.address} · {LEGAL.contactEmail}
+            {LEGAL.address} · واتساب: <span dir="ltr">+20 {LEGAL.contactWhatsApp.slice(1)}</span> · {LEGAL.contactEmail}
           </p>
         </footer>
       </div>

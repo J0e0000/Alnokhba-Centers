@@ -119,6 +119,7 @@ type QueueData = {
     templateKey: string; messageText: string; status: string;
     handoffCount: number; waUrl: string;
   } | null;
+  lastSent: { id: string; recipientName: string; recipientPhone: string } | null;
   items: QueueItem[];
 };
 
@@ -128,6 +129,7 @@ type OpenResult = {
   blocked?: boolean;
   reason?: "pacing" | "daily";
   waitSeconds?: number;
+  waUrl?: string;
   safety?: QueueSafety;
 };
 
@@ -236,6 +238,46 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
     } catch { /* toast */ } finally { setBusy(false); }
   }
 
+  /** الضغطة الواحدة (قرار المالك 26/12): فتح واتساب + تسجيل الإرسال في نفس النبضة.
+   *  حماية الرقم نفسها (تبريد + سقف يومي) — والتراجع من شريط «الرقم غلط؟». */
+  async function quickSend() {
+    if (!data?.current || busy) return;
+    const item = data.current;
+    setBusy(true);
+    try {
+      const r = await api<OpenResult>("/api/queue", { method: "PATCH", body: { action: "quick-send", itemId: item.id } });
+      if (r.blocked) {
+        const secs = Math.max(1, r.waitSeconds ?? 30);
+        setCooldownUntil(Date.now() + secs * 1000);
+        if (r.reason === "daily") {
+          toast.warning("وصلت الحد اليومي الآمن للرقم — الفتح متقفل لحد بكرة عشان واتساب مايحظرش الرقم.", { duration: 8000 });
+        } else {
+          toast.info(`استراحة حماية للرقم: ${mmss(secs)} وبعدها تكمل طبيعي.`, { duration: 6000 });
+        }
+        return;
+      }
+      const didOpen = openWhatsAppHandoff(r.waUrl ?? item.waUrl);
+      if (didOpen) {
+        toast.success(`واتساب اتفتح لـ${item.recipientName} واتسجلت كمرسلة — الرقم غلط؟ رجّعها من الشريط.`, { duration: 4000 });
+        const next = handoffs + 1;
+        setHandoffs(next);
+        if (next >= HANDOFF_BREAK) setPaused(true);
+      } else {
+        await navigator.clipboard.writeText(item.messageText).catch(() => {});
+        toast.error("المتصفح قفل النافذة — اتسجلت كمرسلة والنص اتنسخ، الصقها أو تراجع من الشريط.", { duration: 7000 });
+      }
+      await load();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  /** تراجع عن آخر رسالة اتبعتت — بترجع أول القايمة تاني */
+  async function undoLastSent() {
+    if (!data?.lastSent || busy) return;
+    const id = data.lastSent.id;
+    const okRes = await act("retry-item", id);
+    if (okRes !== null) toast.info(`رجّعنا رسالة ${data.lastSent.recipientName} للقايمة — عدّل الرقم أو ابعتها تاني.`);
+  }
+
   async function copyCurrent() {
     if (!data?.current) return;
     await navigator.clipboard.writeText(data.current.messageText).catch(() => {});
@@ -312,7 +354,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
               <div>
                 <h2 className="font-extrabold text-base">{data.batch.batchLabel}</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  تسليم يدوي واحد-واحد، «تم فتح واتساب» معناها المحادثة اتفتحت، و«تم الإرسال» بتأكيدك انت
+                  ضغطة واحدة بتفتح المحادثة وتسجّل الإرسال — لو الرقم طلع غلط، رجّعها من الشريط وكمّل
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -424,14 +466,14 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
                 {data.current.messageText}
               </div>
               <div className="flex flex-wrap gap-2">
-                <button onClick={openCurrent} disabled={busy || openBlocked}
+                <button onClick={quickSend} disabled={busy || openBlocked}
                   className="bg-[var(--whatsapp)] text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow hover:brightness-95 disabled:opacity-60">
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" />
                     : openBlocked ? <Timer className="w-4 h-4" />
                     : <Send className="w-4 h-4" />}
                   {openBlocked
                     ? cooldownLeft > 0 ? `استراحة حماية — ${mmss(cooldownLeft)}` : "الحد اليومي اتقفل — بكرة"
-                    : "فتح واتساب وإرسالها"}
+                    : "فتح وإرسال — ضغطة واحدة"}
                 </button>
                 <button
                   onClick={() => setEditTarget({ id: data.current!.id, name: data.current!.recipientName, text: data.current!.messageText })}
@@ -451,6 +493,18 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
                   <XCircle className="w-4 h-4" /> الرقم ده فشل
                 </button>
               </div>
+              {data?.lastSent && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs font-bold">
+                  <span className="text-muted-foreground">
+                    آخر رسالة اتبعتت لـ<span className="font-extrabold text-foreground">{data.lastSent.recipientName}</span>
+                    <span dir="ltr" className="text-muted-foreground"> ({data.lastSent.recipientPhone})</span>
+                  </span>
+                  <button onClick={undoLastSent} disabled={busy}
+                    className="text-amber-700 border border-amber-300 rounded-lg px-2.5 py-1 hover:bg-amber-50 disabled:opacity-50 dark:text-amber-400 dark:border-amber-800 dark:hover:bg-amber-950/40">
+                    الرقم غلط؟ رجّعها للقايمة
+                  </button>
+                </div>
+              )}
             </section>
           ) : (stats?.queued ?? 0) === 0 && (stats?.sending ?? 0) > 0 ? (
             <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-sm font-bold text-amber-800 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-200">

@@ -24,25 +24,6 @@ async function main() {
   await p.waitForTimeout(2200);
   await p.screenshot({ path: `${OUT}/verify-manager-dark.png` });
   await ctx.close();
-  // ===== academia teacher light + dark (mobile) =====
-  const ac = await b.newContext({ viewport: { width: 390, height: 844 } });
-  const ap = await ac.newPage();
-  await ap.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await ap.waitForTimeout(1200);
-  await ap.fill("#username", "aca-teacher1");
-  await ap.fill("#password", "academia123");
-  await ap.click('button[type="submit"]');
-  await ap.waitForURL("**/academia**", { timeout: 30000 });
-  await ap.waitForTimeout(2000);
-  await ap.evaluate(() => localStorage.setItem("nk-theme", "light"));
-  await ap.goto(`${BASE}/academia`, { waitUntil: "domcontentloaded" });
-  await ap.waitForTimeout(2200);
-  await ap.screenshot({ path: `${OUT}/verify-academia-light.png` });
-  await ap.evaluate(() => localStorage.setItem("nk-theme", "dark"));
-  await ap.goto(`${BASE}/academia`, { waitUntil: "domcontentloaded" });
-  await ap.waitForTimeout(2200);
-  await ap.screenshot({ path: `${OUT}/verify-academia-dark.png` });
-  await ac.close();
   // ===== landing =====
   const lc = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const lp = await lc.newPage();

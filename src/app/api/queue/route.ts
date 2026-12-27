@@ -147,6 +147,9 @@ export const GET = handler(async (req: Request) => {
     items.find((i) => i.status === "QUEUED") ??
     [...items].reverse().find((i) => i.status === "SENDING") ??
     null;
+  // آخر رسالة اتبعتت (لشريط «الرقم غلط؟ رجّعها» في واجهة الضغطة الواحدة)
+  const lastSentItem =
+    [...items].reverse().find((i) => i.status === "SENT" && i.sentAt) ?? null;
 
   return ok({
     batch,
@@ -163,6 +166,9 @@ export const GET = handler(async (req: Request) => {
           handoffCount: currentItem.handoffCount,
           waUrl: waUrl(currentItem.recipientPhone, currentItem.messageText),
         }
+      : null,
+    lastSent: lastSentItem
+      ? { id: lastSentItem.id, recipientName: lastSentItem.recipientName, recipientPhone: lastSentItem.recipientPhone }
       : null,
     items: items.slice(0, 200).map((i) => ({
       id: i.id,
@@ -303,7 +309,7 @@ export const POST = handler(async (req: Request) => {
 });
 
 type ActionBody = {
-  action?: "open" | "skip" | "confirm-sent" | "fail" | "retry-failed" | "stop" | "retry-item" | "edit-text" | "rebuild-texts";
+  action?: "open" | "quick-send" | "skip" | "confirm-sent" | "fail" | "retry-failed" | "stop" | "retry-item" | "edit-text" | "rebuild-texts";
   itemId?: string;
   error?: string;
   text?: string;
@@ -317,12 +323,53 @@ export const PATCH = handler(async (req: Request) => {
   const action = body.action;
 
   // ---- أفعال على عنصر واحد ----
-  if (action === "open" || action === "skip" || action === "confirm-sent" || action === "fail" || action === "retry-item") {
+  if (action === "open" || action === "quick-send" || action === "skip" || action === "confirm-sent" || action === "fail" || action === "retry-item") {
     const item = await db.messageQueueItem.findFirst({
       where: { id: String(body.itemId ?? ""), centerId: user.centerId },
     });
     if (!item) throw new ApiError("الرسالة دي مش موجودة في الطابور.", 404);
 
+    if (action === "quick-send") {
+      // الضغطة الواحدة (قرار المالك 26/12/2026 — «أسرع طريق يدوي»):
+      // فتح واتساب + تسجيل الإرسال في نفس النبضة — بنفس حماية الرقم بالظبط
+      // (استراحة التبريد + السقف اليومي)، والتراجع متاح من الشاشة بعد النبضة
+      // (retry-item بقى بيرجع SENT → QUEUED عن قصد).
+      if (item.status === "SENT") throw new ApiError("الرسالة دي متسجلة مرسلة بالفعل.");
+      if (item.status === "CANCELLED" || item.status === "SKIPPED") {
+        throw new ApiError("الرسالة دي ملغية/متخطاة — اعمل دفعة جديدة أو أعدها من الفاشل.");
+      }
+      const safety = await queueSafety(user.centerId);
+      if (safety.dailyCapped) {
+        return ok({ ok: false, blocked: true, reason: "daily", waitSeconds: secondsUntilMidnight(), safety });
+      }
+      if (safety.cooldownRemaining > 0) {
+        return ok({ ok: false, blocked: true, reason: "pacing", waitSeconds: safety.cooldownRemaining, safety });
+      }
+      await db.messageQueueItem.update({
+        where: { id: item.id },
+        data: {
+          status: "SENT",
+          sentAt: new Date(),
+          attempts: { increment: 1 },
+          handoffCount: { increment: 1 },
+          lockedAt: new Date(),
+          lastError: null,
+        },
+      });
+      await logAudit({
+        user,
+        action: AUDIT.QUEUE_SENT,
+        entity: "MESSAGE_QUEUE",
+        entityId: item.id,
+        after: { recipient: item.recipientName, mode: "quick-send" },
+      });
+      return ok({
+        ok: true,
+        status: "SENT",
+        waUrl: waUrl(item.recipientPhone, item.messageText),
+        safety: await queueSafety(user.centerId),
+      });
+    }
     if (action === "open") {
       // حماية الرقم الأول — لو في تبريد لسه أو السقف اليومي اتقفل، الفتح بيرجع مؤجل (من غير ما نفتح واتساب)
       const safety = await queueSafety(user.centerId);
@@ -365,11 +412,11 @@ export const PATCH = handler(async (req: Request) => {
       });
       return ok({ ok: true, status: "FAILED" });
     }
-    // retry-item
-    if (item.status === "SENT") throw new ApiError("الرسالة دي متأكدة كمرسلة — مش محتاجة إعادة.");
+    // retry-item — التراجع مسموح حتى على SENT (مسار «الرقم غلط؟ رجّعها»
+    // بعد الضغطة الواحدة) — بيرجّعها QUEUED ويمسح صلة الإرسال.
     await db.messageQueueItem.update({
       where: { id: item.id },
-      data: { status: "QUEUED", lastError: null },
+      data: { status: "QUEUED", lastError: null, sentAt: null },
     });
     return ok({ ok: true, status: "QUEUED" });
   }

@@ -16,7 +16,7 @@ function verifyPassword(password: string, stored: string): boolean {
 }
 
 // candidate passwords seen in seeds / prior verified logins
-const CANDIDATES = ['nokhba123', 'academia123', 'manager2', 'reception2']
+const CANDIDATES = ['nokhba123', 'manager2', 'reception2']
 
 async function main() {
   const centers = await db.center.findMany({ select: { id: true, name: true } })

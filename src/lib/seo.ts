@@ -63,7 +63,6 @@ export const PRIVATE_PATHS = [
   "/app",
   "/portal",
   "/teacher",
-  "/academia",
   "/staff-screen",
   "/s/",
   "/a/",

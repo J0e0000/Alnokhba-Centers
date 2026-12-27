@@ -1,7 +1,6 @@
 #!/bin/bash
 # ============================================================
 # El No5ba Ecosystem — Security & Workflow Test Suite
-# Part A: EDU (academia) authorization fixes verification
 # Part B: Centers — roles, tenant isolation, backup/restore, undo, audit
 # Run: bash scripts/tabs_security_suite.sh
 # ============================================================
@@ -32,12 +31,6 @@ login manager nokhba123 mgr
 login manager2 nokhba123 mgr2
 login reception nokhba123 rec
 login admin nokhba123 adm
-login aca-manager academia123 amgr
-login aca-teacher1 academia123 t1
-login aca-teacher2 academia123 t2
-login aca-student1 academia123 s1
-login aca-student2 academia123 s2
-
 # grab a student id from center A and a session id from center A
 STUDENT_A=$(curl -s -b $JAR/mgr.jar "$BASE/api/students?pageSize=1" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['students'][0]['id'])" 2>/dev/null)
 SESSION_A=$(curl -s -b $JAR/mgr.jar "$BASE/api/sessions" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['sessions'][0]['id'] if d['sessions'] else '')" 2>/dev/null)
@@ -59,79 +52,6 @@ c=$(code mgr2 GET "$BASE/api/students/$STUDENT_A/card"); check T4 404 "$c" "mgr2
 # manager2 must never see center A group names in own reports
 B=$(curl -s -b $JAR/mgr2.jar "$BASE/api/reports")
 if echo "$B" | rg -q "النخبة"; then check T5 x 1 "mgr2 reports leak center-A names"; else check T5 0 0 "mgr2 reports clean of center-A names"; fi
-
-echo "── Part A: EDU authorization fixes ──"
-c=$(code s1 GET "$BASE/api/academia/requests"); check E1 403 "$c" "student → requests queue (was leaking all)"
-c=$(code s1 GET "$BASE/api/academia/audit"); check E2 403 "$c" "student → audit log"
-c=$(code t2 GET "$BASE/api/academia/audit"); check E3 403 "$c" "teacher → audit log (admin-only)"
-c=$(code rec GET "$BASE/api/academia/dashboard"); check E4 401 "$c" "centers receptionist → academia dashboard"
-
-# student groups scoping: student1 must see only own enrolled groups
-TOTAL=$(curl -s -b $JAR/amgr.jar "$BASE/api/academia/groups" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['groups']))")
-MINE=$(curl -s -b $JAR/s1.jar "$BASE/api/academia/groups" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['groups']))")
-if [ "$MINE" -le "$TOTAL" ]; then check E5 0 0 "student groups ($MINE) ≤ all groups ($TOTAL) — scoped"; else check E5 0 1 "student sees MORE groups than exist"; fi
-
-# teacher2 requesting cancellation of a session not in own groups → 403
-# fixture: ensure teacher1 HAS a session today (create via academia manager)
-T1GROUP=$(curl -s -b $JAR/t1.jar "$BASE/api/academia/groups" | python3 -c "import json,sys; g=json.load(sys.stdin)['groups']; print(g[0]['id'] if g else '')")
-if [ -n "$T1GROUP" ]; then
-  curl -s -o /dev/null -b $JAR/amgr.jar -X POST "$BASE/api/academia/sessions" -H "Content-Type: application/json" \
-    -d "{\"groupId\":\"$T1GROUP\",\"date\":\"$(date +%F)\",\"startTime\":\"21:00\",\"endTime\":\"22:00\"}"
-fi
-T1SESSION=$(curl -s -b $JAR/t1.jar "$BASE/api/academia/sessions?date=$(date +%F)" | python3 -c "
-import json,sys
-try:
-  d=json.load(sys.stdin); ss=d.get('sessions') or d.get('items') or []
-  print(ss[0]['id'] if ss else '')
-except: print('')" 2>/dev/null)
-if [ -n "$T1SESSION" ]; then
-  c=$(code t2 POST "$BASE/api/academia/requests" "{\"type\":\"CANCEL\",\"sessionId\":\"$T1SESSION\"}")
-  check E6 403 "$c" "teacher2 → CANCEL teacher1's session via request"
-else
-  RESULTS="$RESULTS\n⚠️ E6 skipped — teacher1 has no session today"
-fi
-
-# teacher2 grading a student not enrolled in the exam group → 403
-EXAM_INFO=$(curl -s -b $JAR/t2.jar "$BASE/api/academia/exams" | python3 -c "
-import json,sys
-d=json.load(sys.stdin); exams=d.get('exams', [])
-print(exams[0]['id'] if exams else '')")
-# fixture: teacher2 creates an exam on own group if none
-if [ -z "$EXAM_INFO" ]; then
-  T2GROUP=$(curl -s -b $JAR/t2.jar "$BASE/api/academia/groups" | python3 -c "import json,sys; g=json.load(sys.stdin)['groups']; print(g[0]['id'] if g else '')")
-  if [ -n "$T2GROUP" ]; then
-    EXAM_INFO=$(curl -s -b $JAR/t2.jar -X POST "$BASE/api/academia/exams" -H "Content-Type: application/json" \
-      -d "{\"action\":\"create\",\"groupId\":\"$T2GROUP\",\"title\":\"اختبار أمان\",\"type\":\"QUIZ\",\"date\":\"$(date +%F)\",\"maxScore\":20}" \
-      | python3 -c "import json,sys; print(json.load(sys.stdin).get('exam',{}).get('id',''))" 2>/dev/null)
-  fi
-fi
-# outsider = طالب مش مسجل في مجموعة الامتحان دي بالذات (ممكن يكون مسجل في مجموعات تانية)
-EXAM_GROUP=$(curl -s -b $JAR/t2.jar "$BASE/api/academia/exams" | python3 -c "
-import json,sys
-d=json.load(sys.stdin)
-e=[x for x in d.get('exams',[]) if x.get('id')=='$EXAM_INFO']
-print(e[0]['group']['name'] if e and e[0].get('group') else '')" 2>/dev/null)
-NOT_ENROLLED=$(npx tsx -e "
-import { PrismaClient } from '@prisma/client';
-const db = new PrismaClient();
-const examId = '$EXAM_INFO';
-db.acaExam.findUnique({ where: { id: examId }, select: { groupId: true } })
-  .then(async (exam) => {
-    if (!exam) { console.log(''); return db.\$disconnect(); }
-    const enrolled = await db.acaEnrollment.findMany({ where: { groupId: exam.groupId, status: 'ACTIVE' }, select: { studentId: true } });
-    const inExam = new Set(enrolled.map(e => e.studentId));
-    const all = await db.acaStudentProfile.findMany({ select: { id: true } });
-    const out = all.find(p => !inExam.has(p.id));
-    console.log(out?.id ?? '');
-    await db.\$disconnect();
-  });
-" 2>/dev/null)
-if [ -n "$EXAM_INFO" ] && [ -n "$NOT_ENROLLED" ]; then
-  c=$(code t2 POST "$BASE/api/academia/exams" "{\"action\":\"results\",\"examId\":\"$EXAM_INFO\",\"results\":[{\"studentId\":\"$NOT_ENROLLED\",\"score\":10}]}")
-  check E7 403 "$c" "teacher2 → grade non-enrolled student"
-else
-  RESULTS="$RESULTS\n⚠️ E7 skipped — no exam or no outsider student"
-fi
 
 echo "── Backup → validate → restore → integrity cycle ──"
 c=$(code mgr POST "$BASE/api/backup"); check K1 201 "$c" "manager creates snapshot"

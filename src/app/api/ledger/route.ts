@@ -77,7 +77,7 @@ export const GET = handler(async (req: Request) => {
       take: 5000,
       select: {
         id: true, createdAt: true, type: true, amount: true, method: true, reason: true, createdBy: true,
-        student: { select: { name: true, code: true, grade: { select: { name: true } } } },
+        student: { select: { name: true, code: true, parentPhone: true, grade: { select: { name: true } } } },
         receipt: { select: { number: true } },
       },
     });
@@ -105,7 +105,7 @@ export const GET = handler(async (req: Request) => {
     ws.getRow(1).getCell(1).font = { bold: true, size: 16 };
     ws.getRow(2).getCell(1).value = `الفترة: من ${fromStr} إلى ${toStr} (توقيت القاهرة)`;
     ws.getRow(3).getCell(1).value = `تاريخ التوليد: ${new Date().toISOString().slice(0, 16).replace("T", " ")} · الموظف: ${user.name}`;
-    const head = ["التاريخ والوقت", "الطالب", "الكود", "الصف", "النوع", "الممولة", "وارد (ج)", "منصرف (ج)", "الموظف", "الإيصال", "البيان"];
+    const head = ["التاريخ والوقت", "الطالب", "الكود", "موبايل ولي الأمر", "الصف", "النوع", "الممولة", "وارد (ج)", "منصرف (ج)", "الموظف", "الإيصال", "البيان"];
     head.forEach((h, i) => {
       const c = ws.getRow(5).getCell(i + 1);
       c.value = h;
@@ -115,11 +115,13 @@ export const GET = handler(async (req: Request) => {
     });
     ws.columns.forEach((col) => (col.width = 16));
     ws.getColumn(2).width = 26;
-    ws.getColumn(11).width = 32;
+    ws.getColumn(4).width = 18;
+    ws.getColumn(12).width = 32;
     all.forEach((r) => {
       const when = new Date(r.createdAt.getTime() + 2 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
       ws.addRow([
-        when, r.student.name, r.student.code, r.student.grade?.name ?? "", r.type, r.method ?? "",
+        when, r.student.name, r.student.code, r.student.parentPhone ?? "", r.student.grade?.name ?? "",
+        r.type, r.method ?? "",
         r.amount > 0 ? r.amount / 100 : null, r.amount < 0 ? Math.abs(r.amount) / 100 : null,
         staffMap.get(r.createdBy) ?? "—", r.receipt?.number ?? "", r.reason ?? "",
       ]);
