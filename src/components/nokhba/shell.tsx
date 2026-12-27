@@ -187,6 +187,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
 /** ليفل قصير لناف الأدمن في الموبايل، نفس الحكاية */
 const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
   centers: "السناتر",
+  accounts: "الحسابات",
   analytics: "التحليلات",
   requests: "الطلبات",
   subscriptions: "الاشتراكات",
@@ -264,10 +265,11 @@ export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {
 };
 // ============================= Admin shell =============================
 
-export type AdminViewId = "centers" | "subscriptions" | "analytics" | "students" | "billing" | "system" | "monitor" | "teams" | "backups" | "requests" | "entitlements" | "seo";
+export type AdminViewId = "centers" | "accounts" | "subscriptions" | "analytics" | "students" | "billing" | "system" | "monitor" | "teams" | "backups" | "requests" | "entitlements" | "seo";
 
 export const ADMIN_NAV: { id: AdminViewId; label: string; icon: ReactNode }[] = [
   { id: "centers", label: "السناتر", icon: <Building2 className="w-5 h-5" /> },
+  { id: "accounts", label: "الحسابات", icon: <Users className="w-5 h-5" /> },
   { id: "analytics", label: "تحليلات المنصة", icon: <Activity className="w-5 h-5" /> },
   { id: "requests", label: "طلبات الانضمام", icon: <UserPlus className="w-5 h-5" /> },
   { id: "subscriptions", label: "الاشتراكات", icon: <BadgeCheck className="w-5 h-5" /> },

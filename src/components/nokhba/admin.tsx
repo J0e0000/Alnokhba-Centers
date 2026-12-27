@@ -6,7 +6,7 @@ import {
   Building2, BadgeCheck, GraduationCap, Receipt, MonitorCog, Activity,
   MoreHorizontal, RefreshCcw, AlertTriangle, Users, CalendarDays, Wallet, Loader2, Check,
   UserCog, HardDriveDownload, DatabaseBackup, ShieldCheck, LifeBuoy, UserPlus, UserMinus, ArchiveRestore, FileSpreadsheet, Download, Eye,
-  Grid3x3,
+  Grid3x3, Presentation, Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, fmtE, formatDateAR, darkenForAA, STUDENT_STATUS } from "./lib";
@@ -70,6 +70,16 @@ export type AdminData = {
     permissions?: string[];
     modules?: Record<string, { enabled: boolean; lockedBy?: string }> | null;
     moduleGrants?: Record<string, boolean>;
+    // شاشة الحسابات — المدرس المرتبط (role=TEACHER) + تاريخ الإنشاء (أدمن المنصة بيجي بدونها فnull)
+    teacherRefId?: string | null;
+    teacherRefName?: string | null;
+    createdAt?: string | null;
+  }[];
+  // شاشة الحسابات — مدرسو السنترات (بورتال المدرس)
+  teachers: {
+    id: string; name: string; phone: string | null; loginCode: string | null;
+    isActive: boolean; centerId: string; centerName: string;
+    staffUsername: string | null; staffActive: boolean | null;
   }[];
   teams: {
     id: string; name: string; description: string | null; isActive: boolean; createdAt: string;
@@ -255,6 +265,353 @@ function AdminAccountsCard({ data, reload }: { data: AdminData; reload: () => vo
         </div>
       </div>
     </SectionCard>
+  );
+}
+
+// ============================= الحسابات — كل حسابات المنصة في شاشة واحدة =============================
+// أدمن المنصة + موظفو كل سنتر (مدير/استقبال/حساب مدرس) + مدرسو بورتال المدرس.
+// كلمات السر متخزنة scrypt — مش ممكن تتعرض، البديل: تعيين كلمة سر جديدة (توليد قوي أو يدوي).
+
+const ACCOUNT_ROLE_LABEL: Record<string, string> = {
+  ADMIN: "أدمن المنصة", MANAGER: "مدير", RECEPTIONIST: "استقبال", TEACHER: "مدرس",
+};
+
+function PasswordSetDialog({ target, onClose, onSaved }: {
+  target: AdminData["users"][number];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [mode, setMode] = useState<"generate" | "manual">("generate");
+  const [manual, setManual] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [generated, setGenerated] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function save() {
+    if (busy) return;
+    if (mode === "manual" && manual.length < 8) { toast.error("كلمة السر لازم 8 حروف على الأقل (حروف وأرقام)."); return; }
+    if (mode === "manual" && (!/[A-Za-z]/.test(manual) || !/\d/.test(manual))) { toast.error("كلمة السر لازم فيها حروف وأرقام."); return; }
+    setBusy(true);
+    try {
+      const res = await api<{ ok: boolean; password?: string }>("/api/admin", {
+        method: "POST",
+        body: { action: "admin-set-password", targetUserId: target.id, ...(mode === "generate" ? { generate: true } : { newPassword: manual }) },
+      });
+      if (mode === "generate" && res.password) {
+        setGenerated(res.password);
+        toast.success(`كلمة سر «${target.username}» اتغيرت — انقلها دلوقتي، مش هتتعرض تاني.`);
+      } else {
+        toast.success(`كلمة سر «${target.username}» اتحدثت، وجلساته القديمة اتقفلت.`);
+        onSaved(); onClose();
+      }
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  async function copyPw() {
+    if (!generated) return;
+    try { await navigator.clipboard.writeText(generated); setCopied(true); toast.success("اتنسخت."); } catch { /* ignore */ }
+  }
+
+  if (generated) {
+    return (
+      <Dialog open onOpenChange={(o) => { if (!o) { onSaved(); onClose(); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>كلمة السر الجديدة لـ {target.name}</DialogTitle>
+            <DialogDescription>انقلها أو اكتبها دلوقتي — دي آخر مرة بتتعرض، ومش هتتخزن في أي لوج.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 rounded-xl border-2 border-dashed border-[var(--brand)]/50 bg-muted/40 px-3 py-3">
+              <code dir="ltr" className="flex-1 text-lg font-extrabold tracking-wider text-left nk-num break-all">{generated}</code>
+              <button onClick={copyPw}
+                className={cn("shrink-0 inline-flex items-center gap-1.5 text-xs font-extrabold rounded-lg px-3 py-2 border",
+                  copied ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "nk-brand-bg-soft nk-brand-text border-transparent")}>
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? "اتنسخت" : "نسخ"}
+              </button>
+            </div>
+            <p className="text-xs font-bold text-muted-foreground">المستخدم هيدخل بيها من صفحة الدخول باسم المستخدم <span dir="ltr" className="nk-num">{target.username}</span>. الجلسات القديمة بتاعته اتقفلت فورًا.</p>
+            <button onClick={() => { onSaved(); onClose(); }}
+              className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm shadow">تم — اقفل</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  const inputCls2 = "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--brand)]/40";
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>تعيين كلمة سر — {target.name}</DialogTitle>
+          <DialogDescription>
+            كلمة السر الحالية مشفّرة (scrypt) ومش ممكن تتقرأ أو تتعرض — إعادة التعيين هي الطريقة الوحيدة.
+            الحساب: <span dir="ltr" className="nk-num">{target.username}</span> ({ACCOUNT_ROLE_LABEL[target.role] ?? target.role} · {target.centerName}).
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setMode("generate")}
+              className={cn("rounded-xl border px-3 py-2.5 text-sm font-extrabold transition",
+                mode === "generate" ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:bg-muted/60")}>
+              توليد قوي تلقائي
+            </button>
+            <button onClick={() => setMode("manual")}
+              className={cn("rounded-xl border px-3 py-2.5 text-sm font-extrabold transition",
+                mode === "manual" ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:bg-muted/60")}>
+              اكتبها بنفسك
+            </button>
+          </div>
+          {mode === "generate"
+            ? <p className="text-xs font-bold text-muted-foreground">هيتولد 16 خانة (حروف وأرقام بدون أحرف متشابهة) — هيتعرض لك مرة واحدة بزر نسخ.</p>
+            : <input dir="ltr" type="text" autoComplete="off" className={cn(inputCls2, "text-left nk-num")} value={manual}
+                onChange={(e) => setManual(e.target.value)} placeholder="كلمة سر (8+ حروف وأرقام)" />}
+          <div className="flex items-center gap-2">
+            <button onClick={save} disabled={busy || (mode === "manual" && !manual)}
+              className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+              تعيين كلمة السر
+            </button>
+            <button onClick={onClose} disabled={busy}
+              className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
+          </div>
+          <p className="text-[11px] font-bold text-muted-foreground">بمجرد التعيين: كل جلسات الحساب المفتوحة بتتقفل فورًا، والعملية بتتسجل في سجل العمليات (بدون كلمة السر نفسها).</p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, busyId }: {
+  u: AdminData["users"][number];
+  onSetPw: () => void;
+  onSupport: (() => void) | null;
+  onToggle: (() => void) | null;
+  onRemove: (() => void) | null;
+  busyId: string | null;
+}) {
+  const busy = busyId === u.id;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2.5">
+      <div className="min-w-0">
+        <p className="text-sm font-extrabold flex items-center gap-1.5 flex-wrap">
+          {u.name}
+          <Chip className="nk-brand-bg-soft nk-brand-text">{ACCOUNT_ROLE_LABEL[u.role] ?? u.role}</Chip>
+          {!u.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300">موقوف</Chip>}
+          {u.role === "TEACHER" && u.teacherRefName && <span className="text-[11px] font-bold text-muted-foreground">مرتبط بالمدرس: {u.teacherRefName}</span>}
+        </p>
+        <p dir="ltr" className="text-xs font-bold text-muted-foreground nk-num text-left">{u.username}</p>
+      </div>
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <button onClick={onSetPw} disabled={busy}
+          className="inline-flex items-center gap-1.5 text-xs font-extrabold nk-brand-text border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+          <ShieldCheck className="w-3.5 h-3.5" /> تعيين كلمة سر
+        </button>
+        {onSupport && (
+          <button onClick={onSupport} disabled={busy}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+            <LifeBuoy className="w-3.5 h-3.5" /> دخول دعم
+          </button>
+        )}
+        {onToggle && (
+          <button onClick={onToggle} disabled={busy}
+            className={cn("inline-flex items-center gap-1.5 text-xs font-extrabold border rounded-lg px-2.5 py-1.5",
+              u.isActive ? "text-amber-700 border-amber-200 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-800/60 dark:hover:bg-amber-950/40" : "text-emerald-700 border-emerald-200 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-950/40")}>
+            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserCog className="w-3.5 h-3.5" />}
+            {u.isActive ? "إيقاف" : "تفعيل"}
+          </button>
+        )}
+        {onRemove && (
+          <button onClick={onRemove} disabled={busy}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 border border-rose-200 rounded-lg px-2.5 py-1.5 hover:bg-rose-50 dark:border-rose-800 dark:hover:bg-rose-950/40">
+            <UserMinus className="w-3.5 h-3.5" /> إزالة
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AdminAccountsView({ data, reload }: { data: AdminData | null; reload: () => void }) {
+  const [q, setQ] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"ALL" | "ADMIN" | "MANAGER" | "RECEPTIONIST" | "TEACHER">("ALL");
+  const [pwFor, setPwFor] = useState<AdminData["users"][number] | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [supportFor, setSupportFor] = useState<AdminData["users"][number] | null>(null);
+  const [supportReason, setSupportReason] = useState("");
+  const [supportBusy, setSupportBusy] = useState(false);
+
+  const norm = (s: string) => s.trim().toLowerCase();
+  const matchQ = (name: string, username: string) => !norm(q) || name.includes(norm(q)) || username.includes(norm(q));
+  const roleOk = (r: string) => roleFilter === "ALL" || r === roleFilter;
+
+  const admins = data?.users.filter((u) => u.role === "ADMIN" && u.centerId === null && matchQ(u.name, u.username) && roleOk("ADMIN")) ?? [];
+  const staffAll = data?.users.filter((u) => u.centerId !== null && matchQ(u.name, u.username) && roleOk(u.role)) ?? [];
+  const staffByCenter = new Map<string, AdminData["users"]>();
+  for (const u of staffAll) { (staffByCenter.get(u.centerId) ?? staffByCenter.set(u.centerId, []).get(u.centerId))!.push(u); }
+  const teachersAll = data?.teachers.filter((tc) => matchQ(tc.name, tc.staffUsername ?? "") && (roleFilter === "ALL" || roleFilter === "TEACHER")) ?? [];
+  const teachersByCenter = new Map<string, AdminData["teachers"]>();
+  for (const tc of teachersAll) { (teachersByCenter.get(tc.centerId) ?? teachersByCenter.set(tc.centerId, []).get(tc.centerId))!.push(tc); }
+
+  async function startSupport() {
+    if (!supportFor) return;
+    setSupportBusy(true);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "support-start", targetUserId: supportFor.id, reason: supportReason } });
+      toast.success(`دخلت باسم ${supportFor.name}، جلسة دعم 30 دقيقة. اضغط «خروج من الدعم» فوق للرجوع.`);
+      window.location.reload();
+    } catch { /* toast */ } finally { setSupportBusy(false); }
+  }
+
+  async function toggleActive(u: AdminData["users"][number]) {
+    if (!confirm(`${u.isActive ? "إيقاف" : "تفعيل"} حساب «${u.username}»؟ ${u.isActive ? "مش هيعرف يسجل دخول." : "هيرجع يقدر يدخل."}`)) return;
+    setBusyId(u.id);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "set-user-status", targetUserId: u.id, userStatus: !u.isActive } });
+      toast.success("تم، ومسجل في سجل العمليات.");
+      reload();
+    } catch { /* toast */ } finally { setBusyId(null); }
+  }
+
+  async function removeAdmin(id: string, uname: string) {
+    if (!confirm(`هتتمسح حساب الأدمن «${uname}» نهائيًا — وسجل العمليات بيفضل باسمه. متأكد؟`)) return;
+    setBusyId(id);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "admin-remove", targetUserId: id } });
+      toast.success("الحساب اتمسح، والجلسات اتقفلت.");
+      reload();
+    } catch { /* toast */ } finally { setBusyId(null); }
+  }
+
+  if (!data) return <Loading />;
+  const totalAccounts = data.users.length;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="الحسابات" subtitle="كل حسابات المنصة: أدمن المنصة، موظفو السنترات، وحسابات المدرسين — بأسماء الدخول وكلمات السر" />
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Stat label="كل الحسابات" value={totalAccounts} tone="brand" icon={<Users className="w-4 h-4" />} />
+        <Stat label="أدمن المنصة" value={data.users.filter((u) => u.role === "ADMIN" && u.centerId === null).length} icon={<ShieldCheck className="w-4 h-4" />} />
+        <Stat label="موظفو السنترات" value={data.users.filter((u) => u.centerId !== null).length} icon={<UserCog className="w-4 h-4" />} />
+        <Stat label="مدرسو البورتال" value={data.teachers.length} icon={<Presentation className="w-4 h-4" />} />
+      </div>
+
+      <SectionCard title="بحث وفلترة" icon={<MoreHorizontal className="w-4 h-4" />}>
+        <div className="space-y-3">
+          <input className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--brand)]/40"
+            value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو اسم المستخدم…" />
+          <div className="flex gap-2 flex-wrap">
+            {([["ALL", "الكل"], ["ADMIN", "أدمن المنصة"], ["MANAGER", "مدير"], ["RECEPTIONIST", "استقبال"], ["TEACHER", "مدرس"]] as const).map(([k, label]) => (
+              <button key={k} onClick={() => setRoleFilter(k)}
+                className={cn("rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition",
+                  roleFilter === k ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border text-muted-foreground hover:bg-muted/60")}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs font-bold text-muted-foreground leading-relaxed">
+            كلمات السر متخزنة مشفّرة (scrypt) — الحساب بيتخزن عنده بصمة مش النص، فمفيش طريقة تقنية تعرض الكلمة الحالية.
+            البديل الآمن: زر «تعيين كلمة سر» بيولّد كلمة قوية ويعرضها لك مرة واحدة، أو اكتبها بنفسك — والجلسات القديمة بتتقفل فورًا.
+          </p>
+        </div>
+      </SectionCard>
+
+      <SectionCard title={`أدمن المنصة (${admins.length})`} icon={<ShieldCheck className="w-4 h-4" />}>
+        <div className="space-y-2">
+          {admins.length === 0 && <EmptyState icon={<ShieldCheck className="w-8 h-8" />} title="مفيش نتائج" hint="غير الفلتر أو البحث." />}
+          {admins.map((u) => (
+            <AccountRow key={u.id} u={u} busyId={busyId}
+              onSetPw={() => setPwFor(u)}
+              onSupport={null}
+              onToggle={null}
+              onRemove={() => removeAdmin(u.id, u.username)} />
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard title={`موظفو السنترات (${staffAll.length})`} icon={<UserCog className="w-4 h-4" />}>
+        <div className="space-y-4">
+          {staffAll.length === 0 && <EmptyState icon={<UserCog className="w-8 h-8" />} title="مفيش نتائج" hint="غير الفلتر أو البحث." />}
+          {[...staffByCenter.entries()].map(([centerId, list]) => {
+            const centerName = list[0]?.centerName ?? data.centers.find((c) => c.id === centerId)?.name ?? "—";
+            return (
+              <div key={centerId} className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-extrabold">{centerName}</h4>
+                  <Chip className="bg-muted text-muted-foreground">{list.length} {list.length === 1 ? "حساب" : "حسابات"}</Chip>
+                </div>
+                {list.map((u) => (
+                  <AccountRow key={u.id} u={u} busyId={busyId}
+                    onSetPw={() => setPwFor(u)}
+                    onSupport={u.isActive ? () => { setSupportFor(u); setSupportReason(`مساعدة ${u.name} — ${centerName}`); } : null}
+                    onToggle={() => toggleActive(u)}
+                    onRemove={null} />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </SectionCard>
+
+      <SectionCard title={`مدرسو بورتال المدرس (${teachersAll.length})`} icon={<Presentation className="w-4 h-4" />}>
+        <div className="space-y-4">
+          <p className="text-xs font-bold text-muted-foreground">المدرس بيدخل البورتال بكود 4 أرقام جوه سنتره — من غير إيميل ولا كلمة سر. لو المدرس ليه حساب موظف مربوط، بيدخل التطبيق باسم المستخدم وكلمة سر.</p>
+          {teachersAll.length === 0 && <EmptyState icon={<Presentation className="w-8 h-8" />} title="مفيش نتائج" hint="غير الفلتر أو البحث." />}
+          {[...teachersByCenter.entries()].map(([centerId, list]) => {
+            const centerName = list[0]?.centerName ?? data.centers.find((c) => c.id === centerId)?.name ?? "—";
+            return (
+              <div key={centerId} className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-extrabold">{centerName}</h4>
+                  <Chip className="bg-muted text-muted-foreground">{list.length} {list.length === 1 ? "مدرس" : "مدرسين"}</Chip>
+                </div>
+                <div className="grid gap-2 md:grid-cols-2">
+                  {list.map((tc) => (
+                    <div key={tc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold flex items-center gap-1.5 flex-wrap">
+                          {tc.name}
+                          {!tc.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-300">موقوف</Chip>}
+                        </p>
+                        <p className="text-xs font-bold text-muted-foreground">
+                          كود الدخول: <span dir="ltr" className="nk-num font-extrabold">{tc.loginCode ?? "—"}</span>
+                          {tc.staffUsername ? <> · حساب موظف: <span dir="ltr" className="nk-num font-extrabold">{tc.staffUsername}</span>{tc.staffActive === false ? " (موقوف)" : ""}</> : " · مفيش حساب موظف مربوط"}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </SectionCard>
+
+      {pwFor && <PasswordSetDialog target={pwFor} onClose={() => setPwFor(null)} onSaved={reload} />}
+
+      <Dialog open={!!supportFor} onOpenChange={(o) => { if (!o) setSupportFor(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>دخول دعم باسم {supportFor?.name}</DialogTitle>
+            <DialogDescription>هتفتح جلسة 30 دقيقة داخل حساب الموظف من غير ما تشوف كلمة سره — كل حاجة بتتسجل في سجل العمليات.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <input className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--brand)]/40"
+              value={supportReason} onChange={(e) => setSupportReason(e.target.value)} placeholder="سبب الجلسة (مثال: مشكلة في الدفع)" />
+            <div className="flex items-center gap-2">
+              <button onClick={startSupport} disabled={supportBusy || !supportReason.trim()}
+                className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
+                {supportBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <LifeBuoy className="w-4 h-4" />} ابدأ الجلسة
+              </button>
+              <button onClick={() => setSupportFor(null)} disabled={supportBusy}
+                className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 

@@ -115,6 +115,7 @@ function FinanceTabsView({ user }: { user: SessionUser }) {
 
 // شاشات الأدمن كلها chunk واحد مشترك — بتتحمل بس للبورتال الإداري
 const AdminCentersView = dynamic(() => import("./admin").then((m) => m.AdminCentersView), { loading: () => <ViewLoading /> });
+const AdminAccountsView = dynamic(() => import("./admin").then((m) => m.AdminAccountsView), { loading: () => <ViewLoading /> });
 const AdminSubscriptionsView = dynamic(() => import("./admin").then((m) => m.AdminSubscriptionsView), { loading: () => <ViewLoading /> });
 const AdminStudentsView = dynamic(() => import("./admin").then((m) => m.AdminStudentsView), { loading: () => <ViewLoading /> });
 const AdminBillingView = dynamic(() => import("./admin").then((m) => m.AdminBillingView), { loading: () => <ViewLoading /> });
@@ -513,6 +514,7 @@ function AdminPortalShell({ user, onLogout, view, setView }: {
       <AdminShell user={user} onLogout={onLogout} view={view} setView={setView}>
         <div key={view} className="nk-anim-view">
           {view === "centers" && <AdminCentersView data={data} reload={reload} />}
+          {view === "accounts" && <AdminAccountsView data={data} reload={reload} />}
           {view === "analytics" && <AdminAnalyticsView />}
           {view === "requests" && <AdminRequestsView data={data} reload={reload} />}
           {view === "subscriptions" && <AdminSubscriptionsView data={data} reload={reload} />}

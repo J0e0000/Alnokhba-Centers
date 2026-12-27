@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireAdmin, createSupportSession, ApiError, hashPassword } from "@/lib/auth";
+import { randomInt } from "crypto";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { todayStr, toPiastres } from "@/lib/normalize";
 import { pricingBreakdown, monthlyBillPiastres, PRICING } from "@/lib/pricing";
@@ -85,7 +86,12 @@ export const GET = handler(async () => {
   // موظفي كل سنتر — لزرار «دعم فني» + محرر الصلاحيات والأقسام لكل حساب (بدون أي بيانات سرية)
   const users = await db.user.findMany({
     where: { centerId: { not: null } },
-    select: { id: true, name: true, username: true, role: true, isActive: true, centerId: true, permissions: true, modules: true },
+    select: {
+      id: true, name: true, username: true, role: true, isActive: true, centerId: true, permissions: true, modules: true,
+      // شاشة الحسابات: حساب مدرس مربوط بكيانه في جدول المدرسين (اسم الكيان للعرض)
+      teacherRefId: true, teacherRef: { select: { name: true } },
+      createdAt: true,
+    },
     orderBy: { centerId: "asc" },
   });
   // Batch 2: حسابات أدمن المنصة (centerId = null) — لشاشة «حسابات الأدمن»
@@ -96,6 +102,14 @@ export const GET = handler(async () => {
   });
   const allUsers = [...platformAdmins, ...users];
   const centerNameById = new Map(centers.map((c) => [c.id, c.name]));
+  // شاشة الحسابات — مدرسو كل سنتر بورتال (كود الدخول) + هل ليه حساب موظف مربوط
+  const teachers = await db.teacher.findMany({
+    select: {
+      id: true, name: true, phone: true, loginCode: true, isActive: true, centerId: true,
+      staffAccount: { select: { username: true, isActive: true } },
+    },
+    orderBy: [{ centerId: "asc" }, { name: "asc" }],
+  });
   // الصلاحيات المحسومة + الأقسام الفعلية لكل حساب (لعرضها في محرر الأدمن) — pure على حالة كل سنتر
   const { getEffectiveModules, applyUserModuleGrants, parseUserModuleGrants } = await import("@/lib/entitlements");
   const centerModulesById = new Map<string, Awaited<ReturnType<typeof getEffectiveModules>>["modules"]>();
@@ -219,6 +233,10 @@ export const GET = handler(async () => {
       return {
         id: u.id, name: u.name, username: u.username, role: u.role,
         isActive: u.isActive, centerId: u.centerId, centerName: centerNameById.get(u.centerId ?? "") ?? (u.centerId ? "—" : "المنصة"),
+        // شاشة الحسابات — المدرس المرتبط (لحسابات role=TEACHER) — الأدمن من الاستعلام المنفصل بدونها فnull
+        teacherRefId: "teacherRefId" in u ? (u.teacherRefId as string | null) : null,
+        teacherRefName: (u as { teacherRef?: { name: string } | null }).teacherRef?.name ?? null,
+        createdAt: "createdAt" in u ? (u.createdAt as Date) : null,
         // محرر الصلاحيات/الأقسام في لوحة الأدمن — نفس نظام المدير بالظبط
         permissions: [...resolvePermissions({ role: u.role, permissions: perms })].sort(),
         modules: cm ? applyUserModuleGrants(cm, u.role, mods) : null,
@@ -232,12 +250,21 @@ export const GET = handler(async () => {
         role: m.user.role, centerName: m.user.centerId ? centerNameById.get(m.user.centerId) ?? "—" : "—",
       })),
     })),
+    // شاشة الحسابات — مدرسو السنترات (كود بورتال المدرس + حساب الموظف المربوط إن وجد)
+    teachers: teachers.map((tc) => ({
+      id: tc.id, name: tc.name, phone: tc.phone, loginCode: tc.loginCode,
+      isActive: tc.isActive, centerId: tc.centerId,
+      centerName: centerNameById.get(tc.centerId) ?? "—",
+      staffUsername: tc.staffAccount?.username ?? null,
+      staffActive: tc.staffAccount?.isActive ?? null,
+    })),
   });
 });
 
 type AdminAction = {
   action?: "renew" | "set-plan" | "set-status" | "support-start"
     | "team-create" | "team-rename" | "team-set-status" | "team-add-member" | "team-remove-member" | "team-set-description"
+    | "admin-set-password"
     | "request-assign" | "request-reject"
     | "sub-lifecycle" | "sub-events"
     | "set-plan-features" | "set-center-modules"
@@ -265,6 +292,8 @@ type AdminAction = {
   managerUsername?: string; managerPassword?: string;
   // Batch 2 — إدارة حسابات الأدمن
   newUsername?: string; newName?: string; newPassword?: string;
+  // شاشة الحسابات — تعيين كلمة سر أي حساب (generate=true ⇒ توليد قوي ويرجع مرة واحدة)
+  generate?: boolean;
 };
 
 /** POST /api/admin — renew / plan / status / support access / teams */
@@ -506,6 +535,41 @@ export const POST = handler(async (req: Request) => {
     }
     await logAudit({ user, action: "إزالة حساب أدمن منصة", entity: "USER", entityId: target.id, after: { username: target.username, deleted: true } });
     return ok({ ok: true });
+  }
+
+  if (body.action === "admin-set-password") {
+    // شاشة الحسابات — تعيين كلمة سر أي حساب (أدمن منصة/موظف سنتر/حساب مدرس مربوط).
+    // كلمة السر مشفّرة scrypt ولا تُسجَّل في أي لوج أبدًا — لو اتولدت تلقائيًا بترجع مرة واحدة في الرد ده بس.
+    const target = await db.user.findUnique({ where: { id: String(body.targetUserId ?? "") } });
+    if (!target) throw new ApiError("الحساب مش موجود.", 404);
+    let password = String(body.newPassword ?? "");
+    if (body.generate) {
+      // توليد قوي: 16 خانة من أبجدية واضحة (بدون أحرف متشابهة) — حروف وأرقام مضمونة
+      const alpha = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ";
+      const digits = "23456789";
+      const all = alpha + digits;
+      const chars = [alpha[randomInt(alpha.length)], alpha[randomInt(alpha.length)], digits[randomInt(digits.length)], digits[randomInt(digits.length)]];
+      for (let i = 0; i < 12; i++) chars.push(all[randomInt(all.length)]);
+      // خلط فيشر-ييتس بـ randomInt
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = randomInt(i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+      }
+      password = chars.join("");
+    }
+    if (password.length < 8) throw new ApiError("كلمة السر لازم 8 حروف على الأقل.", 422);
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) throw new ApiError("كلمة السر لازم فيها حروف وأرقام على الأقل.", 422);
+    await db.$transaction([
+      db.user.update({ where: { id: target.id }, data: { passwordHash: hashPassword(password) } }),
+      // قفل أي جلسة مفتوحة بالحساب — كلمة السر الجديدة هي المفتاح الوحيد
+      db.authSession.deleteMany({ where: { userId: target.id } }),
+    ]);
+    await logAudit({
+      user, action: target.id === user.id ? "تغيير كلمة سر حسابي" : "تعيين كلمة سر حساب",
+      entity: "USER", entityId: target.id,
+      after: { username: target.username, generated: body.generate === true }, // الباسورد نفسه عمره ما بيتخزن في اللوج
+    });
+    return ok({ ok: true, ...(body.generate ? { password } : {}) });
   }
 
   const center = await db.center.findUnique({ where: { id: String(body.centerId ?? "") } });
