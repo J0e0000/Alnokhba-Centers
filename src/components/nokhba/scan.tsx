@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { QrCameraScanner } from "./qr-scanner";
 import { ReceiptActions, PrintSettingsButton } from "./receipt-actions";
 import { WhatsAppHandoffButton } from "./whatsapp-button";
+import { DateInput } from "./date-input";
 import { ContactActions } from "./contact-actions";
 import { OfflineStatusBar, useOnlineStatus, queueScan } from "./pwa";
 import { feedback, unlockAudio, useWakeLock } from "./feedback";
@@ -495,13 +496,12 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
                 : "bg-card border-border text-muted-foreground hover:bg-muted/50"
             )}
           >
-            <CalendarDays className="w-3.5 h-3.5" />
-            <input
-              type="date"
+            <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+            <DateInput
               value={viewDate}
               max="2100-12-31"
-              onChange={(e) => { if (e.target.value) changeDate(e.target.value); }}
-              className="bg-transparent outline-none w-[7.4rem] text-inherit cursor-pointer nk-num"
+              onChange={(d) => { if (d) changeDate(d); }}
+              className="w-[7.8rem] text-inherit"
               aria-label="اختار أي يوم"
             />
           </label>
@@ -824,8 +824,8 @@ function AdhocSessionDialog({ open, onClose, defaultDate, onOpened }: {
 
             <div className="grid grid-cols-2 gap-3">
               <Field label="اليوم" required>
-                <input type="date" className={inputCls(false)} value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+                <DateInput className={inputCls(false)} value={form.date} aria-label="تاريخ الحصة"
+                  onChange={(d) => setForm((f) => ({ ...f, date: d }))} />
               </Field>
               <Field label="القاعة (اختياري)">
                 <input className={inputCls(false)} value={form.room} placeholder="القاعة الرئيسية"

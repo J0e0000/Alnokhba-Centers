@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { api, fmt, fmtE, formatDateAR, todayStr, EXPENSE_LABEL, type SessionUser, userCan } from "./lib";
 import { PageHeader, SectionCard, MoneyStat, Stat, Chip, Loading, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
+import { DateInput } from "./date-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /* ============================================================
@@ -181,8 +182,8 @@ export function ExpensesView({ user }: { user: SessionUser }) {
         title="مصروفات اليوم"
         icon={<Receipt className="w-4 h-4" />}
         action={
-          <input type="date" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold" />
+          <DateInput value={date} max={todayStr()} aria-label="تاريخ المصروفات" onChange={(d) => d && setDate(d)}
+            className="w-36 rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold" />
         }>
         {busy && data.expenses.length === 0 ? (
           <Loading label="..." />
@@ -247,8 +248,8 @@ export function ExpensesView({ user }: { user: SessionUser }) {
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} placeholder="مثال: 350 أو 350.75" />
             </Field>
             <Field label="التاريخ">
-              <input type="date" className={inputCls(false)} max={todayStr()} value={form.date}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+              <DateInput className={inputCls(false)} max={todayStr()} value={form.date} aria-label="تاريخ المصروف"
+                onChange={(d) => setForm((f) => ({ ...f, date: d }))} />
             </Field>
             <Field label="ملاحظة (اختياري)">
               <input className={inputCls(false)} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
@@ -292,8 +293,8 @@ export function ExpensesView({ user }: { user: SessionUser }) {
                 onChange={(e) => setEdit((f) => f && { ...f, amount: e.target.value })} />
             </Field>
             <Field label="التاريخ">
-              <input type="date" className={inputCls(false)} max={todayStr()} value={edit?.date ?? ""}
-                onChange={(e) => setEdit((f) => f && { ...f, date: e.target.value })} />
+              <DateInput className={inputCls(false)} max={todayStr()} value={edit?.date ?? ""} aria-label="تاريخ المصروف"
+                onChange={(d) => setEdit((f) => f && { ...f, date: d })} />
             </Field>
             <Field label="ملاحظة">
               <input className={inputCls(false)} value={edit?.note ?? ""}

@@ -13,6 +13,7 @@ import { PageHeader, MoneyStat, Stat, SectionCard, EmptyState, Loading } from ".
 import { StudentSearchBar } from "./student-search";
 import { useAcademics, Field, inputCls } from "./students";
 import { CodesView } from "./codes";
+import { DateInput } from "./date-input";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -677,13 +678,13 @@ function SalesReportCard() {
       <div className="flex flex-wrap items-end gap-2 mb-4">
         <div className="space-y-1">
           <label className="text-xs font-bold text-muted-foreground">من</label>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)}
-            className="h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold" dir="ltr" />
+          <DateInput value={from} onChange={setFrom} aria-label="من تاريخ"
+            className="h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
         </div>
         <div className="space-y-1">
           <label className="text-xs font-bold text-muted-foreground">لحد</label>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)}
-            className="h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold" dir="ltr" />
+          <DateInput value={to} onChange={setTo} aria-label="إلى تاريخ"
+            className="h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
         </div>
         <button onClick={load} disabled={busy}
           className="h-10 rounded-xl border border-border bg-card font-bold px-3.5 text-sm inline-flex items-center gap-1.5 disabled:opacity-60">

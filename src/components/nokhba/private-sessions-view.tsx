@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { api, formatTimeRange12, todayStr, fmt } from "./lib";
+import { api, formatTimeRange12, formatDateDMY, todayStr, fmt } from "./lib";
+import { DateInput } from "./date-input";
 import { PageHeader, SectionCard, Chip, Loading, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -165,12 +166,12 @@ export function PrivateSessionsView() {
       </div>
 
       <SectionCard
-        title={`الجلسات من ${data.date}`}
+        title={`الجلسات من ${formatDateDMY(data.date)}`}
         icon={<CalendarDays className="w-4 h-4" />}
         action={
-          <input type="date" value={form.date} max={todayStr()}
-            onChange={(e) => { const d = e.target.value; if (d) setForm((f) => ({ ...f, date: d })); }}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold" />
+          <DateInput value={form.date} max={todayStr()} aria-label="تاريخ الجلسات الخاصة"
+            onChange={(d) => { if (d) setForm((f) => ({ ...f, date: d })); }}
+            className="w-36 rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold" />
         }>
         {busy && data.sessions.length === 0 ? (
           <Loading label="..." />
@@ -280,8 +281,8 @@ export function PrivateSessionsView() {
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Field label="التاريخ">
-                <input type="date" className={inputCls(false)} max={todayStr()} value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+                <DateInput className={inputCls(false)} max={todayStr()} value={form.date} aria-label="تاريخ الجلسة"
+                  onChange={(d) => setForm((f) => ({ ...f, date: d }))} />
               </Field>
               <Field label="وقت البداية">
                 <input type="time" className={inputCls(false)} value={form.startTime}

@@ -7,6 +7,7 @@ import { api, fmt, formatDateAR, todayStr } from "./lib";
 import type { SessionUser } from "./lib";
 import { PageHeader, MoneyStat, Loading, EmptyState } from "./shared";
 import { usePrint } from "./print";
+import { DateInput } from "./date-input";
 
 /* ============================================================
    الدفتر المالي (brief الإنتاج B3.1–B3.4) — قراءة فقط
@@ -205,11 +206,11 @@ export function LedgerView({ user }: { user: SessionUser }) {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs font-bold text-muted-foreground">
           من
-          <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="block mt-1 h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
+          <DateInput value={from} onChange={(v) => { setFrom(v); setPage(1); }} aria-label="من تاريخ" className="mt-1 h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
         </label>
         <label className="text-xs font-bold text-muted-foreground">
           إلى
-          <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="block mt-1 h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
+          <DateInput value={to} onChange={(v) => { setTo(v); setPage(1); }} aria-label="إلى تاريخ" className="mt-1 h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
         </label>
         <label className="text-xs font-bold text-muted-foreground">
           النوع

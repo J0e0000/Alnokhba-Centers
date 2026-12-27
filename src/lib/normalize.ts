@@ -236,3 +236,11 @@ export function formatDateAR(dateStr: string): string {
   if (!y || !m || !d) return dateStr ?? "";
   return `${d} ${monthNameAR(m)} ${y}`;
 }
+
+/** صيغة يوم/شهر/سنة موحّدة بأرقام لاتينية: "2026-12-27" → "27/12/2026" */
+export function formatDateDMY(dateStr: string): string {
+  const s = (dateStr ?? "").slice(0, 10);
+  const [y, m, d] = s.split("-").map(Number);
+  if (!y || !m || !d) return dateStr ?? "";
+  return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+}

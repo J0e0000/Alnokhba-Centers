@@ -10,6 +10,7 @@ import { api, fmt, fmtE, formatDateAR, EXPENSE_LABEL, PAY_METHOD_LABEL, todayStr
 import { PageHeader, MoneyStat, Stat, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
 import { RefundsSection } from "./refunds";
+import { DateInput } from "./date-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type AccountingData = {
@@ -283,8 +284,8 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
                 onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder="1500" />
             </Field>
             <Field label="التاريخ">
-              <input type="date" dir="ltr" className={cn(inputCls(false), "nk-num")} value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              <DateInput className={inputCls(false)} value={form.date} aria-label="تاريخ المصروف"
+                onChange={(d) => setForm({ ...form, date: d })} />
             </Field>
           </div>
           <Field label="ملاحظة">

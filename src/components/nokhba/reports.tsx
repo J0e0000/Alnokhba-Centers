@@ -10,6 +10,7 @@ import { api, fmt, formatDateAR, todayStr } from "./lib";
 import type { SessionUser } from "./lib";
 import { PageHeader, MoneyStat, Stat, Loading, EmptyState } from "./shared";
 import { usePrint, PrintableReport } from "./print";
+import { DateInput } from "./date-input";
 
 type ReportCol = { key: string; label: string; type?: "text" | "money" | "number" | "date" };
 type ReportData = {
@@ -167,13 +168,13 @@ export function ReportsView({ user }: { user: SessionUser }) {
           </div>
           <div>
             <label className="text-xs font-bold block mb-1">من يوم</label>
-            <input type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)}
-              className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm nk-num" />
+            <DateInput value={from} onChange={setFrom} aria-label="من يوم"
+              className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm" />
           </div>
           <div>
             <label className="text-xs font-bold block mb-1">لحد يوم</label>
-            <input type="date" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)}
-              className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm nk-num" />
+            <DateInput value={to} onChange={setTo} aria-label="لحد يوم"
+              className="w-full h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-sm" />
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">

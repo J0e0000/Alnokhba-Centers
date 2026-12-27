@@ -9,6 +9,7 @@ import { PageHeader, Chip, BalanceChip, EmptyState, SectionCard, ListSkeleton } 
 import { PaymentPanel } from "./scan";
 import { StudentSearchBar } from "./student-search";
 import { TransactionPrintButton } from "./receipt-actions";
+import { DateInput } from "./date-input";
 
 
 type StudentHit = {
@@ -172,12 +173,12 @@ function ExemptionsCard({ user, student }: { user: SessionUser; student?: Studen
             </label>
             <label className="text-[11px] font-bold text-muted-foreground">
               من يوم (اختياري)
-              <input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)}
+              <DateInput value={startsOn} onChange={setStartsOn} aria-label="من يوم"
                 className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold" />
             </label>
             <label className="text-[11px] font-bold text-muted-foreground">
               لحد يوم (اختياري)
-              <input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)}
+              <DateInput value={endsOn} onChange={setEndsOn} aria-label="لحد يوم"
                 className="mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-bold" />
             </label>
           </div>
