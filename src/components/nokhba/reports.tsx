@@ -177,15 +177,23 @@ export function ReportsView({ user }: { user: SessionUser }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {[
-            { label: "النهاردة", from: today, to: today },
-            { label: "آخر 7 أيام", from: todayStr(new Date(Date.now() - 6 * 86400000)), to: today },
-            { label: "الشهر ده", from: monthStart, to: today },
-            { label: "آخر 30 يوم", from: todayStr(new Date(Date.now() - 29 * 86400000)), to: today },
-          ].map((p) => (
-            <button key={p.label} onClick={() => { setFrom(p.from); setTo(p.to); }}
+          {(() => {
+            const [y, m] = today.split("-").map(Number);
+            const prevEnd = new Date(y, m - 1, 0);
+            const prevStart = new Date(prevEnd.getFullYear(), prevEnd.getMonth(), 1);
+            const fmtIso = (dt: Date) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+            return [
+              { label: "النهاردة", from: today, to: today },
+              { label: "آخر 7 أيام", from: todayStr(new Date(Date.now() - 6 * 86400000)), to: today },
+              { label: "الشهر ده", from: monthStart, to: today },
+              { label: "الشهر الماضي", from: fmtIso(prevStart), to: fmtIso(prevEnd) },
+              { label: "آخر 30 يوم", from: todayStr(new Date(Date.now() - 29 * 86400000)), to: today },
+            ];
+          })().map((p) => (
+            <button key={p.label} type="button" onClick={() => { setFrom(p.from); setTo(p.to); if (from === p.from && to === p.to) load(); }}
+              aria-pressed={from === p.from && to === p.to}
               className={cn("rounded-full border px-3 py-1.5 text-xs font-bold transition",
-                from === p.from && to === p.to ? "nk-brand-bg text-white border-transparent" : "bg-background border-border text-muted-foreground")}>
+                from === p.from && to === p.to ? "nk-brand-bg text-white border-transparent" : "bg-background border-border text-muted-foreground hover:text-foreground")}>
               {p.label}
             </button>
           ))}

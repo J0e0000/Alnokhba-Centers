@@ -195,6 +195,7 @@ export const GET = handler(async (req: Request) => {
     case "weekly":
     case "monthly": {
       title = type === "daily" ? "التقرير اليومي" : type === "weekly" ? "التقرير الأسبوعي" : "التقرير الشهري";
+      const hasSessionOnlyFilter = !!(groupId || subjectId || teacherId);
       const [sessions, payments, expenses, payouts, privateSessions] = await Promise.all([
         db.sessionInstance.findMany({ where: sessionWhere, select: { date: true, totalRevenue: true, teacherShare: true, centerShare: true, presentCount: true } }),
         db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: cairoRange(from, to) }, select: { amount: true, createdAt: true } }),
@@ -214,11 +215,13 @@ export const GET = handler(async (req: Request) => {
         d.privateCount += 1; d.privatePresent += ps.attendanceCount ?? 0;
         byDate.set(ps.date, d);
       }
-      for (const p of payments) {
-        if (!inCairoRange(p.createdAt, from, to)) continue;
-        const d = cairoDateStr(p.createdAt);
-        const e = byDate.get(d) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
-        e.collected += p.amount; byDate.set(d, e);
+      if (!hasSessionOnlyFilter) {
+        for (const p of payments) {
+          if (!inCairoRange(p.createdAt, from, to)) continue;
+          const d = cairoDateStr(p.createdAt);
+          const e = byDate.get(d) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
+          e.collected += p.amount; byDate.set(d, e);
+        }
       }
       for (const e of expenses) {
         const d = byDate.get(e.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
@@ -233,7 +236,7 @@ export const GET = handler(async (req: Request) => {
         { key: "present", label: "الحضور", type: "number" },
         { key: "privateCount", label: "جلسات خاصة", type: "number" },
         { key: "privatePresent", label: "حضور الخاصة", type: "number" },
-        { key: "revenue", label: "إيراد الحصص", type: "money" },
+        { key: "revenue", label: "الإيراد", type: "money" },
         { key: "teacher", label: "نصيب المدرسين", type: "money" },
         { key: "center", label: "نصيب السنتر", type: "money" },
         { key: "collected", label: "المحصّل", type: "money" },
@@ -241,11 +244,18 @@ export const GET = handler(async (req: Request) => {
         { key: "payouts", label: "صرف مدرسين", type: "money" },
         { key: "net", label: "صافي السنتر", type: "money" },
       ];
-      rows = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => ({
-        date, present: d.present, privateCount: d.privateCount, privatePresent: d.privatePresent,
-        revenue: d.revenue, teacher: d.teacher, center: d.center,
-        collected: d.collected, expenses: d.expenses, payouts: d.payouts, net: d.center - d.expenses,
-      }));
+      rows = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => {
+        // لو فيه تحصيل فعلي أكبر من إيراد الحصص المقفولة (مثلاً حصص لسه مفتوحة أو مدفوعات مباشرة)
+        // بنبني الإيراد من نفس مصدر المحصّل عشان الإيراد ونصيب السنتر والصافي يبقوا متسقين
+        const effectiveRevenue = !hasSessionOnlyFilter && d.collected > d.revenue ? d.collected : d.revenue;
+        const effectiveCenter = effectiveRevenue === d.revenue ? d.center : Math.max(0, effectiveRevenue - d.teacher);
+        const net = effectiveCenter - d.expenses;
+        return {
+          date, present: d.present, privateCount: d.privateCount, privatePresent: d.privatePresent,
+          revenue: effectiveRevenue, teacher: d.teacher, center: effectiveCenter,
+          collected: d.collected, expenses: d.expenses, payouts: d.payouts, net,
+        };
+      });
       totals = rows.reduce<Record<string, number>>((acc, r) => ({
         present: (acc.present ?? 0) + Number(r.present), privateCount: (acc.privateCount ?? 0) + Number(r.privateCount),
         privatePresent: (acc.privatePresent ?? 0) + Number(r.privatePresent), revenue: (acc.revenue ?? 0) + Number(r.revenue),
@@ -432,7 +442,7 @@ export const GET = handler(async (req: Request) => {
     case "expenses": {
       title = "المصروفات";
       const expenses = await db.expense.findMany({
-        where: { centerId, date: { gte: from, lte: to } },
+        where: { centerId, deletedAt: null, date: { gte: from, lte: to } },
         orderBy: { date: "desc" },
       });
       const CAT: Record<string, string> = { RENT: "إيجار", ELECTRICITY: "كهرباء", SALARIES: "مرتبات", MAINTENANCE: "صيانة", SUPPLIES: "مستلزمات", OTHER: "أخرى" };
@@ -453,7 +463,7 @@ export const GET = handler(async (req: Request) => {
       const [payments, refunds, expenses, payouts] = await Promise.all([
         db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: cairoRange(from, to) } }),
         db.studentTransaction.findMany({ where: { centerId, type: "REFUND", createdAt: cairoRange(from, to) } }),
-        db.expense.findMany({ where: { centerId, date: { gte: from, lte: to } } }),
+        db.expense.findMany({ where: { centerId, deletedAt: null, date: { gte: from, lte: to } } }),
         db.teacherSettlement.findMany({ where: { centerId, type: "PAID", date: { gte: from, lte: to } } }),
       ]);
       const events: { date: string; kind: string; note: string; amount: number }[] = [];
@@ -535,18 +545,22 @@ export const GET = handler(async (req: Request) => {
 
     case "net-result": {
       title = "الصافي (أرباح السنتر)";
-      const [sessions, expenses] = await Promise.all([
+      const hasSessionOnlyFilter = !!(groupId || subjectId || teacherId);
+      const [sessions, payments, expenses] = await Promise.all([
         db.sessionInstance.findMany({ where: sessionWhere, select: { totalRevenue: true, teacherShare: true, centerShare: true } }),
-        db.expense.aggregate({ _sum: { amount: true }, where: { centerId, date: { gte: from, lte: to } } }),
+        db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: cairoRange(from, to) }, select: { amount: true, createdAt: true } }),
+        db.expense.aggregate({ _sum: { amount: true }, where: { centerId, deletedAt: null, date: { gte: from, lte: to } } }),
       ]);
-      const revenue = sessions.reduce((a, s) => a + (s.totalRevenue ?? 0), 0);
+      const sessionRevenue = sessions.reduce((a, s) => a + (s.totalRevenue ?? 0), 0);
+      const collected = hasSessionOnlyFilter ? 0 : payments.filter((p) => inCairoRange(p.createdAt, from, to)).reduce((a, p) => a + p.amount, 0);
+      const revenue = !hasSessionOnlyFilter && collected > sessionRevenue ? collected : sessionRevenue;
       const teacher = sessions.reduce((a, s) => a + (s.teacherShare ?? 0), 0);
-      const center = sessions.reduce((a, s) => a + (s.centerShare ?? 0), 0);
+      const center = revenue === sessionRevenue ? sessions.reduce((a, s) => a + (s.centerShare ?? 0), 0) : Math.max(0, revenue - teacher);
       const exp = expenses._sum.amount ?? 0;
       rows = [
-        { item: "إجمالي إيراد الحصص", value: revenue },
-        { item: "نصيب المدرسين (مصروف)", value: -teacher },
-        { item: "نصيب السنتر من الحصص", value: center },
+        { item: "إجمالي الإيراد", value: revenue },
+        { item: "نصيب المدرسين (مستحقات)", value: -teacher },
+        { item: "نصيب السنتر", value: center },
         { item: "المصروفات التشغيلية", value: -exp },
         { item: "صافي السنتر", value: center - exp },
       ];
