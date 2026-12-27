@@ -424,28 +424,38 @@ export function NovaShell({
         </div>
       </header>
 
-      {/* ===== شريط التابات الداخلية للتاب المفتوح (استقبال: استقبال/مسح/خاصة/لوحة اليوم — المالية: دفع/حسابات/مصروفات/أكواد) ===== */}
+      {/* ===== شريط التبويبات الداخلية للقسم المفتوح (مستوى 2 داخل القسم المختار من القائمة الجانبية) ===== */}
       {activeHub && activeHub.subs.length > 1 && (
-        <div className="nk-glass-bar sticky top-14 z-30 border-b border-border print:hidden" role="tablist" aria-label="أقسام الشاشة">
-          <div className="w-full px-3 md:px-5 py-2 flex gap-1.5 overflow-x-auto nk-scroll">
-            {activeHub.subs.map((v) => (
-              <button
-                key={v}
-                role="tab"
-                aria-selected={view === v}
-                data-tour={`nav-${v}`}
-                onClick={() => go(v)}
-                onPointerEnter={() => void prefetchApi(VIEW_PREFETCH[v])}
-                className={cn(
-                  "shrink-0 rounded-full px-3.5 h-8 inline-flex items-center text-xs font-extrabold transition active:scale-[0.97]",
-                  view === v
-                    ? "nk-brand-bg text-white shadow-sm"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent hover:border-border",
-                )}
-              >
-                {navLabel(v)}
-              </button>
-            ))}
+        <div className="sticky top-14 z-30 border-b border-border bg-muted/50 backdrop-blur-md print:hidden" role="tablist" aria-label={`تبويبات قسم ${hubTitle(activeHub)}`}>
+          <div className="w-full px-3 md:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto nk-scroll">
+            <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0 text-[11px] font-extrabold text-muted-foreground pe-2 me-1 border-e border-border">
+              {hubTitle(activeHub)}
+            </span>
+            {activeHub.subs.map((v) => {
+              const tabText = v === "reception" && activeHub.id === "reception"
+                ? t("كروت اليوم", "Today's cards")
+                : v === "home" && activeHub.id === "reception"
+                  ? t("لوحة اليوم", "Dashboard")
+                  : navLabel(v);
+              return (
+                <button
+                  key={v}
+                  role="tab"
+                  aria-selected={view === v}
+                  data-tour={`nav-${v}`}
+                  onClick={() => go(v)}
+                  onPointerEnter={() => void prefetchApi(VIEW_PREFETCH[v])}
+                  className={cn(
+                    "shrink-0 rounded-lg px-3 h-8 inline-flex items-center text-xs font-extrabold transition active:scale-[0.97]",
+                    view === v
+                      ? "bg-card text-foreground shadow-sm border border-border ring-1 ring-[var(--c-primary)]/25"
+                      : "text-muted-foreground hover:bg-card/70 hover:text-foreground border border-transparent",
+                  )}
+                >
+                  {tabText}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
