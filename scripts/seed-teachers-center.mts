@@ -1,127 +1,95 @@
 /**
- * بذر Teachers Center على قاعدة الإنتاج (Supabase Postgres) — SQL خام عبر pg
- * (نفس نمط الاتصال بتاع scripts/backup/postgres-backup.mts — Prisma client هنا SQLite فقط).
- * ------------------------------------------------------------
- * الاستخدام:
- *   npx tsx scripts/seed-teachers-center.mts --url "postgresql://…"
- *   npx tsx scripts/seed-teachers-center.mts            # يجرب env ثم .env.vercel ثم .env
- * ------------------------------------------------------------
- * آمن للتكرار: upsert للسنتر على slug + إنشاء حساب المدير لو مش موجود (ON CONFLICT DO NOTHING).
- * مفيش أي حذف أو استبدال لبيانات موجودة — ومفيش دومين بيتسجل هنا (قرار منصة من الأدمن).
+ * بذر سنتر تيتشرز بالمنهج المصري الكامل (brief الإنتاج ٢.٤) — سكريبت واحد idempotent.
+ * ---------------------------------------------------------------
+ * القواعد:
+ * - بيتنفذ مرة واحدة للسنتر الجديد، والتشغيل التاني بيرفض برسالة واضحة و exit code 1
+ *   (الحماية نفسها في الـ API: center-seed-curriculum بيرفض لو السنتر عليه صفوف/مواد).
+ * - محدود بـ centerId السنتر المستهدف بالـ slug — مش بيلمس أي سنتر تاني.
+ * - ممنوع أي بيانات وهمية: منهج بس (مراحل + 12 صف + شعب + مواد + مصفوفة) —
+ *   صفر طلاب، صفر مدرسين، صفر مجموعات، صفر مدفوعات، صفر إعلانات.
+ *
+ * التشغيل (الأسرار من متغيرات البيئة — ممنوع كتابتها في أي ملف):
+ *   NK_ADMIN_USER=... NK_ADMIN_PASS=... npx tsx scripts/seed-teachers-center.mts
+ * خيارات:
+ *   --slug=teachers-center   معرف السنتر المستهدف (افتراضي: teachers-center)
+ *   --dry                    فحص مبدئي بدون كتابة
+ *   --base=https://...       عنوان المنصة (افتراضي: الإنتاج)
  */
-import { readFileSync, existsSync } from "node:fs";
-import path from "node:path";
-import { randomBytes, scryptSync } from "node:crypto";
-import { Client } from "pg";
-import { TEACHERS_CENTER } from "./teachers-center-content.ts";
+const BASE = (process.argv.find((a) => a.startsWith("--base="))?.split("=")[1] ?? "https://alnokhba-centers-nine.vercel.app").replace(/\/$/, "");
+const SLUG = process.argv.find((a) => a.startsWith("--slug="))?.split("=")[1] ?? "teachers-center";
+const DRY = process.argv.includes("--dry");
+const USERNAME = process.env.NK_ADMIN_USER ?? "";
+const PASSWORD = process.env.NK_ADMIN_PASS ?? "";
 
-function resolveUrl(arg?: string): string {
-  if (arg && arg.includes("://")) return arg;
-  const candidates = [
-    process.env.DATABASE_URL,
-    arg,
-    path.join(process.cwd(), ".env.vercel"),
-    path.join(process.cwd(), ".env.local"),
-    path.join(process.cwd(), ".env"),
-  ].filter(Boolean) as string[];
-  for (const c of candidates) {
-    if (c.includes("://")) return c;
-    try {
-      const txt = readFileSync(c, "utf8");
-      const m = txt.match(/^DATABASE_URL\s*=\s*["']?(.+?)["']?\s*$/m);
-      if (m) return m[1];
-    } catch { /* مفيش ملف */ }
+if (!USERNAME || !PASSWORD) {
+  console.error("مطلوب NK_ADMIN_USER و NK_ADMIN_PASS من متغيرات البيئة — ممنوع أي سر في الملف.");
+  process.exit(2);
+}
+
+function cookieOf(res: Response): string {
+  return (res.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+}
+async function api(path: string, opts: RequestInit = {}, cookie = "") {
+  const res = await fetch(BASE + path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", Origin: BASE, ...(cookie ? { cookie } : {}), ...(opts.headers ?? {}) },
+    signal: AbortSignal.timeout(60000),
+  });
+  let json: Record<string, unknown> | null = null;
+  try { json = JSON.parse(await res.text()); } catch { /* html error */ }
+  return { status: res.status, json, cookie: cookieOf(res) };
+}
+
+async function main() {
+  // 1) دخول الأدمن
+  const login = await api("/api/auth", { method: "POST", body: JSON.stringify({ username: USERNAME, password: PASSWORD }) });
+  if (login.status !== 200) {
+    console.error(`فشل دخول الأدمن (${login.status}) — راجع NK_ADMIN_USER/NK_ADMIN_PASS.`);
+    process.exit(2);
   }
-  console.error("❌ مش لاقي DATABASE_URL — مرّر --url أو env أو ملف .env.vercel");
-  process.exit(1);
-}
+  const cookie = login.cookie;
 
-function sslFor(url: string) {
-  if (/sslmode=require|supabase|neon|pooler/i.test(url)) return { rejectUnauthorized: false };
-  return undefined;
-}
-
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString("hex");
-  return `scrypt:${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
-}
-
-const cuid = () => "c" + randomBytes(12).toString("hex");
-
-async function main(): Promise<void> {
-  const urlArg = process.argv[process.argv.indexOf("--url") + 1];
-  const url = resolveUrl(urlArg && urlArg.startsWith("--") ? undefined : urlArg);
-  const masked = url.replace(/\/\/([^:]+):[^@]+@/, "//$1:***@");
-  console.log(`🔌 الهدف: ${masked}`);
-
-  const { center, profile } = TEACHERS_CENTER;
-
-  let logo: string | null = null;
-  const logoPath = "scripts/teachers-center-logo.json";
-  if (existsSync(logoPath)) {
-    try {
-      logo = (JSON.parse(readFileSync(logoPath, "utf8")) as { dataUrl: string }).dataUrl;
-    } catch {
-      logo = null;
-    }
+  // 2) تحديد السنتر بالـ slug
+  const adm = await api("/api/admin", {}, cookie);
+  if (adm.status !== 200) {
+    console.error(`فشل قراءة لوحة الأدمن (${adm.status}).`);
+    process.exit(2);
   }
-
-  const client = new Client({ connectionString: url, ssl: sslFor(url) });
-  await client.connect();
-
-  // ─── السنتر (upsert على slug) ───
-  const res = await client.query<{ id: string }>(
-    `INSERT INTO "Center"
-       ("id","name","slug","primaryColor","secondaryColor","phone","whatsapp","address",
-        "social","slogan","signature","status","profile","logo","createdAt","updatedAt")
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'ACTIVE',$12,$13, now(), now())
-     ON CONFLICT ("slug") DO UPDATE SET
-       "name"=EXCLUDED."name",
-       "primaryColor"=EXCLUDED."primaryColor",
-       "secondaryColor"=EXCLUDED."secondaryColor",
-       "phone"=EXCLUDED."phone",
-       "whatsapp"=EXCLUDED."whatsapp",
-       "address"=EXCLUDED."address",
-       "social"=EXCLUDED."social",
-       "slogan"=EXCLUDED."slogan",
-       "signature"=EXCLUDED."signature",
-       "profile"=EXCLUDED."profile",
-       "logo"=COALESCE(EXCLUDED."logo", "Center"."logo"),
-       "updatedAt"=now()
-     RETURNING "id"`,
-    [
-      cuid(), center.name, center.slug, center.primaryColor, center.secondaryColor,
-      center.phone, center.whatsapp, center.address,
-      JSON.stringify(center.social), center.slogan, center.signature,
-      JSON.stringify(profile), logo,
-    ],
-  );
-  const centerId = res.rows[0]!.id;
-  console.log(`✓ السنتر: ${center.name} (${center.slug}) — id=${centerId}${logo ? " + اللوجو" : " (مفيش ملف لوجو)"}`);
-
-  // ─── حساب المدير (لو مش موجود — مبنسخش باسورد حد موجود) ───
-  const username = "tc.manager";
-  const existing = await client.query('SELECT "id" FROM "User" WHERE "username"=$1 LIMIT 1', [username]);
-  if (existing.rows.length) {
-    console.log(`= حساب المدير موجود خلاص (${username}) — الباسورد ماتغيرش`);
-  } else {
-    const password = "Tc-" + randomBytes(6).toString("hex");
-    await client.query(
-      `INSERT INTO "User" ("id","centerId","username","passwordHash","name","role","updatedAt")
-       VALUES ($1,$2,$3,$4,$5,'MANAGER', now())`,
-      [cuid(), centerId, username, hashPassword(password), "مدير Teachers Center"],
-    );
-    console.log(`+ حساب المدير: ${username} / ${password}`);
-    console.log("  ⚠️ احفظ الباسورد ده — مش هيتعرض تاني، والمدير يغيّره من الشاشة بعد أول دخولة.");
+  const centers = (adm.json?.centers as { id: string; name: string; slug: string }[] | undefined) ?? [];
+  const center = centers.find((c) => c.slug === SLUG);
+  if (!center) {
+    console.error(`مفيش سنتر بالمعرف «${SLUG}» — السنترات الموجودة: ${centers.map((c) => c.slug).join(", ") || "(ولا واحد)"}.`);
+    console.error("أنشئ سنتر تيتشرز من لوحة الأدمن (إضافة سنتر) أو عدّل --slug.");
+    process.exit(1);
   }
+  console.log(`السنتر: ${center.name} (${center.id})`);
 
-  await client.end();
-  console.log("\nالخطوة الجاية: تسجيل الدومين من أدمن المنصة");
-  console.log(`  POST /api/admin/tenant-domains { "centerId": "${centerId}", "domain": "<دومين السنتر>" }`);
-  console.log("  وبعدها DNS: CNAME <الدومين> → cname.vercel-dns.com + Add Domain في Vercel + رابط التحقق.");
+  // 3) الفحص المبدئي ثم التنفيذ — الـ API نفسه بيرفض لو السنتر عليه بيانات دراسية
+  const dry = await api("/api/admin", {
+    method: "POST",
+    body: JSON.stringify({ action: "center-seed-curriculum", centerId: center.id, dryRun: true }),
+  }, cookie);
+  if (dry.status !== 200) {
+    const msg = (dry.json as { error?: string } | null)?.error ?? "فشل الفحص المبدئي";
+    console.error(`مرفوض: ${msg}`);
+    process.exit(1);
+  }
+  const created = (dry.json as { created: Record<string, number> }).created;
+  console.log(`الفحص المبدئي: هيتضاف ${created.stages} مراحل و${created.grades} صف و${created.streams} شعبة و${created.subjects} مادة و${created.subjectGrades} ربط صف-مادة.`);
+  if (DRY) { console.log("وضع --dry: مفيش كتابة حصلت. خلص."); process.exit(0); }
+
+  const run = await api("/api/admin", {
+    method: "POST",
+    body: JSON.stringify({ action: "center-seed-curriculum", centerId: center.id }),
+  }, cookie);
+  if (run.status !== 200) {
+    const msg = (run.json as { error?: string } | null)?.error ?? "فشل البذر";
+    console.error(`مرفوض: ${msg}`);
+    process.exit(1);
+  }
+  const done = (run.json as { created: Record<string, number> }).created;
+  console.log(`تم البذر: ${done.stages} مراحل، ${done.grades} صف، ${done.streams} شعبة، ${done.subjects} مادة، ${done.subjectGrades} ربط صف-مادة.`);
+  console.log("الهيكل الدراسي جاهز — بدون أي طلاب أو مدرسين. شغّل السكريبت تاني لو عايز تتأكد: هيرفض بدون تكرار.");
 }
 
-main().catch(async (e) => {
-  console.error("فشل البذر:", e);
-  process.exit(1);
-});
+main().catch((e) => { console.error("خطأ غير متوقع:", e instanceof Error ? e.message : e); process.exit(2); });
