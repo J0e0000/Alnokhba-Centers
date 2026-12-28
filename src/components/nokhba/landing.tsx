@@ -682,7 +682,9 @@ export function LandingPage() {
               </a>
             </div>
             <p className="text-xs font-bold text-white/75 mt-4">
-              الدخول التجريبي شغّال بحساب مدير تجريبي من شاشة الدخول، استكشف براحتك.
+              عايز تشوف قبل ما تدخل؟{" "}
+              <Link href="/demo" className="underline hover:text-white">جولة سريعة على النظام من غير حساب — /demo</Link>
+              {" "}وعشان تجرب بسنترك: ادخل بحسابك من شاشة الدخول.
             </p>
           </div>
         </section>

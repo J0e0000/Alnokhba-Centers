@@ -151,19 +151,26 @@ export const PATCH = handler(async (req: Request) => {
   return ok({ ok: true, status });
 });
 
-/** GET /api/notify?studentId= — recent attempts for a student (history) */
+/** GET /api/notify — فحص رسايل الأهل (مراجعة 28/12 بند ٥):
+ *  ?studentId=… → آخر ١٠ محاولات لطالب واحد (سجل ملف الطالب)
+ *  من غير studentId → آخر ١٠٠ رسالة اتجهرت على مستوى السنتر —
+ *  كل رسالة بنصها الفعلي وحالتها، عشان المدير يقدر يفحص اتبعتت إيه لمين. */
 export const GET = handler(async (req: Request) => {
   const user = await requireCenterUser();
   const studentId = new URL(req.url).searchParams.get("studentId") ?? "";
   const attempts = await db.notificationAttempt.findMany({
-    where: { centerId: user.centerId, studentId },
+    where: studentId ? { centerId: user.centerId, studentId } : { centerId: user.centerId },
     orderBy: { createdAt: "desc" },
-    take: 10,
+    take: studentId ? 10 : 100,
+    include: { student: { select: { name: true, code: true } } },
   });
   return ok({
     attempts: attempts.map((a) => ({
       id: a.id, template: a.template, status: a.status, recipient: a.recipient,
       createdAt: a.createdAt, error: a.error,
+      // النص الفعلي اللي جهّزه النظام — أساس الفحص
+      body: a.bodySnapshot,
+      student: a.student ? { name: a.student.name, code: a.student.code } : null,
     })),
   });
 });

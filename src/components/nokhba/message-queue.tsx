@@ -12,6 +12,7 @@ import { PageHeader, EmptyState, Loading } from "./shared";
 import { openWhatsAppHandoff } from "./wa";
 import { AnnouncementsView } from "./announcements";
 import { TeacherMessagesSection } from "./teacher-messages";
+import { ParentMessagesLog } from "./parent-messages-log";
 import { cn } from "@/lib/utils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
@@ -26,7 +27,7 @@ import {
    - طابور رسائل واتساب لولياء الأمور
 ============================================================ */
 
-type MessagesSection = "portal" | "whatsapp" | "teachers";
+type MessagesSection = "portal" | "whatsapp" | "parents" | "teachers";
 
 export function MessagesView({ user }: { user: SessionUser }) {
   const [section, setSection] = useState<MessagesSection>("portal");
@@ -39,6 +40,8 @@ export function MessagesView({ user }: { user: SessionUser }) {
     : [
         { id: "portal", label: "إعلانات البورتال", icon: <Megaphone className="w-4 h-4" aria-hidden="true" /> },
         { id: "whatsapp", label: "رسائل واتساب", icon: <MessageCircle className="w-4 h-4" aria-hidden="true" /> },
+        // فحص رسايل الأهل — سجل كل رسالة جهزها النظام بنصها وحالتها (بند ٥)
+        { id: "parents", label: "فحص رسايل الأهل", icon: <CheckCheck className="w-4 h-4" aria-hidden="true" /> },
         // رسائل المدرسين لأولياء الأمور — طابور موافقة المدير (المواصفة: مفيش إرسال مباشر من المدرس)
         ...(user.role === "MANAGER"
           ? [{ id: "teachers" as MessagesSection, label: "رسائل المدرسين", icon: <Inbox className="w-4 h-4" aria-hidden="true" /> }]
@@ -73,7 +76,9 @@ export function MessagesView({ user }: { user: SessionUser }) {
         ? <AnnouncementsView user={user} embedded />
         : section === "teachers"
           ? <TeacherMessagesSection user={user} />
-          : <MessageQueueView user={user} embedded />}
+          : section === "parents"
+            ? <ParentMessagesLog />
+            : <MessageQueueView user={user} embedded />}
     </div>
   );
 }

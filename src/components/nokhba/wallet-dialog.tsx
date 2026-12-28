@@ -46,7 +46,7 @@ export function WalletDialog(props: {
   const { open, onOpenChange, studentId, studentName, lessonPricePi, lessonLabel, defaultWithdrawPi, onLessonPayFromWallet, lessonPayBusy, canSettle, onBalanceChanged } = props;
   const [data, setData] = useState<WalletData | null>(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<"lesson" | "add" | "withdraw" | "settle">(lessonPricePi ? "lesson" : "add");
+  const [tab, setTab] = useState<"menu" | "lesson" | "add" | "withdraw" | "settle">("menu");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"CASH" | "VODAFONE" | "INSTAPAY">("CASH");
   const [settleDir, setSettleDir] = useState<"credit" | "debt">("credit");
@@ -65,8 +65,9 @@ export function WalletDialog(props: {
   }, [studentId]);
 
   useEffect(() => {
-    if (open) { setTab(lessonPricePi ? "lesson" : "add"); setAmount(""); void load(); }
-  }, [open, lessonPricePi, load]);
+    // بند ٥ (مراجعة 28/12): المحفظة بتفتح باختيار إضافة/سحب — مش فورم دفع على طول
+    if (open) { setTab("menu"); setAmount(""); void load(); }
+  }, [open, load]);
 
   const balance = data?.balance ?? null;
   const sufficient = lessonPricePi != null && balance != null && balance >= lessonPricePi;
@@ -112,20 +113,70 @@ export function WalletDialog(props: {
           </span>
         </div>
 
-        <div className="flex gap-1.5 px-3 pt-3 overflow-x-auto nk-scroll">
-          {([["lesson", "سداد الحصة"], ["add", "شحن"], ["withdraw", "صرف نقدي"], ...(canSettle ? [["settle", "تسوية"] as const] : [])] as [string, string][]).map(([k, label]) => (
-            <button key={k} onClick={() => {
-              setTab(k as typeof tab);
-              // §5: تمن الحصة جاهز — أول فتح لتاب الصرف يملى المبلغ تلقائيًا لو فاضي
-              if (k === "withdraw" && !amount && defaultWithdrawPi) setAmount(String(defaultWithdrawPi / 100));
-            }}
-              className={cn("rounded-lg px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition", tab === k ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
-              {label}
-            </button>
-          ))}
-        </div>
-
         <div className="p-3 space-y-3">
+          {/* ── شاشة الاختيار (بند ٥) — بتفتح الأول: إضافة أو سحب، وسداد الحصة لو فيه حصة ── */}
+          {tab === "menu" && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                {lessonPricePi != null && (
+                  <button
+                    onClick={() => setTab("lesson")}
+                    className={cn("col-span-2 rounded-xl border-2 p-4 text-start font-extrabold transition active:scale-[0.99]", sufficient ? "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-900" : "border-border bg-card hover:bg-muted")}
+                    aria-label="سداد أجرة الحصة من المحفظة"
+                  >
+                    <span className="flex items-center gap-2 text-sm"><Wallet className="w-4.5 h-4.5 nk-brand-text" />سداد أجرة الحصة</span>
+                    <span className="block text-[11px] font-bold text-muted-foreground mt-1">
+                      {lessonLabel ? `${lessonLabel} — ` : ""}{fmtEGP(lessonPricePi)} ج · الرصيد {sufficient ? "كافي" : "مش كافي"}
+                    </span>
+                  </button>
+                )}
+                <button
+                  onClick={() => setTab("add")}
+                  className="rounded-xl border-2 border-border bg-card p-4 text-start font-extrabold transition hover:bg-muted active:scale-[0.99]"
+                  aria-label="إضافة رصيد للمحفظة"
+                >
+                  <span className="flex items-center gap-2 text-sm"><Plus className="w-4.5 h-4.5 text-emerald-600" />إضافة رصيد</span>
+                  <span className="block text-[11px] font-bold text-muted-foreground mt-1">الطالب دفع فلوس في محفظته (كاش/فودافون/انستاباي)</span>
+                </button>
+                <button
+                  onClick={() => { if (defaultWithdrawPi && !amount) setAmount(String(defaultWithdrawPi / 100)); setTab("withdraw"); }}
+                  className="rounded-xl border-2 border-border bg-card p-4 text-start font-extrabold transition hover:bg-muted active:scale-[0.99]"
+                  aria-label="سحب رصيد نقدي للطالب"
+                >
+                  <span className="flex items-center gap-2 text-sm"><BanknoteArrowDown className="w-4.5 h-4.5 nk-brand-text" />سحب رصيد</span>
+                  <span className="block text-[11px] font-bold text-muted-foreground mt-1">صرف نقدي للطالب من رصيده</span>
+                </button>
+              </div>
+              {canSettle && (
+                <button onClick={() => setTab("settle")} className="w-full text-[11px] font-extrabold text-muted-foreground hover:text-foreground underline">
+                  تسوية إدارية استثنائية (مدير)
+                </button>
+              )}
+            </>
+          )}
+
+          {/* ── شريط رجوع للاختيار لما تكون في فورم ── */}
+          {tab !== "menu" && (
+            <div className="flex gap-1.5 px-0">
+              <button onClick={() => setTab("menu")} className="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-muted shrink-0">
+                ← رجوع
+              </button>
+              <div className="flex gap-1.5 flex-1 overflow-x-auto nk-scroll">
+                {(["lesson", "add", "withdraw"] as const).filter((k) => (k === "lesson" ? lessonPricePi != null : true)).map((k) => (
+                  <button key={k} onClick={() => { setTab(k); if (k === "withdraw" && !amount && defaultWithdrawPi) setAmount(String(defaultWithdrawPi / 100)); }}
+                    className={cn("rounded-lg px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition", tab === k ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
+                    {k === "lesson" ? "سداد الحصة" : k === "add" ? "إضافة" : "سحب"}
+                  </button>
+                ))}
+                {canSettle && (
+                  <button onClick={() => setTab("settle")}
+                    className={cn("rounded-lg px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition", tab === "settle" ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
+                    تسوية
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           {/* ── سداد الحصة من المحفظة (§3A) ── */}
           {tab === "lesson" && (
             lessonPricePi == null ? (
