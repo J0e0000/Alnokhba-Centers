@@ -10,9 +10,23 @@ import { toWaNumber } from "@/lib/wa-number";
 import { api, fmt } from "./lib";
 import { PageHeader, Chip, Loading, EmptyState, SectionCard } from "./shared";
 import { Field, inputCls } from "./students";
+import { CURRICULUM_GRADES, CURRICULUM_STAGES } from "@/config/egypt-curriculum";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+
+/** بند ٢ (المالك 28/12): المرحلة بتتحدد من الصف تلقائي — أولى/تانية/ثالثة ابتدائي ← ابتدائي وهكذا.
+ *  أسماء المنهج الرسمية الأول (الصف الأول الابتدائي…) وبعدها الكلمة المفتاحية جوه الاسم. */
+function deriveStageFromName(name: string): string {
+  const n = name.replace(/\s+/g, " ").trim();
+  if (!n) return "";
+  const hit = CURRICULUM_GRADES.find((g) => n === g.name || n.includes(g.name) || g.name.includes(n));
+  if (hit) return CURRICULUM_STAGES.find((s) => s.code === hit.stageCode)?.name ?? "";
+  if (n.includes("ابتدائي")) return "ابتدائي";
+  if (n.includes("إعدادي") || n.includes("اعدادي")) return "إعدادي";
+  if (n.includes("ثانوي") || n.includes("ثانويه") || n.includes("ثانوية")) return "ثانوي";
+  return "";
+}
 
 type Academics = {
   grades: { id: string; name: string; code: string | null; stage: string | null; order: number }[];
@@ -455,6 +469,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
   const priceRef = useRef<HTMLInputElement>(null);
   // مراجعة 28/12 بند ٣: السعة الافتراضية = سعة القاعة المختارة، والحفظ فوق سعة القاعة محتاج تأكيد صريح
   const [capacityOverride, setCapacityOverride] = useState(false);
+  // بند ٢ (المالك 28/12): مرحلة الصف بتتشتق من الاسم تلقائيًا — ولو المستخدم عدلها بإيده بنسيب تعديله
+  const stageManual = useRef(false);
   const existing = useMemoExisting(mode, editId, data, groupsList);
   // initial state computed once on mount، dialog is conditionally rendered so it remounts
   const [form, setForm] = useState(() => {
@@ -825,12 +841,17 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           ) : mode === "grade" ? (
             <>
               <Field label="اسم المرحلة" required>
-                <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                <input className={inputCls(false)} value={form.name} onChange={(e) => {
+                  const v = e.target.value;
+                  // بند ٢ (المالك 28/12): المرحلة بتتحدد من اسم الصف تلقائي — متسألنيش عنها تاني
+                  // (المستخدم لسه يقدر يعدلها يدويًا لو الاسم مش قياسي — stageManual)
+                  setForm((f) => ({ ...f, name: v, gradeStage: stageManual.current ? f.gradeStage : deriveStageFromName(v) }));
+                }}
                   placeholder="الأول الثانوي" />
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="المرحلة التعليمية" hint="للعرض والتجميع وترتيب البادئات المقترحة">
-                  <select className={inputCls(false)} value={form.gradeStage} onChange={(e) => setForm({ ...form, gradeStage: e.target.value })}>
+                <Field label="المرحلة التعليمية" hint="بتتحدد من اسم الصف تلقائي — عدّلها لو الاسم مش قياسي">
+                  <select className={inputCls(false)} value={form.gradeStage} onChange={(e) => { stageManual.current = true; setForm({ ...form, gradeStage: e.target.value }); }}>
                     <option value="">—</option>
                     <option value="ابتدائي">ابتدائي</option>
                     <option value="إعدادي">إعدادي</option>

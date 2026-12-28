@@ -163,7 +163,8 @@ export const POST = handler(async (req: Request) => {
         teachers: teachersJson,
         parentName,
         parentPhone: contactPhone,
-        gradeName: entityType === "STUDENT" ? gradeName : null,
+        // بند ٢ (المالك 28/12): مرحلة المدرس بتتخزن برضه — بتظهر للاستقبال في الموافقات
+        gradeName,
         school,
         note,
         submitIp: ip.slice(0, 45),
@@ -182,7 +183,7 @@ export const POST = handler(async (req: Request) => {
         ? {
             type: "SIGNUP_REQUEST",
             title: `طلب تسجيل مدرس — ${name}`,
-            body: `${name} (${contactPhone})${subjectName ? ` — مادة ${subjectName}` : ""} بعت طلب تسجيل مدرس من رابط التسجيل. محتاج مراجعة واعتماد من الإدارة قبل التفعيل.`,
+            body: `${name} (${contactPhone})${gradeName ? ` — ${gradeName}` : ""}${subjectName ? ` — مادة ${subjectName}` : ""} بعت طلب تسجيل مدرس من رابط التسجيل. محتاج مراجعة واعتماد من الإدارة قبل التفعيل.`,
             link: "approvals",
             refId: `reg-${sub.id}`,
           }

@@ -182,6 +182,11 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   // ============================= الفورم =============================
   const c = info!.center;
   const closed = !info!.isActive || c.status !== "ACTIVE";
+  // بند ٢ (المالك 28/12): مواد مرحلة المدرس — من مجموعات الصف الفعلي، وبfallback لمواد السنتر
+  const teacherGradeSubjects = (() => {
+    const gg = (info?.groups ?? []).filter((g) => g.grade === form.gradeName);
+    return gg.length ? [...new Set(gg.map((g) => g.subject))] : (info?.subjects ?? []);
+  })();
 
   return (
     <div className="space-y-4">
@@ -248,10 +253,35 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                   placeholder="01xxxxxxxxx" maxLength={15} />
               {errors.phone && <span className="block text-[11px] font-bold text-rose-600">{errors.phone}</span>}
               </label>
+              {/* بند ٢ (المالك 28/12): نفس منطق الطالب — المدرس يختار مرحلته، والمواد اللي تظهرله مواد المرحلة دي بس */}
+              {info!.grades.length > 0 && (
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">المرحلة اللي بتدرّسها (اختياري)</span>
+                  <select className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value, subjectName: "" }))}>
+                    <option value="">اختار المرحلة...</option>
+                    {info!.grades.map((g) => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </label>
+              )}
               <label className="block space-y-1.5">
-                <span className="text-sm font-bold">المادة (اختياري)</span>
-                <input className={inputBase} value={form.subjectName} onChange={(e) => setForm((f) => ({ ...f, subjectName: e.target.value }))}
-                  placeholder="مثال: رياضيات" maxLength={60} />
+                <span className="text-sm font-bold">المادة (اختياري){form.gradeName && teacherGradeSubjects.length > 0 ? " — مواد المرحلة دي بس" : ""}</span>
+                {form.gradeName && teacherGradeSubjects.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {teacherGradeSubjects.map((s) => {
+                      const on = form.subjectName === s;
+                      return (
+                        <button key={s} type="button"
+                          onClick={() => setForm((f) => ({ ...f, subjectName: on ? "" : s }))}
+                          className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
+                          {s}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <input className={inputBase} value={form.subjectName} onChange={(e) => setForm((f) => ({ ...f, subjectName: e.target.value }))}
+                    placeholder="مثال: رياضيات" maxLength={60} />
+                )}
               </label>
               <p className="rounded-xl bg-muted/50 px-3.5 py-2.5 text-[11px] font-bold text-muted-foreground leading-relaxed">
                 الطلب هيوصل الإدارة للمراجعة والاعتماد — ومفيش أي صلاحيات إدارية بتتمنح تلقائيًا.

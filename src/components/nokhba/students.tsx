@@ -519,6 +519,8 @@ type Academics = {
   grades: { id: string; name: string; stage?: string | null }[];
   subjects: { id: string; name: string }[];
   groups: { id: string; name: string; subject: string; subjectId: string; grade: string; gradeId: string; teacher: string | null; price: number; teacherPercent: number }[];
+  // بند ٢ (المالك 28/12): مصفوفة المواد لكل صف — المواد = مواد الصف المختار بس
+  subjectGrades?: { gradeId: string; subjectId: string; isOffered: boolean }[];
 };
 
 export function useAcademics() {
@@ -556,16 +558,9 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
   const [walletOpen, setWalletOpen] = useState(false);
   // فكرة الريبو المرجعي: المجموعة هي المرجع لمرحلة الطالب + تحذير لما المرحلة تغيّر وتبیل مجموعات
   const [gradeInherited, setGradeInherited] = useState(false);
-  // brief الإنتاج A1 — المرحلة قبل الصف في الفورم: بتضيّف قايمة الصفوف
-  const [formStage, setFormStage] = useState("");
+  // بند ٢ (المالك 28/12): المرحلة تتحدد من الصف تلقائي — متسألنيش عنها تاني.
+  // قايمة الصفوف بتتقسم بـoptgroup لكل مرحلة عشان تفضل مرتبة وسهلة من غير سؤال زيادة.
   const formStageList = [...new Set((academics?.grades ?? []).map((g) => g.stage).filter(Boolean))] as string[];
-  function changeFormStage(v: string) {
-    setFormStage(v);
-    if (v) {
-      const inStage = new Set((academics?.grades ?? []).filter((g) => g.stage === v).map((g) => g.id));
-      if (form.gradeId && !inStage.has(form.gradeId)) changeGrade("");
-    }
-  }
   const [droppedGroups, setDroppedGroups] = useState(0);
   const firstErrorRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
@@ -579,7 +574,6 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
       setGradeInherited(false); setDroppedGroups(0); setGroupSearch("");
       setAutoPaid(null); setWalletOpen(false);
       setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [] });
-      setFormStage("");
       parentTouched.current = false;
       setTimeout(() => nameRef.current?.focus(), 150);
     }
@@ -628,9 +622,20 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     const compatible = new Set((academics?.groups ?? []).filter((g) => !v || g.gradeId === v).map((g) => g.id));
     const kept = form.groupIds.filter((id) => compatible.has(id));
     setDroppedGroups(form.groupIds.length - kept.length);
-    setForm((f) => ({ ...f, gradeId: v, groupIds: kept }));
+    // بند ٢ (المالك 28/12): المواد = مواد الصف المختار بس — تغيير الصف بيشيل مواد صف تاني
+    const allowedIds = new Set((academics?.subjectGrades ?? []).filter((r) => r.gradeId === v && r.isOffered).map((r) => r.subjectId));
+    const keptSubjects = allowedIds.size === 0
+      ? form.subjects // صف من غير مصفوفة (سنتر قديم) — كل المواد متاحة
+      : form.subjects.filter((n) => (academics?.subjects ?? []).some((s) => s.id && allowedIds.has(s.id) && s.name === n));
+    setForm((f) => ({ ...f, gradeId: v, groupIds: kept, subjects: keptSubjects }));
     setErrors((e) => ({ ...e, gradeId: "" }));
   }
+
+  // بند ٢: قايمة المواد المعروضة للطالب = مواد الصف المختار بس (من مصفوفة المنهج)
+  const gradeSubjectIds = new Set((academics?.subjectGrades ?? []).filter((r) => r.gradeId === form.gradeId && r.isOffered).map((r) => r.subjectId));
+  const formSubjects = gradeSubjectIds.size > 0
+    ? (academics?.subjects ?? []).filter((s) => gradeSubjectIds.has(s.id))
+    : (academics?.subjects ?? []);
 
   async function save(next = false) {
     const errs: Record<string, string> = {};
@@ -851,18 +856,16 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                       <WaHint phone={form.parentPhone} error={!!errors.parentPhone} />
                     </>
                   </Field>
-                  {formStageList.length > 1 && (
-                    <Field label={t("السنة الدراسية", "Stage")}>
-                      <select className={inputCls(false)} value={formStage} onChange={(e) => changeFormStage(e.target.value)}>
-                        <option value="">{t("كل السنوات", "All stages")}</option>
-                        {formStageList.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                    </Field>
-                  )}
+                  {/* بند ٢ (المالك 28/12): سؤال واحد بس — الصف. المرحلة واضحة من اسمه وتتقسم بـoptgroup */}
                   <Field label={t("المرحلة الدراسية", "Grade")} required error={errors.gradeId} ref={errors.gradeId ? firstErrorRef : undefined}>
                     <select className={inputCls(!!errors.gradeId)} value={form.gradeId} onChange={(e) => changeGrade(e.target.value)}>
                       <option value="">{t("اختار المرحلة...", "Pick a grade...")}</option>
-                      {academics.grades.filter((g) => !formStage || g.stage === formStage).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                      {formStageList.map((st) => (
+                        <optgroup key={st} label={st}>
+                          {academics.grades.filter((g) => g.stage === st).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                        </optgroup>
+                      ))}
+                      {academics.grades.filter((g) => !g.stage).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                     </select>
                   </Field>
                 </div>
@@ -884,11 +887,14 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                   <input className={inputCls(false)} value={form.school} onChange={(e) => set("school", e.target.value)} placeholder={t("مدرسة السلام الثانوية", "Al-Salam Secondary School")} />
                 </Field>
 
-                {/* §1: مواد الطالب — بتحدد المجموعات المؤهلة (اختياري، من مواد السنتر) */}
-                {(academics?.subjects?.length ?? 0) > 0 && (
-                  <Field label={t("مواد الطالب (اختياري)", "Student subjects (optional)")} hint={t("اختار المواد اللي الطالب عايز يسجلها — بتستخدم في تحديد مجموعاته", "Pick the subjects the student wants — used to determine eligible groups")}>
+                {/* §1: مواد الطالب — مواد الصف المختار بس (بند ٢، المالك 28/12) */}
+                {formSubjects.length > 0 && (
+                  <Field
+                    label={t("مواد الطالب (اختياري)", "Student subjects (optional)")}
+                    hint={gradeSubjectIds.size > 0 ? t("مواد الصف ده بس — من مصفوفة المنهج", "Only this grade's subjects — from the curriculum matrix") : t("اختار المواد اللي الطالب عايز يسجلها", "Pick the subjects the student wants")}
+                  >
                     <div className="flex flex-wrap gap-1.5">
-                      {(academics?.subjects ?? []).map((sub) => {
+                      {formSubjects.map((sub) => {
                         const on = form.subjects.includes(sub.name);
                         return (
                           <button key={sub.id} type="button"
