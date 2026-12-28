@@ -163,7 +163,7 @@ export function GroupsView() {
     <div className="space-y-4">
       <PageHeader title="المجموعات" subtitle="المجموعات والمواد والمراحل والمدرسين" />
 
-      <div className="flex gap-1.5 overflow-x-auto nk-scroll pb-1">
+      <div className="flex flex-wrap gap-1.5 pb-1">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={cn(

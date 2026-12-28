@@ -77,7 +77,7 @@ export function AccountingView() {
     <div className="space-y-4">
       <PageHeader title="الحسابات" subtitle="الصندوق والمصروفات ومستحقات المدرسين" />
 
-      <div className="flex gap-1.5 overflow-x-auto nk-scroll pb-1">
+      <div className="flex flex-wrap gap-1.5 pb-1">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={cn(

@@ -319,7 +319,7 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
     <div className="space-y-4">
       <PageHeader title="الإعدادات" subtitle="هوية السنتر والقوالب والموظفين والسجل" />
 
-      <div className="flex gap-1.5 overflow-x-auto nk-scroll pb-1">
+      <div className="flex flex-wrap gap-1.5 pb-1">
         {TABS.filter((t) => {
           if (user.role !== "MANAGER" && (t.id === "agent" || t.id === "attendance" || t.id === "modules")) return false;
           if (t.id === "modules" && !modulesTabVisible) return false;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CircleHelp, Search, Compass, ChevronDown, MessageCircleQuestion, BookOpenCheck, Image as ImageIcon } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -56,6 +56,13 @@ export function HelpButton({
   const [q, setQ] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [openGroups, setOpenGroups] = useState<string[]>([]);
+  // الزرار العائم مخفي على الموبايل (كان بغطي محتوى كل شاشة — بند ٧-٤)،
+  // وبداله «المساعدة والأسئلة» في قائمة الحساب (المزيد) بتفتح نفس الدايلوج بالحدث ده
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener("nk-open-help", onOpen);
+    return () => window.removeEventListener("nk-open-help", onOpen);
+  }, []);
   function toggleGroup(label: string) {
     setOpenGroups((prev) => (prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label]));
   }
@@ -84,12 +91,12 @@ export function HelpButton({
 
   return (
     <>
-      {/* الزرار العائم، تحت عالشمال، فوق الناف السفلي في الموبايل */}
+      {/* الزرار العائم — على الشاشات الكبيرة بس؛ الموبايل بياخده من قائمة الحساب «المزيد» (بند ٧-٤) */}
       <button
         data-tour="help-btn"
         onClick={() => setOpen(true)}
         aria-label="مساعدة، أسئلة وإجابات عن الشاشة دي"
-        className="nk-help-fab fixed z-40 bottom-24 lg:bottom-6 start-4 w-12 h-12 rounded-full nk-brand-grad text-white grid place-items-center shadow-lg border-2 border-white/60 active:scale-95 transition hover:brightness-110 print:hidden"
+        className="nk-help-fab fixed z-40 bottom-24 lg:bottom-6 start-4 w-12 h-12 rounded-full nk-brand-grad text-white hidden sm:grid place-items-center shadow-lg border-2 border-white/60 active:scale-95 transition hover:brightness-110 print:hidden"
       >
         <CircleHelp className="w-6 h-6" />
       </button>

@@ -53,7 +53,7 @@ export function MessagesView({ user }: { user: SessionUser }) {
       />
 
       {/* قسمين، شيبس */}
-      <div className="flex gap-2 p-1.5 rounded-2xl border border-border bg-card w-fit max-w-full overflow-x-auto nk-scroll">
+      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-border bg-card max-w-full">
         {chips.map((c) => (
           <button
             key={c.id}

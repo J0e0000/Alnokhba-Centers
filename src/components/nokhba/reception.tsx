@@ -1450,9 +1450,11 @@ function LessonCard(props: {
     >
       {/* الترويسة */}
       <div className="p-3 pb-2 border-b bg-muted/30 space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-extrabold text-sm leading-tight">{c.subject} — {c.groupName}</span>
-          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold border whitespace-nowrap", phaseMeta?.cls ?? "bg-muted text-muted-foreground")}>
+        {/* flex-wrap + break-words — على ٣٩٠ كان العنوان بيتقطع من أوله («كيمياء — ج2» بتطلع «ياء — 2»)
+            والحرف بتاع المجموعة (ج/ب/ح) هو اللي الاستقبال بيفرق بيه بين حصتين نفس المادة (بند ٧-٣) */}
+        <div className="flex items-start justify-between gap-2 flex-wrap">
+          <span className="font-extrabold text-sm leading-tight min-w-0 break-words">{c.subject} — {c.groupName}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold border whitespace-nowrap shrink-0", phaseMeta?.cls ?? "bg-muted text-muted-foreground")}>
             {phaseMeta?.label ?? c.status}
           </span>
         </div>

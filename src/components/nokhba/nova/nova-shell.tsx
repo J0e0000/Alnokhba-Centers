@@ -13,7 +13,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LogOut, MoreHorizontal, MoreVertical, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock, MessageCircle,
+  LogOut, MoreHorizontal, MoreVertical, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock, MessageCircle, CircleHelp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -364,8 +364,9 @@ export function NovaShell({
               )}
             </div>
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-[13px] md:text-[15px] leading-snug nk-brand-text break-words sm:line-clamp-1">{center.name}</h1>
+              <div className="flex items-center gap-1.5 min-w-0">
+                {/* سطر واحد دايمًا — كان بيلف لسطرين على الموبايل ويزاحم أيقونات الشمال (بند ٧-٦) */}
+                <h1 className="font-extrabold text-[13px] md:text-[15px] leading-snug nk-brand-text line-clamp-1 min-w-0">{center.name}</h1>
                 <span className="nv-chip hidden sm:inline-flex shrink-0" title="ثيم الألوان الحالي">{skinChip}</span>
               </div>
               <p className="text-[10px] md:text-[10.5px] text-muted-foreground font-bold tracking-wide truncate min-w-0">
@@ -455,6 +456,15 @@ export function NovaShell({
                     {mode === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                     <span>{mode === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}</span>
                   </button>
+                  {/* بديل الزرار العائم المخفي على الموبايل — نفس دايلوج المساعدة (بند ٧-٤) */}
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent("nk-open-help"))}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-extrabold hover:bg-muted transition"
+                  >
+                    <CircleHelp className="w-4 h-4" />
+                    <span>المساعدة والأسئلة</span>
+                  </button>
                   <a
                     href={`https://wa.me/2${LEGAL.contactWhatsApp}`}
                     target="_blank"
@@ -482,7 +492,8 @@ export function NovaShell({
       {/* ===== شريط التبويبات الداخلية للقسم المفتوح (مستوى 2 داخل القسم المختار من القائمة الجانبية) ===== */}
       {activeHub && activeHub.subs.length > 1 && (
         <div className="sticky top-14 z-30 border-b border-border bg-muted/50 backdrop-blur-md print:hidden" role="tablist" aria-label={`تبويبات قسم ${hubTitle(activeHub)}`}>
-          <div className="w-full px-3 md:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto nk-scroll">
+          {/* flex-wrap بدل overflow — الموبايل ٣٩٠ كان بيقصّ آخر تاب («الأكو…») من غير أي مؤشر (مراجعة 28/12 بند ٧-١/٢) */}
+          <div className="w-full px-3 md:px-5 py-1.5 flex flex-wrap items-center gap-1.5">
             <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0 text-[11px] font-extrabold text-muted-foreground pe-2 me-1 border-e border-border">
               {hubTitle(activeHub)}
             </span>
