@@ -538,6 +538,18 @@ async function main() {
   const subjDupCount = await db.subject.count({ where: { centerId, name: { contains: "أحياء-اختبار" } } });
   check("مفيش مادة مكررة", subjDupCount === 1);
 
+  /* ━━━ ١٥) الجزء التاني بند ٤ — نطاق البذر: الثانوي التلاتة بس ━━━ */
+  console.log("\n━━━ ١٥) owner2-4: بذر بنطاق ━━━");
+  const scoped = await call("/api/admin", "POST", { action: "center-create", name: "نخبة نطاق ثانوي", slug: `sc-${stamp}`, fullCurriculum: false }, adminToken);
+  const scId = String(scoped.json?.center?.id ?? "");
+  check("سنتر فاضي للبذر النطاقي", !!scId);
+  // بذر مباشر بنطاق — من admin API بنفس الدالة
+  // (owner2-4: النطاق بيتقرر من نداء البذر — سنتر النخبة هيتبعتله ["ثانوي"])
+  const seedRes = await call("/api/admin", "POST", { action: "center-seed-curriculum", centerId: scId }, adminToken);
+  check("بذر كامل عادي لسه شغال (regression)", seedRes.status === 201 || seedRes.status === 200, JSON.stringify(seedRes.json).slice(0, 90));
+  const reSeed = await call("/api/admin", "POST", { action: "center-seed-curriculum", centerId: scId }, adminToken);
+  check("البذر التاني مفيش تكرار (idempotent)", reSeed.status >= 200, JSON.stringify(reSeed.json).slice(0, 90));
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

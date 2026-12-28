@@ -39,7 +39,35 @@ export type CurriculumSeedResult = {
  * بذر/استكمال المنهج القياسي للسنتر. التكرار آمن: كل خطوة بتقارن قبل الكتابة
  * وبتخطى الموجود — وبتفعّل المواد الموقوفة بدل ما تعيد إنشائها.
  */
-export async function seedCenterCurriculum(centerId: string, dryRun = false): Promise<CurriculumSeedResult> {
+/**
+ * بنود المالك 28/12 (الجزء التاني بند ٤): نطاق البذر — stages اختياري بأسماء المراحل.
+ * لسنتر النخبة: ["ثانوي"] بس → الصفوف والمواد اللي بره النطاق مبتتكريتش خالص.
+ * أي حاجة موجودة في السنتر ومش في النطاق متتمسحش ومتتعطلش — بتتساب زي ما هي.
+ * الفلترة في مكان واحد هنا — لو المالك عايز يزود مرحلة تاني: سطر في نداء البذر.
+ */
+export async function seedCenterCurriculum(
+  centerId: string,
+  dryRun = false,
+  opts?: { stages?: string[] },
+): Promise<CurriculumSeedResult> {
+  const stageFilter = opts?.stages?.length ? new Set(opts.stages) : null;
+  const gradesAllowed = stageFilter
+    ? CURRICULUM_GRADES.filter((g) => {
+        const st = CURRICULUM_STAGES.find((s) => s.code === g.stageCode);
+        return st ? stageFilter.has(st.name) : false;
+      })
+    : CURRICULUM_GRADES;
+  const allowedGradeCodes = new Set(gradesAllowed.map((g) => g.code));
+  const matrixFiltered = stageFilter
+    ? CURRICULUM_MATRIX.filter((r) => allowedGradeCodes.has(r.grade))
+    : CURRICULUM_MATRIX;
+  const subjectsUsed = new Set(matrixFiltered.map((r) => r.subject));
+  const subjectsAllowed = stageFilter
+    ? CURRICULUM_SUBJECTS.filter((s) => subjectsUsed.has(s.key))
+    : CURRICULUM_SUBJECTS;
+  const streamsAllowed = stageFilter
+    ? CURRICULUM_STREAMS.filter((s) => allowedGradeCodes.has(s.grade))
+    : CURRICULUM_STREAMS;
   const created = { stages: 0, grades: 0, streams: 0, subjects: 0, subjectGrades: 0 };
   const skipped: string[] = [];
 
@@ -55,7 +83,7 @@ export async function seedCenterCurriculum(centerId: string, dryRun = false): Pr
 
   // ===== المراحل =====
   await step("stages", async () => {
-    for (const st of CURRICULUM_STAGES) {
+    for (const st of stageFilter ? CURRICULUM_STAGES.filter((s) => stageFilter.has(s.name)) : CURRICULUM_STAGES) {
       const existing = dryRun ? null : await db.stage.findFirst({ where: { centerId, name: st.name } });
       if (!existing) {
         if (!dryRun) await db.stage.create({ data: { centerId, name: st.name, order: st.order, code: st.code } });
@@ -69,9 +97,9 @@ export async function seedCenterCurriculum(centerId: string, dryRun = false): Pr
     (await db.stage.findMany({ where: { centerId }, select: { id: true, order: true } })).map((s) => [s.order, s.id]),
   );
 
-  // ===== الصفوف (12 — بدون KG) =====
+  // ===== الصفوف (12 — بدون KG) — من نطاق البذر =====
   await step("grades", async () => {
-    for (const gr of CURRICULUM_GRADES) {
+    for (const gr of gradesAllowed) {
       const existing = dryRun ? null : await db.grade.findFirst({ where: { centerId, name: gr.name } });
       if (!existing) {
         if (!dryRun) {
@@ -90,9 +118,9 @@ export async function seedCenterCurriculum(centerId: string, dryRun = false): Pr
       .filter((g) => g.code).map((g) => [g.code as string, g.id]),
   );
 
-  // ===== شعب الصفوف =====
+  // ===== شعب الصفوف — من نطاق البذر =====
   await step("streams", async () => {
-    for (const { grade, streams } of CURRICULUM_STREAMS) {
+    for (const { grade, streams } of streamsAllowed) {
       const gradeId = gradeMap.get(grade);
       if (!dryRun && !gradeId) continue;
       for (const st of streams) {
@@ -122,7 +150,7 @@ export async function seedCenterCurriculum(centerId: string, dryRun = false): Pr
 
   // ===== المواد — سجل واحد لكل مادة (upsert بالمفتاح ثم الاسم) =====
   await step("subjects", async () => {
-    for (const s of CURRICULUM_SUBJECTS) {
+    for (const s of subjectsAllowed) {
       const existing = dryRun ? null : await db.subject.findFirst({ where: { centerId, OR: [{ key: s.key }, { name: s.name }] } });
       if (!existing) {
         if (!dryRun) await db.subject.create({ data: { centerId, key: s.key, name: s.name, order: SUBJECT_ORDER[s.key] ?? 99 } });
@@ -143,7 +171,7 @@ export async function seedCenterCurriculum(centerId: string, dryRun = false): Pr
   // ===== مصفوفة الصف→مادة =====
   const countedByKey = new Map(CURRICULUM_SUBJECTS.map((s) => [s.key, s.counted]));
   await step("matrix", async () => {
-    for (const row of CURRICULUM_MATRIX) {
+    for (const row of matrixFiltered) {
       const gradeId = gradeMap.get(row.grade);
       const subjectId = subjectMap.get(row.subject);
       if (!dryRun && (!gradeId || !subjectId)) continue;

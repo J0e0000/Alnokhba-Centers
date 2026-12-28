@@ -16,10 +16,15 @@ export const dynamic = "force-dynamic";
  */
 export const POST = handler(async (req: Request) => {
   const user = await requireManager();
-  const body = (await req.json().catch(() => ({}))) as { dryRun?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { dryRun?: boolean; stages?: string[] };
   const dryRun = body.dryRun === true;
+  // بنود المالك 28/12 (الجزء التاني بند ٤): نطاق البذر — افتراضيًا المنهج الكامل،
+  // ولو المالك حدد stages (مثلاً ["ثانوي"]) بيتزرع النطاق ده بس والباقي بيتساب زي ما هو
+  const stages = Array.isArray(body.stages)
+    ? body.stages.map(String).filter(Boolean).slice(0, 5)
+    : undefined;
 
-  const res = await seedCenterCurriculum(user.centerId, dryRun);
+  const res = await seedCenterCurriculum(user.centerId, dryRun, stages?.length ? { stages } : undefined);
   const nothingToAdd = res.created.grades === 0 && res.created.subjects === 0 && res.created.stages === 0;
   if (nothingToAdd && !dryRun) {
     return ok(
