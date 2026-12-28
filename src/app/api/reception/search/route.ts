@@ -3,7 +3,7 @@ import { ok, handler } from "@/lib/api";
 import { requireCenterUser, rateLimit, canRegisterStudents, ApiError } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { getCenterCapabilities } from "@/lib/center-capabilities";
-import { extractStudentQrToken, smartPhoneDigits, todayStr, normalizeDigits } from "@/lib/normalize";
+import { extractStudentQrToken, smartPhoneDigits, todayStr, normalizeDigits, cairoDayBounds } from "@/lib/normalize";
 import { normalizeAr, nameMatchScore } from "@/lib/arabic";
 import { classifyOptions, markOverlaps, windowsFromConfig, slotPhase } from "@/lib/reception-core";
 import { studentBalance } from "@/lib/finance";
@@ -313,16 +313,29 @@ export const GET = handler(async (req: Request) => {
   // rec_auto_group مقفولة → حتى الحصة الفريدة بتتعرض للاختيار اليدوي (مفيش تحديد تلقائي)
   if (kind === "UNIQUE" && !caps.rec_auto_group.enabled) kind = "MULTIPLE";
 
-  // الرصيد بيتجيب فقط لما فيه حصة مستهدفة (قرار تسجيل) — تقليل تعريض بيانات مالية.
-  // ?balance=1 → دايمًا مع وجود طالب محدد: لشاشة «دفع كام؟» المبسطة — بصلاحية المالية بس.
-  const wantBalance = kind === "UNIQUE"
-    || (url.searchParams.get("balance") === "1" && hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS"));
-  const balance = wantBalance ? await studentBalance(student.id) : null;
+  // مدفوعات الطالب — مرئية قبل التسجيل (مراجعة 28/12 بند ٣٠: «تحت كل طالب بيتسجل
+  // تبان مدفوعاته عليه كام / دفع إيه عشان الاستقبال يقرر قبل ما يسجّل») — بصلاحية
+  // المالية؛ من غير الصلاحية الرد من غير أرقام مالية زي ما هو.
+  const finVisible = hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS");
+  const balance = finVisible ? await studentBalance(student.id) : null;
+  // «دفع إيه النهاردة» — تحصيلات اليوم بتوقيت القاهرة (نفس حدود expectedCash)
+  let paidToday: { amount: number; method: string | null; createdAt: string }[] = [];
+  if (finVisible) {
+    const bounds = cairoDayBounds(date);
+    const pays = await db.studentTransaction.findMany({
+      where: { studentId: student.id, centerId: user.centerId, type: "PAYMENT", createdAt: { gte: bounds.start, lte: bounds.end } },
+      select: { amount: true, method: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    });
+    paidToday = pays.map((p) => ({ amount: p.amount, method: p.method, createdAt: p.createdAt.toISOString() }));
+  }
 
   return ok({
     kind,
     student,
     balance,
+    paidToday,
     // مجموعات الطالب النشطة — الواجهة بتشتق منها «حصص استثنائية» للمجموعات
     // اللي ملهاش حصة مجدولة النهاردة (تسجيل بالمجموعة مباشرة: target groupId)
     registrations: regs
