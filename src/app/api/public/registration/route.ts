@@ -3,6 +3,8 @@ import { ok, fail, handler, readJson } from "@/lib/api";
 import { generateStudentCode, rateLimit, durableRateLimit } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { normalizeDigits, validateEgyptianPhone, validateOptionalPhone } from "@/lib/normalize";
+import { randomBytes } from "node:crypto";
+import { requestOrigin } from "@/lib/req-origin";
 import { notifyStaff } from "@/lib/staff-notify";
 
 export const dynamic = "force-dynamic";
@@ -149,11 +151,15 @@ export const POST = handler(async (req: Request) => {
   const reservedCode = entityType === "STUDENT" ? await generateStudentCode(link.centerId) : "";
 
   try {
+    // بنود المالك 28/12 (بند ٢): توكن مؤقت للبورتال المحدود — لينك الطالب يظهر من أول تسجيل،
+    // وبيفتح بيانات التسجيل وحالتها بس (صفر فلوس وصفر حضور)، وبعد الاعتماد بيحول للبورتال الكامل.
+    const pendingToken = randomBytes(32).toString("hex");
     const sub = await db.registrationSubmission.create({
       data: {
         centerId: link.centerId,
         linkId: link.id,
         idemKey,
+        pendingToken,
         entityType,
         name,
         studentPhone: entityType === "STUDENT" ? studentPhone : null,
@@ -205,6 +211,8 @@ export const POST = handler(async (req: Request) => {
       after: { name, parentPhone, gradeName, reservedCode, linkLabel: link.label },
     });
 
+    const origin = requestOrigin(req);
+    const pendingUrl = origin ? `${origin}/portal?pending=${pendingToken}` : `/portal?pending=${pendingToken}`;
     return ok(
       {
         status: "created",
@@ -212,6 +220,7 @@ export const POST = handler(async (req: Request) => {
         code: reservedCode,
         state: "PENDING",
         centerName: link.center.name,
+        pendingUrl,
       },
       { status: 201 },
     );
@@ -220,17 +229,19 @@ export const POST = handler(async (req: Request) => {
     if (/unique constraint|Unique constraint/i.test(e instanceof Error ? e.message : String(e))) {
       const existing = await db.registrationSubmission.findUnique({
         where: { idemKey },
-        select: { status: true, reservedCode: true, studentCode: true, name: true },
+        select: { status: true, reservedCode: true, studentCode: true, name: true, pendingToken: true },
       });
       if (existing) {
         const finalCode = existing.studentCode ?? existing.reservedCode;
         const synced = existing.status === "SYNCED" || existing.status === "SKIPPED_DUPLICATE";
+        const origin = requestOrigin(req);
         return ok({
           status: "existing",
           name: existing.name,
           code: finalCode,
           state: synced ? "SYNCED" : existing.status,
           centerName: link.center.name,
+          ...(existing.pendingToken && origin ? { pendingUrl: `${origin}/portal?pending=${existing.pendingToken}` } : {}),
         });
       }
     }

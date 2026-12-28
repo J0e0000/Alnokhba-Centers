@@ -225,6 +225,8 @@ function playChime() {
 
 export function PortalApp() {
   const [boot, setBoot] = useState<"loading" | "login" | "app" | "offline">("loading");
+  // بنود المالك 28/12 (بند ٢): البورتال المحدود قبل الاعتماد — لينك التسجيل الذاتي بيفتحه
+  const [pendingInfo, setPendingInfo] = useState<{ kind: string; name: string; code: string; gradeName: string | null; centerName: string; submittedAt?: string } | null>(null);
   // رسالة ديب-لينك QR الفاشل (مؤرشف/متوقف/لينك قديم) — بتظهر على شاشة الدخول بدل رجوع صامت
   const [qrNotice, setQrNotice] = useState<string | null>(null);
   const [home, setHome] = useState<HomeData | null>(null);
@@ -431,6 +433,27 @@ export function PortalApp() {
         // لينك الطالب بيفتح البورتال مسجّل على طول من غير كود ولا موبايل.
         let qrToken: string | null = null;
         try { qrToken = new URLSearchParams(window.location.search).get("qr"); } catch { /* ignore */ }
+        // ===== بورتال التسجيل المعلق: /portal?pending=<توكن مؤقت> (بند ٢، المالك 28/12) =====
+        let pendingToken: string | null = null;
+        try { pendingToken = new URLSearchParams(window.location.search).get("pending"); } catch { /* ignore */ }
+        if (!qrToken && pendingToken) {
+          try { window.history.replaceState(null, "", "/portal"); } catch { /* ignore */ }
+          const info = await fetch(`/api/portal/pending?token=${encodeURIComponent(pendingToken)}`).then((r) => r.json()).catch(() => null);
+          if (!alive) return;
+          if (!info || info.error) {
+            setPendingInfo({ kind: "INVALID", name: "", code: "", gradeName: null, centerName: "", submittedAt: undefined });
+            setBoot("app");
+            return;
+          }
+          if (info.kind === "SYNCED" && info.studentQrToken) {
+            // الاعتماد خلص — نفس اللينك بيودّي على البورتال الكامل (قرار 15:05)
+            window.location.replace(`/portal?qr=${info.studentQrToken}`);
+            return;
+          }
+          setPendingInfo(info);
+          setBoot("app");
+          return;
+        }
         if (qrToken) {
           try {
             await papi("/api/portal", { method: "POST", body: { action: "qr-login", token: qrToken }, silent: true });
@@ -502,6 +525,44 @@ export function PortalApp() {
           >
             <RefreshCw className="w-5 h-5" /> جرب تاني
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ===== بورتال التسجيل المعلق — بيانات التسجيل وحالتها بس، صفر فلوس وصفر حضور =====
+  if (pendingInfo) {
+    const invalid = pendingInfo.kind === "INVALID";
+    const rejected = pendingInfo.kind === "REJECTED";
+    return (
+      <div data-scheme="light" className="min-h-screen grid place-items-center bg-background p-6" dir="rtl">
+        <div className="nk-card rounded-3xl p-8 max-w-sm w-full text-center space-y-4">
+          <AlNokhbaMark size={44} />
+          {invalid ? (
+            <>
+              <h1 className="text-lg font-extrabold">اللينك مش شغال</h1>
+              <p className="text-sm text-muted-foreground font-semibold leading-relaxed">اللينك ده مش لينك تسجيل صحيح — اتأكد منه أو كلّم إدارة السنتر.</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-lg font-extrabold">تسجيلك في {pendingInfo.centerName}</h1>
+              <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-1.5 text-start">
+                <p className="text-sm font-extrabold m-0">{pendingInfo.name}</p>
+                <p className="text-xs font-bold text-muted-foreground m-0">كود الطالب: <span className="nk-num" dir="ltr">{pendingInfo.code}</span></p>
+                {pendingInfo.gradeName && <p className="text-xs font-bold text-muted-foreground m-0">{pendingInfo.gradeName}</p>}
+              </div>
+              <p className={cn(
+                "rounded-xl px-3.5 py-2.5 text-xs font-extrabold m-0",
+                rejected
+                  ? "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300"
+                  : "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-300",
+              )}>
+                {rejected
+                  ? "التسجيل ده ماتعتمدش — كلّم إدارة السنتر لأي استفسار."
+                  : "تسجيلك مستني اعتماد الإدارة — أول ما يعتمد، نفس اللينك ده هيفتح بورتالك الكامل بالرصيد والجدول."}
+              </p>
+            </>
+          )}
         </div>
       </div>
     );

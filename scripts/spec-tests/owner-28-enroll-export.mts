@@ -295,6 +295,47 @@ async function main() {
   check("التعارض رجّع المعاملة كلها — مفيش مدرس ولا مجموعة نص مكتوبة",
     (await db.teacher.count({ where: { centerId, name: { contains: "متعارض" } } })) === 0);
 
+  /* ━━━ ٦) بنود المالك ٢ — لينك البورتال بعد التسجيل الذاتي (بورتال محدود قبل الاعتماد) ━━━ */
+  console.log("\n━━━ ٦) owner-2: لينك البورتال من أول تسجيل ━━━");
+  // لينك تسجيل — عايزين registrationLink نشط للسنتر
+  let regLink = await db.registrationLink.findFirst({ where: { centerId, isActive: true } });
+  if (!regLink) regLink = await db.registrationLink.create({ data: { centerId, token: randomBytes(16).toString("hex"), label: "لينك الاختبار", isActive: true, createdById: mgr.id, createdByName: "مدير الاختبار" } });
+
+  const regRes = await fetch(`${baseUrl}/api/public/registration`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: regLink.token, name: `طالب البورتال المعلق ${stamp}`, parentPhone: "01277777777", gradeName: p1.name, entityType: "STUDENT" }),
+  });
+  const regJson = await regRes.json().catch(() => null);
+  check("التسجيل الذاتي 201 ومعاه لينك البورتال", regRes.status === 201 && typeof regJson?.pendingUrl === "string" && regJson.pendingUrl.includes("/portal?pending="), JSON.stringify(regJson).slice(0, 120));
+
+  const pendingToken = String(regJson.pendingUrl.split("pending=")[1] ?? "");
+  const pend1 = await fetch(`${baseUrl}/api/portal/pending?token=${pendingToken}`).then((r) => r.json());
+  check("البورتال المحدود قبل الاعتماد: PENDING بالاسم والكود", pend1?.kind === "PENDING" && pend1?.name?.includes("طالب البورتال المعلق") && pend1?.code === regJson.code, JSON.stringify(pend1).slice(0, 120));
+  check("صفر بيانات مالية وحضور وQR طالب في الرد المحدود",
+    !("balance" in pend1) && !("qrDataUrl" in pend1) && !("studentQrToken" in pend1) && !("recentTxns" in pend1), "نظيف");
+
+  // الاعتماد (المزامنة) → نفس اللينك يحول للبورتال الكامل
+  const sub = await db.registrationSubmission.findFirst({ where: { centerId, name: { contains: "طالب البورتال المعلق" } } });
+  const syncRes = await call("/api/registrations", "POST", { id: sub!.id });
+  check("اعتماد التسجيل → 200", syncRes.status === 200, JSON.stringify(syncRes.json).slice(0, 90));
+  const pend2 = await fetch(`${baseUrl}/api/portal/pending?token=${pendingToken}`).then((r) => r.json());
+  check("بعد الاعتماد نفس اللينك بيرجّع SYNCED بتوكن الطالب", pend2?.kind === "SYNCED" && typeof pend2?.studentQrToken === "string" && pend2.studentQrToken.length >= 32, JSON.stringify(pend2).slice(0, 110));
+  const studentFull = await db.student.findUnique({ where: { id: (await db.registrationSubmission.findUnique({ where: { id: sub!.id } }))!.studentId! } });
+  check("التوكن الرجع هو توكن الطالب الفعلي", studentFull?.qrToken === pend2?.studentQrToken);
+
+  // رفض → نفس اللينك يقول مرفوض
+  const regRes2 = await fetch(`${baseUrl}/api/public/registration`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: regLink.token, name: `طالب مرفوض ${stamp}`, parentPhone: "01266666666", gradeName: p1.name, entityType: "STUDENT" }),
+  });
+  const regJson2 = await regRes2.json().catch(() => null);
+  const sub2 = await db.registrationSubmission.findFirst({ where: { centerId, name: { contains: "طالب مرفوض" } } });
+  await call("/api/registrations", "PATCH", { id: sub2!.id, reason: "مرفوض للتجربة" });
+  const pend3 = await fetch(`${baseUrl}/api/portal/pending?token=${String(regJson2.pendingUrl.split("pending=")[1])}`).then((r) => r.json());
+  check("التسجيل المرفوض بيقول REJECTED على نفس اللينك", pend3?.kind === "REJECTED", JSON.stringify(pend3).slice(0, 100));
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, ShieldCheck, UserPlus, School, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, UserPlus, School, XCircle, Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeDigits } from "./lib";
 import { BrandLockup } from "./shared";
@@ -35,7 +35,7 @@ type CenterInfo = {
   groups?: GroupOffer[]; // مراجعة 28/12 13:40-٢: مجموعات الصف بمواعيدها وقاعتها — من غير سعر (13:45-١)
 };
 
-type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string };
+type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string; pendingUrl?: string };
 
 const inputBase =
   "w-full h-12 rounded-xl border border-input bg-card px-4 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition";
@@ -50,6 +50,9 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   const [pickedTeachers, setPickedTeachers] = useState<string[]>([]); // §5 المدرس المختار لكل مادة (أسماء فريدة)
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
+  // بنود المالك 28/12 (بند ٢): لينك البورتال يظهر من أول تسجيل + QR له
+  const [pendingQr, setPendingQr] = useState<string | null>(null);
+  const [copiedPending, setCopiedPending] = useState(false);
   // مراجعة 28/12 13:40-٦: رسائل عربية تحت الحقول — كلها مرة واحدة بدل tooltip المتصفح
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -104,6 +107,13 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
         return;
       }
       setResult(j as SubmitResult);
+      // بند ٢: QR لينك البورتال المؤقت — بيفتح بيانات التسجيل وحالتها بس
+      if (j?.pendingUrl) {
+        import("qrcode")
+          .then((QR) => QR.toDataURL(j.pendingUrl, { width: 480, margin: 4, errorCorrectionLevel: "M", color: { dark: "#0B1B4F", light: "#ffffff" } }))
+          .then(setPendingQr)
+          .catch(() => setPendingQr(null));
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       toast.error("مفيش اتصال — اتأكد من النت وجرب تاني، وبياناتك مش هتضيع.");
@@ -161,6 +171,31 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
             احفظ الكود ده — هتحتاجه في بورتال الطالب وبطاقة الحضور. (الكود مبدئي وبيتأكد مع الإدارة)
           </p>
         </div>
+
+        {/* بند ٢ (المالك 28/12): لينك البورتال يظهر من أول تسجيل — بيفتح بيانات التسجيل وحالتها بس */}
+        {result.pendingUrl && (
+          <div className="rounded-2xl border border-border bg-card px-4 py-4 space-y-3">
+            <p className="text-xs font-extrabold m-0">لينك بورتالك — احتفظ بيه زي الكود</p>
+            {pendingQr && (
+              <img src={pendingQr} alt="QR لينك البورتال" className="mx-auto rounded-xl border border-border" width={168} height={168} />
+            )}
+            <p className="text-[11px] font-bold text-muted-foreground break-all text-start m-0" dir="ltr">{result.pendingUrl}</p>
+            <button
+              onClick={async () => {
+                try { await navigator.clipboard.writeText(result.pendingUrl!); setCopiedPending(true); setTimeout(() => setCopiedPending(false), 2500); }
+                catch { toast.error("انسخ اللينك يدويًا من الصندوق."); }
+              }}
+              className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-xs font-extrabold nk-brand-text hover:bg-muted transition inline-flex items-center justify-center gap-1.5"
+            >
+              {copiedPending ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copiedPending ? "اتنسخ" : "نسخ اللينك"}
+            </button>
+            <p className="text-[10px] font-bold text-muted-foreground leading-relaxed m-0">
+              البورتال الكامل (الرصيد والجدول والحضور) بيفتح بعد اعتماد الإدارة — بنفس اللينك ده، ومفيش أي فلوس أو حضور في اللينك الحالي.
+            </p>
+          </div>
+        )}
+
         <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
           أي مشكلة أو تعديل؟ كلّم إدارة السنتر مباشرة — بيانات التسجيل موجودة عندهم.
         </p>
