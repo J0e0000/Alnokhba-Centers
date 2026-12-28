@@ -66,6 +66,42 @@ export const GET = handler(async (req: Request) => {
     throw new ApiError("مش عندك صلاحية عرض المحافظ.", 403);
   }
   const url = new URL(req.url);
+  // بنود المالك 28/12 (بند ٦): قايمة المحافظ لتاب «المحافظ» في الحسابات —
+  // المحفظة = رصيد الليدجر (مجموع StudentTransaction) مش حقل مخزّن
+  if (url.searchParams.get("list") === "1") {
+    const q = String(url.searchParams.get("q") ?? "").trim();
+    const whereStudent = {
+      centerId: user.centerId,
+      status: "ACTIVE" as const,
+      ...(q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }] } : {}),
+    };
+    // الإجماليات على مستوى السنتر كلها (قبل البحث) — عشان العد والإجمالي يطلعوا صادقين
+    const allSums = await db.studentTransaction.groupBy({
+      by: ["studentId"],
+      _sum: { amount: true },
+      where: { centerId: user.centerId },
+    });
+    let total = 0;
+    let withBalance = 0;
+    const allMap = new Map<string, number>();
+    for (const s of allSums) {
+      const v = s._sum.amount ?? 0;
+      if (v !== 0) { total += v; withBalance += 1; }
+      allMap.set(s.studentId, v);
+    }
+    // الصفوف الظاهرة — بحث بالاسم/الكود + قصّ معقول للعرض
+    const students = await db.student.findMany({
+      where: whereStudent,
+      select: { id: true, name: true, code: true, grade: { select: { name: true } } },
+      orderBy: { name: "asc" },
+      take: 400,
+    });
+    const rows = students
+      .map((s) => ({ id: s.id, name: s.name, code: s.code, grade: s.grade?.name ?? null, balance: allMap.get(s.id) ?? 0 }))
+      .filter((r) => r.balance !== 0)
+      .slice(0, 200);
+    return ok({ rows, total, withBalance });
+  }
   const studentId = String(url.searchParams.get("studentId") ?? "");
   if (!studentId) throw new ApiError("محتاج studentId.", 400);
   const student = await db.student.findFirst({ where: { id: studentId, centerId: user.centerId }, select: { id: true, name: true, code: true } });

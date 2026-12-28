@@ -170,7 +170,7 @@ function FinanceTabsView({ user }: { user: SessionUser }) {
         <SegBtn on={seg === "ledger"} onClick={() => setSeg("ledger")}>الحسابات</SegBtn>
         <SegBtn on={seg === "reports"} onClick={() => setSeg("reports")}>التقارير</SegBtn>
       </div>
-      {seg === "ledger" ? <AccountingView /> : <ReportsView user={user} />}
+      {seg === "ledger" ? <AccountingView user={user} /> : <ReportsView user={user} />}
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
 import { api, fmt, fmtE, formatDateAR, EXPENSE_LABEL, PAY_METHOD_LABEL, todayStr, formatTimeISO12 } from "./lib";
 import { PageHeader, MoneyStat, Stat, Chip, Loading, SectionCard, EmptyState } from "./shared";
+import type { SessionUser } from "./lib";
+import { WalletDialog } from "./wallet-dialog";
 import { Field, inputCls } from "./students";
 import { RefundsSection } from "./refunds";
 import { DateInput } from "./date-input";
@@ -46,9 +48,13 @@ const JOURNAL_LABEL: Record<string, string> = {
   SUBSCRIPTION_FEE: "اشتراك",
 };
 
-export function AccountingView() {
+export function AccountingView({ user }: { user: SessionUser }) {
   const [data, setData] = useState<AccountingData | null>(null);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cash");
+  // بنود المالك 28/12 (بند ٦): تاب «المحافظ» للمدير بس
+  const TABS_ALL = user.role === "MANAGER"
+    ? [...TABS, { id: "wallets", label: "المحافظ", icon: <Wallet className="w-4 h-4" /> }] as const
+    : TABS;
+  const [tab, setTab] = useState<(typeof TABS_ALL)[number]["id"]>("cash");
   const [busy, setBusy] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [openingCash, setOpeningCash] = useState("");
@@ -78,7 +84,7 @@ export function AccountingView() {
       <PageHeader title="الحسابات" subtitle="الصندوق والمصروفات ومستحقات المدرسين" />
 
       <div className="flex flex-wrap gap-1.5 pb-1">
-        {TABS.map((t) => (
+        {TABS_ALL.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={cn(
               "shrink-0 rounded-2xl border px-4 py-2.5 font-extrabold text-sm transition flex items-center gap-2",
@@ -225,6 +231,7 @@ export function AccountingView() {
 
       {/* ===== JOURNAL ===== */}
       {tab === "refunds" && <RefundsSection />}
+      {tab === "wallets" && <WalletsTab user={user} />}
       {tab === "journal" && (
         <SectionCard title="دفتر اليومية (للتصدير المحاسبي)" icon={<BookOpen className="w-4 h-4" />}>
           {data.journal.length === 0 ? (
@@ -384,6 +391,107 @@ function TeacherSettlementCard({ teacher, recent, busy, onPay }: {
             <Banknote className="w-4 h-4" /> صرف
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   بنود المالك 28/12 (بند ٦) — تاب «المحافظ»: للمدير بس.
+   الإجمالي وعدد الطلاب من groupBy على الليدجر (المحفظة = رصيد الليدجر
+   مش حقل مخزّن)، والقايمة ببحث بالاسم/الكود، وكل عملية من التاب ده
+   هي «فتح المحفظة» بس (بتفتح على السحب — بند ٤-هـ).
+============================================================ */
+function WalletsTab({ user }: { user: SessionUser }) {
+  const [data, setData] = useState<{ rows: { id: string; name: string; code: string; grade: string | null; balance: number }[]; total: number; withBalance: number } | null>(null);
+  const [q, setQ] = useState("");
+  const [walletStudent, setWalletStudent] = useState<{ id: string; name: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback((search: string) => {
+    setLoading(true);
+    api<{ rows: { id: string; name: string; code: string; grade: string | null; balance: number }[]; total: number; withBalance: number }>(
+      `/api/wallet?list=1${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ""}`,
+    ).then(setData).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(""); }, [load]);
+  // بحث متأخر 300ms
+  useEffect(() => {
+    const t = setTimeout(() => load(q), q ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [q, load]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <MoneyStat
+          label="إجمالي أرصدة المحافظ"
+          piastres={data?.total ?? 0}
+          hint="مجموع أرصدة الطلاب اللي ليهم رصيد (موجب وسالب)"
+          icon={<Wallet className="w-4 h-4" />}
+        />
+        <Stat label="طلاب عليهم رصيد" value={String(data?.withBalance ?? 0)} hint="رصيدهم مش صفر — بالكود تلاقيهم فورًا" icon={<Users className="w-4 h-4" />} />
+      </div>
+
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="ابحث بالاسم أو الكود…"
+        className="w-full h-11 rounded-xl border border-input bg-card px-3.5 text-sm font-bold"
+        aria-label="بحث في المحافظ"
+      />
+
+      {loading && !data ? <Loading /> : !data || data.rows.length === 0 ? (
+        <EmptyState icon={<Wallet className="w-8 h-8" />} title="مفيش محافظ برصيد" hint="المحفظة بتتفتح من «تحصيل» أو مسارات الدفع — وأي رصيد بيبان هنا." />
+      ) : (
+        <div className="rounded-2xl border border-border overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/60 text-xs font-extrabold text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2.5 text-start">الطالب</th>
+                <th className="px-3 py-2.5 text-start">الصف</th>
+                <th className="px-3 py-2.5 text-center">الرصيد</th>
+                <th className="px-3 py-2.5 text-center">المحفظة</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <td className="px-3 py-2">
+                    <span className="font-extrabold">{r.name}</span>
+                    <span className="nk-num text-xs text-muted-foreground block" dir="ltr">{r.code}</span>
+                  </td>
+                  <td className="px-3 py-2 text-xs font-bold text-muted-foreground">{r.grade ?? "—"}</td>
+                  <td className={cn("px-3 py-2 text-center font-extrabold nk-num", r.balance < 0 ? "text-rose-600" : "text-emerald-600")}>
+                    {(r.balance / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 })} ج
+                    {r.balance < 0 && <span className="block text-[10px] font-bold text-rose-500">سالب — على السنتر</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <button
+                      onClick={() => setWalletStudent({ id: r.id, name: r.name })}
+                      className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-extrabold nk-brand-text hover:bg-muted"
+                    >
+                      فتح المحفظة
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {walletStudent && (
+        <WalletDialog
+          open
+          onOpenChange={(o) => { if (!o) setWalletStudent(null); }}
+          studentId={walletStudent.id}
+          studentName={walletStudent.name}
+          canSettle
+          canAdd
+          onBalanceChanged={() => load(q)}
+        />
       )}
     </div>
   );

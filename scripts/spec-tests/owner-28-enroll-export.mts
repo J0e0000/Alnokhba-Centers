@@ -379,6 +379,19 @@ async function main() {
   const wOk = await call("/api/wallet", "POST", { action: "add", studentId: st3!.id, amountEgp: 5000 });
   check("شحن ٥٠٠٠ ج بالظبط → مقبول", wOk.status === 200, JSON.stringify(wOk.json).slice(0, 90));
 
+  /* ━━━ ٨) بنود المالك ٦ — تاب المحافظ: list API للإجمالي والقايمة والبحث ━━━ */
+  console.log("\n━━━ ٨) owner-6: قايمة المحافظ ━━━");
+  const wl = await call("/api/wallet?list=1");
+  check("قايمة المحافظ 200", wl.status === 200 && Array.isArray(wl.json?.rows));
+  check("الطالب اللي شحن ٥٠٠٠ ظاهر بالرصيد الصحيح",
+    wl.json.rows.some((r: { id: string; balance: number }) => r.id === st3!.id && r.balance === 500000), JSON.stringify(wl.json.rows.slice(0, 2)));
+  const rowsSum = wl.json.rows.reduce((a: number, r: { balance: number }) => a + r.balance, 0);
+  check("الإجمالي = مجموع الأرصدة والعدد صادق", wl.json.total === rowsSum && wl.json.withBalance >= 1, `total=${wl.json.total} rows=${rowsSum} n=${wl.json.withBalance}`);
+  const wls = await call("/api/wallet?list=1&q=" + encodeURIComponent(st3!.name.split(" ")[0]));
+  check("البحث بالاسم بيرجّع الطالب", wls.json.rows.some((r: { id: string }) => r.id === st3!.id));
+  const wlr = await fetch(`${baseUrl}/api/wallet?list=1`, { headers: { cookie: `nokhba_session=${recToken}` } });
+  check("قايمة المحافظ للاستقبال → 403 (بند ٥)", wlr.status === 403);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }
