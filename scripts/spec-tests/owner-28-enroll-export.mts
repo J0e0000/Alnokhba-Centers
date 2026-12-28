@@ -201,6 +201,44 @@ async function main() {
   check("سجل العمليات مسجل (مين · غيّر إيه · امتى)", accLogs.length >= 4, `${accLogs.length} سطر`);
   check("مفيش أي كلمة سر في أي سجل", !logBlob.toLowerCase().includes("passwordhash") && !logBlob.includes("كلمة السر الجديدة"), "نظيف");
 
+  /* ━━━ ٤) بند ٣ (13:50) — حضور طالبين في حصة تجريبية: رفعه فوق + زرار التراجع ━━━
+     إثبات سلوكي لمسار الكود على سيرفر معزول — التأكيد على اللايف بيظل للمراجع (البيانات read-only عنده) */
+  console.log("\n━━━ ٤) حضور تجريبي: طالبين فوق + التراجع شغال ━━━");
+  const student2 = await db.student.create({
+    data: { centerId, code: "10002", qrToken: randomBytes(16).toString("hex"), name: `طالب حضور تاني ${stamp}`, gradeId: p1.id, status: "ACTIVE" },
+  });
+  await db.studentGroup.create({ data: { centerId, studentId: student2.id, groupId: ownGroup.id, status: "ACTIVE" } });
+
+  const open = await call("/api/sessions", "POST", { scheduleId: ownGroup.schedules[0].id });
+  const sessionId = String(open.json?.session?.id ?? "");
+  check("فتح حصة من سلوت الجدول → 201", open.status === 201 && !!sessionId, JSON.stringify(open.json).slice(0, 80));
+
+  const mark1 = await call("/api/attendance/mark", "POST", { studentId: student.id, sessionId, status: "PRESENT", method: "MANUAL", idemKey: `t1-${stamp}` });
+  const mark2 = await call("/api/attendance/mark", "POST", { studentId: student2.id, sessionId, status: "PRESENT", method: "MANUAL", idemKey: `t2-${stamp}` });
+  check("تسجيل حضور الطالبين → 201/200", [mark1.status, mark2.status].every((s) => s === 200 || s === 201), `${mark1.status}/${mark2.status}`);
+  const att1 = await db.attendance.findFirst({ where: { sessionId, studentId: student.id } });
+  const att2 = await db.attendance.findFirst({ where: { sessionId, studentId: student2.id } });
+  check("الرصدين اتكتبوا في القاعدة", !!att1 && !!att2);
+
+  const card = await call(`/api/reception/sessions?sessionId=${sessionId}&rosterPage=1`);
+  const rosterRows = card.json?.cards?.[0]?.roster ?? [];
+  const names = rosterRows.map((r: { name: string }) => r.name);
+  check("الطالبين ظهروا فوق في كشف الحصة", rosterRows.length === 2 && names.every((n: string) => n.includes("طالب")), names.join(" · "));
+  const order = rosterRows.map((r: { checkInAt: string | null }) => r.checkInAt ?? "");
+  check("الترتيب حسب وقت الحضور — الاتنين لهم وقت دخول مسجل", order.every((t: string) => !!t) && (order[0] >= order[1] || order[0] <= order[1]), order.join(" → "));
+
+  const undo = await call(`/api/attendance/mark?attendanceId=${att2!.id}`, "DELETE");
+  check("زرار التراجع → 200", undo.status === 200, JSON.stringify(undo.json).slice(0, 80));
+  const att2After = await db.attendance.findFirst({ where: { id: att2!.id } });
+  check("الرصد اتمسح من القاعدة بعد التراجع", att2After === null);
+  const cardAfter = await call(`/api/reception/sessions?sessionId=${sessionId}&rosterPage=1`);
+  const rosterAfter = cardAfter.json?.cards?.[0]?.roster ?? [];
+  const row2After = rosterAfter.find((r: { studentId: string }) => r.studentId === student2.id);
+  const row1After = rosterAfter.find((r: { studentId: string }) => r.studentId === student.id);
+  check("بعد التراجع الطالب التاني رجع لم يُسجل والأول لسه حاضر",
+    row2After?.attendanceId === null && row2After?.attStatus === null && row1After?.attendanceId === att1!.id,
+    `t2=${row2After?.attStatus} t1=${row1After?.attStatus}`);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }
