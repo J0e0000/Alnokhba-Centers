@@ -15,6 +15,26 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 
+/** الجزء التاني بند ٢: بذر المنهج بضغطة من جوه الفورم — نفس الدالة الموجودة (idempotent) */
+function SeedInlineButton({ onDone }: { onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" disabled={busy}
+      onClick={async () => {
+        if (!confirm("جهّز المنهج الكامل؟ بضيف المراحل والصفوف والمواد الناقصة بس — مفيش مسح ولا استبدال.")) return;
+        setBusy(true);
+        try {
+          const res = await api<{ created?: { grades: number; subjects: number; stages: number } }>("/api/center/seed-curriculum", { method: "POST", body: {} });
+          toast.success(`المنهج جاهز — ${res.created?.grades ?? 0} صف و${res.created?.subjects ?? 0} مادة.`);
+          onDone();
+        } catch { /* toast */ } finally { setBusy(false); }
+      }}
+      className="ms-1 inline-flex items-center rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-extrabold nk-brand-text hover:bg-muted disabled:opacity-60">
+      {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null} جهّز المنهج
+    </button>
+  );
+}
+
 /** بند ٢ (المالك 28/12): المرحلة بتتحدد من الصف تلقائي — أولى/تانية/ثالثة ابتدائي ← ابتدائي وهكذا.
  *  أسماء المنهج الرسمية الأول (الصف الأول الابتدائي…) وبعدها الكلمة المفتاحية جوه الاسم. */
 function deriveStageFromName(name: string): string {
@@ -883,6 +903,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                   <option value="BOTH">الاثنين</option>
                 </select>
               </Field>
+              {data.grades.length === 0 && (
+                <div className="rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2.5 text-[11px] font-bold text-muted-foreground leading-relaxed">
+                  السنتر لسه من غير صفوف ومواد — جهّز المنهج الأول (بذر إضافي بس، بيضيف الناقص بدون مسح) من
+                  الإعدادات ← «هوية ورسايل» ← كارت المنهج الدراسي، أو من هنا مباشرة:
+                  <SeedInlineButton onDone={() => onSaved()} />
+                </div>
+              )}
               <button type="button" onClick={() => setStep(1)}
                 disabled={!form.name.trim() || form.teacherGrades.length === 0 || form.teacherSubjects.length === 0}
                 className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3 text-sm shadow disabled:opacity-60">
