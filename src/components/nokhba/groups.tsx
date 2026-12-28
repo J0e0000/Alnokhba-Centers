@@ -511,7 +511,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
       gradeStage: "", // المرحلة التعليمية
       gradeNext: "", // إزاحة عدّاد الأكواد للأمام (اختياري — للتعديل فقط)
       // ===== بنود المالك 28/12 (بند ١): تفاصيل لكل صف في «مدرس جديد" =====
-      gradeGroups: {} as Record<string, { price: string; installments: string; slots: { day: string; start: string; end: string }[] }>,
+      gradeGroups: {} as Record<string, { price: string; teacherRate: string; installments: string; slots: { day: string; start: string; end: string }[] }>,
       // ===== Batch 2 =====
       roomId: "", // القاعة من جدول القاعات (اختياري)
       day: "6", start: "16:00", end: "17:30", // موعد المجموعة الإجباري (الافتراضي: السبت 4:00-5:30)
@@ -600,9 +600,11 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
             const validSlots = gg.slots.filter((s) => s.start && s.end);
             if (errors[gid]) return null;
             if (validSlots.length === 0) { errors[gid] = "لازم موعد واحد على الأقل للصف ده (يوم + من + إلى)."; return null; }
+            const rate = gg.teacherRate.trim() === "" ? null : parseFloat(gg.teacherRate);
             return {
               gradeId: gid,
               price,
+              teacherRatePerSession: rate != null && rate > 0 ? Math.round(rate * 100) : null,
               installments: gg.installments.trim() === "" ? null : parseInt(gg.installments, 10),
               slots: validSlots.map((s) => ({ dayOfWeek: parseInt(s.day, 10), start: s.start, end: s.end })),
             };
@@ -863,7 +865,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                                 const nextGrades = toggle(form.teacherGrades, g.id);
                                 const nextGroups = { ...form.gradeGroups };
                                 if (on) delete nextGroups[g.id];
-                                else nextGroups[g.id] = { price: "", installments: "", slots: [{ day: "6", start: "16:00", end: "17:30" }] };
+                                else nextGroups[g.id] = { price: "", teacherRate: "", installments: "", slots: [{ day: "6", start: "16:00", end: "17:30" }] };
                                 setForm({ ...form, teacherGrades: nextGrades, teacherStreams: [], gradeGroups: nextGroups });
                               }}
                               className={cn("rounded-full border px-2.5 py-1 text-xs font-bold transition",
@@ -935,7 +937,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
               <>
               {/* ===== الخطوة ٢: لكل صف مختار — سعر + أقساط + مواعيد المحاضرات (مفيش حفظ ناقص) ===== */}
               {form.teacherGrades.map((gid) => {
-                const gg = form.gradeGroups[gid] ?? { price: "", installments: "", slots: [{ day: "6", start: "16:00", end: "17:30" }] };
+                const gg = form.gradeGroups[gid] ?? { price: "", teacherRate: "", installments: "", slots: [{ day: "6", start: "16:00", end: "17:30" }] };
                 const gName = data.grades.find((g) => g.id === gid)?.name ?? "";
                 const err = teacherGroupErrors[gid];
                 const missingSlot = gg.slots.some((s) => !s.start || !s.end);
@@ -945,10 +947,16 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                       <p className="text-sm font-extrabold m-0">{gName}</p>
                       {gg.slots.length > 1 && <span className="text-[10px] font-bold text-muted-foreground">{gg.slots.length} مواعيد</span>}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-2">
                       <Field label="سعر الحصة (ج)" required>
                         <input dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num")} value={gg.price}
                           onChange={(e) => setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, price: e.target.value.replace(/[^\d.]/g, "") } } })}
+                          placeholder="100" />
+                      </Field>
+                      {/* الجزء التاني بند ٥ (المالك 28/12): أجر المدرس بالحصة بالجنيه — مبلغ ثابت مش نسبة */}
+                      <Field label="أجر المدرس (ج/حصة)" hint="مبلغ ثابت للحصة مهما كان عدد الحضور">
+                        <input dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num")} value={gg.teacherRate}
+                          onChange={(e) => setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, teacherRate: e.target.value.replace(/[^\d.]/g, "") } } })}
                           placeholder="80" />
                       </Field>
                       <Field label="متقسمة على كام قسط" hint="اختياري — فاضي = من غير أقساط">

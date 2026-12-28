@@ -253,6 +253,8 @@ export type CreateGroupInput = {
   whatsappUrl?: string | null;
   // بنود المالك 28/12: عدد الأقساط اللي سعر الحصة بتتقسم عليهم — null/undefined = من غير أقساط
   installments?: number | null;
+  // الجزء التاني بند ٥: أجر المدرس بالحصة بالقروش — null = النسبة القديمة (بيانات قديمة زي ما هي)
+  teacherRatePerSession?: number | null;
   codes?: string[];
   streamId?: string | null;
 };
@@ -409,6 +411,8 @@ export async function createGroupInTx(
       sessionPrice: input.price,
       teacherPercent: pct,
       ...(installments !== null ? { installments } : {}),
+      // الجزء التاني بند ٥: snapshot أجر المدرس الثابت على المجموعة
+      ...(input.teacherRatePerSession != null ? { teacherRatePerSession: input.teacherRatePerSession } : {}),
       roomId: input.roomId || null,
       room: roomLabel,
       whatsappUrl: input.whatsappUrl || null,
@@ -442,6 +446,7 @@ export async function createGroupInTx(
       teacher: teacher.name,
       slots: slots.length,
       ...(installments !== null ? { installments } : {}),
+      ...(input.teacherRatePerSession != null ? { teacherRatePerSession: input.teacherRatePerSession } : {}),
       subjectGradeId: subjectGrade.id,
     },
   };

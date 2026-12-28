@@ -192,7 +192,7 @@ type CreateBody = {
   gradeId?: string; subjectId?: string; teacherId?: string;
   price?: number; teacherPercent?: number; room?: string;
   installments?: number | null; // بنود المالك 28/12 — عدد أقساط سعر الحصة
-  gradeGroups?: { gradeId: string; price: number; installments?: number | null; slots: { dayOfWeek: unknown; start: unknown; end: unknown }[] }[];
+  gradeGroups?: { gradeId: string; price: number; teacherRate?: number | null; installments?: number | null; slots: { dayOfWeek: unknown; start: unknown; end: unknown }[] }[];
   // بنود المالك 28/12 (الجزء التاني بند ٣): تفاصيل المادة + صفوفها
   gradeIds?: string[]; counted?: boolean; marks?: number | null; periods?: number | null; electiveGroup?: string | null; isOffered?: boolean;
   whatsapp?: string; // لينك جروب واتساب أولياء الأمور (فاضي = مسح)
@@ -366,7 +366,7 @@ export const POST = handler(async (req: Request) => {
     const actor = { id: user.id, name: user.name, centerId: user.centerId };
     if (gradeGroups && gradeGroups.length > 0) {
       const grades = Array.isArray(body.grades) ? body.grades.map(String) : [];
-      const normalized = gradeGroups.map((g: { gradeId?: unknown; price?: unknown; installments?: unknown; slots?: unknown }) => {
+      const normalized = gradeGroups.map((g: { gradeId?: unknown; price?: unknown; teacherRate?: unknown; installments?: unknown; slots?: unknown }) => {
         const gid = String(g.gradeId ?? "");
         const priceEgp = Number(g.price ?? 0);
         if (!gid) throw new ApiError("فيه صف من المختارة من غير تحديد — راجع الخطوة التانية.", 422);
@@ -378,7 +378,11 @@ export const POST = handler(async (req: Request) => {
         if (inst !== null && (!Number.isInteger(inst) || inst < 1)) {
           throw new ApiError("عدد الأقساط لازم رقم من 1 — أو سيبه فاضي.", 422);
         }
-        return { gradeId: gid, pricePi: toPiastres(priceEgp), installments: inst, slots };
+        const rateEgp = Number(g.teacherRate ?? 0);
+        return {
+          gradeId: gid, pricePi: toPiastres(priceEgp), installments: inst, slots,
+          teacherRatePi: rateEgp > 0 ? toPiastres(rateEgp) : null,
+        };
       });
       const missing = grades.filter((gid) => !normalized.some((n: { gradeId: string }) => n.gradeId === gid));
       if (missing.length > 0) throw new ApiError("فيه صف مختار من غير سعر ومواعيد — كمّل تفاصيله.", 422);
@@ -403,6 +407,7 @@ export const POST = handler(async (req: Request) => {
             price: g.pricePi,
             teacherPercent: Number(body.teacherPercent ?? 50),
             installments: g.installments,
+            teacherRatePerSession: g.teacherRatePi,
           }, actor);
           groupsMade.push({ name: res.name, auditAfter: res.auditAfter });
         }

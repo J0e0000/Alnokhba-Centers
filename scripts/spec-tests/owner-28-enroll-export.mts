@@ -550,6 +550,32 @@ async function main() {
   const reSeed = await call("/api/admin", "POST", { action: "center-seed-curriculum", centerId: scId }, adminToken);
   check("البذر التاني مفيش تكرار (idempotent)", reSeed.status >= 200, JSON.stringify(reSeed.json).slice(0, 90));
 
+  /* ━━━ ١٦) الجزء التاني بند ٥ — أجر المدرس مبلغ ثابت بالجنيه ━━━ */
+  console.log("\n━━━ ١٦) owner2-5: الأجر الثابت ━━━");
+  // مجموعة سعرها 100 وأجرها 80 — حصة حضر فيها 30 → إيراد 3000، أجر 2400، صافي 600
+  const rateGroup = await db.group.create({
+    data: { centerId, name: "مجموعة الأجر الثابت", gradeId: p1.id, subjectId: mathId, teacherId: tCancel.id, sessionPrice: 10000, teacherPercent: 50, teacherRatePerSession: 8000, isActive: true },
+  });
+  const rateStudent = await db.student.create({ data: { centerId, code: "90010", qrToken: randomBytes(16).toString("hex"), name: `طالب الأجر ${stamp}`, gradeId: p1.id, status: "ACTIVE" } });
+  await db.studentGroup.create({ data: { centerId, studentId: rateStudent.id, groupId: rateGroup.id, priceOverride: 10000, status: "ACTIVE" } });
+  const rateSes = await db.sessionInstance.create({
+    data: { centerId, groupId: rateGroup.id, date: new Date().toISOString().slice(0, 10), startTime: "09:00", endTime: "10:30", price: 10000, teacherPercent: 50, teacherRatePerSession: 8000, status: "OPEN", openedBy: mgr.id },
+  });
+  for (let i = 0; i < 30; i++) {
+    const s = await db.student.create({ data: { centerId, code: `91${String(i).padStart(3, "0")}`, qrToken: randomBytes(16).toString("hex"), name: `حاضر الأجر ${i} ${stamp}`, gradeId: p1.id, status: "ACTIVE" } });
+    if (i > 0) await db.studentGroup.create({ data: { centerId, studentId: s.id, groupId: rateGroup.id, priceOverride: 10000, status: "ACTIVE" } });
+    await db.attendance.create({ data: { centerId, sessionId: rateSes.id, studentId: s.id, status: "PRESENT", charged: 10000, recordedBy: mgr.id, method: "MANUAL" } });
+  }
+  const closeRate = await call(`/api/sessions/${rateSes.id}`, "POST", { action: "close", confirm: true });
+  check("قفل حصة الأجر → 200", closeRate.status === 200, JSON.stringify(closeRate.json).slice(0, 100));
+  const closedRow = await db.sessionInstance.findUnique({ where: { id: rateSes.id } });
+  check("الإيراد 3000 والأجر 2400 وصافي 600 — snapshot القفل بنفس رقم sessionMoney",
+    closedRow?.totalRevenue === 300000 && closedRow?.teacherShare === 240000 && closedRow?.centerShare === 60000,
+    `rev=${closedRow?.totalRevenue} teacher=${closedRow?.teacherShare} center=${closedRow?.centerShare}`);
+  // مجموعة قديمة بالنسبة لسه شغالة (regression — النسبة للبيانات القديمة)
+  const oldPct = await db.group.create({ data: { centerId, name: "مجموعة النسبة القديمة", gradeId: p1.id, subjectId: mathId, teacherId: tCancel.id, sessionPrice: 10000, teacherPercent: 50, isActive: true } });
+  check("مجموعة قديمة بالنسبة — teacherRatePerSession فاضية", oldPct.teacherRatePerSession === null);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }
