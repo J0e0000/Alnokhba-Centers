@@ -515,6 +515,29 @@ async function main() {
   const pays = await db.studentTransaction.findMany({ where: { studentId: trioStudent!.id, type: "PAYMENT" } });
   check("دفعة واحدة 600 من السيرفر (idempotency واحدة)", pays.length === 1 && pays[0].amount === 60000, JSON.stringify(pays.map((p) => p.amount)));
 
+  /* ━━━ ١٤) الجزء التاني بند ٣ — إضافة مادة بمرحلتها وتفاصيلها ━━━ */
+  console.log("\n━━━ ١٤) owner2-3: مادة بصفوفها وتفاصيلها ━━━");
+  const subjNew = await call("/api/academics", "POST", {
+    type: "subject", name: `أحياء-اختبار ${stamp}`,
+    gradeIds: [grades[10].id, grades[11].id], counted: true, marks: 60, periods: 3, isOffered: true,
+  });
+  check("مادة بصفين ودرجات → 201", subjNew.status === 201, JSON.stringify(subjNew.json).slice(0, 90));
+  const subjNewRow = await db.subject.findFirst({ where: { centerId, name: { contains: "أحياء-اختبار" } } });
+  const sgRows = await db.subjectGrade.findMany({ where: { centerId, subjectId: subjNewRow!.id } });
+  check("صف SubjectGrade لكل صف مختار بالتفاصيل",
+    sgRows.length === 2 && sgRows.every((r) => r.counted === true && r.marks === 60 && r.periods === 3 && r.isOffered === true),
+    JSON.stringify(sgRows.map((r) => ({ g: r.gradeId.slice(-4), m: r.marks, p: r.periods }))));
+  // مادة من غير صف → 422 ومفيش سجل
+  const beforeSub = await db.subject.count({ where: { centerId } });
+  const badSub = await call("/api/academics", "POST", { type: "subject", name: `معلقة ${stamp}`, gradeIds: [] });
+  check("مادة من غير صف → 422 برسالة عربية", badSub.status === 422 && String(badSub.json?.error ?? "").includes("صف"), badSub.json?.error);
+  check("الرفض نضيف — مفيش مادة اتعملت", (await db.subject.count({ where: { centerId } })) === beforeSub);
+  // مادة موجودة بالاسم → بنضيف لها صفوف بدل التكرار
+  const addAgain = await call("/api/academics", "POST", { type: "subject", name: `أحياء-اختبار ${stamp}`, gradeIds: [grades[0].id] });
+  check("مادة موجودة بالاسم → 201 (نفس السجل + صف جديد)", addAgain.status === 201 && addAgain.json?.isNew === false, JSON.stringify(addAgain.json));
+  const subjDupCount = await db.subject.count({ where: { centerId, name: { contains: "أحياء-اختبار" } } });
+  check("مفيش مادة مكررة", subjDupCount === 1);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

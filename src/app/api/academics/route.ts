@@ -193,6 +193,8 @@ type CreateBody = {
   price?: number; teacherPercent?: number; room?: string;
   installments?: number | null; // بنود المالك 28/12 — عدد أقساط سعر الحصة
   gradeGroups?: { gradeId: string; price: number; installments?: number | null; slots: { dayOfWeek: unknown; start: unknown; end: unknown }[] }[];
+  // بنود المالك 28/12 (الجزء التاني بند ٣): تفاصيل المادة + صفوفها
+  gradeIds?: string[]; counted?: boolean; marks?: number | null; periods?: number | null; electiveGroup?: string | null; isOffered?: boolean;
   whatsapp?: string; // لينك جروب واتساب أولياء الأمور (فاضي = مسح)
   codes?: string[]; // §7 أكواد المجموعة (متعددة) — فريدة داخل السنتر
   capacity?: number | null; // §8 سعة المجموعة (عدد المقاعد — null = بدون حد)
@@ -305,11 +307,53 @@ export const POST = handler(async (req: Request) => {
   }
 
   if (body.type === "subject") {
-    const exists = await db.subject.findFirst({ where: { centerId: user.centerId, name } });
-    if (exists) throw new ApiError(`المادة "${name}" موجودة قبل كده.`);
-    const subject = await db.subject.create({ data: { centerId: user.centerId, name } });
-    await logAudit({ user, action: AUDIT.SUBJECT_CREATED, entity: "SUBJECT", entityId: subject.id, after: { name } });
-    return ok({ subject: { id: subject.id } }, { status: 201 });
+    // بنود المالك 28/12 (الجزء التاني بند ٣): المادة بتتكريت بصفوفها وتفاصيلها —
+    // مفيش مادة معلّقة من غير صف. لو موجودة بالاسم → بنضيف لها الصفوف بدل التكرار
+    // (نفس منطق «المادة سجل واحد» في كومنت السكيما).
+    const gradeIds = [...new Set((Array.isArray(body.gradeIds) ? body.gradeIds : []).map(String))].filter(Boolean);
+    if (gradeIds.length === 0) {
+      throw new ApiError("المادة لازم صف واحد على الأقل — اختار المرحلة/الصفوف اللي بتتدرّس فيها.", 422);
+    }
+    const grades = await db.grade.findMany({ where: { centerId: user.centerId, id: { in: gradeIds } }, select: { id: true, name: true } });
+    if (grades.length !== gradeIds.length) throw new ApiError("فيه صف من المختارة مش موجود في السنتر.", 422);
+
+    const counted = body.counted === undefined ? true : body.counted === true;
+    const marks = body.marks == null || Number(body.marks) <= 0 ? null : Math.round(Number(body.marks));
+    const periods = body.periods == null || Number(body.periods) <= 0 ? null : Math.round(Number(body.periods));
+    const electiveGroup = body.electiveGroup ? String(body.electiveGroup).trim().slice(0, 40) : null;
+    const isOffered = body.isOffered === undefined ? true : body.isOffered === true;
+
+    const created = await db.$transaction(async (tx) => {
+      let subject = await tx.subject.findFirst({ where: { centerId: user.centerId, name } });
+      let isNew = false;
+      if (!subject) {
+        subject = await tx.subject.create({ data: { centerId: user.centerId, name } });
+        isNew = true;
+      }
+      // صف SubjectGrade لكل صف مختار — السطر الموجود بيتحدث تفاصيله (idempotent)
+      for (const gid of gradeIds) {
+        const existing = await tx.subjectGrade.findFirst({
+          where: { centerId: user.centerId, gradeId: gid, subjectId: subject!.id, streamId: null },
+        });
+        if (existing) {
+          await tx.subjectGrade.update({
+            where: { id: existing.id },
+            data: { counted, marks, periods, electiveGroup, isOffered },
+          });
+        } else {
+          await tx.subjectGrade.create({
+            data: { centerId: user.centerId, gradeId: gid, subjectId: subject!.id, counted, marks, periods, electiveGroup, isOffered },
+          });
+        }
+      }
+      return { subject, isNew };
+    });
+
+    await logAudit({
+      user, action: AUDIT.SUBJECT_CREATED, entity: "SUBJECT", entityId: created.subject.id,
+      after: { name, isNew: created.isNew, grades: gradeIds.length, counted, marks, periods, electiveGroup, isOffered },
+    });
+    return ok({ subject: { id: created.subject.id }, isNew: created.isNew }, { status: 201 });
   }
 
   if (body.type === "teacher") {

@@ -519,6 +519,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
       // نطاق المدرس (الإنشاء الجديد)
       teacherGrades: [] as string[], teacherSubjects: [] as string[], teacherStreams: [] as string[],
       teacherSection: "ARABIC",
+      // بنود المالك 28/12 (الجزء التاني بند ٣): تفاصيل المادة الجديدة
+      subjectGrades: [] as string[], subjectCounted: true, subjectMarks: "", subjectPeriods: "", subjectOffered: true,
     };
     if (mode === "group" && existing) {
       const g = existing as Academics["groups"][number];
@@ -608,6 +610,19 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           setTeacherGroupErrors(errors);
           if (Object.keys(errors).length > 0) { toast.error("كمّل سعر ومواعيد كل صف — الحقول الناقصة متعلمة بالأحمر."); return; }
           body.gradeGroups = gradeGroups;
+        }
+      }
+      if (mode === "subject") {
+        Object.assign(body, {
+          gradeIds: form.subjectGrades,
+          counted: form.subjectCounted,
+          marks: form.subjectMarks.trim() === "" ? null : parseInt(form.subjectMarks, 10),
+          periods: form.subjectPeriods.trim() === "" ? null : parseInt(form.subjectPeriods, 10),
+          isOffered: form.subjectOffered,
+        });
+        if (form.subjectGrades.length === 0) {
+          toast.error("المادة لازم صف واحد على الأقل — اختار الصفوف اللي بتتدرّس فيها.");
+          return;
         }
       }
       if (mode === "grade") {
@@ -1046,10 +1061,48 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
               )}
             </>
           ) : (
-            <Field label="اسم المادة" required>
-              <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="فيزياء" />
-            </Field>
+            <>
+              <Field label="اسم المادة" required>
+                <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="فيزياء" />
+              </Field>
+              {/* بنود المالك 28/12 (الجزء التاني بند ٣): المادة بتتكريت بمرحلتها وصفوفها وتفاصيلها — مفيش مادة معلّقة */}
+              <Field label="الصفوف اللي بتتدرّس فيها" required hint="مفيش مادة من غير صف — والصف الموجود بيحدّث تفاصيله بدل التكرار">
+                <div className="flex flex-wrap gap-1.5">
+                  {data.grades.map((g) => (
+                    <button key={g.id} type="button" onClick={() => setForm({ ...form, subjectGrades: toggle(form.subjectGrades, g.id) })}
+                      className={cn("rounded-full border px-2.5 py-1 text-xs font-bold transition",
+                        form.subjectGrades.includes(g.id)
+                          ? "nk-brand-bg text-white border-transparent shadow"
+                          : "border-border text-muted-foreground hover:bg-muted/60")}>
+                      {g.name}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="بتحمل درجات؟" hint="مادة أساسية محسوبة ولا نشاط">
+                  <select className={inputCls(false)} value={form.subjectCounted ? "1" : "0"} onChange={(e) => setForm({ ...form, subjectCounted: e.target.value === "1" })}>
+                    <option value="1">محسوبة</option>
+                    <option value="0">غير محسوبة</option>
+                  </select>
+                </Field>
+                <Field label="مجموع الدرجات (اختياري)" hint="مثال: تالتة ثانوي 80/60">
+                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "nk-num text-center")} value={form.subjectMarks}
+                    onChange={(e) => setForm({ ...form, subjectMarks: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} placeholder="60" />
+                </Field>
+                <Field label="الحصص في الأسبوع (اختياري)">
+                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "nk-num text-center")} value={form.subjectPeriods}
+                    onChange={(e) => setForm({ ...form, subjectPeriods: e.target.value.replace(/[^\d]/g, "").slice(0, 2) })} placeholder="3" />
+                </Field>
+                <Field label="حالة العرض" hint="المسحوق مخفي عن التسجيل لكن موجود في السنتر">
+                  <select className={inputCls(false)} value={form.subjectOffered ? "1" : "0"} onChange={(e) => setForm({ ...form, subjectOffered: e.target.value === "1" })}>
+                    <option value="1">معروضة</option>
+                    <option value="0">مسحوقة (مخفية)</option>
+                  </select>
+                </Field>
+              </div>
+            </>
           )}
 
           {mode === "group" && step === 0 ? (
@@ -1061,7 +1114,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
             {(mode === "group" && step === 1) || (mode === "teacher" && step === 1 && !editId) ? (
               <button onClick={() => setStep(0)} className="rounded-xl border border-border bg-card font-bold px-5">رجوع</button>
             ) : null}
-            <button onClick={save} disabled={busy || (mode === "group" && overRoomCap && !capacityOverride) || (mode === "teacher" && !editId && step === 0)} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
+            <button onClick={save} disabled={busy || (mode === "group" && overRoomCap && !capacityOverride) || (mode === "teacher" && !editId && step === 0) || (mode === "subject" && form.subjectGrades.length === 0)} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
               {busy && <Loader2 className="w-4.5 h-4.5 animate-spin" />} حفظ
             </button>
             <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
