@@ -32,6 +32,7 @@ type CenterInfo = {
   grades: string[];
   subjects?: string[]; // §1 مواد السنتر لاختيارها في الفورم
   subjectTeachers?: SubjectTeachers[]; // §5 مدرسين كل مادة — لاختيار المدرس بعد المادة
+  teacherSchedules?: { teacher: string; schedule: string[] }[]; // بند ٣: مواعيد كل مدرس — بتظهر أول ما يختار
   groups?: GroupOffer[]; // مراجعة 28/12 13:40-٢: مجموعات الصف بمواعيدها وقاعتها — من غير سعر (13:45-١)
 };
 
@@ -398,6 +399,8 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                     {(() => {
                       const options = [...new Set(gradeGroups.filter((g) => pickedSubjects.includes(g.subject) && g.teacher).map((g) => g.teacher))];
                       if (options.length === 0) return null;
+                      // بنود المالك 28/12 (بند ٣): مواعيد المدرس تظهر أول ما يختار — من السيرفر مباشرة
+                      const teacherSchedules = new Map<string, string[]>((info!.teacherSchedules ?? []).map((ts) => [ts.teacher, ts.schedule]));
                       return (
                         <div className="block space-y-1.5">
                           <span className="text-sm font-bold">المدرس اللي عايزه يدرّسه (اختياري)</span>
@@ -412,6 +415,23 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                               );
                             })}
                           </div>
+                          {pickedTeachers.map((tch) => {
+                            const lines = (teacherSchedules.get(tch) ?? []).slice(0, 6);
+                            return (
+                              <div key={tch} className="rounded-xl border border-border bg-card px-3.5 py-2.5 mt-1">
+                                <p className="text-xs font-extrabold m-0">{tch}</p>
+                                {lines.length > 0 ? (
+                                  <ul className="m-0 mt-1 space-y-0.5">
+                                    {lines.map((s, i) => (
+                                      <li key={i} className="text-[11px] font-bold text-muted-foreground">مواعيده: {s}</li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="text-[11px] font-bold text-muted-foreground m-0 mt-1">مواعيد المدرس لسه متحددتش، الإدارة هتكلمك.</p>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       );
                     })()}

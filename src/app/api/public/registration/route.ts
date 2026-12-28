@@ -304,6 +304,16 @@ export const GET = handler(async (req: Request) => {
     set.add(g.teacher.name);
     subjTeachers.set(g.subject.name, set);
   }
+  // بنود المالك 28/12 (بند ٣): مواعيد المدرس تظهر أول ما يختار — مربوطة بيه مباشرة
+  // من مجموعاته الشغالة (يوم + من/إلى + المادة + الصف)
+  const teacherScheduleMap = new Map<string, string[]>();
+  for (const g of centerGroups) {
+    if (!g.teacher) continue;
+    const slots = g.schedules.map((s) => `${DAY_AR[s.dayOfWeek] ?? ""} ${s.startTime.slice(0, 5)}-${s.endTime.slice(0, 5)} — ${g.subject.name} · ${g.grade?.name ?? ""}`);
+    const list = teacherScheduleMap.get(g.teacher.name) ?? [];
+    for (const s of slots) if (!list.includes(s)) list.push(s);
+    teacherScheduleMap.set(g.teacher.name, list);
+  }
   return ok({
     isActive: link.isActive,
     center: {
@@ -318,6 +328,7 @@ export const GET = handler(async (req: Request) => {
     grades: link.center.grades.map((g) => g.name),
     subjects: link.center.subjects.map((s) => s.name),
     subjectTeachers: [...subjTeachers.entries()].map(([subject, ts]) => ({ subject, teachers: [...ts] })),
+    teacherSchedules: [...teacherScheduleMap.entries()].map(([teacher, schedule]) => ({ teacher, schedule })),
     groups, // مجموعات الصف بمواعيدها وقاعتها — من غير سعر (13:45-١)
   });
 });
