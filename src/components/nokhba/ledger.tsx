@@ -172,8 +172,9 @@ export function LedgerView({ user }: { user: SessionUser }) {
         subtitle="كل حركات فلوس الطلاب في مكان واحد — قراءة فقط، والتصحيح من الدفع والاسترداد بس"
       />
 
-      {/* شارة الاتساق الليلي (brief B3.2) — من آخر ReconciliationRun */}
-      {data?.consistency && (
+      {/* شارة الاتساق الليلي (brief B3.2) — من آخر ReconciliationRun
+          مراجعة 28/12 بند ٦: ملاحظات المتابعة للأدمن بس — مش في وش المدير بدون زر ولا تفاصيل */}
+      {data?.consistency && (data.consistency.status === "OK" || user.role === "ADMIN") && (
         <div className={cn(
           "rounded-xl border px-3.5 py-2.5 text-xs font-bold flex items-center gap-2",
           data.consistency.status === "OK" ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
@@ -197,7 +198,7 @@ export function LedgerView({ user }: { user: SessionUser }) {
           />
           <MoneyStat label="رسوم مسجلة" piastres={wThis.charges} tone="muted" hint={`الأسبوع الماضي: ${fmt(wLast?.charges ?? 0)}`} />
           <MoneyStat label="استردادات" piastres={wThis.refunds} tone="warning" hint={`الأسبوع الماضي: ${fmt(wLast?.refunds ?? 0)}`} />
-          <MoneyStat label="الصافي" piastres={wThis.net} tone={wThis.net > 0 ? "success" : wThis.net < 0 ? "danger" : "muted"} hint={`الأسبوع الماضي: ${fmt(wLast?.net ?? 0)}`} />
+          <MoneyStat label="صافي التحصيل" piastres={wThis.net} tone={wThis.net > 0 ? "success" : wThis.net < 0 ? "danger" : "muted"} hint={`تحصيل − استردادات (مش صافي السنتر — ده في التقارير) · الأسبوع الماضي: ${fmt(wLast?.net ?? 0)}`} />
         </div>
         );
       })()}

@@ -237,22 +237,24 @@ export const GET = handler(async (req: Request) => {
         { key: "privateCount", label: "جلسات خاصة", type: "number" },
         { key: "privatePresent", label: "حضور الخاصة", type: "number" },
         { key: "revenue", label: "الإيراد", type: "money" },
-        { key: "teacher", label: "نصيب المدرسين", type: "money" },
+        { key: "teacher", label: hasSessionOnlyFilter ? "نصيب المدرسين (مستحق)" : "نصيب المدرسين (المصروف)", type: "money" },
         { key: "center", label: "نصيب السنتر", type: "money" },
         { key: "collected", label: "المحصّل", type: "money" },
         { key: "expenses", label: "المصروفات", type: "money" },
-        { key: "payouts", label: "صرف مدرسين", type: "money" },
         { key: "net", label: "صافي السنتر", type: "money" },
       ];
       rows = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => {
         // لو فيه تحصيل فعلي أكبر من إيراد الحصص المقفولة (مثلاً حصص لسه مفتوحة أو مدفوعات مباشرة)
         // بنبني الإيراد من نفس مصدر المحصّل عشان الإيراد ونصيب السنتر والصافي يبقوا متسقين
+        // المعادلة الموحدة (مراجعة 28/12 بند ١): صافي السنتر = الإيراد − المصروفات − صرف المدرسين الفعلي
+        // و«نصيب المدرسين» في التقرير العادي = المدفوع فعلاً (مش مستحق مش متصرف) — والصافي بيساوي الإجمالي في كل صف
         const effectiveRevenue = !hasSessionOnlyFilter && d.collected > d.revenue ? d.collected : d.revenue;
-        const effectiveCenter = effectiveRevenue === d.revenue ? d.center : Math.max(0, effectiveRevenue - d.teacher);
+        const teacherShown = hasSessionOnlyFilter ? d.teacher : d.payouts;
+        const effectiveCenter = Math.max(0, effectiveRevenue - teacherShown);
         const net = effectiveCenter - d.expenses;
         return {
           date, present: d.present, privateCount: d.privateCount, privatePresent: d.privatePresent,
-          revenue: effectiveRevenue, teacher: d.teacher, center: effectiveCenter,
+          revenue: effectiveRevenue, teacher: teacherShown, center: effectiveCenter,
           collected: d.collected, expenses: d.expenses, payouts: d.payouts, net,
         };
       });
@@ -546,30 +548,37 @@ export const GET = handler(async (req: Request) => {
     case "net-result": {
       title = "الصافي (أرباح السنتر)";
       const hasSessionOnlyFilter = !!(groupId || subjectId || teacherId);
-      const [sessions, payments, expenses] = await Promise.all([
+      const [sessions, payments, expenses, paidSettlements] = await Promise.all([
         db.sessionInstance.findMany({ where: sessionWhere, select: { totalRevenue: true, teacherShare: true, centerShare: true } }),
         db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: cairoRange(from, to) }, select: { amount: true, createdAt: true } }),
         db.expense.aggregate({ _sum: { amount: true }, where: { centerId, deletedAt: null, date: { gte: from, lte: to } } }),
+        db.teacherSettlement.findMany({ where: { centerId, type: "PAID", date: { gte: from, lte: to } }, select: { amount: true } }),
       ]);
       const sessionRevenue = sessions.reduce((a, s) => a + (s.totalRevenue ?? 0), 0);
       const collected = hasSessionOnlyFilter ? 0 : payments.filter((p) => inCairoRange(p.createdAt, from, to)).reduce((a, p) => a + p.amount, 0);
       const revenue = !hasSessionOnlyFilter && collected > sessionRevenue ? collected : sessionRevenue;
-      const teacher = sessions.reduce((a, s) => a + (s.teacherShare ?? 0), 0);
-      const center = revenue === sessionRevenue ? sessions.reduce((a, s) => a + (s.centerShare ?? 0), 0) : Math.max(0, revenue - teacher);
+      const teacherPaid = paidSettlements.reduce((a, p) => a + Math.abs(p.amount), 0);
+      // المعادلة الموحدة (مراجعة 28/12 بند ١): صافي السنتر = الإيراد − المصروفات − صرف المدرسين الفعلي
+      // مع فلتر حصص (مجموعة/مادة/مدرس) الصرف مش منسوب للفلتر فبنرجع لمستحق الحصص المعروضة
+      const teacher = hasSessionOnlyFilter ? sessions.reduce((a, s) => a + (s.teacherShare ?? 0), 0) : teacherPaid;
+      const center = hasSessionOnlyFilter
+        ? (revenue === sessionRevenue ? sessions.reduce((a, s) => a + (s.centerShare ?? 0), 0) : Math.max(0, revenue - teacher))
+        : Math.max(0, revenue - teacherPaid);
       const exp = expenses._sum.amount ?? 0;
+      const net = center - exp;
       rows = [
         { item: "إجمالي الإيراد", value: revenue },
-        { item: "نصيب المدرسين (مستحقات)", value: -teacher },
+        { item: hasSessionOnlyFilter ? "نصيب المدرسين (مستحق)" : "نصيب المدرسين (المصروف فعلاً)", value: -teacher },
         { item: "نصيب السنتر", value: center },
         { item: "المصروفات التشغيلية", value: -exp },
-        { item: "صافي السنتر", value: center - exp },
+        { item: "صافي السنتر", value: net },
       ];
       columns = [{ key: "item", label: "البند" }, { key: "value", label: "القيمة", type: "money" }];
       statCards = [
         { label: "الإيراد", value: revenue, kind: "money" },
         { label: "نصيب السنتر", value: center, kind: "money" },
         { label: "المصروفات", value: exp, kind: "money" },
-        { label: "الصافي", value: center - exp, kind: "money" },
+        { label: "الصافي", value: net, kind: "money" },
       ];
       break;
     }

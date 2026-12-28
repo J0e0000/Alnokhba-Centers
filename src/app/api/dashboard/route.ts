@@ -167,7 +167,7 @@ export const GET = handler(async () => {
     collectedTodayRows,
     monthRevenueAgg,
     monthExpensesAgg,
-    monthTeacherShareAgg,
+    monthTeacherPaidAgg,
     ledgerByType,
     teacherPayables,
   ] = await Promise.all([
@@ -176,7 +176,8 @@ export const GET = handler(async () => {
     db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: { gte: dayStart, lte: dayEnd } }, select: { amount: true, createdAt: true } }),
     db.sessionInstance.aggregate({ _sum: { totalRevenue: true, teacherShare: true, centerShare: true }, where: { centerId, status: "CLOSED", date: { gte: startOfMonth, lte: today } } }),
     db.expense.aggregate({ _sum: { amount: true }, where: { centerId, deletedAt: null, date: { gte: startOfMonth, lte: today } } }),
-    db.teacherSettlement.aggregate({ _sum: { amount: true }, where: { centerId, type: "EARNED", date: { gte: startOfMonth, lte: today } } }),
+    // نصيب المدرسين المعروض = المدفوع فعلاً (PAID، مخزّن بالسالب) — نفس معادلة الصافي (مراجعة 28/12 بند ١)
+    db.teacherSettlement.aggregate({ _sum: { amount: true }, where: { centerId, type: "PAID", date: { gte: startOfMonth, lte: today } } }),
     // استعلام واحد groupBy بالنويع بدل full-scan اتنين (CHARGE + الكل) — نص الحمل بالظبط
     db.studentTransaction.groupBy({ by: ["type"], _sum: { amount: true }, where: { centerId } }),
     db.teacherSettlement.groupBy({ by: ["teacherId"], _sum: { amount: true }, where: { centerId } }),
@@ -314,10 +315,11 @@ export const GET = handler(async () => {
       attendanceToday,
       collectedToday,
       monthRevenue: monthRevenueAgg._sum.totalRevenue ?? 0,
-      monthTeacherShare: monthRevenueAgg._sum.teacherShare ?? 0,
+      monthTeacherShare: Math.abs(monthTeacherPaidAgg._sum.amount ?? 0),
       monthCenterShare: monthRevenueAgg._sum.centerShare ?? 0,
       monthExpenses: monthExpensesAgg._sum.amount ?? 0,
-      monthNet: (monthRevenueAgg._sum.centerShare ?? 0) - (monthExpensesAgg._sum.amount ?? 0),
+      // المعادلة الموحدة: صافي السنتر = الإيراد − المصروفات − صرف المدرسين الفعلي (مراجعة 28/12 بند ١)
+      monthNet: (monthRevenueAgg._sum.totalRevenue ?? 0) - (monthExpensesAgg._sum.amount ?? 0) - Math.abs(monthTeacherPaidAgg._sum.amount ?? 0),
       totalOwed,
       totalCredit,
       activeStudents,
