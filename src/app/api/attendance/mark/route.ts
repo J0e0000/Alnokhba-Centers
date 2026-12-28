@@ -6,6 +6,7 @@ import { studentBalance, effectivePrice, activeExemptionFor, groupsAtCapacity } 
 import { applyExemption, chargeReasonWithExemption } from "@/lib/finance-exemption";
 import { hasPermission } from "@/lib/permissions";
 import { notifyStudentsAttendance } from "@/lib/notify";
+import { queueParentMessage } from "@/lib/parent-notify";
 import { assertAttendanceMethodAllowed, assertAttendanceStatusAllowed, recordAttendanceEvent, unifiedMethodFromTableMethod } from "@/lib/attendance-core";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export const POST = handler(async (req: Request) => {
   if (body.bulk) {
     const session = await db.sessionInstance.findFirst({
       where: { id: sessionId, centerId: user.centerId },
-      include: { group: { include: { subject: true } } },
+      include: { group: { include: { subject: true, teacher: { select: { name: true } } } } },
     });
     if (!session) throw new ApiError("الحصة دي مش موجودة.", 404);
     if (session.status === "CLOSED") throw new ApiError("الحصة دي مقفولة — مينفعش تعلّم حضور فيها.", 400);
@@ -147,6 +148,25 @@ export const POST = handler(async (req: Request) => {
       `حصة ${session.group?.subject.name ?? ""} — حضورك اتحسب بنجاح. بالتوفيق!`,
     ).catch(() => {});
 
+    // بنود المالك 28/12 (بند ٧): رسالة حضور لولي الأمر — جاهزة للتسليم اليدوي،
+    // بمفتاح منع تكرار فريد (attendance:<sessionId>:<studentId>) — مفيش إرسال آلي
+    const parentPhones = new Map(
+      (await db.student.findMany({
+        where: { id: { in: toMark.map((r) => r.student.id) } },
+        select: { id: true, parentPhone: true },
+      })).map((s) => [s.id, s.parentPhone]),
+    );
+    for (const r of toMark) {
+      void queueParentMessage({
+        centerId: user.centerId, studentId: r.student.id, kind: "attendance",
+        dedupeKey: `attendance:${sessionId}:${r.student.id}`,
+        studentName: r.student.name, parentPhone: parentPhones.get(r.student.id) ?? null,
+        subject: session.group?.subject.name ?? "", teacher: session.group?.teacher?.name ?? null,
+        sessionTime: `${session.startTime}-${session.endTime}`, centerName: user.center?.name ?? "",
+        createdBy: user.id,
+      }).catch(() => {});
+    }
+
     return ok({
       marked: toMark.length,
       alreadyAttended: attendedSet.size,
@@ -163,7 +183,7 @@ export const POST = handler(async (req: Request) => {
 
   const session = await db.sessionInstance.findFirst({
     where: { id: sessionId, centerId: user.centerId },
-    include: { group: { include: { subject: true } } },
+    include: { group: { include: { subject: true, teacher: { select: { name: true } } } } },
   });
   if (!session) throw new ApiError("الحصة دي مش موجودة.", 404);
   if (session.status === "CLOSED") throw new ApiError("الحصة دي مقفولة — مينفعش تعدل فيها. المدير بس يقدر يفتحها تاني.");
@@ -337,6 +357,16 @@ export const POST = handler(async (req: Request) => {
       "تم تسجيل حضورك ✅",
       `حصة ${session.group?.subject.name ?? ""} — حالة حضورك: ${ATT_LABEL[status] ?? status}.`,
     ).catch(() => {});
+
+    // بنود المالك 28/12 (بند ٧): رسالة حضور لولي الأمر — يدوي، بمفتاح منع تكرار فريد
+    void queueParentMessage({
+      centerId: user.centerId, studentId, kind: "attendance",
+      dedupeKey: `attendance:${sessionId}:${studentId}`,
+      studentName: student.name, parentPhone: student.parentPhone,
+      subject: session.group?.subject.name ?? "", teacher: session.group?.teacher?.name ?? null,
+      sessionTime: `${session.startTime}-${session.endTime}`, centerName: user.center?.name ?? "",
+      createdBy: user.id,
+    }).catch(() => {});
   }
 
   const balance = await studentBalance(studentId);

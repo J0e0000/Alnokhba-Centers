@@ -1082,6 +1082,9 @@ model NotificationAttempt {
   createdBy    String
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  // بنود المالك 28/12 (بند ٧): مفتاح منع التكرار للحالات غير المربوطة بدفعة —
+  // attendance:<sessionId>:<studentId> · checkout:<…> · cancel:<…> — فريد على مستوى الداتابيز
+  dedupeKey    String?  @unique
   center       Center   @relation(fields: [centerId], references: [id])
   student      Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
 

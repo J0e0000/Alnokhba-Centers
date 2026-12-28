@@ -392,6 +392,39 @@ async function main() {
   const wlr = await fetch(`${baseUrl}/api/wallet?list=1`, { headers: { cookie: `nokhba_session=${recToken}` } });
   check("قايمة المحافظ للاستقبال → 403 (بند ٥)", wlr.status === 403);
 
+  /* ━━━ ٩) بنود المالك ٧ — رسالة حضور لولي الأمر (يدوي، بدون تكرار) ━━━ */
+  console.log("\n━━━ ٩) owner-7: رسالة حضور لولي الأمر ━━━");
+  // الطالب لازم يكون عليه رقم ولي أمر — حدثه
+  await db.student.update({ where: { id: student.id }, data: { parentPhone: "01212345678" } });
+  // الحصة المفتوحة من القسم ٤ — سجّل نفس الطالب فيها (اتراجع عنه قبل كده فمش مسجل)
+  const mark3 = await call("/api/attendance/mark", "POST", { studentId: student.id, sessionId, status: "PRESENT", method: "MANUAL", idemKey: `t3-${stamp}` });
+  check("تسجيل حضور تاني للطالب → 200", [200, 201].includes(mark3.status), JSON.stringify(mark3.json).slice(0, 80));
+  // المحاولة الأولى كانت FAILED (مفيش رقم وقتها) — بعد ما حدثنا رقم ولي الأمر، مسح الرصد وإعادة التسجيل بترقّي نفس السطر
+  await call(`/api/attendance/mark?attendanceId=${mark3.json.attendanceId}`, "DELETE");
+  const mark3b = await call("/api/attendance/mark", "POST", { studentId: student.id, sessionId, status: "PRESENT", method: "MANUAL", idemKey: `t3b-${stamp}` });
+  check("إعادة التسجيل بعد إضافة الرقم → 200", [200, 201].includes(mark3b.status));
+  // التجهيز fire-and-forget — نستنى لحد ما السطر يترقى لـPENDING (أو مهلة قصيرة)
+  let attMsg = null as Awaited<ReturnType<typeof db.notificationAttempt.findUnique>> | null;
+  for (let i = 0; i < 10; i++) {
+    attMsg = await db.notificationAttempt.findUnique({ where: { dedupeKey: `attendance:${sessionId}:${student.id}` } });
+    if (attMsg?.status === "PENDING") break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  check("سطر رسالة حضور اتعمل بمفتاح المنع", !!attMsg && attMsg.template === "حضور" && attMsg.status === "PENDING", JSON.stringify({ t: attMsg?.template, s: attMsg?.status, r: attMsg?.recipient }));
+  check("النص فيه اسم الطالب والمادة والوقت واسم السنتر",
+    !!attMsg && attMsg.bodySnapshot.includes(student.name.split(" ")[0]) && attMsg.bodySnapshot.includes("الرياضيات") && attMsg.bodySnapshot.includes("سنتر اختبار التسجيل"), attMsg?.bodySnapshot);
+  // تكرار التسجيل (بعد مسح الرصد وإعادة التسجيل بنفس المفتاح) → مفيش سطر تاني
+  await call(`/api/attendance/mark?attendanceId=${mark3.json.attendanceId}`, "DELETE");
+  const mark4 = await call("/api/attendance/mark", "POST", { studentId: student.id, sessionId, status: "PRESENT", method: "MANUAL", idemKey: `t4-${stamp}` });
+  const dupCount = await db.notificationAttempt.count({ where: { dedupeKey: `attendance:${sessionId}:${student.id}` } });
+  check("إعادة التسجيل لنفس الحصة مبتكررش الرسالة (مفتاح المنع فريد)", [200, 201].includes(mark4.status) && dupCount === 1, `count=${dupCount}`);
+  // طالب من غير رقم ولي أمر → FAILED بسبب واضح ومفيش وقوف للتسجيل
+  await db.student.update({ where: { id: student2.id }, data: { parentPhone: "" } });
+  const mark5 = await call("/api/attendance/mark", "POST", { studentId: student2.id, sessionId, status: "PRESENT", method: "MANUAL", idemKey: `t5-${stamp}` });
+  const failedMsg = await db.notificationAttempt.findUnique({ where: { dedupeKey: `attendance:${sessionId}:${student2.id}` } });
+  check("تسجيل طالب ملوش رقم → 200 ومفيش وقوف", [200, 201].includes(mark5.status));
+  check("رسالته مسجلة FAILED بسبب واضح", failedMsg?.status === "FAILED" && String(failedMsg.error ?? "").includes("رقم"), failedMsg?.error);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }
