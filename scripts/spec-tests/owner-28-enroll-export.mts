@@ -576,6 +576,22 @@ async function main() {
   const oldPct = await db.group.create({ data: { centerId, name: "مجموعة النسبة القديمة", gradeId: p1.id, subjectId: mathId, teacherId: tCancel.id, sessionPrice: 10000, teacherPercent: 50, isActive: true } });
   check("مجموعة قديمة بالنسبة — teacherRatePerSession فاضية", oldPct.teacherRatePerSession === null);
 
+  /* ━━━ ١٧) الجزء التاني بند ٦ — تقرير دخل المدرسين حصة بحصة ━━━ */
+  console.log("\n━━━ ١٧) owner2-6: تقرير دخل المدرسين ━━━");
+  // أ/ مدرس الإلغاء (tCancel) عنده: حصة الأجر الثابت المقفولة (30 حاضر · إيراد 3000 · أجر 2400 · صافي 600)
+  const repDate = new Date().toISOString().slice(0, 10);
+  const rep = await call(`/api/reports?type=teacher-income&from=${repDate}&to=${repDate}`);
+  check("التقرير 200", rep.status === 200 && rep.json?.type === "teacher-income", JSON.stringify(rep.json).slice(0, 90));
+  const tRow = rep.json.rows.find((r: { label: string }) => r.label?.includes("مدرس الإلغاء"));
+  check("سطر المدرس: حصة واحدة مقفولة · حضور 30 · إيراد 3000 · أجر 2400 · صافي 600",
+    tRow && tRow.count === 1 && tRow.present === 30 && tRow.revenue === 300000 && tRow.teacherEarned === 240000 && tRow.centerNet === 60000,
+    JSON.stringify(tRow));
+  const detail = rep.json.sessionDetail?.find((d: { teacher: string }) => d.teacher?.includes("مدرس الإلغاء"));
+  check("التفصيل حصة بحصة: 30 × 100 = 3000 بالسطر الواحد",
+    detail && detail.closed.length === 1 && detail.closed[0].present === 30 && detail.closed[0].price === 10000 && detail.closed[0].revenue === 300000,
+    JSON.stringify(detail?.closed));
+  check("الإجماليات مطابقة للسطور", rep.json.totals.revenue === 300000 && rep.json.totals.teacherEarned === 240000, JSON.stringify(rep.json.totals));
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

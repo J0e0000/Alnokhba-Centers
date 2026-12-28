@@ -9,6 +9,8 @@ import { todayStr, cairoDateStr, cairoDayBounds } from "@/lib/normalize";
 
 export const dynamic = "force-dynamic";
 
+import { sessionMoney } from "@/lib/finance";
+
 type Col = { key: string; label: string; type?: "text" | "money" | "number" | "date" };
 type Row = Record<string, string | number | null>;
 
@@ -190,6 +192,8 @@ export const GET = handler(async (req: Request) => {
     ...(teacherId ? { group: { teacherId } } : {}),
   };
 
+  let byTeacher: Map<string, { name: string; studentIds: Set<string>; sessionCount: number; presentTotal: number; revenue: number; teacherEarned: number; centerNet: number; openSessions: { date: string; groupName: string; subject: string; price: number; present: number }[]; closedRows: { date: string; groupName: string; subject: string; price: number; present: number; revenue: number; teacherEarned: number; centerNet: number }[] }> | null = null;
+
   switch (type) {
     case "daily":
     case "weekly":
@@ -355,6 +359,89 @@ export const GET = handler(async (req: Request) => {
       rows = [...map.values()].sort((a, b) => b.revenue - a.revenue);
       totals = rows.reduce<Record<string, number>>((acc, r) => ({ revenue: (acc.revenue ?? 0) + Number(r.revenue), teacher: (acc.teacher ?? 0) + Number(r.teacher), center: (acc.center ?? 0) + Number(r.center) }), {} as Record<string, number>);
       statCards = [{ label: "إجمالي الإيراد", value: totals.revenue ?? 0, kind: "money" }, { label: "مستحقات المدرسين", value: totals.teacher ?? 0, kind: "money" }];
+      break;
+    }
+
+    case "teacher-income": {
+      title = "دخل المدرسين";
+      // بنود المالك 28/12 (الجزء التاني بند ٦): مدرس ← حصص ← عدد طلاب ← إيراد الحصة —
+      // كل رقم من sessionMoney، الحصص الملغية مش داخلة، والمفتوحة سطر «مفتوحة» بدون إجماليات
+      const teacherSessions = await db.sessionInstance.findMany({
+        where: { ...sessionWhere, status: { in: ["OPEN", "CLOSED"] } },
+        include: {
+          group: { include: { teacher: true, subject: true, _count: { select: { students: { where: { status: "ACTIVE" } } } } } },
+          attendance: { select: { studentId: true, status: true } },
+        },
+        orderBy: [{ date: "desc" }, { startTime: "asc" }],
+      });
+      byTeacher = new Map<string, {
+        name: string; studentIds: Set<string>; sessionCount: number; presentTotal: number;
+        revenue: number; teacherEarned: number; centerNet: number;
+        openSessions: { date: string; groupName: string; subject: string; price: number; present: number }[];
+        closedRows: { date: string; groupName: string; subject: string; price: number; present: number; revenue: number; teacherEarned: number; centerNet: number }[];
+      }>();
+      for (const s of teacherSessions) {
+        if (!s.group?.teacher) continue;
+        const t = s.group.teacher.name;
+        const e = byTeacher.get(t) ?? {
+          name: t, studentIds: new Set<string>(), sessionCount: 0, presentTotal: 0,
+          revenue: 0, teacherEarned: 0, centerNet: 0, openSessions: [], closedRows: [],
+        };
+        for (const att of s.attendance) if (att.studentId) e.studentIds.add(att.studentId);
+        if (s.status === "CLOSED") {
+          const money = await sessionMoney(s.id);
+          e.sessionCount += 1;
+          e.presentTotal += money.presentCount;
+          e.revenue += money.revenue;
+          e.teacherEarned += Math.min(money.teacherEarned, money.revenue);
+          e.centerNet += money.revenue - Math.min(money.teacherEarned, money.revenue);
+          e.closedRows.push({
+            date: s.date, groupName: s.group.name, subject: s.group.subject.name,
+            price: s.price, present: money.presentCount, revenue: money.revenue,
+            teacherEarned: Math.min(money.teacherEarned, money.revenue),
+            centerNet: money.revenue - Math.min(money.teacherEarned, money.revenue),
+          });
+        } else {
+          const present = s.attendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").length;
+          e.openSessions.push({ date: s.date, groupName: s.group.name, subject: s.group.subject.name, price: s.price, present });
+        }
+        byTeacher.set(t, e);
+      }
+      const teachersList = [...byTeacher.values()].sort((a, b) => b.revenue - a.revenue);
+      columns = [
+        { key: "label", label: "المدرس" },
+        { key: "students", label: "عدد الطلاب", type: "number" },
+        { key: "count", label: "عدد الحصص المقفولة", type: "number" },
+        { key: "present", label: "إجمالي الحضور", type: "number" },
+        { key: "revenue", label: "إيراد الحصص", type: "money" },
+        { key: "teacherEarned", label: "أجر المدرس", type: "money" },
+        { key: "centerNet", label: "صافي السنتر", type: "money" },
+        { key: "openNote", label: "مفتوحة" },
+      ];
+      rows = teachersList.map((e) => ({
+        label: e.name,
+        students: e.studentIds.size,
+        count: e.sessionCount,
+        present: e.presentTotal,
+        revenue: e.revenue,
+        teacherEarned: e.teacherEarned,
+        centerNet: e.centerNet,
+        openNote: e.openSessions.length > 0
+          ? `${e.openSessions.length} مفتوحة — الأرقام مش نهائية`
+          : "",
+      }));
+      totals = rows.reduce<Record<string, number>>((acc, r) => ({
+        students: (acc.students ?? 0) + Number(r.students), count: (acc.count ?? 0) + Number(r.count),
+        present: (acc.present ?? 0) + Number(r.present), revenue: (acc.revenue ?? 0) + Number(r.revenue),
+        teacherEarned: (acc.teacherEarned ?? 0) + Number(r.teacherEarned), centerNet: (acc.centerNet ?? 0) + Number(r.centerNet),
+      }), {} as Record<string, number>);
+      statCards = [
+        { label: "عدد المدرسين", value: rows.length, kind: "number" },
+        { label: "إجمالي الحصص المقفولة", value: totals.count ?? 0, kind: "number" },
+        { label: "إجمالي الإيراد", value: totals.revenue ?? 0, kind: "money" },
+        { label: "أجر المدرسين", value: totals.teacherEarned ?? 0, kind: "money" },
+      ];
+      // تفصيل الحصص لكل مدرس — بيقراها الواجهة من teacherIncomeDetail
       break;
     }
 
@@ -680,5 +767,14 @@ export const GET = handler(async (req: Request) => {
     });
   }
 
-  return ok({ type, title, from, to, columns, rows, totals, statCards, generatedAt: new Date().toISOString(), centerName: user.center!.name });
+  return ok({
+    type, title, from, to, columns, rows, totals, statCards,
+    generatedAt: new Date().toISOString(), centerName: user.center!.name,
+    // بنود المالك 28/12 (الجزء التاني بند ٦): تفصيل الحصص لكل مدرس (دخل المدرسين)
+    ...(type === "teacher-income" ? {
+      sessionDetail: [...(byTeacher ?? new Map()).values()].map((e) => ({
+        teacher: e.name, closed: e.closedRows, open: e.openSessions,
+      })),
+    } : {}),
+  });
 });

@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BarChart3, FileSpreadsheet, FileDown, Printer, Loader2, CalendarRange, Filter, Search, X,
-} from "lucide-react";
+  BarChart3, FileSpreadsheet, FileDown, Printer, Loader2, CalendarRange, Filter, Search, X, GraduationCap } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from "recharts";
 import { cn } from "@/lib/utils";
 import { api, fmt, formatDateAR, todayStr, formatDateOf } from "./lib";
@@ -13,6 +12,7 @@ import { usePrint, PrintableReport } from "./print";
 import { DateInput } from "./date-input";
 
 type ReportCol = { key: string; label: string; type?: "text" | "money" | "number" | "date" };
+type TeacherSessionRow = { date: string; groupName: string; subject: string; price: number; present: number; revenue?: number; teacherEarned?: number; centerNet?: number };
 type ReportData = {
   type: string; title: string; from: string; to: string;
   columns: ReportCol[];
@@ -20,6 +20,8 @@ type ReportData = {
   totals: Record<string, number>;
   statCards: { label: string; value: number; kind: "money" | "number" }[];
   centerName: string;
+  // بنود المالك 28/12 (الجزء التاني بند ٦): تفصيل الحصص لكل مدرس
+  sessionDetail?: { teacher: string; closed: TeacherSessionRow[]; open: TeacherSessionRow[] }[];
 };
 
 type Academics = {
@@ -35,6 +37,7 @@ const REPORT_TYPES = [
   { id: "revenue-subject", label: "الإيراد حسب المادة" },
   { id: "revenue-group", label: "الإيراد حسب المجموعة" },
   { id: "revenue-teacher", label: "الإيراد حسب المدرس" },
+  { id: "teacher-income", label: "دخل المدرسين (حصة بحصة)" },
   { id: "student-balances", label: "مستحقات الطلاب" },
   { id: "student-credits", label: "أرصدة الطلاب" },
   { id: "teacher-settlements", label: "مستحقات المدرسين" },
@@ -438,6 +441,49 @@ export function ReportsView({ user }: { user: SessionUser }) {
               </table>
             </div>
           </div>
+          {/* بنود المالك 28/12 (الجزء التاني بند ٦): تفصيل الحصص حصة بحصة لكل مدرس */}
+          {data.type === "teacher-income" && (data.sessionDetail ?? []).map((td) => (
+            <details key={td.teacher} className="rounded-2xl border border-border bg-card">
+              <summary className="cursor-pointer px-4 py-3 font-extrabold text-sm flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 nk-brand-text" /> حصص {td.teacher} — مقفولة ({td.closed.length}){td.open.length > 0 ? ` · مفتوحة (${td.open.length})` : ""}
+              </summary>
+              <div className="px-4 pb-4 space-y-2">
+                <table className="w-full text-xs">
+                  <thead className="text-muted-foreground font-extrabold">
+                    <tr>
+                      <th className="text-start py-1.5">التاريخ</th>
+                      <th className="text-start py-1.5">المجموعة</th>
+                      <th className="text-start py-1.5">المادة</th>
+                      <th className="text-center py-1.5">سعر الحصة</th>
+                      <th className="text-center py-1.5">الحضور</th>
+                      <th className="text-center py-1.5">الإيراد</th>
+                      <th className="text-center py-1.5">أجر المدرس</th>
+                      <th className="text-center py-1.5">صافي السنتر</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {td.closed.map((r) => (
+                      <tr key={`${r.date}-${r.groupName}`} className="border-t border-border/60">
+                        <td className="py-1.5 font-bold">{formatDateAR(r.date)}</td>
+                        <td className="py-1.5">{r.groupName}</td>
+                        <td className="py-1.5">{r.subject}</td>
+                        <td className="py-1.5 text-center nk-num">{fmt(r.price)}</td>
+                        <td className="py-1.5 text-center nk-num">{r.present}</td>
+                        <td className="py-1.5 text-center nk-num">{fmt(r.revenue ?? 0)}</td>
+                        <td className="py-1.5 text-center nk-num">{fmt(r.teacherEarned ?? 0)}</td>
+                        <td className="py-1.5 text-center nk-num">{fmt(r.centerNet ?? 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {td.open.length > 0 && (
+                  <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 m-0">
+                    {td.open.length} حصة مفتوحة — الأرقام مش نهائية ومش داخلة في الإجماليات ({td.open.map((o) => `${o.subject} ${formatDateAR(o.date)}`).join(" · ")}).
+                  </p>
+                )}
+              </div>
+            </details>
+          ))}
           <p className="text-[11px] text-muted-foreground font-semibold print:hidden flex items-center gap-1.5">
             <CalendarRange className="w-3.5 h-3.5" />
             الفترة: من {formatDateAR(data.from)} لـ {formatDateAR(data.to)} · التصدير CSV أو إكسل (.xlsx) بيفتح في Excel مباشرة بالعربي.
