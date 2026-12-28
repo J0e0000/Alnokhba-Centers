@@ -1514,6 +1514,27 @@ function LessonCard(props: {
   const online = useOnlineStatus();
   const [chosen, setChosen] = useState<Record<string, ReceptionStatus>>({});
   const [walletRow, setWalletRow] = useState<RosterRow | null>(null);
+  // بنود المالك 28/12 (الجزء التاني بند ٧-٢): استرداد وخرج من الحصة — حالة الكومبوننت
+  const [refundExit, setRefundExit] = useState<{ attId: string; sessionId: string; studentId: string; studentName: string; charged: number } | null>(null);
+  const [refundExitReason, setRefundExitReason] = useState("");
+  const [refundExitBusy, setRefundExitBusy] = useState(false);
+  async function submitRefundExit() {
+    if (!refundExit) return;
+    if (refundExitReason.trim().length < 3) { toast.error("اكتب سبب الاسترداد (3 حروف على الأقل) — التدقيق محتاجه."); return; }
+    setRefundExitBusy(true);
+    try {
+      const res = await api<{ refund?: { amount?: number }; ok?: boolean }>("/api/refunds/session-exit", {
+        method: "POST",
+        body: {
+          attendanceId: refundExit.attId, sessionId: refundExit.sessionId, studentId: refundExit.studentId,
+          reason: `استرداد وخرج — ${refundExitReason}`,
+        },
+      });
+      toast.success(`اتسجل استرداد ${((res.refund?.amount ?? refundExit.charged) / 100).toLocaleString("en-EG")} ج وخروج الطالب — إيراد الحصة بينقص بنفس اللحظة.`);
+      setRefundExit(null); setRefundExitReason("");
+      void onRefreshCard(refundExit.sessionId);
+    } catch { /* toast */ } finally { setRefundExitBusy(false); }
+  }
   const phaseMeta = phaseMetaFor(c);
 
   async function markRow(row: RosterRow, status: ReceptionStatus) {
@@ -1698,13 +1719,21 @@ function LessonCard(props: {
                   ) : (
                     <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                       {!row.checkoutAt && c.status === "OPEN" && (
-                        <button onClick={() => void checkout(row, false)} disabled={pending} className="rounded-lg border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1 disabled:opacity-50">
+                        <button onClick={() => void checkout(row, false)} disabled={pending} title="الخروج مفيش فلوس بتتحرك — الفلوس اتحملت وقت الحضور" className="rounded-lg border px-2.5 py-1.5 text-xs font-extrabold hover:bg-muted flex items-center gap-1 disabled:opacity-50">
                           <LogOut className="w-3.5 h-3.5" />خروج
                         </button>
                       )}
                       {row.checkoutAt && user.role === "MANAGER" && (
                         <button onClick={() => void checkout(row, true)} disabled={pending} className="rounded-lg border px-2 py-1.5 text-[10px] font-extrabold text-muted-foreground hover:bg-muted disabled:opacity-50">
                           تراجع خروج
+                        </button>
+                      )}
+                      {/* بنود المالك 28/12 (الجزء التاني بند ٧-٢): استرداد وخرج — للمدير بس:
+                          REFUND مربوط بتحميل الحصة + checkout في نفس العملية */}
+                      {!row.checkoutAt && c.status === "OPEN" && user.role === "MANAGER" && row.charged != null && row.charged > 0 && (
+                        <button onClick={() => setRefundExit({ attId: row.attendanceId!, sessionId: c.sessionId, studentId: row.studentId, studentName: row.name, charged: row.charged })} disabled={pending}
+                          className="rounded-lg border px-2.5 py-1.5 text-xs font-extrabold text-amber-700 hover:bg-muted flex items-center gap-1 disabled:opacity-50" title="استرداد تمن الحصة للطالب وتسجيل خروجه — الفلوس بترجع بقيد">
+                          استرداد وخرج
                         </button>
                       )}
                       {/* §9 محفظة الطالب — دايمًا متاحة حتى بعد الحضور */}
@@ -1781,7 +1810,34 @@ function LessonCard(props: {
           onBalanceChanged={() => { if (c.sessionId) void onRefreshCard(c.sessionId); }}
         />
       )}
+      {/* بنود المالك 28/12 (الجزء التاني بند ٧-٢): استرداد وخرج — سبب إجباري، وتأكيد */}
+      <Dialog open={!!refundExit} onOpenChange={(o) => { if (!o) setRefundExit(null); }}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>استرداد وخرج — {refundExit?.studentName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs font-bold text-muted-foreground bg-muted/50 rounded-xl px-3 py-2 leading-relaxed m-0">
+              الفلوس هترجع للطالب بقيد استرداد مربوط بتحميل الحصة ({((refundExit?.charged ?? 0) / 100).toLocaleString("en-EG")} ج)،
+              وخروجه هيتسجل في نفس العملية — إيراد الحصة بينقص بنفس اللحظة والحركة بتظهر في صندوق اليوم.
+              <b> ده مختلف عن «مسح الرصد»:</b> المسح معناه الطالب ما حضرش ومفيش فلوس دخلت أصلًا.
+            </p>
+            <input className="w-full h-11 rounded-xl border-2 border-input bg-card px-3.5 text-sm font-bold"
+              placeholder="سبب الاسترداد (إجباري)" value={refundExitReason} onChange={(e) => setRefundExitReason(e.target.value)} autoFocus />
+            <div className="flex gap-2">
+              <button onClick={submitRefundExit} disabled={refundExitBusy || refundExitReason.trim().length < 3}
+                className="flex-1 bg-amber-600 text-white font-extrabold rounded-xl py-3 text-sm disabled:opacity-60 flex items-center justify-center gap-2">
+                {refundExitBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Banknote className="w-4 h-4" />}
+                استرداد وخرج ({((refundExit?.charged ?? 0) / 100).toLocaleString("en-EG")} ج)
+              </button>
+              <button onClick={() => setRefundExit(null)} disabled={refundExitBusy} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
+
+
   );
 }
 

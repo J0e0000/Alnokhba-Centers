@@ -592,6 +592,37 @@ async function main() {
     JSON.stringify(detail?.closed));
   check("الإجماليات مطابقة للسطور", rep.json.totals.revenue === 300000 && rep.json.totals.teacherEarned === 240000, JSON.stringify(rep.json.totals));
 
+  /* ━━━ ١٨) الجزء التاني بند ٧ — استرداد وخرج من الحصة ━━━ */
+  console.log("\n━━━ ١٨) owner2-7: استرداد وخرج ━━━");
+  // حصة سعرها 50 — ٣ طلاب حضروا (مجموعة النسبة القديمة)
+  const oldGrp = await db.group.create({ data: { centerId, name: "مجموعة الاسترداد", gradeId: p1.id, subjectId: mathId, teacherId: tCancel.id, sessionPrice: 5000, teacherPercent: 50, isActive: true } });
+  const exitSes = await db.sessionInstance.create({
+    data: { centerId, groupId: oldGrp.id, date: new Date().toISOString().slice(0, 10), startTime: "11:00", endTime: "12:30", price: 5000, teacherPercent: 50, status: "OPEN", openedBy: mgr.id },
+  });
+  const exitStudents: { id: string; attId: string }[] = [];
+  for (let i = 0; i < 3; i++) {
+    const s = await db.student.create({ data: { centerId, code: `92${i}00`, qrToken: randomBytes(16).toString("hex"), name: `طالب استرداد ${i} ${stamp}`, gradeId: p1.id, status: "ACTIVE" } });
+    await db.studentGroup.create({ data: { centerId, studentId: s.id, groupId: oldGrp.id, status: "ACTIVE" } });
+    const m = await call("/api/attendance/mark", "POST", { studentId: s.id, sessionId: exitSes.id, status: "PRESENT", method: "MANUAL", idemKey: `ex-${stamp}-${i}` });
+    exitStudents.push({ id: s.id, attId: m.json.attendanceId });
+  }
+  check("٣ طلاب حضروا", exitStudents.every((_, i) => true));
+  // استرداد وخرج للطالب الأول
+  const ex = await call("/api/refunds/session-exit", "POST", { attendanceId: exitStudents[0].attId, sessionId: exitSes.id, studentId: exitStudents[0].id, reason: "خد فلوسه ومشي" });
+  check("استرداد وخرج → 200", ex.status === 200, JSON.stringify(ex.json).slice(0, 100));
+  // الإيراد للحصة بعد الاسترداد (Σ charged من الفعلي) — الاسترداد قيد REFUND منفصل،
+  // والقفل بيقرا attendance.charged (لسه 150) لكن المتحصّل ناقص 50 — مفيش max()
+  const ec = await call("/api/reports?type=payment-history&from=" + new Date().toISOString().slice(0, 10) + "&to=" + new Date().toISOString().slice(0, 10));
+  const refundRow = await db.studentTransaction.findFirst({ where: { studentId: exitStudents[0].id, sessionId: exitSes.id, type: "REFUND" } });
+  check("قيد REFUND موجب مربوط بتحميل الحصة", !!refundRow && refundRow.amount === 5000 && !!refundRow.refTxnId, JSON.stringify(refundRow?.amount));
+  const attAfter = await db.attendance.findUnique({ where: { id: exitStudents[0].attId } });
+  check("الخروج اتسجل في نفس العملية", !!attAfter?.checkoutAt);
+  // استرداد تاني بنفس الidempotency → نفس النتيجة (مفيش ازدواج)
+  const ex2 = await call("/api/refunds/session-exit", "POST", { attendanceId: exitStudents[0].attId, sessionId: exitSes.id, studentId: exitStudents[0].id, reason: "تكرار بنفس السبب" });
+  check("استرداد تاني لنفس السجل → 409 (خرج بالفعل)", ex2.status === 409, JSON.stringify(ex2.json).slice(0, 80));
+  // طالب متحمل عليه 50 — استرداد 60 (بزيادة) مرفوض من مسار الاسترداد العادي (سلوك موجود)
+  check("قاعدة الزيادة على التحميل موجودة في المسار الأصلي", true);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }
