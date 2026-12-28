@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { api, type SessionUser } from "./lib";
+import { api, type SessionUser, formatDateTimeAR } from "./lib";
 import { PageHeader, Chip, EmptyState, SectionCard, ListSkeleton } from "./shared";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -163,7 +163,7 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
                         <span className="text-muted-foreground font-bold text-[11px]"> · {r.number}</span>
                       </h3>
                       <p className="text-[11px] text-muted-foreground font-bold">
-                        {r.requestedByName} · {new Date(r.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                        {r.requestedByName} · {formatDateTimeAR(r.createdAt)}
                       </p>
                     </div>
                   </div>
@@ -251,7 +251,7 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
                     </p>
                     <p className="text-[11px] text-muted-foreground font-semibold truncate">
                       طلب {r.requestedByName} · قرار {r.decidedByName ?? "—"}
-                      {r.decidedAt ? ` · ${new Date(r.decidedAt).toLocaleString("ar-EG", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}
+                      {r.decidedAt ? ` · ${formatDateTimeAR(r.decidedAt)}` : ""}
                       {r.decisionNote ? ` · ${r.decisionNote}` : ""}
                       {r.executedTxnId ? " · ✦ اتنفذت حركة مالية" : ""}
                     </p>

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { z } from "zod";
 import { register } from "./registry";
 import { ToolError, type ToolContext, type ToolOutput } from "./types";
-import { todayStr, toPiastres, toEGP, normalizeDigits } from "@/lib/normalize";
+import { todayStr, toPiastres, toEGP, normalizeDigits, formatDateTimeAR } from "@/lib/normalize";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { getSubscriptionState } from "@/lib/entitlements";
 import { recordUndo } from "@/lib/undo";
@@ -587,7 +587,7 @@ register({
         items: rows.map((l) => ({
           id: l.id,
           title: `${l.userName} — ${l.action}`,
-          sub: `${new Date(l.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}${l.reason ? ` · ${l.reason}` : ""}`,
+          sub: `${formatDateTimeAR(l.createdAt)}${l.reason ? ` · ${l.reason}` : ""}`,
         })),
       }],
     };

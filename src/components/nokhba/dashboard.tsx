@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { api, fmt, formatTime12, sessionPhase, userCan, type SessionUser } from "./lib";
+import { api, fmt, formatTime12, sessionPhase, userCan, type SessionUser, formatDateOf, dayNameAR } from "./lib";
 import { PageHeader, SectionCard, Loading, EmptyState } from "./shared";
 import { t, useLang, getLang } from "@/lib/lang";
 import { DemoCard } from "./demo-card";
@@ -578,7 +578,7 @@ export function DashboardView({ user, setView, openSession, goScanForSession }: 
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <OpsTabs tab={tab} setTab={setTab} />
           <span className="nkops-label hidden sm:block">
-            {new Date().toLocaleDateString(getLang() === "en" ? "en-GB" : "ar-EG", { weekday: "long", day: "numeric", month: "long" })}
+            {getLang() === "en" ? new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : `${dayNameAR(new Date().getDay())}، ${formatDateOf(new Date())}`}
           </span>
         </div>
 

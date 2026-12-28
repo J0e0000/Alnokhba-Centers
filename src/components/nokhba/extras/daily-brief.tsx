@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatDateOf, dayNameAR } from "../lib";
 import { CalendarDays, MoonStar, Lightbulb, Clock3 } from "lucide-react";
 
 /* ============================================================
@@ -50,7 +51,7 @@ function todayKeyCairo(): string {
 
 function gregorianAr(): string {
   try {
-    return new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+    return `${dayNameAR(new Date().getDay())}، ${formatDateOf(new Date())}`;
   } catch { return todayKeyCairo(); }
 }
 

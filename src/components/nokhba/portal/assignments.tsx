@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatDateTimeAR } from "../lib";
 import {
   NotebookPen, Loader2, AlarmClock, ChevronRight, CheckCircle2, XCircle,
   Video, Save, Send, Info,
@@ -53,7 +54,7 @@ const STATE_STYLE: Record<string, { label: string; cls: string }> = {
 
 function fmtDT(v: string | Date | null): string {
   if (!v) return "—";
-  return new Date(v).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
+  return formatDateTimeAR(v);
 }
 
 function remainingLabel(ms: number): string {

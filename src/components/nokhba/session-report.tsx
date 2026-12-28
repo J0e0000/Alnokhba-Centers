@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatDateOf } from "./lib";
 import { createPortal } from "react-dom";
 import {
   CheckCircle2, ChevronRight, Copy, Loader2, MessageCircle, Send, SkipForward, X,
@@ -35,7 +36,7 @@ export type ReportContext = {
 
 function arDate(iso: string): string {
   try {
-    return new Date(`${iso}T12:00:00`).toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long" });
+    return formatDateOf(`${iso}T12:00:00`);
   } catch { return iso; }
 }
 

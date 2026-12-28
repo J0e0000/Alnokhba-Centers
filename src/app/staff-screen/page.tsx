@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatTimeISO12 } from "@/lib/normalize";
 import QRCode from "qrcode";
 import { toast } from "sonner";
 import { QrCode, LogIn, RefreshCcw, Loader2, ShieldCheck } from "lucide-react";
@@ -80,7 +81,7 @@ export default function StaffScreenPage() {
     else setPhase("pair");
 
     const t = setInterval(() => {
-      setClock(new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+      setClock(formatTimeISO12(new Date()));
     }, 1000);
     return () => {
       aliveRef.current = false;

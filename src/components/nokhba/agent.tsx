@@ -9,7 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api } from "./lib";
+import { api, formatDateTimeAR } from "./lib";
 import type { SessionUser } from "./lib";
 import { startMicRecording, type RecordingSession } from "./voice-recorder";
 import {
@@ -1216,7 +1216,7 @@ function TasksView({ tasks, onOpen, onBack }: {
             <div className="flex items-center gap-2">
               <span className={cn("rounded-full px-2 py-0.5 text-[9.5px] font-black", s.cls)}>{s.label}</span>
               <span className="text-[10px] font-bold text-muted-foreground nk-num ms-auto">
-                {new Date(t.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}
+                {formatDateTimeAR(t.createdAt)}
               </span>
             </div>
             <p className="text-xs font-extrabold leading-relaxed line-clamp-2">{t.title}</p>

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { fmt, formatDateAR, todayStr, BRAND_DEFAULTS, normalizeCenterBranding } from "./lib";
+import { fmt, formatDateAR, todayStr, BRAND_DEFAULTS, normalizeCenterBranding, formatDateOf, formatTimeISO12, dayNameAR } from "./lib";
 import type { CenterInfo } from "./lib";
 import { Phone } from "lucide-react";
 
@@ -350,8 +350,8 @@ function rcType(t?: string | null) {
 
 function receiptStamp(data: ReceiptData): string {
   const d = new Date(data.receipt.createdAt);
-  const date = d.toLocaleDateString("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const time = d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  const date = `${dayNameAR(d.getDay())}، ${formatDateOf(d)}`;
+  const time = formatTimeISO12(d);
   return `${date}، ${time}`;
 }
 

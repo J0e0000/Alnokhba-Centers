@@ -8,7 +8,7 @@ import {
   Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check, Sun, Moon, Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser } from "./lib";
+import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser, formatDateTimeAR } from "./lib";
 import { applyUiColorTheme, normalizeUiColorTheme, type UiColorTheme } from "./skin";
 import { PasswordInput } from "./password-input";
 import { PageHeader, Chip, Loading, SectionCard, EmptyState, useNkMode, type NkMode } from "./shared";
@@ -1361,7 +1361,7 @@ function AuditTab() {
                       <span className="text-muted-foreground font-semibold">{l.userName}</span>، {l.action}
                     </p>
                     <p className="text-[11px] text-muted-foreground font-semibold">
-                      {new Date(l.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                      {formatDateTimeAR(l.createdAt)}
                       {l.reason ? ` · ${l.reason}` : ""}
                     </p>
                   </div>

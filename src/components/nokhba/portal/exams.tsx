@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatDateTimeAR } from "../lib";
 import {
   FileCheck2, Loader2, AlarmClock, ChevronLeft, ChevronRight, ShieldAlert,
   Wifi, WifiOff, CheckCircle2, Circle, AlertTriangle, PlayCircle, XCircle, Video,
@@ -67,7 +68,7 @@ const STATE_STYLE: Record<string, { label: string; cls: string }> = {
 
 function fmtDT(v: string | Date | null): string {
   if (!v) return "—";
-  return new Date(v).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
+  return formatDateTimeAR(v);
 }
 
 function mmss(ms: number): string {

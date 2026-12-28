@@ -10,8 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   api, fmt, formatTime12, formatTimeRange12, DAY_TABS, sessionPhase, todayStr, dayNameAR,
-  userCan, type SessionUser,
-} from "./lib";
+  userCan, type SessionUser, formatDateOf } from "./lib";
 import { PageHeader, Loading, SectionCard, EmptyState } from "./shared";
 import { usePrint, PrintableDaySchedule, type DayScheduleHall } from "./print";
 import {
@@ -1374,7 +1373,7 @@ function DetailsDialog({ slot, flags, isManager, canOpenSessions, isToday, alrea
           )}
           {slot.lastOverrideAt && (
             <p className="text-[10px] font-bold text-muted-foreground">
-              آخر تجاوز معتمد اتسجل {new Date(slot.lastOverrideAt).toLocaleString("ar-EG")}
+              آخر تجاوز معتمد اتسجل {formatDateOf(slot.lastOverrideAt)}
             </p>
           )}
 

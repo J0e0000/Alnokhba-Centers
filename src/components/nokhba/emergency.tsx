@@ -9,7 +9,7 @@ import {
   Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, timeAgoAR, type SessionUser } from "./lib";
+import { api, timeAgoAR, type SessionUser, formatDateOf } from "./lib";
 import { PageHeader, SectionCard, EmptyState, Loading } from "./shared";
 
 type HistoryItem = {
@@ -316,8 +316,8 @@ export function EmergencyView({ user }: { user: SessionUser }) {
                 <MiniStat label="تحصيل (ج)" value={Math.round(recPreview.collected / 100)} />
               </div>
               <p className="text-[11px] font-bold text-muted-foreground">
-                فترة الطوارئ: {new Date(recPreview.period.from).toLocaleDateString("ar-EG")} ← {new Date(recPreview.period.to).toLocaleDateString("ar-EG")}
-                {recPreview.exportedAt ? ` · اتصدر: ${new Date(recPreview.exportedAt).toLocaleString("ar-EG")}` : ""}
+                فترة الطوارئ: {formatDateOf(recPreview.period.from)} ← {formatDateOf(recPreview.period.to)}
+                {recPreview.exportedAt ? ` · اتصدر: ${new Date(recPreview.exportedAt)}` : ""}
               </p>
 
               {recPreview.preview.valid.length > 0 && (

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap, Inbox, CalendarCheck2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api } from "./lib";
+import { api, formatDateTimeAR } from "./lib";
 import { t } from "@/lib/lang";
 import {
   Popover, PopoverContent, PopoverTrigger,
@@ -183,7 +183,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
                           </button>
                         )}
                         <span className="block text-[10px] text-muted-foreground/80 font-bold mt-0.5">
-                          {new Date(n.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                          {formatDateTimeAR(n.createdAt)}
                         </span>
                       </div>
                       <div className="flex flex-col items-center gap-1 shrink-0">

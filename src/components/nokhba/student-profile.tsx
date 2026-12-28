@@ -10,8 +10,7 @@ import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
 import {
   api, fmt, fmtE, formatDateAR, formatTime12, balanceLabel, STUDENT_STATUS, TXN_LABEL,
-  ATTENDANCE_LABEL, PAY_METHOD_LABEL, userCan, userCanRequest, type SessionUser,
-} from "./lib";
+  ATTENDANCE_LABEL, PAY_METHOD_LABEL, userCan, userCanRequest, type SessionUser, formatDateTimeAR } from "./lib";
 import { PageHeader, Chip, BalanceChip, SectionCard, Loading, EmptyState, Stat, MoneyStat, InfoRow } from "./shared";
 import { ContactActions } from "./contact-actions";
 import { SmartPhoneInput } from "./smart-phone-input";
@@ -232,7 +231,7 @@ export function StudentProfileView({ user, studentId, onBack }: {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold truncate">{t.reason ?? PAY_METHOD_LABEL[t.method ?? "CASH"] ?? "—"}{t.byName ? <span className="text-muted-foreground font-semibold"> · {t.byName}</span> : null}</p>
                     <p className="text-[11px] text-muted-foreground font-semibold">
-                      {new Date(t.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      {formatDateTimeAR(t.createdAt)}
                     </p>
                   </div>
                   <span className={cn("font-extrabold nk-num text-sm shrink-0", t.amount >= 0 ? "text-emerald-600 dark:text-emerald-300" : "text-rose-600 dark:text-rose-300")}>

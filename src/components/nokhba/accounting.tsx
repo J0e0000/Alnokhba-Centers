@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
-import { api, fmt, fmtE, formatDateAR, EXPENSE_LABEL, PAY_METHOD_LABEL, todayStr } from "./lib";
+import { api, fmt, fmtE, formatDateAR, EXPENSE_LABEL, PAY_METHOD_LABEL, todayStr, formatTimeISO12 } from "./lib";
 import { PageHeader, MoneyStat, Stat, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
 import { RefundsSection } from "./refunds";
@@ -154,7 +154,7 @@ export function AccountingView() {
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-sm truncate">{m.student?.name ?? "—"}</p>
                       <p className="text-[11px] text-muted-foreground font-semibold">
-                        {PAY_METHOD_LABEL[m.method ?? "CASH"] ?? m.method} · {new Date(m.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
+                        {PAY_METHOD_LABEL[m.method ?? "CASH"] ?? m.method} · {formatTimeISO12(m.createdAt)}
                       </p>
                     </div>
                     <span className={cn("font-extrabold nk-num text-sm shrink-0", m.amount >= 0 ? "text-emerald-600 dark:text-emerald-300" : "text-rose-600 dark:text-rose-300")}>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CreditCard, ChevronLeft, MessageSquareText, Loader2, ClipboardCheck, Clock, XCircle, BadgePercent, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { api, balanceLabel, PAY_METHOD_LABEL, type SessionUser } from "./lib";
+import { api, balanceLabel, PAY_METHOD_LABEL, type SessionUser, formatDateTimeAR, formatDateOf } from "./lib";
 import { PageHeader, Chip, BalanceChip, EmptyState, SectionCard, ListSkeleton } from "./shared";
 import { PaymentPanel } from "./scan";
 import { StudentSearchBar } from "./student-search";
@@ -300,7 +300,7 @@ export function PaymentsView({ user }: { user: SessionUser }) {
     try {
       const res = await api<{ batchLabel: string; created: number; deduped: number; invalidCount: number }>("/api/queue", {
         method: "POST",
-        body: { source: "low_balance", customTitle: `تنبيه مديونية، ${new Date().toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}` },
+        body: { source: "low_balance", customTitle: `تنبيه مديونية، ${formatDateOf(new Date())}` },
       });
       if (res.created > 0) {
         toast.success(`اتجهّزت ${res.created} رسالة تذكير في الطابور${res.deduped ? ` (${res.deduped} اتذكروا قبل كده)` : ""}، افتح «الرسائل» لتبعتها.`, { duration: 5000 });
@@ -409,7 +409,7 @@ export function PaymentsView({ user }: { user: SessionUser }) {
                         <div className="flex-1 min-w-0">
                           <p className="font-bold text-sm truncate">{p.student?.name ?? "—"}</p>
                           <p className="text-[11px] text-muted-foreground font-semibold">
-                            {PAY_METHOD_LABEL[p.method ?? "CASH"] ?? p.method}{p.subject ? ` · ${p.subject}` : ""} · {new Date(p.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                            {PAY_METHOD_LABEL[p.method ?? "CASH"] ?? p.method}{p.subject ? ` · ${p.subject}` : ""} · {formatDateTimeAR(p.createdAt)}
                             {p.byName ? ` · ${p.byName}` : ""}
                           </p>
                         </div>

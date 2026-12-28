@@ -9,7 +9,7 @@ import {
   Grid3x3, Presentation, Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, fmtE, formatDateAR, darkenForAA, STUDENT_STATUS } from "./lib";
+import { api, fmt, fmtE, formatDateAR, darkenForAA, STUDENT_STATUS, formatDateTimeAR, formatDateOf } from "./lib";
 import { PageHeader, MoneyStat, Stat, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { PRICING, pricingBreakdown } from "@/lib/pricing";
 import {
@@ -1516,7 +1516,7 @@ export function AdminSubscriptionsView({ data, reload }: { data: AdminData | nul
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold">{SUB_EVENT_LABEL[e.type] ?? e.type}</span>
                         <span className="text-[10px] font-bold text-muted-foreground nk-num">
-                          {new Date(e.createdAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}
+                          {formatDateTimeAR(e.createdAt)}
                         </span>
                       </div>
                       {e.amount != null && <p className="text-xs font-bold nk-brand-text">المبلغ: {fmt(e.amount)} ج</p>}
@@ -1843,7 +1843,7 @@ export function AdminMonitorView({ data, reload }: { data: AdminData | null; rel
                       {center && <span className="text-muted-foreground"> · {center.name}</span>}
                     </p>
                     <p className="text-[11px] text-muted-foreground font-semibold">
-                      {new Date(l.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                      {formatDateTimeAR(l.createdAt)}
                       {l.reason ? ` · ${l.reason}` : ""}
                     </p>
                   </div>
@@ -2200,7 +2200,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
               <p className="font-extrabold text-sm">{backups.status.scheduleLabel}</p>
               <p className="text-[11px] text-muted-foreground font-semibold">
                 {backups.status.nextScheduledAt
-                  ? `النسخة الجاية: ${new Date(backups.status.nextScheduledAt).toLocaleString("ar-EG", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`
+                  ? `النسخة الجاية: ${formatDateTimeAR(backups.status.nextScheduledAt)}`
                   : "هتتحدد بعد أول تشغيل"}
               </p>
             </div>
@@ -2213,11 +2213,11 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-[11px] font-bold">
           <div className="rounded-xl bg-muted/50 px-3 py-2">
             <span className="text-muted-foreground">آخر نسخة أسبوعية: </span>
-            {backups.status.lastWeeklyAt ? new Date(backups.status.lastWeeklyAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "—"}
+            {backups.status.lastWeeklyAt ? formatDateOf(backups.status.lastWeeklyAt) : "—"}
           </div>
           <div className="rounded-xl bg-muted/50 px-3 py-2">
             <span className="text-muted-foreground">آخر لقطة: </span>
-            {backups.status.lastSuccessAt ? new Date(backups.status.lastSuccessAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "—"}
+            {backups.status.lastSuccessAt ? formatDateTimeAR(backups.status.lastSuccessAt) : "—"}
           </div>
           <div className={cn("rounded-xl px-3 py-2", backups.status.lastError ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300")}>
             {backups.status.lastError ? `آخر خطأ: ${backups.status.lastError.slice(0, 60)}` : "مفيش أخطاء ✓"}
@@ -2243,7 +2243,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
                   <p className="font-bold text-sm truncate">{e.centerName}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold truncate" dir="ltr">{e.file}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold">
-                    {new Date(e.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}، {fmtSize(e.size)}، {e.sheets} شيت
+                    {formatDateTimeAR(e.createdAt)}، {fmtSize(e.size)}، {e.sheets} شيت
                     {e.validated
                       ? <span className="text-emerald-700 font-extrabold dark:text-emerald-300">، متتحقق منها ✓</span>
                       : <span className="text-rose-600 font-extrabold dark:text-rose-400">، فشل التحقق: {e.validationError}</span>}
@@ -2279,7 +2279,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-sm nk-num" dir="ltr">{b.file}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold">
-                    {new Date(b.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}، {fmtSize(b.size)}
+                    {new Date(b.createdAt).toLocaleString("en-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}، {fmtSize(b.size)}
                   </p>
                 </div>
                 <button onClick={() => openPreview(b.file)}
@@ -2302,7 +2302,7 @@ export function AdminBackupsView({ data }: { data: AdminData | null }) {
                 <p className="nk-num" dir="ltr">{previewFor.file}</p>
                 <p className="text-muted-foreground">
                   {previewFor.centerName ? `سنتر: ${previewFor.centerName} · ` : ""}
-                  اتعملت {new Date(previewFor.createdAt).toLocaleString("ar-EG", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}
+                  اتعملت {formatDateOf(previewFor.createdAt)}
                 </p>
               </div>
 
@@ -2815,7 +2815,7 @@ export function BackupRunsPanel() {
                 </span>
               )}
               {r.sizeBytes != null && <span className="nk-num">{(r.sizeBytes / 1048576).toFixed(1)}MB</span>}
-              <span className="nk-num">{new Date(r.startedAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</span>
+              <span className="nk-num">{formatDateTimeAR(r.startedAt)}</span>
             </div>
             {r.error && <p className="w-full text-rose-600 text-[11px] dark:text-rose-400">{r.error}</p>}
             {r.notes && <p className="w-full text-muted-foreground text-[11px]">{r.notes}</p>}

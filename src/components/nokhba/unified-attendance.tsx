@@ -9,7 +9,7 @@ import {
   ChevronDown, ChevronUp, Users, Wifi, WifiOff, RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, normalizeDigits, formatTime12, ATTENDANCE_LABEL, type SessionUser } from "./lib";
+import { api, fmt, normalizeDigits, formatTime12, ATTENDANCE_LABEL, type SessionUser, formatTimeISO12 } from "./lib";
 import { useCaps } from "./caps";
 import { QrCameraScanner } from "./qr-scanner";
 import { feedback, unlockAudio, useWakeLock } from "./feedback";
@@ -278,7 +278,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   // ===== الإيصالات، قلب سجل الطابور =====
   const pushReceipt = useCallback((rc: Omit<Receipt, "id" | "at">) => {
     const id = ++receiptIdRef.current;
-    const full: Receipt = { ...rc, id, at: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) };
+    const full: Receipt = { ...rc, id, at: formatTimeISO12(new Date()) };
     setReceipts((rs) => [full, ...rs].slice(0, 30));
     setFlash(full);
   }, []);
@@ -1913,7 +1913,7 @@ function SyncBadge() {
 function fmtClock(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  return isNaN(d.getTime()) ? "" : formatTimeISO12(d);
 }
 function ymdCairo(offsetDays = 0): string {
   const d = new Date(Date.now() + offsetDays * 86_400_000);

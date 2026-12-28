@@ -9,7 +9,7 @@ import {
   CalendarDays, CalendarPlus, Loader2, ChevronDown, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, normalizeDigits, extractStudentQrToken, formatTime12, sessionPhase, nowHM, ATTENDANCE_LABEL, type SessionUser } from "./lib";
+import { api, fmt, normalizeDigits, extractStudentQrToken, formatTime12, sessionPhase, nowHM, ATTENDANCE_LABEL, type SessionUser, formatTimeISO12, formatDateAR } from "./lib";
 import { PageHeader, SectionCard, Loading, Chip, ChipsSkeleton } from "./shared";
 import { useAcademics, Field, inputCls } from "./students";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -67,8 +67,7 @@ function dayLabel(d: string): string {
   if (d === ymdCairo(1)) return "بكرة";
   if (d === ymdCairo(-1)) return "امبارح";
   try {
-    return new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Cairo" })
-      .format(new Date(`${d}T12:00:00`));
+    return formatDateAR(d);
   } catch { return d; }
 }
 
@@ -389,7 +388,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
       if (opts.fromBalance) parts.push("خصم من الرصيد");
       else if (opts.amountEGP > 0) parts.push(`دفع ${fmt(Math.round(opts.amountEGP * 100))} ج`);
       if (parts.length) {
-        setLog((l) => [{ name: r.student!.name, note: parts.join(" · "), at: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) }, ...l].slice(0, 8));
+        setLog((l) => [{ name: r.student!.name, note: parts.join(" · "), at: formatTimeISO12(new Date()) }, ...l].slice(0, 8));
       }
 
       let msg = payMsg;

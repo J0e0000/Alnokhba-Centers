@@ -7,7 +7,7 @@ import {
   RefreshCw, KeyRound, Power, BookOpen, PackagePlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, PAY_METHOD_LABEL, type SessionUser } from "./lib";
+import { api, fmt, PAY_METHOD_LABEL, type SessionUser, formatTimeISO12 } from "./lib";
 import { Stat, SectionCard, EmptyState, Loading } from "./shared";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -385,7 +385,7 @@ export function CodesView({ user }: { user: SessionUser }) {
                       <td className="px-3 py-2.5 text-[11px] text-muted-foreground font-bold">
                         {s.date === data.stats.today ? "النهاردة" : s.date}
                         {" · "}
-                        {new Date(s.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
+                        {formatTimeISO12(s.createdAt)}
                       </td>
                     </tr>
                   ))}

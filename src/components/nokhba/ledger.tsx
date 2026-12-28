@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, FileText, Printer, Wallet, TriangleAlert, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, formatDateAR, todayStr } from "./lib";
+import { api, fmt, formatDateAR, todayStr, formatTimeISO12 } from "./lib";
 import type { SessionUser } from "./lib";
 import { PageHeader, MoneyStat, Loading, EmptyState } from "./shared";
 import { usePrint } from "./print";
@@ -63,7 +63,7 @@ function shiftDays(days: number): string {
 
 /* ---------- كشف حساب قابل للطباعة (A4) — brief B3.3 ---------- */
 function PrintableStatement({ data }: { data: StatementData }) {
-  const fmtEGP = (pi: number | null | undefined) => (pi == null ? "—" : `${(pi / 100).toLocaleString("ar-EG", { maximumFractionDigits: 2 })} ج`);
+  const fmtEGP = (pi: number | null | undefined) => (pi == null ? "—" : `${(pi / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 })} ج`);
   return (
     <div dir="rtl" style={{ fontFamily: "inherit", color: "#0f172a", fontSize: 12.5 }}>
       <div style={{ borderBottom: "3px solid #0B1F3A", paddingBottom: 10, marginBottom: 14, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -96,7 +96,7 @@ function PrintableStatement({ data }: { data: StatementData }) {
           {data.lines.map((l) => (
             <tr key={l.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
               <td style={{ padding: "5px 8px", textAlign: "center", whiteSpace: "nowrap" }}>
-                {formatDateAR(l.at.slice(0, 10))} <span dir="ltr" style={{ color: "#64748b" }}>{l.at.slice(11, 16)}</span>
+                {formatDateAR(l.at.slice(0, 10))} <span style={{ color: "#64748b" }}>{formatTimeISO12(l.at)}</span>
               </td>
               <td style={{ padding: "5px 8px" }}>{l.reason || TYPE_AR[l.type] || l.type}{l.receiptNumber ? ` — إيصال #${l.receiptNumber}` : ""}</td>
               <td style={{ padding: "5px 8px", textAlign: "center" }}>{l.method ? METHOD_AR[l.method] ?? l.method : "—"}</td>
@@ -263,7 +263,7 @@ export function LedgerView({ user }: { user: SessionUser }) {
                 {data.rows.map((r) => (
                   <tr key={r.id} className="border-t border-border hover:bg-muted/40 transition" title={r.reason ?? undefined}>
                     <td className="px-3 py-2 whitespace-nowrap text-xs font-bold text-muted-foreground">
-                      {formatDateAR(r.at.slice(0, 10))} <span dir="ltr">{r.at.slice(11, 16)}</span>
+                      {formatDateAR(r.at.slice(0, 10))} <span>{formatTimeISO12(r.at)}</span>
                     </td>
                     <td className="px-3 py-2">
                       <span className="font-extrabold">{r.student.name}</span>

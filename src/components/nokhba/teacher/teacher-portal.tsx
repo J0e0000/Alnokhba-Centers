@@ -1041,7 +1041,7 @@ type MoneyData = {
 };
 
 function egp(pi: number): string {
-  return `${(pi / 100).toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ج`;
+  return `${(pi / 100).toLocaleString("en-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ج`;
 }
 
 function TeacherMoney({ teacherName }: { teacherName: string }) {

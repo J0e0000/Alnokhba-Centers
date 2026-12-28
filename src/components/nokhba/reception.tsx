@@ -176,7 +176,7 @@ function phaseMetaFor(c: { phase: string; status: string; kind: string }): { lab
 
 function fmtEGP(pi: number | null | undefined): string {
   if (!pi) return "0 ج";
-  return `${(pi / 100).toLocaleString("ar-EG", { maximumFractionDigits: 2 })} ج`;
+  return `${(pi / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 })} ج`;
 }
 
 /** وقت لحظة ISO → HH:MM بتوقيت القاهرة (نفس نظام السنتر بالظبط) */

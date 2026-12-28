@@ -244,3 +244,36 @@ export function formatDateDMY(dateStr: string): string {
   if (!y || !m || !d) return dateStr ?? "";
   return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
 }
+
+/* ================= صيغ موحّدة للمنصة كلها (مراجعة 28/12 بند ٢٢) =================
+   التاريخ: «28 ديسمبر 2026» بأرقام لاتينية · الوقت: «7:35 م» 12 ساعة بمسافة
+   الأرقام: لاتينية بفاصلة آلاف · العملة: «ج» في الكروت و«جنيه» في التقارير
+   كل الشاشات بتستخدم دول بدل toLocaleString("ar-EG") اللي بيطلع أرقام عربية
+   أو صيغ 24 ساعة أو ISO — مصدر واحد للشكل في كل حتة. */
+
+/** لحظة ISO → «7:35 م» بتوقيت القاهرة (12 ساعة، مسافة قبل ص/م، أرقام لاتينية) */
+export function formatTimeISO12(iso: string | Date): string {
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  if (isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit", hour12: true,
+  }).formatToParts(d).reduce<Record<string, string>>((acc, p) => { acc[p.type] = p.value; return acc; }, {});
+  const suffix = parts.dayPeriod?.toLowerCase().startsWith("p") ? "م" : "ص";
+  const h = parts.hour?.replace(/^0/, "") ?? "";
+  return `${h}:${parts.minute ?? "00"} ${suffix}`;
+}
+
+/** لحظة ISO → «28 ديسمبر 2026 · 7:35 م» — الصيغة الموحدة للتواريخ مع وقت */
+export function formatDateTimeAR(iso: string | Date): string {
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  if (isNaN(d.getTime())) return "";
+  const date = cairoDateStr(d);
+  return `${formatDateAR(date)} · ${formatTimeISO12(d)}`;
+}
+
+/** لحظة ISO → «28 ديسمبر 2026» بتوقيت القاهرة — الصيغة الموحدة للتاريخ لوحده */
+export function formatDateOf(iso: string | Date): string {
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  if (isNaN(d.getTime())) return "";
+  return formatDateAR(cairoDateStr(d));
+}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { SearchCheck, RefreshCw, CheckCircle2, XCircle, AlertTriangle, Globe, History } from "lucide-react";
-import { api } from "./lib";
+import { api, formatDateOf } from "./lib";
 import type { SeoReport, SeoIssue, SeoSeverity } from "@/lib/seo-audit";
 
 /* ============================================================
@@ -123,7 +123,7 @@ export function AdminSeoView() {
           <span>HTML: {Math.round(report.stats.htmlBytes / 1024)}KB</span>
         </div>
         <div className="text-[11.5px] text-muted-foreground font-bold self-center">
-          آخر فحص: {new Date(report.generatedAt).toLocaleString("ar-EG")}<br />
+          آخر فحص: {formatDateOf(report.generatedAt)}<br />
           زمن الفحص: {report.stats.elapsedMs}ms
         </div>
       </div>
@@ -194,7 +194,7 @@ export function AdminSeoView() {
                 <span className="nk-num font-extrabold text-foreground">{s.score ?? "—"}</span>
                 <span>{s.grade ?? ""}</span>
                 <span className="nk-num">حرجة {s.critical ?? 0} · عالية {s.high ?? 0}</span>
-                <span className="ms-auto nk-num">{new Date(h.at).toLocaleString("ar-EG")}</span>
+                <span className="ms-auto nk-num">{formatDateOf(h.at)}</span>
                 <span>— {h.by}</span>
               </div>
             );

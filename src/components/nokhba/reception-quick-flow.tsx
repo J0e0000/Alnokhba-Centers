@@ -50,7 +50,7 @@ type WizTarget =
   | { src: "card"; c: Card };
 
 function egp(pi: number | null | undefined): string {
-  return ((pi ?? 0) / 100).toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return ((pi ?? 0) / 100).toLocaleString("en-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 /** عنوان مفتاح في صف الاختصارات */

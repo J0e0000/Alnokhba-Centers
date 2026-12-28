@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { api, fmt, formatTime12, DAY_TABS, type SessionUser } from "./lib";
+import { api, fmt, formatTime12, DAY_TABS, type SessionUser, formatDateOf } from "./lib";
 import { PageHeader, SectionCard, EmptyState, Loading } from "./shared";
 import { usePrint, PrintableDaySchedule, type DayScheduleHall } from "./print";
 import { ActionSquare, ActionPill } from "./action-button";
@@ -141,7 +141,7 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
     printSheet(
       <PrintableDaySchedule
         dayLabel={dayLabel}
-        dateStr={new Date().toLocaleDateString("ar-EG")}
+        dateStr={formatDateOf(new Date())}
         halls={halls}
         center={user.center}
       />,

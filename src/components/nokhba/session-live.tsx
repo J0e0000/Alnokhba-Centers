@@ -8,7 +8,7 @@ import {
   CalendarX, Send, ScanLine, ReceiptText, Download, EllipsisVertical, Home, Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, fmtE, formatTime12, ATTENDANCE_LABEL, userCan, userCanRequest, type SessionUser } from "./lib";
+import { api, fmt, fmtE, formatTime12, ATTENDANCE_LABEL, userCan, userCanRequest, type SessionUser, formatDateTimeAR, formatTimeISO12 } from "./lib";
 import { Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { usePrint, PrintableAttendanceSheet } from "./print";
 import { feedback } from "./feedback";
@@ -779,8 +779,8 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
             <div className="grid grid-cols-2 gap-2 text-sm">
               <InfoCell label="الحالة الحالية" value={cancelled ? "ملغاة" : closed ? "مقفولة" : "شغالة (مفتوحة)"} />
               <InfoCell label="اليوم" value={s.date} mono />
-              <InfoCell label="فتحت في" value={s.openedAt ? new Date(s.openedAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" }) : "—"} mono />
-              <InfoCell label="اتقفلت في" value={s.closedAt ? new Date(s.closedAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" }) : "—"} mono />
+              <InfoCell label="فتحت في" value={s.openedAt ? formatDateTimeAR(s.openedAt) : "—"} mono />
+              <InfoCell label="اتقفلت في" value={s.closedAt ? formatDateTimeAR(s.closedAt) : "—"} mono />
               <InfoCell label="عدد المسجلين" value={`${isOpenSession ? data.attendance.length : rosterTotal} طالب`} mono />
               {lateCount > 0 && <InfoCell label="متأخرين" value={`${lateCount} طالب`} />}
               {!isOpenSession && <InfoCell label="سعر الحصة" value={`${fmt(s.price)} ج`} mono />}
@@ -1326,7 +1326,7 @@ function ReportStage({ data, user, isOpenSession, closed, roster, presentCount, 
                       <div className="min-w-0">
                         <p className="font-bold truncate">{p.student?.name ?? "—"}</p>
                         <p className="text-[11px] text-muted-foreground font-semibold">
-                          <span className="nk-num">{p.receiptNumber ?? "—"}</span> · {p.createdAt ? new Date(p.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) : ""}
+                          <span className="nk-num">{p.receiptNumber ?? "—"}</span> · {p.createdAt ? formatTimeISO12(p.createdAt) : ""}
                         </p>
                       </div>
                       <span className={cn("nk-num font-extrabold whitespace-nowrap", p.type === "PAYMENT" ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300")} dir="ltr">
@@ -1616,7 +1616,7 @@ function SuspiciousCard({ attempts }: { attempts: AttemptsRes | null }) {
             {a.studentName && <span className="font-bold">{a.studentName}</span>}
             {a.studentCode && <span className="nk-num text-muted-foreground" dir="ltr">كود {a.studentCode}</span>}
             <span className="nk-num text-muted-foreground" dir="ltr">
-              {new Date(a.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+              {formatTimeISO12(a.at)}
             </span>
             {a.riskFlags.length > 0 && (
               <span className="text-amber-700 dark:text-amber-300 font-bold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5 shrink-0" />{a.riskFlags.join(" + ")}</span>

@@ -5,7 +5,7 @@ import { normalizeDigits, extractStudentQrToken, formatEGP, formatTime12, format
 import { BRAND_DEFAULTS, normalizeCenterBranding, type BrandableCenter } from "@/lib/branding";
 import { applyUiColorTheme, normalizeUiColorTheme } from "./skin";
 
-export { normalizeDigits, extractStudentQrToken, formatEGP, formatTime12, formatTimeRange12, formatDateAR, formatDateDMY, dayNameAR, todayStr };
+export { normalizeDigits, extractStudentQrToken, formatEGP, formatTime12, formatTimeRange12, formatDateAR, formatDateDMY, dayNameAR, todayStr, formatTimeISO12, formatDateTimeAR, formatDateOf } from "@/lib/normalize";
 
 // ============================= API =============================
 

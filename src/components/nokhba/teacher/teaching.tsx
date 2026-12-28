@@ -71,7 +71,7 @@ function toLocalInput(d: string | Date | undefined | null): string {
 
 function fmtDT(d: string | undefined): string {
   if (!d) return "—";
-  return new Date(d).toLocaleString("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return new Date(d).toLocaleString("en-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
 function StatusChip({ status }: { status: string }) {

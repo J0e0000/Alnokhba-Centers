@@ -3,7 +3,7 @@ import { ok, handler, readJson } from "@/lib/api";
 import { requireModule } from "@/lib/entitlements";
 import { requireCenterUser, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { toEGP, cleanRaw } from "@/lib/normalize";
+import { toEGP, cleanRaw, formatDateOf } from "@/lib/normalize";
 import { studentBalance } from "@/lib/finance";
 import { waUrl, buildLowBalanceMessage } from "@/lib/messages";
 
@@ -77,7 +77,7 @@ export const POST = handler(async (req: Request) => {
       "{center_name}": center.name,
       "{center_phone}": center.phone ?? "",
       "{student_code}": student.code,
-      "{date}": new Date().toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }),
+      "{date}": formatDateOf(new Date()),
     };
     const raw = t?.body ?? "وصلنا مبلغ {amount} جنيه من {student_name} ({method}). {balance_state} الحالي: {balance} جنيه. شكراً لثقتكم.";
     message = raw;

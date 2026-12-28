@@ -10,7 +10,7 @@ import {
 import { toast } from "sonner";
 import { SiteEnrollShare } from "./site-enroll-share";
 import { cn } from "@/lib/utils";
-import { api } from "./lib";
+import { api, formatDateOf, formatTimeISO12 } from "./lib";
 import { SectionCard, Loading, Chip } from "./shared";
 import { InfoIcon, ActionPill, ActionSquare } from "./action-button";
 import { notifyCapsChanged } from "./caps";
@@ -223,7 +223,7 @@ export function AttendanceTab() {
                     <div className="min-w-0">
                       <p className="font-extrabold text-[13px] truncate">{d.name}</p>
                       <p className="text-[10.5px] text-muted-foreground font-bold nk-num" dir="ltr">
-                        {d.lastSeenAt ? `آخر ظهور ${new Date(d.lastSeenAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}` : "لسه مفتحش الشاشة"}
+                        {d.lastSeenAt ? `آخر ظهور ${formatTimeISO12(d.lastSeenAt)}` : "لسه مفتحش الشاشة"}
                       </p>
                     </div>
                   </div>
@@ -267,7 +267,7 @@ export function AttendanceTab() {
                   <p className="text-[10.5px] text-muted-foreground font-bold">{e.methodLabel}{e.sessionLabel ? `، ${e.sessionLabel}` : ""}</p>
                 </div>
                 <span className="text-[11px] font-extrabold nk-num text-muted-foreground shrink-0" dir="ltr">
-                  {new Date(e.occurredAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
+                  {formatTimeISO12(e.occurredAt)}
                 </span>
               </div>
             ))}
@@ -292,8 +292,8 @@ export function AttendanceTab() {
                     {t.status !== "ACTIVE" && <span className="text-rose-600 text-[11px] font-black"> (مسحوب)</span>}
                   </p>
                   <p className="text-[10.5px] font-bold text-muted-foreground mt-0.5">
-                    ارتبط {new Date(t.boundAt).toLocaleDateString("ar-EG")}
-                    {t.lastUsedAt ? ` · آخر استخدام ${new Date(t.lastUsedAt).toLocaleDateString("ar-EG")}` : " · لسه ما استخدمش"}
+                    ارتبط {formatDateOf(t.boundAt)}
+                    {t.lastUsedAt ? ` · آخر استخدام ${formatDateOf(t.lastUsedAt)}` : " · لسه ما استخدمش"}
                     {t.revokedByName ? ` · سحبه ${t.revokedByName}` : ""}
                   </p>
                 </div>

@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from "recharts";
 import { cn } from "@/lib/utils";
-import { api, fmt, formatDateAR, todayStr } from "./lib";
+import { api, fmt, formatDateAR, todayStr, formatDateOf } from "./lib";
 import type { SessionUser } from "./lib";
 import { PageHeader, MoneyStat, Stat, Loading, EmptyState } from "./shared";
 import { usePrint, PrintableReport } from "./print";
@@ -320,7 +320,8 @@ export function ReportsView({ user }: { user: SessionUser }) {
               ?? moneyCols[0];
             const moneyCol = preferred.key;
             const series = data.rows.slice(0, 14).map((r) => ({
-              name: String(r[labelCol] ?? "—").slice(0, 18),
+              // بند ٢٢: محور الرسم بنفس صيغة التاريخ الموحدة «26 ديسمبر» بدل ISO «2026-12-26»
+              name: formatDateOf(String(r[labelCol] ?? "—")).slice(0, 12) || String(r[labelCol] ?? "—").slice(0, 18),
               value: Math.abs(Number(r[moneyCol] ?? 0)) / 100,
             }));
             const maxVal = series.reduce((m, s) => Math.max(m, s.value), 0);

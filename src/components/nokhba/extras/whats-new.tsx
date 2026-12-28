@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formatDateOf } from "../lib";
 import { Sparkles, X } from "lucide-react";
 import { WHATS_NEW, type WhatsNewEntry } from "@/config/whats-new";
 import { readExtras } from "./flags";
@@ -49,7 +50,7 @@ export function openWhatsNew() {
 
 function fmtDateAR(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
+    return formatDateOf(new Date(`${iso}T12:00:00Z`));
   } catch { return iso; }
 }
 

@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { toEGP, cleanRaw } from "@/lib/normalize";
+import { toEGP, cleanRaw, formatDateOf } from "@/lib/normalize";
 import { studentBalance } from "@/lib/finance";
 import { buildCampaignMessage, waUrl } from "@/lib/messages";
 
@@ -243,10 +243,10 @@ export const POST = handler(async (req: Request) => {
   const batchLabel =
     body.customTitle?.trim() ||
     (source === "low_balance"
-      ? `تنبيه رصيد — ${new Date().toLocaleDateString("ar-EG", { month: "long", year: "numeric" })}`
+      ? `تنبيه رصيد — ${formatDateOf(new Date())}`
       : source === "group"
-        ? `رسالة مجموعة — ${new Date().toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`
-        : `حملة عامة — ${new Date().toLocaleDateString("ar-EG", { day: "numeric", month: "long" })}`);
+        ? `رسالة مجموعة — ${formatDateOf(new Date())}`
+        : `حملة عامة — ${formatDateOf(new Date())}`);
 
   // الرسائل مبنية من قالب السنتر (fallback الافتراضي في messages.ts)
   const withMessages = await Promise.all(
