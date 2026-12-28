@@ -774,7 +774,7 @@ function PortalLogin({ onSuccess, qrNotice }: { onSuccess: () => void; qrNotice?
               <Smartphone className="w-4 h-4 text-muted-foreground" /> رقم الموبايل
             </label>
             <SmartPhoneInput id="pphone" value={phone} onChange={setPhone} disabled={busy} className="[&>input]:h-12 [&>input]:text-base" />
-            <p className="text-[10px] font-bold text-muted-foreground">رقم الطالب أو ولي الأمر المتسجّل عند السنتر، بأي صيغة (+2 لوحدها).</p>
+            <p className="text-[10px] font-bold text-muted-foreground">رقم الطالب أو ولي الأمر المتسجّل عند السنتر، بأي صيغة (+20 لوحدها).</p>
           </div>
 
           <button
@@ -1284,7 +1284,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
       {data.notifications.length === 0 ? (
         <div className="nk-card rounded-2xl p-6 text-center">
           <MessageSquareText className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
-          <p className="font-bold text-sm">مفيش رسايل لسه، كل إعلانات السنتر هتظهر هنا.</p>
+          <p className="font-bold text-sm">إعلانات السنتر بتظهر هنا أول ما ما تتبعت — لسه مفيش رسايل وصلتلك.</p>
         </div>
       ) : (
         <>

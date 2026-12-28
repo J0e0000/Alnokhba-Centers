@@ -4,19 +4,20 @@ import { cn } from "@/lib/utils";
 import { smartPhoneDigits } from "@/lib/normalize";
 
 /* ============================================================
-   SmartPhoneInput، تسجيل الأرقام الذكي (طلب المالك):
-   «خليني لما اكتب الرقم يحط قبله +2 بس ميحذفش حاجة يعني»
-   • +2 ثابتة جوه الحقل قبل الرقم، بتظهر لوحدها من غير ما تكتبها.
+   SmartPhoneInput، تسجيل الأرقام الذكي
+   («+20» الصيغة الدولية الصحيحة لمصر — مراجعة 28/12 بند ٢)
+   • +20 ثابتة جوه الحقل قبل الرقم، والصفر المحلي مش بيتكتب (بيتخزن داخليًا).
    • بيقبل أي صيغة: 01xxxxxxxxx / +201012345678 / 00201012345678 /
      20 101 234 5678 / أرقام عربية ٠١٠…، وبيطبّعها لوحده.
    • مش بيمسح حاجة: الأرقام اللي بتكتبها بتفضل موجودة —
-     التعديل الوحيد هو شيل كود الدولة المكرر (+2/20/0020).
+     التعديل الوحيد هو شيل كود الدولة المكرر (+20/20/0020).
+   • التخزين دايمًا الرقم الوطني (01xxxxxxxxx) والعرض +20 من غير الصفر.
 ============================================================ */
 
 export function SmartPhoneInput({
   value,
   onChange,
-  placeholder = "01xxxxxxxxx",
+  placeholder = "1xxxxxxxxx",
   hasError = false,
   className,
   id,
@@ -32,14 +33,17 @@ export function SmartPhoneInput({
   autoFocus?: boolean;
   disabled?: boolean;
 }) {
+  // العرض جوه الحقل من غير الصفر المحلي عشان مع شريحة +20 يبقى مقروء صح:
+  // +20 1099990002 — والقيمة المخزنة تفضل 01099990002 زي ما هي
+  const shown = value.replace(/^0(?=\d)/, "");
   return (
     <div className={cn("relative", className)} dir="ltr">
-      {/* +2 ثابتة، شريحة واضحة قبل الرقم، منفصلة عن الأرقام عشان متتقراش كجزء منها */}
+      {/* +20 ثابتة، شريحة واضحة قبل الرقم، منفصلة عن الأرقام عشان متتقراش كجزء منها */}
       <span
         aria-hidden
         className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 pr-2.5 text-sm font-extrabold nk-num text-muted-foreground select-none border-r border-border"
       >
-        +2
+        +20
       </span>
       <input
         id={id}
@@ -51,7 +55,7 @@ export function SmartPhoneInput({
           hasError ? "border-rose-300 focus-visible:ring-rose-400" : "border-input",
           "pl-13",
         )}
-        value={value}
+        value={shown}
         placeholder={placeholder}
         autoFocus={autoFocus}
         disabled={disabled}

@@ -67,9 +67,9 @@ function WhatsAppAlertsCard() {
               <span className="block text-sm font-extrabold">تأكيد الدفعات</span>
               <span className="block text-[11px] text-muted-foreground font-semibold">زرار «واتساب للوالد» يظهر بعد كل دفعة ناجحة</span>
             </span>
-            <Switch checked={cfg.waPaymentsEnabled} disabled={busy}
+            <StateSwitch checked={cfg.waPaymentsEnabled} disabled={busy}
               onCheckedChange={(v) => patch({ waPaymentsEnabled: v })}
-              aria-label="تفعيل تنبيهات الدفع" />
+              label="تفعيل تنبيهات الدفع" />
           </label>
 
           <div className="border-t border-border/60" />
@@ -81,9 +81,9 @@ function WhatsAppAlertsCard() {
                 طابور رسايل للطلاب اللي عليهم فلوس، الحد الحالي: {thresholdEGP} ج
               </span>
             </span>
-            <Switch checked={cfg.waLowBalanceEnabled} disabled={busy}
+            <StateSwitch checked={cfg.waLowBalanceEnabled} disabled={busy}
               onCheckedChange={(v) => patch({ waLowBalanceEnabled: v })}
-              aria-label="تفعيل تنبيهات الرصيد" />
+              label="تفعيل تنبيهات الرصيد" />
           </label>
 
           {cfg.waLowBalanceEnabled && (
@@ -107,7 +107,7 @@ function WhatsAppAlertsCard() {
 
         <div className="space-y-1.5">
           <label htmlFor="wa-consent" className="text-xs font-bold text-muted-foreground">
-            ملاحظة الموافقة (شيفا)، سجّل مين من الأولياء وافق يستقبل رسايل
+            ملاحظة موافقة ولي الأمر — اكتب هنا مين من الأولياء وافق يستقبل الرسايل ومتى
           </label>
           <textarea id="wa-consent" rows={2} disabled={busy}
             className="w-full rounded-xl border border-input bg-card px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -343,7 +343,7 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
       {tab === "whatsapp" && <WhatsAppTab />}
       {tab === "staff" && <StaffTab />}
       {tab === "agent" && user.role === "MANAGER" && zakiOn && <AgentBrainTab />}
-      {tab === "prefs" && <PersonalPrefsTab />}
+      {tab === "prefs" && <PersonalPrefsTab isAdmin={user.role === "ADMIN"} />}
       {tab === "audit" && <AuditTab />}
 
       {/* بصمة الإصدار، المدير بيقارنها بآخر commit عشان يتأكد إن التحديث وصل لجهازه */}
@@ -1212,7 +1212,25 @@ function AuditTab() {
 
 // ============================= تفضيلاتي (spec §11) =============================
 
-function PersonalPrefsTab() {
+/** مفتاح بحالة ظاهرة — «شغال/مقفول» جنبه (مراجعة 28/12 بند ٤: كومبوننت واحد بنص واضح في كل المنصة) */
+function StateSwitch({ checked, disabled, onCheckedChange, label }: {
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <span className="flex items-center gap-2 shrink-0">
+      <span className={cn(
+        "text-[10.5px] font-extrabold",
+        checked ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground",
+      )}>{checked ? "شغال" : "مقفول"}</span>
+      <Switch checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} aria-label={label} />
+    </span>
+  );
+}
+
+function PersonalPrefsTab({ isAdmin = false }: { isAdmin?: boolean }) {
   const { mode, setMode: modeSetter } = useNkMode();
   const [language, setLanguage] = useState("ar");
   const [prefs, setPrefs] = useState<Record<string, unknown>>({});
@@ -1245,6 +1263,7 @@ function PersonalPrefsTab() {
   return (
     <div className="space-y-4">
       <SectionCard title="تفضيلاتي الشخصية" icon={<SlidersHorizontal className="w-4 h-4" />}>
+
         <div className="space-y-3.5">
           <div>
             <label className="text-xs font-bold block mb-1.5">المظهر — فاتح أو داكن (لكل جهاز)</label>
@@ -1277,16 +1296,16 @@ function PersonalPrefsTab() {
                 <span className="block text-sm font-extrabold">صوت وشاشة التنبيهات للطالب</span>
                 <span className="block text-[11px] text-muted-foreground font-semibold">تنبيه منبثق وصوت لما وصل إشعار جديد</span>
               </span>
-              <Switch
+              <StateSwitch
                 checked={(prefs.portalChime as boolean) ?? true}
                 onCheckedChange={(v) => { const next = { ...prefs, portalChime: v }; setPrefs(next); void save(); }}
-                aria-label="تفعيل صوت التنبيهات"
+                label="تفعيل صوت التنبيهات"
               />
             </label>
           </div>
 
           <p className="text-[11px] font-bold text-muted-foreground">
-            تفضيلاتك محفوظة على حسابك، بتتبعك على أي جهاز، ومش بتأثر على هوية السنتر.
+            المظهر بيتحفظ على الجهاز ده، وإعداد صوت التنبيهات محفوظ على حسابك وبيتبعك على أي جهاز — ومفيش فيهم حاجة بتأثر على هوية السنتر.
           </p>
 
           <a
@@ -1307,54 +1326,46 @@ function PersonalPrefsTab() {
         </div>
       </SectionCard>
 
-      {/* NK+ حزمة إضافات النخبة — تشغيل/إيقاف فوري على الجهاز ده */}
-      <ExtrasCard />
+      {/* NK+ إضافات النخبة — أدمن المنصة بس (مراجعة 28/12 بند ٣: النصوص الداخلية مش في وش مدير السنتر) */}
+      {isAdmin && <ExtrasCard />}
     </div>
   );
 }
 
 /* ============================================================
-   NK+ حزمة النخبة+ — 5 إضافات بطلب المالك (2026-11-04)
-   كل واحدة سويتش مستقل محفوظ على الجهاز، وبيشتغل فورًا.
+   NK+ إضافات النخبة — للأدمن بس (مراجعة 28/12 بند ٣)
+   كل إضافة سويتش مستقل محفوظ على الجهاز وبيشتغل فورًا.
    الإزالة النهائية من الكود: src/config/extras.ts
 ============================================================ */
 function ExtrasCard() {
   const { flags, setExtra } = useExtras();
   return (
-    <SectionCard title="حزمة النخبة+ ✨" icon={<Sparkles className="w-4 h-4 nk-brand-text" />}>
+    <SectionCard title="إضافات النخبة+" icon={<Sparkles className="w-4 h-4 nk-brand-text" />}>
       <div className="space-y-3">
+        <p className="text-[11px] font-bold text-muted-foreground">
+          إضافات اختيارية بتفعّل على الجهاز الحالي — مش بتظهر لمديري السنترات ولا للموظفين.
+        </p>
         {EXTRAS_KEYS.map((k) => (
           <div key={k} className="rounded-xl border border-border bg-muted/30 p-3">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
               <span className="min-w-0">
-                <span className="block text-sm font-extrabold">{EXTRAS_META[k].emoji} {EXTRAS_META[k].label}</span>
+                <span className="block text-sm font-extrabold">{EXTRAS_META[k].label}</span>
                 <span className="block text-[11px] text-muted-foreground font-semibold mt-0.5">{EXTRAS_META[k].desc}</span>
               </span>
-              <Switch
+              <StateSwitch
                 checked={flags[k]}
                 onCheckedChange={(v) => setExtra(k, v)}
-                aria-label={`تشغيل ${EXTRAS_META[k].label}`}
+                label={`تشغيل ${EXTRAS_META[k].label}`}
               />
             </label>
           </div>
         ))}
-        {/* تلميح الإيستر إيغ — كان مخفي زيادة عن اللزوم */}
-        <div className="rounded-xl border-2 border-dashed nk-brand-border bg-muted/20 p-3">
-          <p className="text-[11.5px] font-extrabold nk-brand-text">🔥 جرّب بنفسك — الإيستر إيغ السري:</p>
-          <ul className="mt-1.5 space-y-1 text-[11px] font-semibold text-muted-foreground list-disc ps-4">
-            <li>من الكمبيوتر (كيبورد): اكتب بأي مكان فاضي في الشاشة (خارج خانات الكتابة) حروف كلمة <b>النخبة</b> متصلة بسرعة</li>
-            <li>من الموبايل أو التابلت: <b>دوس على لوجو السنتر فوق خمس دسات متتالية</b> بسرعة</li>
-          </ul>
-        </div>
         <button
           onClick={openWhatsNew}
           className="w-full rounded-xl border-2 border-border bg-card font-extrabold text-xs py-2.5 hover:bg-muted/60 active:scale-[0.99] transition"
         >
-          🔔 شوف آخر التحديثات
+          شوف آخر التحديثات
         </button>
-        <p className="text-[11px] font-bold text-muted-foreground">
-          دي إضافات اتنصّبت بطلب المالك — بتحبها؟ سيبها شغالة. مش عاجباك؟ اقفلها من هنا وهيختفى فورًا على الجهاز ده، ولو عايز شيلها من كل الأجهزة قول لفريق التطوير يشيلها من الكود.
-        </p>
       </div>
     </SectionCard>
   );

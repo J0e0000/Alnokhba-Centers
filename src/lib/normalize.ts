@@ -78,13 +78,13 @@ export function smartPhoneDigits(raw: string): string {
   return n;
 }
 
-/** عرض ذكي: 01012345678 → +2 01012345678 (صيغة دولية واضحة زي ما المالك طلب)
+/** عرض دولي صحيح: 01012345678 → +20 1012345678 (كود مصر +20 والصفر المحلي متشال — مراجعة 28/12 بند ٢)
  *  بيتحمل الأرقام القديمة المخزنة ناقصة الصفر (1xxxxxxxxx) وبيعرضها صح كمان */
 export function formatPhoneIntl(national: string | null | undefined): string {
   let n = String(national ?? "").replace(/\D/g, "");
   if (!n) return "";
   if (n.length === 10 && n.startsWith("1")) n = "0" + n;
-  return n.startsWith("0") ? `+2 ${n}` : `+2${n}`;
+  return n.startsWith("0") ? `+20 ${n.slice(1)}` : `+20 ${n}`;
 }
 
 /**

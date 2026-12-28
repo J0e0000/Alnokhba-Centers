@@ -389,7 +389,7 @@ function CapRow({ capKey, caps, busy, onToggle, onConfig }: {
             <InfoIcon text={meta.desc} />
           </p>
           <p className="text-[10.5px] font-bold text-muted-foreground mt-0.5">
-            {state.enabled ? "مفعّلة في المركز" : "مقفولة، مبتظهرش لأحد"}
+            {state.enabled ? "مفعّلة في المركز" : "مقفولة — فعّلها من المفتاح جانبك وهتظهر فورًا"}
           </p>
         </div>
         <button
