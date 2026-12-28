@@ -839,7 +839,7 @@ function PortalHome({ data, onGoTab, onRefresh, refreshing, caps }: {
               bal > 0 ? "text-emerald-300" : bal < 0 ? "text-orange-300" : "text-foreground",
             )}
           >
-            {balText}
+            {balText}{" "}
             <span className={cn(
               "text-[10px] font-bold ms-2 align-middle",
               bal > 0 ? "text-emerald-300" : bal < 0 ? "text-orange-300" : "text-muted-foreground",

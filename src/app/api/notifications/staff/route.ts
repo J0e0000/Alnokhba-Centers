@@ -15,6 +15,13 @@ const TECH_NOTIF_RE = /(سلسلة الإيصالات|RC-\d+|≠|backup:pg|اح�
 export const GET = handler(async () => {
   const user = await requireUser();
   const isAdmin = user.role === "ADMIN";
+  // مراجعة 28/12 بند ١٠: البادج = عدد غير المقروء الحقيقي اللي الجرس بيعرضه —
+  // مصدر واحد للحقيقة: نفس القايمة المعروضة. والإشعارات الأقدم من 45 يوم بتعتبى مقروءة تلقائيًا
+  // عشان التكدس القديم ما يفضلش نافخ البادج (كان بيطلع 99+ والقايمة فيها ٣ إشعارات).
+  await db.staffNotification.updateMany({
+    where: { userId: user.id, readAt: null, createdAt: { lt: new Date(Date.now() - 45 * 86400000) } },
+    data: { readAt: new Date() },
+  });
   const items = await db.staffNotification.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: "desc" },
@@ -23,9 +30,7 @@ export const GET = handler(async () => {
   const visible = isAdmin
     ? items
     : items.filter((n) => !TECH_NOTIF_RE.test(`${n.title}\n${n.body}`)).slice(0, 40);
-  const unread = isAdmin
-    ? await db.staffNotification.count({ where: { userId: user.id, readAt: null } })
-    : visible.filter((n) => !n.readAt).length;
+  const unread = visible.filter((n) => !n.readAt).length;
   return ok({
     unread,
     notifications: visible.map((n) => ({

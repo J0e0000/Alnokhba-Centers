@@ -324,6 +324,16 @@ export function ReportsView({ user }: { user: SessionUser }) {
               value: Math.abs(Number(r[moneyCol] ?? 0)) / 100,
             }));
             const maxVal = series.reduce((m, s) => Math.max(m, s.value), 0);
+            // مراجعة 28/12 بند ٧: محور بأرقام مستديرة (0/1000/2000/3000 مش 0/650/1300/2497)
+            const niceScale = (() => {
+              const target = maxVal * 1.1 || 1;
+              const pow = Math.pow(10, Math.floor(Math.log10(target)));
+              const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => target / s <= 4) ?? 10 * pow;
+              const max = Math.ceil(target / step) * step;
+              const ticks: number[] = [];
+              for (let v = 0; v <= max + 1e-9; v += step) ticks.push(Number(v.toFixed(6)));
+              return { max, ticks };
+            })();
             if (maxVal <= 0) {
               return (
                 <div className="nk-card rounded-2xl p-6 print:hidden text-center">
@@ -332,16 +342,20 @@ export function ReportsView({ user }: { user: SessionUser }) {
                 </div>
               );
             }
+            const titleScope = series.length < data.rows.length
+              ? `أول ${series.length} من ${data.rows.length} صف`
+              : `${data.rows.length} ${data.rows.length === 1 ? "صف" : "صفوف"}`;
             return (
               <div className="nk-card rounded-2xl p-4 print:hidden">
-                <h3 className="text-xs font-extrabold text-muted-foreground mb-3">نظرة بيانية — {preferred.label} (أول 14 صف، بالجنيه)</h3>
+                <h3 className="text-xs font-extrabold text-muted-foreground mb-3">نظرة بيانية — {preferred.label} ({titleScope}، بالجنيه)</h3>
                 <div className="h-56" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={series} margin={{ bottom: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--orb-line)" opacity={0.6} />
                       <XAxis dataKey="name" tick={{ fontSize: 10, fill: "var(--orb-mut-strong)" }} interval={0} angle={-20} textAnchor="end" height={55} />
                       <YAxis
-                        domain={[0, Math.ceil(maxVal * 1.1)]}
+                        domain={[0, niceScale.max]}
+                        ticks={niceScale.ticks}
                         tick={{ fontSize: 10, fill: "var(--orb-mut-strong)" }}
                         tickFormatter={(v: number) => v.toLocaleString("en-EG")}
                       />
