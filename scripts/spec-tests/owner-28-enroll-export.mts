@@ -443,6 +443,42 @@ async function main() {
   const outCount = await db.notificationAttempt.count({ where: { dedupeKey: { startsWith: `checkout:${sessionId}:${student.id}` } } });
   check("مفيش رسالة خروج تانية اتولدت", outCount === 1, `count=${outCount}`);
 
+  /* ━━━ ١١) بنود المالك ٩ — رسايل إلغاء الحصة لأولياء أمور المدرس (بدون تكرار) ━━━ */
+  console.log("\n━━━ ١١) owner-9: رسايل الإلغاء ━━━");
+  // مدرس بمجموعتين شغالين — ٥ طلاب (اثنين في المجموعتين مع بعض عشان التمييز)
+  const tCancel = await db.teacher.create({ data: { centerId, name: `أ/ مدرس الإلغاء ${stamp}`, isActive: true } });
+  const grpA = await db.group.create({ data: { centerId, name: "إلغاء-أ", gradeId: p1.id, subjectId: mathId, teacherId: tCancel.id, sessionPrice: 5000, isActive: true } });
+  const grpB = await db.group.create({ data: { centerId, name: "إلغاء-ب", gradeId: grade2.id, subjectId: mathId, teacherId: tCancel.id, sessionPrice: 6000, isActive: true } });
+  const parentNames = ["أ01200000001", "أ01200000002", "أ01200000003", "أ01200000004", "أ01200000005"];
+  const targetIds: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    const s = await db.student.create({ data: { centerId, code: `9000${i}`, qrToken: randomBytes(16).toString("hex"), name: `طالب إلغاء ${i} ${stamp}`, gradeId: i < 3 ? p1.id : grade2.id, parentPhone: `0120000000${i}`, status: "ACTIVE" } });
+    await db.studentGroup.create({ data: { centerId, studentId: s.id, groupId: i < 3 ? grpA.id : grpB.id, status: "ACTIVE" } });
+    if (i === 0) await db.studentGroup.create({ data: { centerId, studentId: s.id, groupId: grpB.id, status: "ACTIVE" } }); // في المجموعتين — لازم رسالة واحدة
+    targetIds.push(s.id);
+  }
+  const sesCancel = await db.sessionInstance.create({
+    data: { centerId, groupId: grpA.id, date: new Date().toISOString().slice(0, 10), startTime: "18:00", endTime: "19:30", price: 5000, teacherPercent: 50, status: "OPEN", openedBy: mgr.id },
+  });
+  const cancelRes = await call(`/api/sessions/${sesCancel.id}`, "POST", { action: "cancel", reason: "المدرس معذر — التعويض السبت" });
+  check("إلغاء الحصة → 200 مع عدد الرسايل", cancelRes.status === 200 && cancelRes.json?.messagesPrepared === 5, JSON.stringify(cancelRes.json));
+  await new Promise((r) => setTimeout(r, 500));
+  const cancelMsgs = await db.notificationAttempt.findMany({ where: { template: "إلغاء حصة" } });
+  check("٥ رسائل إلغاء (مش ٢ ولا ٧) — طالب المجموعتين رسالة واحدة", cancelMsgs.length === 5, `count=${cancelMsgs.length}`);
+  check("كل رسالة مفتاحها cancel:<sessionId>:<studentId>", cancelMsgs.every((m) => m.dedupeKey?.startsWith(`cancel:${sesCancel.id}:`)));
+  check("النص فيه المادة والمدرس والتاريخ والسبب واسم الطالب",
+    cancelMsgs.every((m) => m.bodySnapshot.includes("الرياضيات") && m.bodySnapshot.includes("مدرس الإلغاء") && m.bodySnapshot.includes("التعويض السبت") && m.bodySnapshot.includes("طالب إلغاء")),
+    cancelMsgs[0]?.bodySnapshot.slice(0, 80));
+  // الحصة المفتوحة (من غير مجموعة) — الرسايل للحاضرون بس
+  const sesOpen = await db.sessionInstance.create({
+    data: { centerId, groupId: null, name: "حصة مفتوحة إلغاء", date: new Date().toISOString().slice(0, 10), startTime: "20:00", endTime: "21:00", price: 0, teacherPercent: 0, status: "OPEN", studentSource: "OPEN", openedBy: mgr.id },
+  });
+  await db.attendance.create({ data: { centerId, sessionId: sesOpen.id, studentId: targetIds[0], status: "PRESENT", charged: 0, recordedBy: mgr.id, method: "MANUAL" } });
+  const cancelOpen = await call(`/api/sessions/${sesOpen.id}`, "POST", { action: "cancel", reason: "إلغاء الحصة المفتوحة" });
+  await new Promise((r) => setTimeout(r, 400));
+  const openMsgs = await db.notificationAttempt.findMany({ where: { template: "إلغاء حصة", dedupeKey: { startsWith: `cancel:${sesOpen.id}:` } } });
+  check("الحصة المفتوحة: الرسالة للحاضر بس (حاضر واحد → رسالة واحدة)", openMsgs.length === 1, `count=${openMsgs.length}`);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

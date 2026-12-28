@@ -3,6 +3,7 @@ import { ok, handler, readJson } from "@/lib/api";
 import { NextResponse } from "next/server";
 import { requireCenterUser, requireManager, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
+import { queueParentMessage } from "@/lib/parent-notify";
 import { sessionEconomics } from "@/lib/finance";
 import { hasPermission, canRequest } from "@/lib/permissions";
 
@@ -193,7 +194,72 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
     if (session.status === "CANCELLED") throw new ApiError("الحصة دي متلغاة خلاص.", 409);
     await db.sessionInstance.update({ where: { id }, data: { status: "CANCELLED" } });
     await logAudit({ user, action: AUDIT.SESSION_CANCELLED, entity: "SESSION", entityId: id, reason });
-    return ok({ cancelled: true });
+
+    // بنود المالك 28/12 (بند ٩): رسالة إلغاء لكل ولي أمر طالب مسجل مع المدرس —
+    // المصدر: مجموعات المدرس الشغالة كلها (مش مجموعة الحصة بس) + الطالب النشط.
+    // رسالة واحدة لكل طالب حتى لو عنده أكتر من مجموعة مع نفس المدرس — ومفتاح
+    // cancel:<sessionId>:<studentId> بيمنع التكرار. الحصة من غير مجموعة
+    // (حضور مفتوح): الرسايل لحضور الحصة نفسه بس. تسليم يدوي زي ٧/٨.
+    let messagesPrepared = 0;
+    try {
+      const when = `${session.date} ${session.startTime}-${session.endTime}`;
+      const subjectName = session.name ?? ""; // للحصة المفتوحة
+      let targets: { studentId: string; studentName: string; parentPhone: string | null; subject: string; teacher: string | null }[] = [];
+      if (session.groupId) {
+        const full = await db.sessionInstance.findFirst({
+          where: { id, centerId: user.centerId },
+          select: { group: { select: { subject: { select: { name: true } }, teacher: { select: { name: true } }, teacherId: true } } },
+        });
+        const teacherId = full?.group?.teacherId ?? null;
+        const subject = full?.group?.subject.name ?? "";
+        const teacherName = full?.group?.teacher?.name ?? null;
+        // مجموعات المدرس الشغالة كلها — والطالب النشط المسجل فيها (مميز: طالب في مجموعتين بيتحسب مرة)
+        if (teacherId) {
+          const teacherGroups = await db.group.findMany({
+            where: { centerId: user.centerId, teacherId, isActive: true },
+            select: { id: true },
+          });
+          const regs = await db.studentGroup.findMany({
+            where: { groupId: { in: teacherGroups.map((g) => g.id) }, status: "ACTIVE", student: { status: "ACTIVE" } },
+            select: { studentId: true, student: { select: { name: true, parentPhone: true } } },
+          });
+          const seen = new Set<string>();
+          for (const r of regs) {
+            if (seen.has(r.studentId)) continue;
+            seen.add(r.studentId);
+            targets.push({ studentId: r.studentId, studentName: r.student.name, parentPhone: r.student.parentPhone, subject, teacher: teacherName });
+          }
+        } else {
+          // مجموعة من غير مدرس — أولياء أمور مجموعة الحصة نفسها
+          const regs = await db.studentGroup.findMany({
+            where: { groupId: session.groupId, status: "ACTIVE", student: { status: "ACTIVE" } },
+            select: { studentId: true, student: { select: { name: true, parentPhone: true } } },
+          });
+          targets = regs.map((r) => ({ studentId: r.studentId, studentName: r.student.name, parentPhone: r.student.parentPhone, subject, teacher: null }));
+        }
+      } else {
+        // حضور مفتوح — الحاضرون بس
+        const atts = await db.attendance.findMany({
+          where: { sessionId: id },
+          select: { studentId: true, student: { select: { name: true, parentPhone: true } } },
+        });
+        targets = atts.filter((a) => a.student).map((a) => ({ studentId: a.studentId!, studentName: a.student!.name, parentPhone: a.student!.parentPhone, subject: subjectName || "حصة", teacher: null }));
+      }
+      for (const t of targets) {
+        const res = await queueParentMessage({
+          centerId: user.centerId, studentId: t.studentId, kind: "cancel",
+          dedupeKey: `cancel:${id}:${t.studentId}`,
+          studentName: t.studentName, parentPhone: t.parentPhone,
+          subject: t.subject, teacher: t.teacher,
+          sessionTime: when, centerName: user.center?.name ?? "", reason,
+          createdBy: user.id,
+        });
+        if (res) messagesPrepared += 1;
+      }
+    } catch { // الرسايل مابتوقفش الإلغاء أبدًا
+    }
+
+    return ok({ cancelled: true, messagesPrepared });
   }
 
   if (body.action === "reopen") {

@@ -314,10 +314,12 @@ export function SessionLiveView({ user, sessionId, onBack, onGoScan, initialTab,
     try {
       const canCancelDirect = userCan(user, "CANCEL_SESSION");
       if (canCancelDirect) {
-        await api(`/api/sessions/${sessionId}`, {
+        const res = await api<{ messagesPrepared?: number }>(`/api/sessions/${sessionId}`, {
           method: "POST", body: { action: "cancel", reason: cancelReason },
         });
-        toast.success("الحصة اتلغت، والسبب متسجل في سجل العمليات.");
+        // بنود المالك 28/12 (بند ٩): العدد ظاهر بعد الإلغاء — كام رسالة اتجهزت لأولياء الأمور
+        const n = res?.messagesPrepared ?? 0;
+        toast.success(`الحصة اتلغت، والسبب متسجل في سجل العمليات${n > 0 ? ` — وجاهزنا ${n} رسالة إلغاء لأولياء الأمور في «فحص رسايل الأهل»` : ""}.`);
         setCancelOpen(false);
         setCancelReason("");
       } else {
