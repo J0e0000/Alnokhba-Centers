@@ -1,0 +1,150 @@
+/**
+ * اختبارات المالك 28/12 (مساء) — سلوكية على سيرفر معزول:
+ *  1) إضافة الطالب لمجموعة: NO_GROUPS بقايمة مجموعات صفه بس + قيد الصف سيرفريًا
+ *  2) تصدير Excel حقيقي من الدفتر: شيت «الحركات» بالأعمدة المطلوبة (13:45-٤)
+ * التشغيل: npm run build ثم npx tsx scripts/spec-tests/owner-28-enroll-export.mts
+ */
+import { PrismaClient } from "@prisma/client";
+import { randomBytes } from "node:crypto";
+import { startTestServer, type TestServer } from "./harness.mts";
+
+let db: PrismaClient;
+let srv: TestServer;
+let baseUrl = "";
+const stamp = randomBytes(3).toString("hex");
+let adminToken = "";
+let mgrToken = "";
+
+function check(name: string, cond: boolean, extra = ""): void {
+  console.log(`  ${cond ? "✅" : "❌"} ${name}${extra ? " — " + extra : ""}`);
+  if (!cond) process.exitCode = 1;
+}
+
+async function call(path: string, method: string, body?: unknown, token?: string): Promise<{ status: number; json: any; res: Response }> {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { "content-type": "application/json", cookie: `nokhba_session=${token ?? mgrToken}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => null);
+  return { status: res.status, json, res };
+}
+
+async function main() {
+  console.log("\n━━━ سيرفر الاختبار المعزول ━━━");
+  srv = await startTestServer();
+  baseUrl = srv.baseUrl;
+  db = new PrismaClient({ datasources: { db: { url: `file:${srv.dbFile}` } } });
+
+  const admin = await db.user.create({
+    data: { username: `adm-${stamp}`, passwordHash: "x", name: "أدمن المنصة", role: "ADMIN", isActive: true },
+  });
+  adminToken = randomBytes(32).toString("hex");
+  await db.authSession.create({ data: { token: adminToken, userId: admin.id, expiresAt: new Date(Date.now() + 3600_000) } });
+
+  /* ━━━ سنتر بالمنهج الكامل + مدير ━━━ */
+  const c1 = await call("/api/admin", "POST", { action: "center-create", name: "سنتر اختبار التسجيل", slug: `enr-${stamp}`, fullCurriculum: true }, adminToken);
+  check("إنشاء السنتر 201", c1.status === 201);
+  const centerId = String(c1.json?.center?.id ?? "");
+  const grades = await db.grade.findMany({ where: { centerId }, orderBy: { order: "asc" } });
+  const p1 = grades[0]; // الصف الأول الابتدائي
+  const g3 = grades[11]; // الصف الثالث الثانوي
+
+  const mgr = await db.user.create({
+    data: { username: `mgr-${stamp}`, passwordHash: "x", name: "مدير التسجيل", role: "MANAGER", centerId, isActive: true },
+  });
+  mgrToken = randomBytes(32).toString("hex");
+  await db.authSession.create({ data: { token: mgrToken, userId: mgr.id, expiresAt: new Date(Date.now() + 3600_000) } });
+
+  /* ━━━ ١) إضافة طالب لمجموعة — قايمة مجموعات صفه بس ━━━ */
+  console.log("\n━━━ ١) الطالب مش مسجل في مجموعة → مجموعات صفه بس + قيد الصف ━━━");
+  const subjMath = await db.subject.findFirst({ where: { centerId, key: "math" } });
+  const ownGroup = await db.group.create({
+    data: { centerId, name: "أ", gradeId: p1.id, subjectId: subjMath!.id, sessionPrice: 6600, isActive: true, schedules: { create: { centerId, dayOfWeek: 6, startTime: "16:00", endTime: "17:30", startMin: 16 * 60, endMin: 17 * 60 + 30 } } },
+    include: { schedules: true },
+  });
+  const otherGradeGroup = await db.group.create({
+    data: { centerId, name: "ب3", gradeId: g3.id, subjectId: subjMath!.id, sessionPrice: 8300, isActive: true },
+  });
+  const student = await db.student.create({
+    data: { centerId, code: "10001", qrToken: randomBytes(16).toString("hex"), name: `طالب قايمة المجموعات ${stamp}`, gradeId: p1.id, status: "ACTIVE" },
+  });
+
+  const s1 = await call(`/api/reception/search?q=${encodeURIComponent(student.name)}`, "GET");
+  check("البحث بيرجع kind NO_GROUPS", s1.status === 200 && s1.json?.kind === "NO_GROUPS", JSON.stringify({ kind: s1.json?.kind }));
+  check("الرسالة صريحة باسم الطالب وصفه", String(s1.json?.message ?? "").includes("مش مسجل في أي مجموعة") && String(s1.json?.message ?? "").includes(p1.name), s1.json?.message);
+  const ids = (s1.json?.eligibleGroups ?? []).map((g: { id: string }) => g.id);
+  check("القايمة فيها مجموعة صفه بس — مجموعة تالت ثانوي مش ظاهرة", ids.length === 1 && ids[0] === ownGroup.id, JSON.stringify(ids));
+  const g0 = s1.json?.eligibleGroups?.[0];
+  check("الكارت فيه المواعيد والمدرس والقاعة وعدد المسجلين", g0 && Array.isArray(g0.schedule) && g0.schedule.length === 1 && g0.enrolled === 0 && "room" in g0 && "capacity" in g0, JSON.stringify(g0));
+  check("canManageGroups للمدير", s1.json?.canManageGroups === true);
+
+  // محاولة إضافة مجموعة صف تاني → 422 برسالة واضحة
+  const wrong = await call(`/api/students/${student.id}`, "PATCH", { addGroupIds: [otherGradeGroup.id] });
+  check("إضافة مجموعة صف تاني → 422", wrong.status === 422, JSON.stringify(wrong.json).slice(0, 120));
+  check("الرسالة بتقول إن المجموعة بتاعة صف تاني", String(wrong.json?.error ?? "").includes("ممنوع"), wrong.json?.error);
+
+  // الطالب الجديد في مجموعة صف تاني من POST /api/students → 422
+  const wrongPost = await call("/api/students", "POST", { name: `طالب مسار غلط ${stamp}`, phone: "01000000001", parentName: "ولي أمر", parentPhone: "01100000001", gradeId: p1.id, groupIds: [otherGradeGroup.id] });
+  check("POST طالب جديد بمجموعة صف تاني → 422", wrongPost.status === 422, JSON.stringify(wrongPost.json).slice(0, 120));
+
+  // التسجيل الصح: مجموعة من صفه → 200 وبيظهر في الجدول والحضور
+  const right = await call(`/api/students/${student.id}`, "PATCH", { addGroupIds: [ownGroup.id] });
+  check("التسجيل في مجموعة صفه → 200", right.status === 200, JSON.stringify(right.json).slice(0, 120));
+  const reg = await db.studentGroup.findFirst({ where: { studentId: student.id, groupId: ownGroup.id } });
+  check("العضوية اتسجلت ACTIVE", reg?.status === "ACTIVE");
+  const s2 = await call(`/api/reception/search?q=${encodeURIComponent(student.name)}`, "GET");
+  check("بعد التسجيل البحث مش NO_GROUPS تاني", s2.json?.kind !== "NO_GROUPS", String(s2.json?.kind));
+
+  /* ━━━ ٢) تصدير Excel حقيقي — شيت «الحركات» بالأعمدة المطلوبة ━━━ */
+  console.log("\n━━━ ٢) تصدير Excel — الحركات (13:45-٤) ━━━");
+  const teacher = await db.teacher.create({ data: { centerId, name: `أ/ مدرس الصرف ${stamp}`, isActive: true } });
+  const today = new Date().toISOString().slice(0, 10);
+  await db.studentTransaction.create({ data: { centerId, studentId: student.id, type: "PAYMENT", amount: 10000, method: "CASH", createdBy: mgr.id } });
+  await db.studentTransaction.create({ data: { centerId, studentId: student.id, type: "REFUND", amount: -2000, reason: "استرداد تجربة", createdBy: mgr.id } });
+  await db.expense.create({ data: { centerId, category: "SALARIES", amount: 3000, date: today, note: "راتب الموظف", createdBy: mgr.id, createdByName: "مدير التسجيل" } });
+  await db.expense.create({ data: { centerId, category: "ELECTRICITY", amount: 1500, date: today, note: "كهرباء", createdBy: mgr.id, createdByName: "مدير التسجيل" } });
+  await db.expense.create({ data: { centerId, category: "OTHER", amount: 500, date: today, note: "متفرقات", createdBy: mgr.id, createdByName: "مدير التسجيل" } });
+  await db.centerTransaction.create({ data: { centerId, type: "TEACHER_PAYOUT", amount: -4000, date: today, note: `صرف لمدرس: ${teacher.name}`, refType: "TEACHER", refId: teacher.id, createdBy: mgr.id } });
+
+  const expRaw = await fetch(`${baseUrl}/api/ledger?export=xlsx&from=${today}&to=${today}`, { headers: { cookie: `nokhba_session=${mgrToken}` } });
+  const exp = { status: expRaw.status, ct: expRaw.headers.get("content-type") ?? "", buf: Buffer.from(await expRaw.arrayBuffer()) };
+  check("التصدير 200 وcontent-type xlsx", exp.status === 200 && exp.ct.includes("spreadsheetml"), exp.ct);
+  const buf = exp.buf;
+  check("الملف مش فاضي (أكتر من 4KB)", buf.length > 4000, `${buf.length} bytes`);
+
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  console.log("  [debug] أسماء الشيتات:", wb.worksheets.map((w) => JSON.stringify(w.name)).join(", "));
+  const mv = wb.getWorksheet("الحركات");
+  check("شيت «الحركات» موجود", !!mv);
+  const headers: string[] = [];
+  mv!.getRow(5).eachCell((c) => headers.push(String(c.value ?? "")));
+  check("الأعمدة المطلوبة حرفيًا: التاريخ · النوع · المبلغ · الطالب أو المدرس · طريقة الدفع · مين سجلها",
+    headers.join("|") === "التاريخ|النوع|المبلغ (ج)|الطالب أو المدرس|طريقة الدفع|مين سجلها", headers.join(" · "));
+  const kinds = new Set<string>();
+  let sum = 0;
+  let whoOfPayment = "";
+  mv!.eachRow((row, rn) => {
+    if (rn <= 5) return;
+    if (String(row.getCell(1).value ?? "") === "الإجمالي") return; // سطر الإجمالي — عمود ١ هو الماركر
+    const kind = String(row.getCell(2).value ?? "");
+    kinds.add(kind);
+    sum += Number(row.getCell(3).value ?? 0);
+    if (kind === "تحصيل" && !whoOfPayment) whoOfPayment = String(row.getCell(4).value ?? "");
+  });
+  check("الأنواع المطلوبة كلها ظاهرة: تحصيل · صرف مرتبات · مصروفات تشغيل · استرداد",
+    ["تحصيل", "صرف مرتبات", "مصروفات تشغيل", "استرداد"].every((k) => kinds.has(k)), [...kinds].join(" · "));
+  check("مصروفات أخرى موجودة (نوع 13:05 التالت)", kinds.has("مصروفات أخرى"));
+  check("المجاميع صح: تحصيل 100 − استرداد 20 − مرتبات 70 − تشغيل 15 − أخرى 5 = −10", Math.abs(sum - (-10)) < 0.001, String(sum));
+  check("عمود «الطالب أو المدرس» فيه اسم الطالب في حركة التحصيل", whoOfPayment.includes(student.name.split(" ")[0]), whoOfPayment);
+  const defter = wb.getWorksheet("الدفتر");
+  const week = wb.getWorksheet("ملخص الأسبوع");
+  check("شيتات الدفتر التفصيلي وملخص الأسبوع لسه موجودين", !!defter && !!week);
+
+  await srv.stop();
+  console.log("\n━━━ النتيجة النهائية ━━━");
+}
+
+main().catch((e) => { console.error("✗ الاختبار وقع:", e); process.exitCode = 1; process.exit(1); });

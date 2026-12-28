@@ -62,7 +62,7 @@ export const GET = handler(async (req: Request) => {
   await requireModule(user.centerId, "finance");
   const url = new URL(req.url);
 
-  // ===== تصدير Excel (brief B3.4) — سنتر الدفع ببياناته هو عبر requireCenterExport =====
+  // ===== تصدير Excel (brief B3.4 + مراجعة 28/12 13:45-٤) — سنتر الدفع ببياناته هو عبر requireCenterExport =====
   if (url.searchParams.get("export") === "xlsx") {
     const { requireCenterExport } = await import("@/lib/export-guard");
     await requireCenterExport({ what: "ledger-xlsx", centerId: url.searchParams.get("centerId") });
@@ -71,6 +71,88 @@ export const GET = handler(async (req: Request) => {
     const today = todayStr();
     const fromStr = url.searchParams.get("from") || today;
     const toStr = url.searchParams.get("to") || today;
+
+    // ── الحركات المالية (13:45-٤): كل الفلوس اللي اتحركت فعليًا في الفترة —
+    // تحصيل + استرداد (StudentTransaction) · صرف مرتبات ومصروفات (Expense) ·
+    // صرف مستحقات المدرسين (CenterTransaction TEACHER_PAYOUT). الرسوم (CHARGE)
+    // مش حركة فلوس — بتظهر في شيت الدفتر التفصيلي تحت.
+    const [txns, expenses, payouts] = await Promise.all([
+      db.studentTransaction.findMany({
+        where: { centerId: user.centerId, type: { in: ["PAYMENT", "REFUND"] }, createdAt: { gte: dayStart(fromStr), lte: dayEnd(toStr) } },
+        orderBy: [{ createdAt: "desc" }],
+        take: 5000,
+        select: { id: true, createdAt: true, type: true, amount: true, method: true, createdBy: true, student: { select: { name: true, code: true } } },
+      }),
+      db.expense.findMany({
+        where: { centerId: user.centerId, deletedAt: null, date: { gte: fromStr, lte: toStr } },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        take: 5000,
+        select: { id: true, date: true, category: true, amount: true, note: true, createdBy: true, createdByName: true, createdAt: true },
+      }),
+      db.centerTransaction.findMany({
+        where: { centerId: user.centerId, type: "TEACHER_PAYOUT", date: { gte: fromStr, lte: toStr } },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+        take: 5000,
+        select: { id: true, date: true, amount: true, note: true, refId: true, createdBy: true, createdAt: true },
+      }),
+    ]);
+    const staffIds = [...new Set([...txns.map((r) => r.createdBy), ...expenses.map((r) => r.createdBy), ...payouts.map((r) => r.createdBy)])];
+    const staffMap = new Map(
+      staffIds.length ? (await db.user.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]) : [],
+    );
+    const teacherIds = [...new Set(payouts.map((p) => p.refId).filter((v): v is string => !!v))];
+    const teacherMap = new Map(
+      teacherIds.length ? (await db.teacher.findMany({ where: { id: { in: teacherIds } }, select: { id: true, name: true } })).map((t) => [t.id, t.name]) : [],
+    );
+
+    const cairoStamp = (d: Date) => new Date(d.getTime() + 2 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
+    const METHOD_EXPORT_AR: Record<string, string> = { CASH: "كاش", VODAFONE: "فودافون كاش", INSTAPAY: "انستاباي", WALLET: "محفظة", SETTLEMENT: "تسوية" };
+    const EXP_GROUP_AR = (category: string): string =>
+      category === "SALARIES" ? "صرف مرتبات" : category === "OTHER" ? "مصروفات أخرى" : "مصروفات تشغيل";
+
+    type MoveRow = { when: string; kind: string; amount: number; who: string; method: string; by: string };
+    const moves: MoveRow[] = [];
+    for (const t of txns) {
+      moves.push({
+        when: cairoStamp(t.createdAt),
+        kind: t.type === "PAYMENT" ? "تحصيل" : "استرداد",
+        amount: t.amount / 100,
+        who: `${t.student.name}${t.student.code ? ` (${t.student.code})` : ""}`,
+        method: t.method ? (METHOD_EXPORT_AR[t.method] ?? t.method) : "—",
+        by: staffMap.get(t.createdBy) ?? "—",
+      });
+    }
+    for (const e of expenses) {
+      moves.push({
+        when: `${e.date} ${cairoStamp(e.createdAt).slice(11)}`,
+        kind: EXP_GROUP_AR(e.category),
+        amount: -e.amount / 100,
+        who: e.note?.trim() || "—",
+        method: "—",
+        by: e.createdByName ?? staffMap.get(e.createdBy) ?? "—",
+      });
+    }
+    for (const p of payouts) {
+      moves.push({
+        when: `${p.date} ${cairoStamp(p.createdAt).slice(11)}`,
+        kind: "صرف مرتبات",
+        amount: p.amount / 100, // بتتسجل بإشارة سالبة أصلًا (خروج فلوس)
+        who: teacherMap.get(p.refId ?? "") ?? "مدرس",
+        method: "—",
+        by: staffMap.get(p.createdBy) ?? "—",
+      });
+    }
+    moves.sort((a, b) => (a.when < b.when ? 1 : -1));
+
+    const moveTotals = { collected: 0, refunded: 0, salaries: 0, ops: 0, other: 0 };
+    for (const m of moves) {
+      if (m.kind === "تحصيل") moveTotals.collected += m.amount;
+      else if (m.kind === "استرداد") moveTotals.refunded += Math.abs(m.amount);
+      else if (m.kind === "صرف مرتبات") moveTotals.salaries += Math.abs(m.amount);
+      else if (m.kind === "مصروفات تشغيل") moveTotals.ops += Math.abs(m.amount);
+      else moveTotals.other += Math.abs(m.amount);
+    }
+
     const all = await db.studentTransaction.findMany({
       where: { centerId: user.centerId, createdAt: { gte: dayStart(fromStr), lte: dayEnd(toStr) } },
       orderBy: [{ createdAt: "desc" }],
@@ -81,9 +163,9 @@ export const GET = handler(async (req: Request) => {
         receipt: { select: { number: true } },
       },
     });
-    const staffIds = [...new Set(all.map((r) => r.createdBy))];
-    const staffMap = new Map(
-      staffIds.length ? (await db.user.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]) : [],
+    const detailStaffIds = [...new Set(all.map((r) => r.createdBy))];
+    const detailStaffMap = new Map(
+      detailStaffIds.length ? (await db.user.findMany({ where: { id: { in: detailStaffIds } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]) : [],
     );
 
     const [wThis, wLast] = await Promise.all([weekTotals(user.centerId, cairoWeekBounds(0).start, cairoWeekBounds(0).end), weekTotals(user.centerId, cairoWeekBounds(1).start, cairoWeekBounds(1).end)]);
@@ -100,6 +182,43 @@ export const GET = handler(async (req: Request) => {
 
     const wb = new ExcelJS.Workbook();
     wb.creator = "AlNokhba Management";
+
+    // ── شيت ١: «الحركات» — الأعمدة المطلوبة حرفيًا (13:45-٤) ──
+    const mv = wb.addWorksheet("الحركات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 5 }] });
+    mv.getRow(1).getCell(1).value = `الحركات المالية — ${user.center?.name ?? ""}`;
+    mv.getRow(1).getCell(1).font = { bold: true, size: 16 };
+    mv.getRow(2).getCell(1).value = `الفترة: من ${fromStr} إلى ${toStr} (توقيت القاهرة)`;
+    mv.getRow(3).getCell(1).value = `تاريخ التوليد: ${new Date().toISOString().slice(0, 16).replace("T", " ")} · الموظف: ${user.name}`;
+    const moveHead = ["التاريخ", "النوع", "المبلغ (ج)", "الطالب أو المدرس", "طريقة الدفع", "مين سجلها"];
+    moveHead.forEach((h, i) => {
+      const c = mv.getRow(5).getCell(i + 1);
+      c.value = h;
+      c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B1F3A" } };
+      c.alignment = { horizontal: "center" };
+    });
+    mv.columns.forEach((col) => (col.width = 18));
+    mv.getColumn(1).width = 20;
+    mv.getColumn(4).width = 30;
+    mv.getColumn(6).width = 20;
+    for (const m of moves) {
+      const row = mv.addRow([m.when, m.kind, m.amount, m.who, m.method, m.by]);
+      const amtCell = row.getCell(3);
+      amtCell.numFmt = "#,##0.00";
+      if (m.amount < 0) amtCell.font = { color: { argb: "FFB91C1C" }, bold: true };
+      else amtCell.font = { color: { argb: "FF047857" } };
+    }
+    const totalsRow = mv.addRow([
+      "الإجمالي", `تحصيل ${(moveTotals.collected).toFixed(2)} · استرداد ${(moveTotals.refunded).toFixed(2)} · صرف مرتبات ${(moveTotals.salaries).toFixed(2)} · تشغيل ${(moveTotals.ops).toFixed(2)} · أخرى ${(moveTotals.other).toFixed(2)}`,
+      moveTotals.collected - moveTotals.refunded - moveTotals.salaries - moveTotals.ops - moveTotals.other,
+      "", "", "",
+    ]);
+    totalsRow.getCell(1).font = { bold: true };
+    totalsRow.getCell(2).font = { bold: true, size: 10 };
+    totalsRow.getCell(3).numFmt = "#,##0.00";
+    totalsRow.getCell(3).font = { bold: true };
+
+    // ── شيت ٢: «الدفتر» — حركات الطلاب بالتفصيل (زي ما كانت) ──
     const ws = wb.addWorksheet("الدفتر", { views: [{ rightToLeft: true, state: "frozen", ySplit: 5 }] });
     ws.getRow(1).getCell(1).value = `الدفتر المالي — ${user.center?.name ?? ""}`;
     ws.getRow(1).getCell(1).font = { bold: true, size: 16 };
@@ -118,14 +237,16 @@ export const GET = handler(async (req: Request) => {
     ws.getColumn(4).width = 18;
     ws.getColumn(12).width = 32;
     all.forEach((r) => {
-      const when = new Date(r.createdAt.getTime() + 2 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
+      const when = cairoStamp(r.createdAt);
       ws.addRow([
         when, r.student.name, r.student.code, r.student.parentPhone ?? "", r.student.grade?.name ?? "",
         r.type, r.method ?? "",
         r.amount > 0 ? r.amount / 100 : null, r.amount < 0 ? Math.abs(r.amount) / 100 : null,
-        staffMap.get(r.createdBy) ?? "—", r.receipt?.number ?? "", r.reason ?? "",
+        detailStaffMap.get(r.createdBy) ?? "—", r.receipt?.number ?? "", r.reason ?? "",
       ]);
     });
+
+    // ── شيت ٣: «ملخص الأسبوع» (زي ما كان) ──
     const sum = wb.addWorksheet("ملخص الأسبوع");
     sum.views = [{ rightToLeft: true }];
     sum.addRow(["البند", "الأسبوع الحالي (ج)", "الأسبوع الماضي (ج)"]);

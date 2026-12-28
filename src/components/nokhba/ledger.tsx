@@ -127,6 +127,24 @@ export function LedgerView({ user }: { user: SessionUser }) {
   const monthStart = todayStr().slice(0, 8) + "01";
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(shiftDays(0));
+  // بند ١٣:٤٥-٤ (المالك 28/12): اختيار المدة — يوم · أسبوع · شهر · مخصص
+  const [period, setPeriod] = useState<"day" | "week" | "month" | "custom">("month");
+  function applyPeriod(p: "day" | "week" | "month" | "custom") {
+    const t = todayStr();
+    if (p === "day") { setFrom(t); setTo(t); }
+    else if (p === "week") {
+      // الأسبوع القاهري — السبت أول أسبوع (نفس حساب السيرفر)
+      const back = (new Date().getDay() + 1) % 7;
+      setFrom(shiftDays(-back)); setTo(t);
+    } else if (p === "month") { setFrom(t.slice(0, 8) + "01"); setTo(t); }
+    setPeriod(p); setPage(1);
+  }
+  const PERIOD_CHIPS: { id: typeof period; label: string }[] = [
+    { id: "day", label: "اليوم" },
+    { id: "week", label: "الأسبوع" },
+    { id: "month", label: "الشهر" },
+    { id: "custom", label: "مخصص" },
+  ];
   const [type, setType] = useState("");
   const [method, setMethod] = useState("");
   const [q, setQ] = useState("");
@@ -205,13 +223,30 @@ export function LedgerView({ user }: { user: SessionUser }) {
 
       {/* الفلاتر + التصدير */}
       <div className="flex flex-wrap items-end gap-2">
+        {/* اختيار المدة (13:45-٤): يوم · أسبوع · شهر · مخصص */}
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="اختيار المدة">
+          {PERIOD_CHIPS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => applyPeriod(p.id)}
+              aria-pressed={period === p.id}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-xs font-extrabold transition border",
+                period === p.id ? "nk-brand-bg text-white border-transparent shadow" : "border-border bg-card hover:bg-muted",
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
         <label className="text-xs font-bold text-muted-foreground">
           من
-          <DateInput value={from} onChange={(v) => { setFrom(v); setPage(1); }} aria-label="من تاريخ" className="mt-1 h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
+          <DateInput value={from} onChange={(v) => { setFrom(v); setPeriod("custom"); setPage(1); }} aria-label="من تاريخ" className="mt-1 h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
         </label>
         <label className="text-xs font-bold text-muted-foreground">
           إلى
-          <DateInput value={to} onChange={(v) => { setTo(v); setPage(1); }} aria-label="إلى تاريخ" className="mt-1 h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
+          <DateInput value={to} onChange={(v) => { setTo(v); setPeriod("custom"); setPage(1); }} aria-label="إلى تاريخ" className="mt-1 h-10 w-36 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
         </label>
         <label className="text-xs font-bold text-muted-foreground">
           النوع
@@ -234,8 +269,9 @@ export function LedgerView({ user }: { user: SessionUser }) {
         <a
           href={`/api/ledger?export=xlsx&from=${from}&to=${to}`}
           className="h-10 rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm font-extrabold inline-flex items-center gap-1.5 hover:bg-muted/60"
+          title="ملف Excel فعلي — شيت الحركات (تحصيل · صرف مرتبات · مصروفات تشغيل · استرداد) + الدفتر التفصيلي + ملخص الأسبوع"
         >
-          <Download className="w-4 h-4 text-emerald-600" /> إكسل + ملخص الأسبوع
+          <Download className="w-4 h-4 text-emerald-600" /> إكسل — الحركات
         </a>
       </div>
 
