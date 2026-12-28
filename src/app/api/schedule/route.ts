@@ -52,6 +52,16 @@ export const GET = handler(async () => {
 
   const roomCapMap = new Map(rooms.map((r) => [r.name, r.capacity]));
 
+  // بنود المالك 28/12 (بند ١٢): todayStatus لكل سلوت — حالة حصة النهاردة لنفس السلوت
+  // (OPEN/CLOSED/CANCELLED/null) من SessionInstance بتاريخ النهاردة — استعلام مجمّع واحد
+  const today = todayStr();
+  const todaySessions = await db.sessionInstance.findMany({
+    where: { centerId: user.centerId, date: today, scheduleId: { not: null }, status: { in: ["OPEN", "CLOSED", "CANCELLED"] } },
+    select: { scheduleId: true, status: true, startTime: true, endTime: true },
+  });
+  const todayStatusBySlot = new Map(todaySessions.map((s) => [s.scheduleId!, s.status]));
+  // حالة «شغالة الآن» بتتحسب في الواجهة من الوقت — السيرفر بيعرّف الحالة العامة بس
+
   const days = DAY_ORDER.map((dow) => ({
     dayOfWeek: dow,
     slots: slots
@@ -65,6 +75,8 @@ export const GET = handler(async () => {
         students: s.group._count.students,
         // العدد المتوقع لهذه الحصة (طلب COUNT_CHANGE المعتمد) — null = عدد المسجلين
         expectedCount: s.expectedCount,
+        // بنود المالك 28/12 (بند ١٢): حالة حصة النهاردة للسلوت ده
+        todayStatus: todayStatusBySlot.get(s.id) ?? null,
         // للعرض الشبكي + قفل التزامن
         updatedAt: s.updatedAt.toISOString(),
         lastOverrideAt: s.lastOverrideAt ? s.lastOverrideAt.toISOString() : null,
