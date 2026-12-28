@@ -451,6 +451,8 @@ model Group {
   sessionPrice    Int // piastres
   // عدد الأقساط اللي سعر الحصة بتتقسم عليهم (بنود المالك 28/12) — null = من غير أقساط
   installments    Int?
+  // بنود المالك 28/12 (الجزء التاني بند ٥): أجر المدرس بالحصة بالقروش — null = النسبة القديمة
+  teacherRatePerSession Int?
   teacherPercent  Int               @default(50) // 0..100
   room            String? // ليجاسي: لعرض الاسم — القاعدة الجديدة roomId (يتكتب منها)
   // القاعة كصلة فعلية (FK → Room) — null = المجموعة من غير قاعة مسجلة
@@ -705,6 +707,8 @@ model SessionInstance {
   room              String?
   price             Int // snapshot of group price (piastres) — 0 للحضور المفتوح (مفيش حسابات)
   teacherPercent    Int // snapshot — 0 للحضور المفتوح
+  // snapshot لأجر المدرس الثابت وقت الفتح (بند ٥) — null = النسبة
+  teacherRatePerSession Int?
   status            String       @default("OPEN") // OPEN | CLOSED | CANCELLED
   openedBy          String?
   closedBy          String?

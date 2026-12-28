@@ -255,19 +255,19 @@ export const GET = handler(async (req: Request) => {
         { key: "net", label: "صافي السنتر", type: "money" },
       ];
       rows = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => {
-        // لو فيه تحصيل فعلي أكبر من إيراد الحصص المقفولة (مثلاً حصص لسه مفتوحة أو مدفوعات مباشرة)
-        // بنبني الإيراد من نفس مصدر المحصّل عشان الإيراد ونصيب السنتر والصافي يبقوا متسقين
-        // المعادلة الموحدة زي ما هي (مراجعة 28/12 بند ١ + توضيح 13:05): صافي السنتر =
-        // الإيراد − المصروفات − صرف المدرسين — بس صرف المدرسين معروض جوه «صرف مرتبات»،
-        // و«إجمالي المصروفات» هنا = صرف مرتبات + تشغيل + أخرى = نفس المجموع اللي بيدخل المعادلة
-        const effectiveRevenue = !hasSessionOnlyFilter && d.collected > d.revenue ? d.collected : d.revenue;
+        // بنود المالك 28/12 (الجزء التاني بند ١-٥): تعريف واحد للإيراد —
+        // الإيراد = Σ attendance.charged للحصص المقفولة، والمتحصّل عمود منفصل جنبه —
+        // مفيش max() بينهم (سطر effectiveRevenue القديم اتشال من هنا).
+        // المعادلة الموحدة زي ما هي: صافي السنتر = الإيراد − المصروفات − صرف المدرسين،
+        // و«إجمالي المصروفات» هنا = صرف مرتبات + تشغيل + أخرى = نفس المجموع اللي بيدخل المعادلة.
+        const revenueShown = d.revenue;
         const salariesShown = d.payouts + d.expSalaries;
         const expensesTotal = salariesShown + d.expOps + d.expOther;
-        const net = effectiveRevenue - expensesTotal;
+        const net = revenueShown - expensesTotal;
         return {
           date, present: d.present, privateCount: d.privateCount, privatePresent: d.privatePresent,
-          revenue: effectiveRevenue, teacher: hasSessionOnlyFilter ? d.teacher : d.payouts,
-          center: Math.max(0, effectiveRevenue - (hasSessionOnlyFilter ? d.teacher : d.payouts)),
+          revenue: revenueShown, teacher: hasSessionOnlyFilter ? d.teacher : d.payouts,
+          center: Math.max(0, revenueShown - (hasSessionOnlyFilter ? d.teacher : d.payouts)),
           collected: d.collected,
           salaries: salariesShown, ops: d.expOps, otherExp: d.expOther,
           expenses: expensesTotal, payouts: d.payouts, net,

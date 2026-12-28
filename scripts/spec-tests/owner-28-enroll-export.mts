@@ -490,6 +490,31 @@ async function main() {
   const pub2 = await fetch(`${baseUrl}/api/public/registration?t=${regLink.token}`).then((r) => r.json());
   check("الرقم في رد الرابط العام للتسجيل", pub2?.whatsapp === "01014996636", `wa=${pub2?.whatsapp}`);
 
+  /* ━━━ ١٣) الجزء التاني بند ١ — رقم الفلوس من مصدر واحد + تثبيت سعر الطالب ━━━ */
+  console.log("\n━━━ ١٣) owner2-1: رقم الفلوس من مصدر واحد ━━━");
+  // ٣ مجموعات للصف الأول بـ200 ج للكل
+  const trioIds: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const g = await db.group.create({ data: { centerId, name: `ثلاثي-${i}`, gradeId: p1.id, subjectId: mathId, teacherId: tCancel.id, sessionPrice: 20000, isActive: true } });
+    trioIds.push(g.id);
+  }
+  const paidNow = await call("/api/students", "POST", {
+    name: `طالب الأرقام الموحدة ${stamp}`, phone: "01599990001", parentName: "ولي أمر", parentPhone: "01599990002",
+    gradeId: p1.id, groupIds: trioIds, paidNow: 600,
+  });
+  check("تسجيل بـpaidNow → 201 والأرقام من السيرفر", paidNow.status === 201 && paidNow.json?.totals?.due === 60000 && paidNow.json.totals.paidNowPi === 60000, JSON.stringify(paidNow.json?.totals));
+  const trioStudent = await db.student.findFirst({ where: { centerId, name: { contains: "الأرقام الموحدة" } } });
+  // السعر متثبت على التسجيلات = سعر المجموعة لحظة التسجيل
+  const trioRegs = await db.studentGroup.findMany({ where: { studentId: trioStudent!.id }, select: { priceOverride: true, groupId: true } });
+  check("سعر الطالب متثبت على التسجيلات (snapshot)", trioRegs.every((r) => r.priceOverride === 20000), JSON.stringify(trioRegs));
+  // غيّر سعر مجموعة لـ300 → الطالب القديم لسه 200، والطالب الجديد 300
+  await db.group.update({ where: { id: trioIds[0] }, data: { sessionPrice: 30000 } });
+  const trioRegsAfter = await db.studentGroup.findMany({ where: { studentId: trioStudent!.id, groupId: trioIds[0] }, select: { priceOverride: true } });
+  check("بعد تغيير سعر المجموعة: الطالب القديم لسه بـ200", trioRegsAfter[0]?.priceOverride === 20000);
+  // الدفعة: PAYMENT واحدة 600 — مفيش ازدواج
+  const pays = await db.studentTransaction.findMany({ where: { studentId: trioStudent!.id, type: "PAYMENT" } });
+  check("دفعة واحدة 600 من السيرفر (idempotency واحدة)", pays.length === 1 && pays[0].amount === 60000, JSON.stringify(pays.map((p) => p.amount)));
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

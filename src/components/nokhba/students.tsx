@@ -721,9 +721,11 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
 
     setBusy(true);
     try {
-      const res = await api<{ student: { id: string; code: string; name: string; qrToken: string }; warnings?: string[] }>("/api/students", {
+      // بنود المالك 28/12 (الجزء التاني بند ١-٢): مفيش حساب فلوس في الواجهة —
+      // السيرفر هو اللي بيحسب ويكتب، والشاشة بتعرض الأرقام اللي رجعت منه
+      const res = await api<{ student: { id: string; code: string; name: string; qrToken: string }; warnings?: string[]; totals?: { due: number; paidNowPi: number } }>("/api/students", {
         method: "POST",
-        body: { ...form, phone, parentPhone: pphone },
+        body: { ...form, phone, parentPhone: pphone, paidNow: 0 },
       });
       // Smart detection: تكرار رقم → تحذير فوري للموظف قبل ما يقفل الشاشة
       for (const w of res.warnings ?? []) toast.warning(w, { duration: 9000 });
@@ -734,21 +736,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
       setSaved(s);
       setStep("done");
       onCreated(s);
-      // §5 دفع كاش تلقائي بقيمة المستحق (مجموع أسعار المجموعات المختارة بالقروش) — فشلها مبيوقفش التسجيل
-      const duePiSel = academics?.groups.filter((g) => form.groupIds.includes(g.id)).reduce((acc, g) => acc + (g.price ?? 0), 0) ?? 0;
-      if (duePiSel > 0) {
-        try {
-          const pay = await api<{ receipt: { number: string | number } | null }>("/api/payments", {
-            method: "POST",
-            body: { studentId: s.id, amount: duePiSel / 100, method: "CASH", type: "PAYMENT", note: "دفعة كاش تلقائية — التسجيل", idemKey: `autocash:${s.id}` },
-          });
-          setAutoPaid({ pi: duePiSel, receipt: pay.receipt ? String(pay.receipt.number) : null });
-          window.dispatchEvent(new CustomEvent("nk-payments-changed"));
-          toast.success(`اتسجل دفع كاش تلقائي ${fmt(duePiSel)} ج${pay.receipt ? ` — إيصال #${pay.receipt.number}` : ""}`);
-        } catch { setAutoPaid(null); }
-      } else {
-        setAutoPaid(null);
-      }
+      setAutoPaid(null);
       // «حفظ وتسجيل تالي» (طلب المالك 2026-11-30): المرحلة والمجموعات (والمدرسة) تبقى زي ما هي،
       // الاسم والموبايلات بس بتتظبط للطالب الجديد — تسجيل ورقة كاملة بيبقى ضغطة واحدة
       if (next) {

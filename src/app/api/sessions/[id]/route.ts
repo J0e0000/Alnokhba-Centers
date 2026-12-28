@@ -125,7 +125,14 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
       return NextResponse.json({ error: "الحصة فيها طلاب مش متسجلين", pendingCount }, { status: 409 });
     }
 
-    const econ = await sessionEconomics(session.id);
+    const econFull = await sessionEconomics(session.id);
+    // بنود المالك 28/12 (الجزء التاني بند ١-٤ + بند ٥): القفل يكتب نفس رقم sessionMoney بالظبط —
+    // إعادة فتح وقفل تاني بنفس البيانات = نفس الرقم. الأجر الثابت لو أكبر من الإيراد بيتقص
+    // على الإيراد وسطر اليومية بيسجل الفرق — مفيش رقم سالب على السنتر من غير ما يبان.
+    const teacherEarned = Math.min(econFull.teacherEarned, econFull.revenue);
+    const teacherOverpay = econFull.teacherEarned - teacherEarned;
+    const centerNet = econFull.revenue - teacherEarned;
+    const econ = { ...econFull, teacherShare: teacherEarned, centerShare: centerNet };
 
     await db.$transaction(async (tx) => {
       await tx.sessionInstance.update({
@@ -148,6 +155,16 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
               centerId: user.centerId, teacherId: session.group.teacherId, sessionId: session.id,
               type: "EARNED", amount: econ.teacherShare, date: session.date,
               note: `حصة ${session.group.subject.name} ${session.date}`, createdBy: user.id,
+            },
+          });
+        }
+        // بنود المالك 28/12 (بند ٥): أجر أكبر من الإيراد — الفرق بيتسجل سطر يومية واضح
+        if (!open && teacherOverpay > 0) {
+          await tx.centerTransaction.create({
+            data: {
+              centerId: user.centerId, type: "TEACHER_SHARE", amount: teacherOverpay,
+              date: session.date, note: `أجر مدرس أكبر من إيراد الحصة — الفرق المسجل صفر مستحق (بند ٥)`,
+              refType: "SESSION", refId: session.id, createdBy: user.id,
             },
           });
         }

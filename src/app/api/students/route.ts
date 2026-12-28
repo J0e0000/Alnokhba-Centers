@@ -102,6 +102,8 @@ type CreateBody = {
   subjects?: unknown; // §1 مواد الطالب (array أسماء) — اختياري
   // Batch 2: شعبة/مسار الطالب (إجباري في الواجهة لصفوف الثانوي — سيرفريًا بيتحقق إنه من الصف)
   streamId?: string;
+  // بنود المالك 28/12 (الجزء التاني بند ١-٢): الدفعة الافتتاحية — الحساب سيرفريًا
+  paidNow?: number;
 };
 
 /** POST /api/students — register new student with smart validation */
@@ -165,6 +167,9 @@ export const POST = handler(async (req: Request) => {
       );
     }
   }
+
+  // بنود المالك 28/12 (الجزء التاني بند ١-٢): الدفعة الافتتاحية — الحساب سيرفريًا بس
+  const paidNowEgp = Number(body.paidNow ?? 0);
 
   // §1: تطبيع مواد الطالب — أسماء نصية، ≤10 مواد، JSON string (نفس نمط السكيما)
   function subjectsJson(raw: unknown): string | null {
@@ -242,6 +247,29 @@ export const POST = handler(async (req: Request) => {
         registeredBy: user.id,
         streamId: streamId || null,
       });
+      // بنود المالك 28/12 (الجزء التاني بند ١-٣): سعر الطالب يتثبّت وقت التسجيل —
+      // snapshot على التسجيل = سعر المجموعة لحظة التسجيل، والتحميل بيقرا منه.
+      // تعديل سعر المجموعة بعد كده بيسري على التسجيلات الجديدة بس.
+      await tx.studentGroup.update({
+        where: { studentId_groupId: { studentId: st.id, groupId: g.id } },
+        data: { priceOverride: g.sessionPrice },
+      });
+    }
+    // بنود المالك 28/12 (الجزء التاني بند ١-٢): الدفعة الافتتاحية سيرفريًا بالكامل —
+    // الواجهة بتبعت paidNow (اختياري) والسيرفر بيحسب ويكتب PAYMENT بنفس المعاملة
+    // (idempotency autocash:<studentId> موجود بالفعل) — مفيش حساب في الواجهة.
+    if (paidNowEgp > 0) {
+      const amt = Math.round(paidNowEgp * 100);
+      if (amt > 0) {
+        await tx.studentTransaction.create({
+          data: {
+            centerId: user.centerId, studentId: st.id, type: "PAYMENT",
+            amount: amt, method: "CASH", createdBy: user.id,
+            reason: `تحصيل عند التسجيل — المستحق ${groups.reduce((s, g) => s + g.sessionPrice, 0) / 100} ج`,
+            idemKey: `autocash:${st.id}`,
+          },
+        });
+      }
     }
     return { st, hier };
   }
@@ -320,7 +348,12 @@ export const POST = handler(async (req: Request) => {
     inverse: { id: student.id, status: "ACTIVE" },
   });
 
-  return ok({ student: { id: student.id, code: student.code, name: student.name, qrToken: student.qrToken, hierarchical }, warnings: dupWarnings }, { status: 201 });
+  return ok({
+    student: { id: student.id, code: student.code, name: student.name, qrToken: student.qrToken, hierarchical },
+    warnings: dupWarnings,
+    // بنود المالك 28/12 (الجزء التاني بند ١-٢): الأرقام النهائية من السيرفر — الشاشة تعرضها زي ما هي
+    totals: { due: groups.reduce((s, g) => s + g.sessionPrice, 0), paidNowPi: Math.round(paidNowEgp * 100) },
+  }, { status: 201 });
 });
 
 /** PUT /api/students — quick helper: price override for a registration (manager) */

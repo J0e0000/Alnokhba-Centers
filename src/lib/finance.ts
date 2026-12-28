@@ -40,6 +40,122 @@ export function effectivePrice(
   return priceOverride ?? groupPrice ?? sessionPrice ?? 0;
 }
 
+/* ============================================================
+   بنود المالك 28/12 — الجزء التاني بند ١: رقم الفلوس من مصدر واحد
+   ------------------------------------------------------------
+   كل شاشة وتقرير ورسالة بتاخد الأرقام من الدوال دي بس —
+   ممنوع أي حساب مبلغ في الواجهة، ومفيش نسخ تانية للحسابات.
+   money-trace (scripts/money-trace.ts) بيطبع المسارات الخمسة لأي فرق.
+============================================================ */
+
+export type StudentMoney = {
+  charged: number; // مجموع التحميلات (attendance.charged عبر قيود CHARGE السالبة) — بالقروش
+  paid: number; // مجموع المدفوع (PAYMENT + ADJUSTMENT الإيجابي)
+  balance: number; // رصيد الليدجر = SUM(amount)
+  priceToday: number; // سعر اليوم الفعلي للطالب (snapshot التسجيل ثم السعر)
+  priceSource: "REGISTRATION" | "GROUP" | "NONE";
+};
+
+/** رقم الفلوس الواحد للطالب — من الليدجر + تسجيلاته */
+export async function studentMoney(studentId: string): Promise<StudentMoney> {
+  const [agg, regs, student] = await Promise.all([
+    db.studentTransaction.aggregate({
+      _sum: { amount: true },
+      where: { studentId },
+    }),
+    db.studentGroup.findMany({
+      where: { studentId, status: "ACTIVE" },
+      select: { priceOverride: true, group: { select: { sessionPrice: true } } },
+    }),
+    db.student.findUnique({ where: { id: studentId }, select: { id: true } }),
+  ]);
+  if (!student) throw new Error("الطالب مش موجود.");
+  // التحميل = قيود CHARGE السالبة (القيمة المطلقة)؛ المدفوع = الإيجابي (دفع/تسوية)
+  const txnRows = await db.studentTransaction.findMany({
+    where: { studentId, type: { in: ["CHARGE", "PAYMENT", "ADJUSTMENT", "REFUND"] } },
+    select: { type: true, amount: true },
+  });
+  let charged = 0;
+  let paid = 0;
+  for (const t of txnRows) {
+    if (t.type === "CHARGE") charged += Math.abs(t.amount);
+    else if (t.amount > 0) paid += t.amount;
+  }
+  // سعر الطالب: أول تسجيل له سعر متثبت (override) وإلا سعر مجموعته — snapshot التسجيل هو المرجع
+  const regPrice = regs.map((r) => r.priceOverride).filter((v): v is number => v != null);
+  const groupPrice = regs.map((r) => r.group.sessionPrice).filter((v): v is number => v != null);
+  const priceToday = regPrice[0] ?? groupPrice[0] ?? 0;
+  return {
+    charged,
+    paid,
+    balance: agg._sum.amount ?? 0,
+    priceToday,
+    priceSource: regPrice.length > 0 ? "REGISTRATION" : groupPrice.length > 0 ? "GROUP" : "NONE",
+  };
+}
+
+export type SessionMoney = {
+  presentCount: number;
+  revenue: number; // Σ attendance.charged — التعريف الواحد للإيراد (بند ١-٥)
+  collected: number; // المتحصّل فعلاً — عمود منفصل جنبه، مفيش max() بينهم
+  outstanding: number; // revenue − collected (ممكن يكون سالب لو اتحصّل زيادة)
+  teacherEarned: number;
+  centerNet: number;
+  // أسماء توافق للكود القديم — نفس الأرقام بالظبط (بند ١: مفيش حساب تاني)
+  totalRevenue: number; // = revenue
+  teacherShare: number; // = teacherEarned
+  centerShare: number; // = centerNet
+};
+
+/** رقم الفلوس الواحد للحصة — sessionEconomics القديمة اتحولت لهنا (اسم واحد مفيش نسختين) */
+export async function sessionMoney(sessionId: string): Promise<SessionEconomics> {
+  const session = await db.sessionInstance.findUnique({
+    where: { id: sessionId },
+    include: {
+      attendance: { where: { status: { in: ["PRESENT", "LATE"] } } },
+      group: { select: { sessionPrice: true, teacherPercent: true, teacherRatePerSession: true } },
+    },
+  });
+  if (!session) throw new Error("الحصة دي مش موجودة.");
+
+  let revenue = 0;
+  let presentCount = 0;
+  for (const att of session.attendance) {
+    presentCount += 1;
+    revenue += att.charged ?? 0;
+  }
+  const collectedAgg = await db.studentTransaction.aggregate({
+    _sum: { amount: true },
+    where: { sessionId, type: "PAYMENT" },
+  });
+  const collected = collectedAgg._sum.amount ?? 0;
+
+  // الأجر: مبلغ ثابت لو متحدد (بند ٥)، وإلا النسبة للسجلات القديمة — القص على الإيراد
+  // بيتم وقت القفل مع سطر اليومية، هنا الرقم المحتسب زي ما هو
+  const rate = session.group?.teacherRatePerSession ?? null;
+  let teacherEarned: number;
+  if (rate != null) teacherEarned = presentCount * rate;
+  else {
+    const pct = session.group?.teacherPercent ?? 50;
+    teacherEarned = Math.round((revenue * pct) / 100);
+  }
+  return {
+    presentCount,
+    revenue,
+    collected,
+    outstanding: revenue - collected,
+    teacherEarned,
+    centerNet: revenue - teacherEarned,
+    // أسماء توافق للكود القديم — نفس الأرقام بالظبط (بند ١: مفيش حساب تاني)
+    totalRevenue: revenue,
+    teacherShare: teacherEarned,
+    centerShare: revenue - teacherEarned,
+  };
+}
+
+/** توافق أسماء قديم — كل المستدعين القديمين بيمشوا على sessionMoney */
+export const sessionEconomics = sessionMoney;
+
 /** Amount due for one session given current balance */
 export function amountDueToday(price: number, balance: number): number {
   // balance >= 0 (credit): pay price - credit (min 0)
@@ -47,51 +163,8 @@ export function amountDueToday(price: number, balance: number): number {
   return Math.max(price - Math.max(balance, 0) + Math.abs(Math.min(balance, 0)), 0);
 }
 
-export type SessionEconomics = {
-  presentCount: number;
-  totalRevenue: number;
-  teacherShare: number;
-  centerShare: number;
-  collected: number;
-  outstanding: number;
-};
-
-/** Compute the full economics of a session from attendance + payments */
-export async function sessionEconomics(sessionId: string): Promise<SessionEconomics> {
-  const session = await db.sessionInstance.findUnique({
-    where: { id: sessionId },
-    include: {
-      attendance: { where: { status: { in: ["PRESENT", "LATE"] } } },
-      group: { select: { sessionPrice: true, teacherPercent: true } },
-    },
-  });
-  if (!session) throw new Error("الحصة دي مش موجودة.");
-
-  let totalRevenue = 0;
-  let presentCount = 0;
-  for (const att of session.attendance) {
-    presentCount += 1;
-    totalRevenue += att.charged ?? 0;
-  }
-  const pct = session.teacherPercent ?? session.group?.teacherPercent ?? 50;
-  const teacherShare = Math.round((totalRevenue * pct) / 100);
-  const centerShare = totalRevenue - teacherShare;
-
-  const payAgg = await db.studentTransaction.aggregate({
-    _sum: { amount: true },
-    where: { sessionId, type: "PAYMENT" },
-  });
-  const collected = payAgg._sum.amount ?? 0;
-
-  return {
-    presentCount,
-    totalRevenue,
-    teacherShare,
-    centerShare,
-    collected,
-    outstanding: totalRevenue - collected,
-  };
-}
+// SessionEconomics القديمة اتحولت لـSessionMoney (بند ١ من الجزء التاني — اسم واحد مفيش نسختين).
+// المواضع اللي كانت بتقرا totalRevenue/teacherShare من النوع القديم بتتظبط على revenue/teacherEarned.
 
 /** Expected cash in drawer for a center+date: opening + cash in − cash out */
 export async function expectedCash(centerId: string, date: string): Promise<{
