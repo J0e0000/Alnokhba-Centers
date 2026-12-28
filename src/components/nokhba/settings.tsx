@@ -283,15 +283,16 @@ function AgentBrainTab() {
   );
 }
 
+/* مراجعة 28/12 13:05: من ٨ تابات لـ٤ + «إعدادات متقدمة» في الآخر —
+   «هوية ورسايل» (الهوية + قوالب واتساب) · «الفريق» (الموظفين) · «الحضور» · «سجل العمليات»،
+   و«تفضيلاتي» خرجت من الإعدادات لقائمة حساب المستخدم جنب «تسجيل الخروج»،
+   و«أقسام المنتج» و«زكي» بقوا في صفحة «إعدادات متقدمة» واحدة في الآخر */
 const TABS = [
-  { id: "branding", label: "هوية السنتر", icon: <Palette className="w-4 h-4" /> },
+  { id: "identity", label: "هوية ورسايل", icon: <Palette className="w-4 h-4" /> },
   { id: "attendance", label: "الحضور", icon: <ScanLine className="w-4 h-4" /> },
-  { id: "modules", label: "أقسام المنتج", icon: <Grid3x3 className="w-4 h-4" /> },
-  { id: "whatsapp", label: "قوالب واتساب", icon: <MessageCircle className="w-4 h-4" /> },
-  { id: "staff", label: "الموظفين", icon: <Users className="w-4 h-4" /> },
-  { id: "agent", label: "زكي، العقل الذكي", icon: <Sparkles className="w-4 h-4" /> },
-  { id: "prefs", label: "تفضيلاتي", icon: <SlidersHorizontal className="w-4 h-4" /> },
+  { id: "staff", label: "الفريق", icon: <Users className="w-4 h-4" /> },
   { id: "audit", label: "سجل العمليات", icon: <ScrollText className="w-4 h-4" /> },
+  { id: "advanced", label: "إعدادات متقدمة", icon: <Grid3x3 className="w-4 h-4" /> },
 ] as const;
 
 export function SettingsView({ user, userModules, singleTenant = false, onBrandingChanged }: {
@@ -302,28 +303,20 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
   singleTenant?: boolean;
   onBrandingChanged: (c: SessionUser["center"]) => void;
 }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("branding");
-  // زكي مقفول للحساب/النسخة → مفيش تاب «زكي، العقل الذكي» (والسيرفر بيرفض الـ API كمان)
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("identity");
+  // زكي مقفول للحساب/النسخة → قسم زكي بيتخفي جوه «إعدادات متقدمة» (والسيرفر بيرفض الـ API كمان)
   const zakiOn = userModules?.ai_agent?.enabled !== false;
-  // نسخة السنتر: تاب «أقسام المنتج» مش للمدير — بيتحكم فيه أدمن المنصة من لوحة الأدمن
+  // نسخة السنتر: أقسام المنتج مش للمدير — بيتحكم فيه أدمن المنصة من لوحة الأدمن
   const modulesTabVisible = user.role === "MANAGER" && !singleTenant;
-  // لو التاب الحالي اتخفى بعد تحديث الأقسام/الصلاحيات → نرجّع للـ branding (مفيش منطقة فاضية)
-  useEffect(() => {
-    if (tab !== "agent" && tab !== "modules") return;
-    if ((tab === "agent" && (!zakiOn || user.role !== "MANAGER")) || (tab === "modules" && !modulesTabVisible)) {
-      setTab("branding");
-    }
-  }, [tab, zakiOn, modulesTabVisible, user.role]);
 
   return (
     <div className="space-y-4">
-      <PageHeader title="الإعدادات" subtitle="هوية السنتر والقوالب والموظفين والسجل" />
+      <PageHeader title="الإعدادات" subtitle="هوية ورسايل · الفريق · الحضور · سجل العمليات" />
 
       <div className="flex flex-wrap gap-1.5 pb-1">
         {TABS.filter((t) => {
-          if (user.role !== "MANAGER" && (t.id === "agent" || t.id === "attendance" || t.id === "modules")) return false;
-          if (t.id === "modules" && !modulesTabVisible) return false;
-          if (t.id === "agent" && !zakiOn) return false;
+          if (user.role !== "MANAGER" && (t.id === "attendance" || t.id === "advanced")) return false;
+          if (t.id === "advanced" && !modulesTabVisible && !(user.role === "MANAGER" && zakiOn)) return false;
           return true;
         }).map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
@@ -336,15 +329,26 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
         ))}
       </div>
 
-      {tab === "branding" && <BrandingTab user={user} singleTenant={singleTenant} onBrandingChanged={onBrandingChanged} />}
+      {tab === "identity" && (
+        <>
+          <BrandingTab user={user} singleTenant={singleTenant} onBrandingChanged={onBrandingChanged} />
+          <WhatsAppTab user={user} />
+        </>
+      )}
       {/* الحضور (قدرات المركز) للمدير بس، السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
       {tab === "attendance" && user.role === "MANAGER" && <AttendanceTab />}
-      {tab === "modules" && modulesTabVisible && <ModulesTab />}
-      {tab === "whatsapp" && <WhatsAppTab user={user} />}
       {tab === "staff" && <StaffTab />}
-      {tab === "agent" && user.role === "MANAGER" && zakiOn && <AgentBrainTab />}
-      {tab === "prefs" && <PersonalPrefsTab isAdmin={user.role === "ADMIN"} />}
       {tab === "audit" && <AuditTab />}
+      {/* إعدادات متقدمة — صفحة واحدة في الآخر: أقسام المنتج + زكي (مراجعة 28/12 13:05) */}
+      {tab === "advanced" && (
+        <>
+          {modulesTabVisible && <ModulesTab />}
+          {user.role === "MANAGER" && zakiOn && <AgentBrainTab />}
+          {!modulesTabVisible && !(user.role === "MANAGER" && zakiOn) && (
+            <div className="nk-card rounded-2xl"><EmptyState title="مفيش إعدادات متقدمة لحسابك" hint="أقسام المنتج بتتحكم منها لو كانت مفعولة لحسابك." /></div>
+          )}
+        </>
+      )}
 
       {/* بصمة الإصدار، المدير بيقارنها بآخر commit عشان يتأكد إن التحديث وصل لجهازه */}
       <p className="text-center text-[10.5px] font-bold text-muted-foreground/60 pt-1" dir="ltr">
@@ -1409,7 +1413,7 @@ function StateSwitch({ checked, disabled, onCheckedChange, label }: {
   );
 }
 
-function PersonalPrefsTab({ isAdmin = false }: { isAdmin?: boolean }) {
+export function PersonalPrefsTab({ isAdmin = false }: { isAdmin?: boolean }) {
   const { mode, setMode: modeSetter } = useNkMode();
   const [language, setLanguage] = useState("ar");
   const [prefs, setPrefs] = useState<Record<string, unknown>>({});

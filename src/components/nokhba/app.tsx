@@ -124,6 +124,8 @@ const ExpensesView = dynamic(() => import("./expenses-view").then((m) => m.Expen
 const PrivateSessionsView = dynamic(() => import("./private-sessions-view").then((m) => m.PrivateSessionsView), { loading: () => <ViewLoading /> });
 const RegistrationManagerView = dynamic(() => import("./self-registration").then((m) => m.RegistrationManagerView), { loading: () => <ViewLoading /> });
 const GuideView = dynamic(() => import("./guide").then((m) => m.GuideView), { loading: () => <ViewLoading /> });
+// تفضيلاتي — شاشة مستقلة من قائمة حساب المستخدم (خرجت من الإعدادات — مراجعة 28/12 13:05)
+const PrefsView = dynamic(() => import("./settings").then((m) => m.PersonalPrefsTab), { loading: () => <ViewLoading /> });
 // سدة أمان: أي خطأ وقت تشغيل في فيو مبيهدمش التطبيق كله (كان بيكسر /app في تاب الجلسات الخاصة)
 import { ViewBoundary } from "./view-boundary";
 
@@ -548,6 +550,9 @@ export function App() {
         break;
       case "reglink":
         content = <RegistrationManagerView user={user} />;
+        break;
+      case "prefs":
+        content = <PrefsView isAdmin={(user.role as string) === "ADMIN"} />;
         break;
       case "teachrequests":
         content = <TeacherRequestsView user={user} />;

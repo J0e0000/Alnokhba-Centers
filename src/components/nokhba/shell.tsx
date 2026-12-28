@@ -7,7 +7,7 @@ import {
   Building2, BadgeCheck, Receipt, MonitorCog, Activity, GraduationCap, Menu, BookOpen, MessageSquareText, BookText,
   ShieldAlert, UserCog, DatabaseBackup, LifeBuoy, Sparkles, ClipboardCheck, UserPlus,
   CalendarClock, Grid3x3, Presentation, Wallet, CalendarRange, Inbox, CalendarCheck2, BookOpenCheck,
-  ConciergeBell, SearchCheck, Moon, Sun, DoorOpen, Link2,  } from "lucide-react";
+  ConciergeBell, SearchCheck, Moon, Sun, DoorOpen, Link2, SlidersHorizontal,  } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, prefetchApi, userCan, type SessionUser } from "./lib";
@@ -58,6 +58,7 @@ export type ViewId =
   | "emergency" | "approvals" | "teachers"
   | "teachrequests" | "myschedule"
   | "expenses" | "private" | "reglink"
+  | "prefs"
   | "help";
 
 /* ============================================================
@@ -131,6 +132,7 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   expenses: <Receipt className="w-5 h-5" />,
   private: <DoorOpen className="w-5 h-5" />,
   reglink: <Link2 className="w-5 h-5" />,
+  prefs: <SlidersHorizontal className="w-5 h-5" />,
   help: <BookOpenCheck className="w-5 h-5" />,
 };
 
@@ -143,6 +145,7 @@ const EN_NAV: Record<ViewId, string> = {
   emergency: "Emergency", approvals: "Approvals", teachers: "Teachers",
   teachrequests: "Teacher requests", myschedule: "My schedule",
   expenses: "Expenses", private: "Private sessions", reglink: "Self registration",
+  prefs: "My preferences",
   help: "Guide & FAQ",
 };
 
@@ -185,6 +188,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   expenses: "المصروفات",
   private: "الجلسات الخاصة",
   reglink: "التسجيل الذاتي",
+  prefs: "تفضيلاتي",
   help: "الدليل والأسئلة",
 };
 
@@ -216,11 +220,11 @@ const ROLE_ALLOWED: Record<StaffRole, ViewId[]> = {
     "reception", "scan", "private", "home",
     "students", "messages", "payments", "ledger", "accounting", "expenses", "books",
     "groups", "schedule", "myschedule", "teachers", "teachrequests",
-    "settings", "approvals", "emergency", "reglink", "help",
+    "settings", "approvals", "emergency", "reglink", "prefs", "help",
   ],
-  RECEPTIONIST: ["reception", "scan", "private", "home", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests"],
+  RECEPTIONIST: ["reception", "scan", "private", "home", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests", "prefs"],
   // المدرس: home + رسايله + الجداول + جدولي (السيرفر بيفرض ملكية كل حاجة)
-  TEACHER: ["home", "messages", "schedule", "myschedule"],
+  TEACHER: ["home", "messages", "schedule", "myschedule", "prefs"],
 };
 
 /** مُصدّرة كمان لواجهة Nova، نفس قواعد الأدوار بالظبط بدون تكرار المنطق */

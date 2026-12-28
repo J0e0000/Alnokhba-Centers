@@ -13,7 +13,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LogOut, MoreHorizontal, MoreVertical, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock, MessageCircle, CircleHelp,
+  LogOut, MoreHorizontal, MoreVertical, Search, LifeBuoy, X, UserPlus, Moon, Sun, CalendarClock, MessageCircle, CircleHelp, SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -416,7 +416,11 @@ export function NovaShell({
             >
               {mode === "dark" ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
             </button>
-            <span className="hidden md:flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 text-xs font-bold">
+            <span className="hidden md:flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-muted transition" role="button" tabIndex={0}
+              onClick={() => go("prefs")}
+              onKeyDown={(e) => { if (e.key === "Enter") go("prefs"); }}
+              title="تفضيلاتي"
+            >
               <span className="w-6 h-6 rounded-full nk-brand-grad text-white grid place-items-center text-[10px]">{initials}</span>
               <span className="max-w-[9rem] truncate">{user.name}</span>
             </span>
@@ -464,6 +468,15 @@ export function NovaShell({
                   >
                     <CircleHelp className="w-4 h-4" />
                     <span>المساعدة والأسئلة</span>
+                  </button>
+                  {/* تفضيلاتي — خرجت من الإعدادات لقائمة حساب المستخدم (مراجعة 28/12 13:05) */}
+                  <button
+                    type="button"
+                    onClick={() => go("prefs")}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-extrabold hover:bg-muted transition"
+                  >
+                    <SlidersHorizontal className="w-4 h-4" />
+                    <span>تفضيلاتي</span>
                   </button>
                   <a
                     href={`https://wa.me/2${LEGAL.contactWhatsApp}`}
