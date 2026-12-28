@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { api, fmt, formatTime12, DAY_TABS, type SessionUser, formatDateOf } from "./lib";
+import { api, fmt, formatTime12, DAY_TABS, type SessionUser, formatDateOf , userCan } from "./lib";
 import { PageHeader, SectionCard, EmptyState, Loading } from "./shared";
 import { usePrint, PrintableDaySchedule, type DayScheduleHall } from "./print";
 import { ActionSquare, ActionPill } from "./action-button";
@@ -152,6 +152,31 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
   const live = data.sessions.filter((s) => s.status === "OPEN");
   const isManager = user.role === "MANAGER";
   const isStaff = user.role === "MANAGER" || user.role === "RECEPTIONIST";
+  // بنود المالك 28/12 (بند ١١): قفل من الكارت — END_SESSION زي فحص السيرفر بالظبط
+  const canEndSession = userCan(user, "END_SESSION");
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [closeConfirm, setCloseConfirm] = useState<{ id: string; label: string; pending: number } | null>(null);
+  async function closeFromCard(id: string, label: string, confirm = false) {
+    setClosingId(id);
+    try {
+      const res = await api<{ economics?: { presentCount?: number; totalRevenue?: number } }>(`/api/sessions/${id}`, {
+        method: "POST", body: confirm ? { action: "close", confirm: true } : { action: "close" }, silent: true,
+      });
+      const e = res?.economics;
+      toast.success(`الحصة اتقفلت${e ? ` — حاضر ${e.presentCount ?? 0} · إيراد ${((e.totalRevenue ?? 0) / 100).toLocaleString("en-EG")} ج` : ""}.`);
+      setCloseConfirm(null);
+      load();
+    } catch (err) {
+      const e = err as Error & { data?: { pendingCount?: number } };
+      if (e.data?.pendingCount != null) {
+        setCloseConfirm({ id, label, pending: e.data.pendingCount });
+      } else if (e.message) {
+        toast.error(e.message);
+      }
+    } finally {
+      setClosingId(null);
+    }
+  }
   // التكيف مع قدرات المركز: شاشة المسح بتظهر لو فيها طريقة شغالة على الأقل
   const scanScreenAvailable = caps.static_qr.enabled || caps.name_attendance.enabled;
   // حضور الموظفين الذاتي، لو الميزة مفعّلة والموظف معندوش حضور النهاردة (بيتحدد بالسيرفر)
@@ -269,6 +294,16 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
                   {isOpen && (
                     <div className="shrink-0 flex items-center gap-2">
                       <ActionPill icon={<PlayCircle className="w-4 h-4" />} label="متابعة" onClick={() => openSession(s.id)} tooltip="فتح شاشة الحصة الحية" />
+                      {/* بنود المالك 28/12 (بند ١١): قفل الحصة من الكارت — للي معاه END_SESSION */}
+                      {canEndSession && (
+                        <ActionSquare
+                          icon={closingId === s.id ? <Loader2 className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />}
+                          label="قفل" variant="secondary" size="sm"
+                          disabled={closingId !== null}
+                          onClick={() => void closeFromCard(s.id, `${s.subject}${s.grade !== "—" ? `، ${s.grade} ${s.groupName}` : ""}`, false)}
+                          tooltip="قفل الحصة من هنا — بدون دخول شاشة الحصة"
+                        />
+                      )}
                       {/* الحصة المفتوحة: زرار الكود، بس لما QR الحصة المتغير مفعّل من الإعدادات (افتراضيًا مطفي) */}
                       {s.studentSource === "OPEN" && caps.dynamic_qr.enabled && (
                         <ActionSquare icon={<QrCode className="w-5 h-5" />} label="الكود" variant="primary" size="sm" onClick={() => openSession(s.id, { tab: "attendance", qrFullscreen: true })} tooltip="عرض كود الحضور بحجم الشاشة" />
@@ -326,7 +361,34 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
             ))}
           </div>
         )}
-      </SectionCard>
+      
+      {/* بنود المالك 28/12 (بند ١١): تأكيد القفل من الكارت — فيه طلاب مش متسجلين */}
+      <Dialog open={!!closeConfirm} onOpenChange={(o) => { if (!o) setCloseConfirm(null); }}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Lock className="w-5 h-5 text-rose-600" /> قفل الحصة من الكارت</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm font-bold">
+              «{closeConfirm?.label}» فيها <b>{closeConfirm?.pending}</b> طالب مسجل ومش متسجل لهم حضور.
+            </p>
+            <p className="text-xs font-bold text-muted-foreground bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
+              لو قفلت دلوقتي: المش مسجل هيتحسب «مش متسجل» ومايتحملش تمن الحصة، والحسابات هتتقفل على اللي حضروا.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => closeConfirm && void closeFromCard(closeConfirm.id, closeConfirm.label, true)}
+                disabled={closingId !== null}
+                className="flex-1 bg-rose-600 text-white font-extrabold rounded-xl py-3 text-sm disabled:opacity-60 flex items-center justify-center gap-2"
+              >
+                {closingId ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} أكّد القفل على أي حال
+              </button>
+              <button onClick={() => setCloseConfirm(null)} disabled={closingId !== null} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+</SectionCard>
 
       {/* موافقات محتاجة، للمدير، بس لما يبقى فيه حاجة مستنية فعلًا */}
       {isManager && pendingApprovals > 0 && (

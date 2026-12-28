@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   CalendarDays, Plus, Pencil, Trash2, Copy, DoorClosed, Play,
   MapPin, Loader2, GraduationCap, Building2, X, Check, Ban, Printer, AlertTriangle,
-  Move, Info, CheckCircle2, Users, Percent, Coins, CalendarClock,
+  Move, Info, CheckCircle2, Users, Percent, Coins, CalendarClock, Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -159,6 +159,9 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
   const [today, setToday] = useState<TodaySession[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  // بنود المالك 28/12 (بند ١١): قفل الحصة من الكارت مباشرة — 409 = فيه طالب مش متسجلين → تأكيد
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [closeConfirm, setCloseConfirm] = useState<{ id: string; label: string; pending: number } | null>(null);
 
   // فلاتر المورد + وضع أسبوع المورد
   const [fTeacher, setFTeacher] = useState("");
@@ -180,6 +183,30 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
   const cairoNow = cairoToday();
 
   const load = () => api<ScheduleData>("/api/schedule").then(setData).catch(() => {});
+  // بنود المالك 28/12 (بند ١١): نفس نداء القفل الموجود — مش نسخة تانية من المنطق
+  async function closeFromCard(id: string, label: string, confirm = false) {
+    setClosingId(id);
+    try {
+      const res = await api<{ closed?: boolean; economics?: { presentCount?: number; totalRevenue?: number } }>(`/api/sessions/${id}`, {
+        method: "POST", body: confirm ? { action: "close", confirm: true } : { action: "close" }, silent: true,
+      });
+      const e = res?.economics;
+      toast.success(`الحصة اتقفلت${e ? ` — حاضر ${e.presentCount ?? 0} · إيراد ${((e.totalRevenue ?? 0) / 100).toLocaleString("en-EG")} ج` : ""}.`);
+      setCloseConfirm(null);
+      loadToday();
+    } catch (err) {
+      const e = err as Error & { data?: { pendingCount?: number; error?: string } };
+      // 409 = فيه طلاب مش متسجلين — تأكيد صريح بنفس نمط شاشة الحصة
+      if (e.data?.pendingCount != null) {
+        setCloseConfirm({ id, label, pending: e.data.pendingCount });
+      } else if (e.message) {
+        toast.error(e.message);
+      }
+    } finally {
+      setClosingId(null);
+    }
+  }
+
   const loadToday = () =>
     api<{ sessions: TodaySession[]; suggestions: Suggestion[] }>("/api/sessions")
       .then((d) => { setToday(d.sessions); setSuggestions(d.suggestions); })
@@ -669,7 +696,21 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                     </span>
                   </span>
                   {s.status === "OPEN" && phase !== "past" && (
-                    <span className="nk-brand-text text-xs font-extrabold flex items-center gap-1 shrink-0"><Play className="w-3.5 h-3.5" /> افتح</span>
+                    <>
+                      {/* بنود المالك 28/12 (بند ١١): زرار قفل الحصة على الكارت — للي معاه END_SESSION */}
+                      {canOpenSessions && (
+                        <button
+                          onClick={(ev) => { ev.stopPropagation(); void closeFromCard(s.id, `${s.subject}، ${s.grade} ${s.groupName}`); }}
+                          disabled={closingId === s.id}
+                          title="قفل الحصة من هنا — بدون دخول شاشة الحصة"
+                          aria-label={`قفل حصة ${s.subject}`}
+                          className="rounded-lg border border-rose-200 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300 px-2.5 py-1.5 text-xs font-extrabold hover:bg-rose-100 dark:hover:bg-rose-900/50 disabled:opacity-50 shrink-0"
+                        >
+                          {closingId === s.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
+                      <span className="nk-brand-text text-xs font-extrabold flex items-center gap-1 shrink-0"><Play className="w-3.5 h-3.5" /> افتح</span>
+                    </>
                   )}
                   {s.status === "CLOSED" && <span className="text-xs font-bold text-muted-foreground shrink-0">مقفولة</span>}
                 </button>
@@ -695,6 +736,33 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
           </div>
         )}
       </SectionCard>
+
+      {/* بنود المالك 28/12 (بند ١١): تأكيد القفل من الكارت — بنفس منطق شاشة الحصة */}
+      <Dialog open={!!closeConfirm} onOpenChange={(o) => { if (!o) setCloseConfirm(null); }}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Lock className="w-5 h-5 text-rose-600" /> قفل الحصة من الكارت</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm font-bold">
+              «{closeConfirm?.label}» فيها <b>{closeConfirm?.pending}</b> طالب مسجل في المجموعة ومش متسجل لهم حضور.
+            </p>
+            <p className="text-xs font-bold text-muted-foreground bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed">
+              لو قفلت الحصة دلوقتي: الطالب اللي مش متسجل هيتحسب «مش متسجل» ومايتحملش تمن الحصة، والحسابات هتتقفل على اللي حضروا.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => closeConfirm && void closeFromCard(closeConfirm.id, closeConfirm.label, true)}
+                disabled={closingId !== null}
+                className="flex-1 bg-rose-600 text-white font-extrabold rounded-xl py-3 text-sm disabled:opacity-60 flex items-center justify-center gap-2"
+              >
+                {closingId ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} أكّد القفل على أي حال
+              </button>
+              <button onClick={() => setCloseConfirm(null)} disabled={closingId !== null} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ===== الحوارات ===== */}
       {dialogSlot !== null || createSeed !== null ? (
