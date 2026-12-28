@@ -7,7 +7,16 @@
    ممنوع فيه أي بيانات وهمية: سنتر + مراحل + صفوف + شعب + مواد + مصفوفة وخلاص.
 ============================================================ */
 import { db } from "@/lib/db";
-import { ApiError } from "@/lib/auth";
+
+/** نسخة محلية من ApiError — عشان البذر يشتغل من السكريبتات (tsx) من غير سلسلة
+ *  server-only بتاعة auth.ts؛ السلوك نفسه: رسالة + status يوصل لرد الـAPI. */
+class ApiError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
 import {
   CURRICULUM_STAGES, CURRICULUM_GRADES, CURRICULUM_STREAMS,
   CURRICULUM_SUBJECTS, CURRICULUM_MATRIX,

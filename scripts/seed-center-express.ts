@@ -88,6 +88,7 @@ async function main() {
           data: {
             centerId, username: managerPhone, passwordHash: hashPassword(pwd),
             name: "سنتر إكسبريس — مدير", role: "MANAGER", isActive: true, phone: managerPhone,
+            mustChangePassword: true,
           },
         });
         console.log(`\n✓ المدير اتأنشأ: ${managerPhone}`);

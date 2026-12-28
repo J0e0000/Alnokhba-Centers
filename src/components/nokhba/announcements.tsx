@@ -36,10 +36,11 @@ const AUDIENCE_TYPES = [
 
 /** خيارات مدة صلاحية الصورة، الافتراضي 24 ساعة (حد أقصى أسبوع على السيرفر) */
 const TTL_OPTIONS = [
-  { h: 6, label: "6 ساعات" },
-  { h: 24, label: "24 ساعة" },
-  { h: 72, label: "3 أيام" },
+  { h: 2160, label: "90 يوم" },
+  { h: 720, label: "30 يوم" },
   { h: 168, label: "أسبوع" },
+  { h: 72, label: "3 أيام" },
+  { h: 24, label: "24 ساعة" },
 ] as const;
 
 const MAX_IMAGES = 3;
@@ -91,7 +92,7 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
   const [deleting, setDeleting] = useState(false);
   // الصور المؤقتة، الاختيار محلي + معاينة، والرفع بيحصل مع النشر نفسه
   const [picked, setPicked] = useState<{ file: File; url: string }[]>([]);
-  const [ttlHours, setTtlHours] = useState<number>(24);
+  const [ttlHours, setTtlHours] = useState<number>(2160);
 
   const teacherOnly = data?.publisherScope === "OWN_GROUPS";
 

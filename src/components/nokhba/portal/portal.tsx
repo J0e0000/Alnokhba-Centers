@@ -1284,7 +1284,7 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
       {data.notifications.length === 0 ? (
         <div className="nk-card rounded-2xl p-6 text-center">
           <MessageSquareText className="w-10 h-10 mx-auto text-muted-foreground mb-2" />
-          <p className="font-bold text-sm">إعلانات السنتر بتظهر هنا أول ما ما تتبعت — لسه مفيش رسايل وصلتلك.</p>
+          <p className="font-bold text-sm">إعلانات السنتر بتظهر هنا أول ما تتبعت — لسه مفيش رسايل وصلتلك.</p>
         </div>
       ) : (
         <>

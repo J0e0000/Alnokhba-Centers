@@ -370,9 +370,11 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
           </span>
           <div className="min-w-0">
             <h3 className="font-extrabold truncate">{tc.name}</h3>
-            <p className="text-[11px] text-muted-foreground font-bold truncate">
-              {tc.subjects.length > 0 ? tc.subjects.join(" · ") : t("لسه ملهوش مجموعات", "No groups yet")}
-            </p>
+            {tc.subjects.length > 1 ? (
+              <p className="text-[11px] text-muted-foreground font-bold truncate">{tc.subjects.join(" · ")}</p>
+            ) : tc.subjects.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground font-bold truncate">{t("لسه ملهوش مجموعات", "No groups yet")}</p>
+            ) : null}
           </div>
         </button>
         {!tc.isActive && <Chip className="bg-rose-50 border-rose-200 text-rose-600 shrink-0 dark:bg-rose-950/40 dark:border-rose-800/60 dark:text-rose-400">{t("موقوف", "Suspended")}</Chip>}
