@@ -425,6 +425,24 @@ async function main() {
   check("تسجيل طالب ملوش رقم → 200 ومفيش وقوف", [200, 201].includes(mark5.status));
   check("رسالته مسجلة FAILED بسبب واضح", failedMsg?.status === "FAILED" && String(failedMsg.error ?? "").includes("رقم"), failedMsg?.error);
 
+  /* ━━━ ١٠) بنود المالك ٨ — رسالة خروج الطالب + إلغاؤها مع التراجع ━━━ */
+  console.log("\n━━━ ١٠) owner-8: رسالة الخروج ━━━");
+  // الطالب المسجل حضور في الحصة (من القسم ٩) — سجل خروجه
+  const attForOut = await db.attendance.findFirst({ where: { sessionId, studentId: student.id } });
+  const co = await call("/api/attendance/checkout", "POST", { sessionId, attendanceId: attForOut!.id });
+  check("تسجيل الخروج → 200", co.status === 200, JSON.stringify(co.json).slice(0, 80));
+  await new Promise((r) => setTimeout(r, 400));
+  const outMsg = await db.notificationAttempt.findUnique({ where: { dedupeKey: `checkout:${sessionId}:${student.id}` } });
+  check("سطر رسالة خروج اتعمل PENDING", !!outMsg && outMsg.template === "خروج" && outMsg.status === "PENDING", JSON.stringify({ s: outMsg?.status, b: outMsg?.bodySnapshot?.slice(0, 60) }));
+  // التراجع عن الخروج (مدير) → رسالة الخروج المعلقة تتلغي ومفيش رسالة تانية
+  const undoCo = await call("/api/attendance/checkout", "POST", { sessionId, attendanceId: attForOut!.id, action: "undo" });
+  check("التراجع عن الخروج → 200", undoCo.status === 200, JSON.stringify(undoCo.json).slice(0, 80));
+  await new Promise((r) => setTimeout(r, 300));
+  const outAfter = await db.notificationAttempt.findUnique({ where: { dedupeKey: `checkout:${sessionId}:${student.id}` } });
+  check("رسالة الخروج المعلقة اتلغت بعد التراجع", outAfter?.status === "FAILED" && String(outAfter.error ?? "").includes("اتلغت"), JSON.stringify({ s: outAfter?.status, e: outAfter?.error }));
+  const outCount = await db.notificationAttempt.count({ where: { dedupeKey: { startsWith: `checkout:${sessionId}:${student.id}` } } });
+  check("مفيش رسالة خروج تانية اتولدت", outCount === 1, `count=${outCount}`);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }
