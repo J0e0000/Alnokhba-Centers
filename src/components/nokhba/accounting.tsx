@@ -6,6 +6,7 @@ import {
   Wallet, Receipt, Users, BookOpen, Plus, Loader2, Scale, Banknote, DoorClosed, DoorOpen, RotateCcw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatPhoneIntl } from "@/lib/normalize";
 import { api, fmt, fmtE, formatDateAR, EXPENSE_LABEL, PAY_METHOD_LABEL, todayStr } from "./lib";
 import { PageHeader, MoneyStat, Stat, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
@@ -20,7 +21,7 @@ type AccountingData = {
   refunds: number; expected: number;
   cashDay: { id: string; status: string; countedCash: number | null; openingCash: number; closedAt: string | null } | null;
   movements: { id: string; type: string; amount: number; method: string | null; createdAt: string; student: { name: string; code: string } | null }[];
-  settlements: { teacherId: string; name: string; phone: string | null; payable: number }[];
+  settlements: { teacherId: string; name: string; phone: string | null; earned: number; paid: number; payable: number }[];
   recent: { id: string; teacherId: string; type: string; amount: number; date: string; note: string | null }[];
   journal: { id: string; type: string; amount: number; date: string; note: string | null }[];
 };
@@ -204,12 +205,21 @@ export function AccountingView() {
 
       {/* ===== TEACHERS ===== */}
       {tab === "teachers" && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {data.settlements.length === 0 ? (
-            <div className="md:col-span-2 nk-card rounded-2xl"><EmptyState title="مفيش مدرسين" /></div>
-          ) : data.settlements.map((t) => (
-            <TeacherSettlementCard key={t.teacherId} teacher={t} busy={busy} onPay={(amount) => action({ action: "pay-teacher", teacherId: t.teacherId, amount }, "تم صرف المستحقات.")} />
-          ))}
+        <div className="space-y-3">
+          {/* مراجعة 28/12 بند ٨: الإجماليات فوق القايمة — المستحق والمصروف والفارق */}
+          <div className="grid grid-cols-3 gap-3">
+            <MoneyStat label="إجمالي المستحق" piastres={data.settlements.reduce((a, t) => a + (t.earned ?? 0), 0)} tone="muted" />
+            <MoneyStat label="إجمالي المصروف" piastres={data.settlements.reduce((a, t) => a + (t.paid ?? 0), 0)} tone="warning" />
+            <MoneyStat label="المستحق الحالي" piastres={data.settlements.reduce((a, t) => a + (t.payable ?? 0), 0)} tone="brand" />
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {data.settlements.length === 0 ? (
+              <div className="md:col-span-2 nk-card rounded-2xl"><EmptyState title="مفيش مدرسين" /></div>
+            ) : data.settlements.map((t) => (
+              <TeacherSettlementCard key={t.teacherId} teacher={t} recent={data.recent.filter((r) => r.teacherId === t.teacherId)} busy={busy}
+                onPay={(amount, method) => action({ action: "pay-teacher", teacherId: t.teacherId, amount, method }, "تم صرف المستحقات.")} />
+            ))}
+          </div>
         </div>
       )}
 
@@ -303,29 +313,73 @@ function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   );
 }
 
-function TeacherSettlementCard({ teacher, busy, onPay }: {
-  teacher: { teacherId: string; name: string; phone: string | null; payable: number };
+function TeacherSettlementCard({ teacher, recent, busy, onPay }: {
+  teacher: { teacherId: string; name: string; phone: string | null; earned: number; paid: number; payable: number };
+  recent: { id: string; teacherId: string; type: string; amount: number; date: string; note: string | null }[];
   busy: boolean;
-  onPay: (amount: number) => void;
+  onPay: (amount: number, method: string) => void;
 }) {
   const [amount, setAmount] = useState(teacher.payable > 0 ? String(teacher.payable / 100) : "");
+  const [method, setMethod] = useState("نقدًا");
+  const [openDetails, setOpenDetails] = useState(false);
+  // مراجعة 28/12 بند ٨: كل صرف بمبلغه وتاريخه وطريقة الدفع + إجماليات — مش اسم ورقم بس
+  const payouts = recent.filter((r) => r.type === "PAID");
   return (
     <div className="nk-card rounded-2xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="font-extrabold">{teacher.name}</h3>
-          {teacher.phone && <p className="text-xs text-muted-foreground font-semibold nk-num" dir="ltr">{teacher.phone}</p>}
+          {teacher.phone && <p className="text-xs text-muted-foreground font-semibold nk-num" dir="ltr">{formatPhoneIntl(teacher.phone)}</p>}
         </div>
         <Chip className={teacher.payable > 0 ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300" : "bg-muted border-border text-muted-foreground"}>
-          {teacher.payable > 0 ? `له ${fmt(teacher.payable)} ج` : "تم الصرف"}
+          {teacher.payable > 0 ? `له ${fmt(teacher.payable)} ج` : `تم الصرف — إجمالي ${fmt(teacher.paid ?? 0)} ج`}
         </Chip>
       </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl bg-muted/50 px-2 py-1.5">
+          <p className="text-[10px] font-bold text-muted-foreground">المستحق</p>
+          <p className="text-xs font-extrabold nk-num">{fmt(teacher.earned ?? 0)} ج</p>
+        </div>
+        <div className="rounded-xl bg-muted/50 px-2 py-1.5">
+          <p className="text-[10px] font-bold text-muted-foreground">المصروف</p>
+          <p className="text-xs font-extrabold nk-num">{fmt(teacher.paid ?? 0)} ج</p>
+        </div>
+        <div className="rounded-xl bg-muted/50 px-2 py-1.5">
+          <p className="text-[10px] font-bold text-muted-foreground">الباقي</p>
+          <p className="text-xs font-extrabold nk-num">{fmt(teacher.payable ?? 0)} ج</p>
+        </div>
+      </div>
+      {payouts.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setOpenDetails(!openDetails)} aria-expanded={openDetails}
+            className="text-[11px] font-extrabold text-[color:var(--c-primary)] underline underline-offset-2">
+            {openDetails ? "إخفاء تفاصيل الصرف" : `تفاصيل الصرف (${payouts.length})`}
+          </button>
+          {openDetails && (
+            <ul className="mt-1.5 space-y-1">
+              {payouts.slice(0, 6).map((r) => (
+                <li key={r.id} className="rounded-lg bg-muted/40 px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between gap-2">
+                  <span className="nk-num">{fmt(Math.abs(r.amount))} ج</span>
+                  <span className="text-muted-foreground font-semibold">{r.date}{r.note ? ` · ${r.note}` : ""}</span>
+                </li>
+              ))}
+              {payouts.length > 6 && <li className="text-[10px] font-bold text-muted-foreground">+{payouts.length - 6} صرف قديم تاني</li>}
+            </ul>
+          )}
+        </div>
+      )}
       {teacher.payable > 0 && (
         <div className="flex gap-2">
           <input dir="ltr" inputMode="decimal" className="flex-1 h-11 rounded-xl border-2 border-input bg-card px-3 font-bold text-center nk-num"
-            value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
+            value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} aria-label="مبلغ الصرف" />
+          <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="طريقة الدفع"
+            className="h-11 rounded-xl border-2 border-input bg-card px-2 font-bold text-xs">
+            <option>نقدًا</option>
+            <option>تحويل بنكي</option>
+            <option>محفظة إلكترونية</option>
+          </select>
           <button disabled={busy || !amount}
-            onClick={() => onPay(parseFloat(amount))}
+            onClick={() => onPay(parseFloat(amount), method)}
             className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow disabled:opacity-50 flex items-center gap-1.5 text-sm">
             <Banknote className="w-4 h-4" /> صرف
           </button>

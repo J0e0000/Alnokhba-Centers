@@ -61,21 +61,27 @@ export const GET = handler(async (req: Request) => {
   let settlementsData: Record<string, unknown> | undefined;
   if (section === "settlements" || section === "all") {
     const teachers = await db.teacher.findMany({ where: { centerId: user.centerId }, orderBy: { name: "asc" } });
+    // مراجعة 28/12 بند ٨: مستحقات المدرسين بمبالغ حقيقية — المستحق والمصروف والفارق لكل مدرس
     const grouped = await db.teacherSettlement.groupBy({
-      by: ["teacherId"],
+      by: ["teacherId", "type"],
       _sum: { amount: true },
       where: { centerId: user.centerId },
     });
     const recent = await db.teacherSettlement.findMany({
       where: { centerId: user.centerId },
-      orderBy: { createdAt: "desc" },
-      take: 40,
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take: 80,
     });
     const settlements = teachers.map((t) => {
-      const g = grouped.find((x) => x.teacherId === t.id);
+      const earned = grouped.find((x) => x.teacherId === t.id && x.type === "EARNED")?._sum.amount ?? 0;
+      // PAID مخزن بالسالب — المصروف الفعلي = القيمة المطلقة
+      const paid = Math.abs(grouped.find((x) => x.teacherId === t.id && x.type === "PAID")?._sum.amount ?? 0);
+      const payable = grouped
+        .filter((x) => x.teacherId === t.id)
+        .reduce((a, g) => a + (g._sum.amount ?? 0), 0);
       return {
         teacherId: t.id, name: t.name, phone: t.phone,
-        earned: 0, paid: 0, payable: g?._sum.amount ?? 0,
+        earned, paid, payable,
       };
     });
     if (section === "settlements") {
@@ -100,6 +106,7 @@ export const GET = handler(async (req: Request) => {
 
 type ActionBody = {
   action?: "add-expense" | "open-day" | "close-day" | "pay-teacher";
+  method?: string; // طريقة صرف المستحقات (نقدًا/تحويل/محفظة) — بتتسجل في بيان الصرف
   // expense
   category?: string; amount?: number; date?: string; note?: string;
   // cash
@@ -203,7 +210,7 @@ export const POST = handler(async (req: Request) => {
     }
 
     const settlement = await db.teacherSettlement.create({
-      data: { centerId: user.centerId, teacherId: teacher.id, type: "PAID", amount: -amount, date: today, note: body.note?.trim() || "صرف مستحقات", createdBy: user.id },
+      data: { centerId: user.centerId, teacherId: teacher.id, type: "PAID", amount: -amount, date: today, note: body.note?.trim() || (body.method ? `صرف مستحقات — ${body.method}` : "صرف مستحقات"), createdBy: user.id },
     });
     await db.centerTransaction.create({
       data: { centerId: user.centerId, type: "TEACHER_PAYOUT", amount: -amount, date: today, note: `صرف لمدرس: ${teacher.name}`, refType: "TEACHER", refId: teacher.id, createdBy: user.id },

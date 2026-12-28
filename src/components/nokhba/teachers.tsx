@@ -393,10 +393,11 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
               {tc.next.subject} · {tc.next.grade} {tc.next.groupName}{tc.next.room ? ` · ${tc.next.room}` : ""}
             </p>
           </div>
-          {/* عدد الطلاب فيها كذا */}
-          <span className="shrink-0 rounded-full bg-background border border-border px-3 py-1.5 text-xs font-extrabold nk-num flex items-center gap-1.5">
+          {/* عدد الطلاب فيها كذا — لابل صريح عشان ما يتلخبطش مع إجمالي طلابه */}
+          <span className="shrink-0 rounded-full bg-background border border-border px-3 py-1.5 text-xs font-extrabold nk-num flex items-center gap-1.5" title="طلاب الحصة الجاية">
             <Users className="w-3.5 h-3.5 text-muted-foreground" />
             {tc.next.students}
+            <span className="text-[9px] font-bold text-muted-foreground">طلاب الحصة</span>
           </span>
         </div>
       ) : (
@@ -408,7 +409,7 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
       {/* أرقام سريعة */}
       <div className="flex flex-wrap gap-1.5">
         <Chip>{t("حصص الأسبوع:", "Weekly sessions:")} <b className="nk-num">{tc.weeklySessions}</b></Chip>
-        <Chip>{t("طلابه:", "Their students:")} <b className="nk-num">{tc.totalStudents}</b></Chip>
+        <Chip>{t("إجمالي طلابه:", "Their total students:")} <b className="nk-num">{tc.totalStudents}</b></Chip>
         {tc.grades.length > 0 && <Chip className="max-w-full truncate">{tc.grades.join(t("، ", ", "))}</Chip>}
       </div>
 

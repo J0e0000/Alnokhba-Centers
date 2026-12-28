@@ -122,7 +122,7 @@ export function StudentProfileView({ user, studentId, onBack }: {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <MoneyStat label="الرصيد الحالي" piastres={Math.abs(data.balance)} tone={bal.tone === "owe" ? "danger" : bal.tone === "credit" ? "success" : "muted"} hint={bal.text} />
         <MoneyStat label="إجمالي المدفوع" piastres={data.totalPaid} icon={<TrendingUp className="w-4 h-4" />} />
-        <MoneyStat label="إجمالي الحصص" piastres={data.totalCharged} icon={<TrendingDown className="w-4 h-4" />} />
+        <MoneyStat label="رسوم الحصص" piastres={data.totalCharged} icon={<TrendingDown className="w-4 h-4" />} hint="إجمالي قيمة الحصص المسجلة على رصيده — عدد الحصص اللي حضرها في الكارت اللي بعده" />
         <Stat label="حصص حضرها" value={data.attendance.length} hint={`من ${(data.subjectStats.reduce((a, x) => a + x.attended, 0))} تسجيل`} icon={<Clock className="w-4 h-4" />} />
         {/* §11 نسبة الحضور آخر 30 يوم — نفس رقم البورتال بالظبط */}
         <Stat label="حضور 30 يوم" value={data.attendancePct == null ? "—" : `${data.attendancePct}%`} hint="نسبة الحضور آخر 30 يوم (نفس رقم البورتال)" icon={<TrendingUp className="w-4 h-4" />} />

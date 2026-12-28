@@ -133,7 +133,7 @@ export function ReportsView({ user }: { user: SessionUser }) {
               <>
                 <a href={`/api/reports?${query}&export=csv&centerId=${user.centerId ?? ""}`}
                   className="border border-border bg-card font-bold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm hover:bg-muted/60">
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Excel/CSV
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> CSV
                 </a>
                 <a href={`/api/reports?${query}&export=xlsx&centerId=${user.centerId ?? ""}`}
                   className="border border-border bg-card font-bold rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 text-sm hover:bg-muted/60">
