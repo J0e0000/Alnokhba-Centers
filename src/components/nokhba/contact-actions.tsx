@@ -1,8 +1,11 @@
 "use client";
 
-import { Phone, MessageCircle } from "lucide-react";
+import { Phone, MessageCircle, ChevronDown } from "lucide-react";
 import { buildWaUrl, openWhatsAppHandoff } from "./wa";
 import { cn } from "@/lib/utils";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 /* ============================================================
    ContactActions، تواصل مباشر مع الطالب/ولي الأمر (spec §2)
@@ -70,12 +73,16 @@ export function ContactActions({
   showLabels = false,
   waMessage,
   className,
+  /** زرار واحد بيفتح اختيار (اتصال/واتساب للطالب وولي الأمر) — مراجعة 28/12 13:05
+      بدل ٤ أزرار في كارت الطالب */
+  compact = false,
 }: {
   target: ContactTarget;
   size?: Size;
   showLabels?: boolean;
   waMessage?: string;
   className?: string;
+  compact?: boolean;
 }) {
   const studentPhone = (target.phone ?? "").trim();
   const parentPhone = (target.parentPhone ?? "").trim();
@@ -83,6 +90,53 @@ export function ContactActions({
 
   const baseMsg = waMessage?.trim()
     || `معك إدارة السنتر بخصوص ${target.name ?? "الطالب"}.\n`;
+
+  if (compact) {
+    const items: { kind: "call" | "wa"; phone: string; label: string }[] = [];
+    if (studentPhone) items.push({ kind: "call", phone: studentPhone, label: "الطالب" }, { kind: "wa", phone: studentPhone, label: "الطالب" });
+    if (parentPhone) items.push({ kind: "call", phone: parentPhone, label: target.parentName || "ولي الأمر" }, { kind: "wa", phone: parentPhone, label: target.parentName || "ولي الأمر" });
+    return (
+      <DropdownMenu dir="rtl">
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            title="تواصل — اتصال أو واتساب للطالب أو ولي الأمر"
+            aria-label="تواصل — اختار الطريقة والجهة"
+            className={cn("inline-flex items-center justify-center gap-1 border border-border bg-card text-muted-foreground hover:nk-brand-text transition print:hidden", SIZE[size === "sm" ? "sm" : "md"], className)}
+          >
+            <Phone className="w-3.5 h-3.5" />
+            <MessageCircle className="w-3.5 h-3.5 -ms-2" />
+            <ChevronDown className="w-3 h-3" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-52">
+          {items.map((it, i) => {
+            const href = it.kind === "call" ? `tel:${it.phone}` : buildWaUrl(it.phone, baseMsg);
+            return (
+              <DropdownMenuItem key={i} asChild>
+                {it.kind === "call" ? (
+                  <a href={href} className="flex items-center gap-2 cursor-pointer">
+                    <Phone className="w-3.5 h-3.5 text-emerald-700" /> اتصال — {it.label}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="flex items-center gap-2 cursor-pointer w-full"
+                    onClick={() => {
+                      const opened = openWhatsAppHandoff(href);
+                      if (!opened) navigator.clipboard?.writeText(href).catch(() => {});
+                    }}
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-[var(--whatsapp-ink)]" /> واتساب — {it.label}
+                  </button>
+                )}
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 
   return (
     <div className={cn("inline-flex items-center gap-1 print:hidden", className)} dir="rtl">

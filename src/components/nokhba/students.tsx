@@ -6,7 +6,7 @@ import {
   UserPlus, Users, Phone, ChevronLeft, X, Loader2, GraduationCap, BookOpen,
   CheckSquare, Square, Printer, XCircle, Layers, MessageSquareText,
   Plus, Trash2, ClipboardPaste, Copy, Check, Download, MessageCircle,
-  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info, Link2, Wallet, CheckCircle2,
+  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info, Link2, Wallet, CheckCircle2, MoreVertical, SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl, smartPhoneDigits } from "@/lib/normalize";
@@ -24,6 +24,9 @@ import { WalletDialog } from "./wallet-dialog";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type StudentRow = {
   id: string; code: string; name: string; phone: string | null; parentPhone: string | null;
@@ -60,10 +63,14 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
   const [showBulk, setShowBulk] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [selectMode, setSelectMode] = useState(false);
+  // مفتاح «فلاتر» الموبايل — الفلاتر ظاهرة على الكومبيوتر، متطوية على الموبايل (13:05)
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [cardIds, setCardIds] = useState<string[] | null>(null);
   // بوابة الطالب: مودال QR/اللينك من كارت الطالب مباشرة
   const [qrStudent, setQrStudent] = useState<StudentRow | null>(null);
+  // تحصيل من كارت القايمة — المحفظة بتفتح بالاختيار (إضافة/سحب) مش فورم مباشر
+  const [walletStudent, setWalletStudent] = useState<StudentRow | null>(null);
 
   // open the add-dialog when the parent signals (render-time adjustment)
   const [prevOpenNew, setPrevOpenNew] = useState(openNew);
@@ -136,44 +143,52 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
     <div className="space-y-4">
       <PageHeader
         title={t("الطلاب", "Students")}
-        subtitle={data
-          ? `${data.activeCount ?? "—"} ${t("طالب نشط", "active students")} · ${data.total} ${t("مسجل بكل الحالات (نشط + مؤرشف)", "registered in all statuses (active + archived)")}`
-          : undefined}
         action={
           <div className="flex gap-2">
             {canAdd ? (
-              <>
-                {/* الإجراء الأهم الأول (يمين RTL): إضافة طالب، بعدها الدفعة، التحديد للآخر */}
-                <button
-                  onClick={() => setShowAdd(true)}
-                  data-tour="stu-add"
-                  className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
-                >
-                  <UserPlus className="w-4.5 h-4.5" /> {t("إضافة طالب", "Add student")}
-                </button>
-                <button
-                  onClick={() => setShowBulk(true)}
-                  title={t("تاب واحدة سريعة: صف لكل طالب، الاسم ورقمين والدفعة كلها تُسجل مرة واحدة", "One fast tab: a row per student — name, two numbers, the whole batch saved at once")}
-                  className="bg-card border-border border font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98]"
-                >
-                  <Layers className="w-4.5 h-4.5 nk-brand-text" /> إضافة دفعية
-                </button>
-              </>
+              <button
+                onClick={() => setShowAdd(true)}
+                data-tour="stu-add"
+                className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
+              >
+                <UserPlus className="w-4.5 h-4.5" /> {t("إضافة طالب", "Add student")}
+              </button>
             ) : null}
-            <button
-              onClick={() => setSelectMode((v) => !v)}
-              className={cn(
-                "font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98] border",
-                selectMode ? "nk-brand-bg text-white border-transparent shadow" : "bg-card border-border"
-              )}
-            >
-              <CheckSquare className="w-4.5 h-4.5" /> {selectMode ? t("خروج من التحديد", "Exit selection") : t("تحديد الكروت", "Select cards")}
-            </button>
+            {/* مراجعة 28/12 13:05: زرار أساسي واحد + الباقي في قائمة ⋯ —
+                «إضافة دفعية» و«تحديد الكروت» بيزاحموا الإضافة اليومية */}
+            <DropdownMenu dir="rtl">
+              <DropdownMenuTrigger asChild>
+                <button
+                  title="خيارات إضافية"
+                  aria-label="خيارات إضافية للطلاب"
+                  className="bg-card border-border border font-extrabold rounded-xl px-3 py-2.5 active:scale-[0.98]"
+                >
+                  <MoreVertical className="w-4.5 h-4.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {canAdd && (
+                  <DropdownMenuItem onClick={() => setShowBulk(true)} className="cursor-pointer">
+                    <Layers className="w-4 h-4 me-1 nk-brand-text" />
+                    <span>
+                      إضافة دفعية
+                      <span className="block text-[10px] font-bold text-muted-foreground">تاب واحدة سريعة: صف لكل طالب</span>
+                    </span>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => setSelectMode((v) => !v)} className="cursor-pointer">
+                  <CheckSquare className="w-4 h-4 me-1" />
+                  {selectMode ? t("خروج من التحديد", "Exit selection") : t("تحديد الكروت", "Select cards")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />
 
-      <div className="flex flex-col sm:flex-row gap-2">
+      {/* مراجعة 28/12 13:05: بحث واحد + سطر فلاتر واحد (العدد + الحالة + المرحلة) —
+          صف واحد على الكومبيوتر، ومفتاح «فلاتر» واحد على الموبايل */}
+      <div className="flex items-center gap-2">
         <StudentSearchBar
           value={q}
           onChange={setQ}
@@ -181,33 +196,43 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           placeholder={t("ابحث بالاسم أو الكود أو الموبايل، اختار من النتايج على طول...", "Search by name, code or mobile — pick straight from results...")}
           className="flex-1"
         />
-        <div className="flex gap-1.5 overflow-x-auto nk-scroll">
-          {[
-            { id: "", label: t("الكل", "All") },
-            { id: "ACTIVE", label: t("شغال", "Active") },
-            { id: "PAUSED", label: t("متوقف", "Paused") },
-            { id: "ARCHIVED", label: t("مؤرشف", "Archived") },
-          ].map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setStatus(f.id)}
-              className={cn(
-                "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition",
-                status === f.id ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground"
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <button
+          onClick={() => setFiltersOpen((v) => !v)}
+          className={cn(
+            "sm:hidden shrink-0 h-10 rounded-xl border px-3 text-xs font-extrabold flex items-center gap-1.5 transition",
+            filtersOpen ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground",
+          )}
+          aria-expanded={filtersOpen}
+        >
+          <SlidersHorizontal className="w-4 h-4" /> فلاتر
+        </button>
       </div>
 
-      {/* فلاتر المرحلة والمجموعة، فكرة الريبو المرجعي (فلتر مرحلة مقسّم يفصل المراحل بصريًا)
-          مدموجة مع فلتر مجموعات النخبة، بتشتغل مع البحث والحالة مع بعض */}
-      {(academics?.grades.length ?? 0) > 0 && (
-        <div className="flex flex-col sm:flex-row gap-2">
-          <div className="flex gap-1.5 overflow-x-auto nk-scroll">
-            {/* brief الإنتاج A1 — المرحلة الأول ثم الصف: شيبس السنوات بضيّف شيبس الصفوف */}
+      <div className={cn("flex flex-wrap items-center gap-1.5", filtersOpen ? "flex" : "hidden sm:flex")}>
+        {/* سطر واحد: العدد + فلتر الحالة + فلتر المرحلة (الكومبيوتر) */}
+        <span className="text-[11px] font-extrabold text-muted-foreground whitespace-nowrap">
+          {data ? `${data.activeCount ?? "—"} ${t("نشط", "active")} · ${data.total} ${t("مسجل", "registered")}` : ""}
+        </span>
+        {[
+          { id: "", label: t("الكل", "All") },
+          { id: "ACTIVE", label: t("شغال", "Active") },
+          { id: "PAUSED", label: t("متوقف", "Paused") },
+          { id: "ARCHIVED", label: t("مؤرشف", "Archived") },
+        ].map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setStatus(f.id)}
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition",
+              status === f.id ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground"
+            )}
+          >
+            {f.label}
+          </button>
+        ))}
+        <span aria-hidden className="w-px h-6 bg-border mx-0.5 shrink-0 hidden sm:inline-block" />
+        {(academics?.grades.length ?? 0) > 0 && (
+          <>
             {(() => {
               const stages = [...new Set(academics!.grades.map((g) => g.stage).filter(Boolean))] as string[];
               if (stages.length < 2) return null;
@@ -216,7 +241,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                   <button
                     onClick={() => setStageFilter("")}
                     className={cn(
-                      "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition",
+                      "shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition",
                       !stageFilter ? "nk-brand-grad text-white border-transparent" : "bg-card border-border text-muted-foreground"
                     )}
                   >
@@ -233,21 +258,20 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                         }
                       }}
                       className={cn(
-                        "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition",
+                        "shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition",
                         stageFilter === s ? "nk-brand-grad text-white border-transparent" : "bg-card border-border text-muted-foreground"
                       )}
                     >
                       {s}
                     </button>
                   ))}
-                  <span aria-hidden className="w-px shrink-0 bg-border mx-1" />
                 </>
               );
             })()}
             <button
               onClick={() => { setGradeId(""); setGroupId(""); }}
               className={cn(
-                "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition flex items-center gap-1.5",
+                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5",
                 !gradeId ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground"
               )}
             >
@@ -258,28 +282,28 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 key={g.id}
                 onClick={() => { setGradeId(g.id === gradeId ? "" : g.id); setGroupId(""); if (g.id !== gradeId && g.stage) setStageFilter(g.stage); }}
                 className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-2 text-xs font-bold transition",
+                  "shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition",
                   gradeId === g.id ? "nk-brand-bg text-white border-transparent" : "bg-card border-border text-muted-foreground"
                 )}
               >
                 {g.name}
               </button>
             ))}
-          </div>
-          {(academics?.groups.length ?? 0) > 0 && (
-            <select
-              value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-              className="h-10 shrink-0 rounded-full border border-border bg-card px-3.5 text-xs font-bold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-56"
-            >
-              <option value="">{t("كل المجموعات", "All groups")}</option>
-              {academics!.groups.filter((g) => !gradeId || g.gradeId === gradeId).map((g) => (
-                <option key={g.id} value={g.id}>{g.subject}، {g.name}</option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
+            {(academics?.groups.length ?? 0) > 0 && (
+              <select
+                value={groupId}
+                onChange={(e) => setGroupId(e.target.value)}
+                className="h-9 shrink-0 rounded-full border border-border bg-card px-3.5 text-xs font-bold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-56"
+              >
+                <option value="">{t("كل المجموعات", "All groups")}</option>
+                {academics!.groups.filter((g) => !gradeId || g.gradeId === gradeId).map((g) => (
+                  <option key={g.id} value={g.id}>{g.subject}، {g.name}</option>
+                ))}
+              </select>
+            )}
+          </>
+        )}
+      </div>
 
       {loading && !data ? (
         <CardsSkeleton count={6} />
@@ -337,54 +361,39 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <BalanceChip balance={s.balance} />
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground font-semibold">
-                    {s.phone ? <><Phone className="w-3 h-3" /> <span className="nk-num" dir="ltr">{formatPhoneIntl(s.phone)}</span></> : <>{s.subjects.length} {t("مادة", "subjects")}</>}
-                  </span>
+                  {s.phone && (
+                    <span className="flex items-center gap-1 text-[11px] text-muted-foreground font-semibold">
+                      <Phone className="w-3 h-3" /> <span className="nk-num" dir="ltr">{formatPhoneIntl(s.phone)}</span>
+                    </span>
+                  )}
                 </div>
-                {/* تواصل مباشر: اتصال/واتساب للطالب + ولي الأمر (spec §2) */}
-                {(s.phone || s.parentPhone) && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center justify-between gap-2 border-t border-border/50 pt-2"
+                {/* صف الأدوات: تحصيل (الأساسي) + تواصل زرار واحد بيفتح اختيار + بوابة الطالب زرار واحد
+                    (مراجعة 28/12 13:05 — بدل «تواصل مباشر» بأربع أزرار وقسمين منفصلين) */}
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center justify-between gap-2 border-t border-border/50 pt-2"
+                >
+                  <button
+                    onClick={() => setWalletStudent(s)}
+                    title="تحصيل من الطالب — كاش أو محفظة"
+                    className="nk-brand-bg text-white font-extrabold rounded-lg px-3.5 py-2 text-xs flex items-center gap-1.5 active:scale-[0.97] transition"
                   >
-                    <span className="text-[10px] font-bold text-muted-foreground">{t("تواصل مباشر", "Direct contact")}</span>
-                    <ContactActions target={s} size="sm" />
-                  </div>
-                )}
-                {/* بوابة الطالب: QR + نسخ اللينك — اللينك بيفتح البورتال مسجّل من غير دخول */}
-                {s.qrToken && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center justify-between gap-2 border-t border-border/50 pt-2"
-                  >
-                    <span className="text-[10px] font-bold text-muted-foreground">{t("بوابة الطالب", "Student portal")}</span>
-                    <div className="flex items-center gap-1.5">
+                    <Wallet className="w-3.5 h-3.5" /> تحصيل
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {(s.phone || s.parentPhone) && <ContactActions target={s} compact />}
+                    {s.qrToken && (
                       <button
                         onClick={() => setQrStudent(s)}
-                        title={t("لينك البورتال + QR", "Portal link + QR")}
-                        aria-label={t("لينك البورتال + QR", "Portal link + QR")}
-                        className="w-8 h-8 rounded-lg border border-border bg-card grid place-items-center text-muted-foreground hover:nk-brand-text active:scale-95 transition"
+                        title="بوابة الطالب — QR ولينك ونسخ"
+                        aria-label="بوابة الطالب — فتح QR واللينك والنسخ"
+                        className="h-9 rounded-lg border border-border bg-card px-2.5 grid place-items-center text-muted-foreground hover:nk-brand-text active:scale-95 transition"
                       >
                         <QrCode className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(`${window.location.origin}/portal?qr=${s.qrToken}`);
-                            toast.success(`${t("لينك", "Link for")} ${s.name.split(/\s+/)[0]} ${t("اتنسخ — بيفتح البورتال من غير تسجيل دخول", "copied — opens the portal without sign-in")}`);
-                          } catch {
-                            toast.error(t("المتصفح منع النسخ، استخدم زر QR", "The browser blocked copying — use the QR button"));
-                          }
-                        }}
-                        title={t("نسخ لينك البورتال", "Copy portal link")}
-                        aria-label={t("نسخ لينك البورتال", "Copy portal link")}
-                        className="w-8 h-8 rounded-lg border border-border bg-card grid place-items-center text-muted-foreground hover:nk-brand-text active:scale-95 transition"
-                      >
-                        <Link2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    )}
                   </div>
-                )}
+                </div>
                 {s.subjects.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {s.subjects.slice(0, 3).map((sub, i) => (
@@ -464,6 +473,18 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
             qrToken: qrStudent.qrToken ?? "",
           }}
           centerName={user.center?.name ?? ""}
+        />
+      )}
+
+      {/* تحصيل من كارت القايمة (بند ١٣:٠٥: زرار «تحصيل» الأساسي في الكارت) */}
+      {walletStudent && (
+        <WalletDialog
+          open
+          onOpenChange={(v) => { if (!v) setWalletStudent(null); }}
+          studentId={walletStudent.id}
+          studentName={walletStudent.name}
+          canSettle={userCan(user, "ADJUST_BALANCE")}
+          onBalanceChanged={() => setReloadKey((k) => k + 1)}
         />
       )}
 
