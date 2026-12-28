@@ -709,12 +709,9 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                     {formatTime12(s.startTime)}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block font-extrabold text-sm">{s.subject}، {s.grade} {s.groupName}</span>
-                    <span className="block text-xs text-muted-foreground font-semibold flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span>{s.teacher}</span>
-                      {s.room ? <span>{s.room}</span> : null}
-                      <span>{s.presentCount} طالب</span>
-                      <span>{fmt(s.price)} ج</span>
+                    <span className="block font-extrabold text-sm truncate">{s.subject}، {s.grade} {s.groupName}</span>
+                    <span className="block text-xs text-muted-foreground font-semibold truncate">
+                      {s.teacher}{s.room ? ` · ${s.room}` : ""} · {s.presentCount} طالب · {fmt(s.price)} ج
                     </span>
                   </span>
                   {s.status === "OPEN" && phase !== "past" && (
@@ -932,10 +929,14 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
         {todaySt === "CANCELLED" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-background/60 shrink-0">ملغية</span>}
         {todaySt === "RUNNING" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-white/25 shrink-0">شغالة</span>}
       </span>
-      {/* سطر 2: الصف والمجموعة + المدرس */}
+      {/* سطر 2: الصف والمجموعة + المدرس + القاعة + العدد — كله سطر واحد مقصوص بـellipsis والتفاصيل في tooltip */}
       <span className="hidden @min-[92px]:block text-[10px] font-bold text-muted-foreground truncate">
-        {[slot.grade, slot.groupName].filter((x) => x && x.trim() && x.trim() !== "—").join(" · ")}
-        {slot.teacher ? ` · ${slot.teacher}` : ""}
+        {[
+          [slot.grade, slot.groupName].filter((x) => x && x.trim() && x.trim() !== "—").join(" · "),
+          slot.teacher,
+          slot.room || null,
+          `${slot.students} طالب`,
+        ].filter(Boolean).join(" · ")}
       </span>
       {/* سطر 3: الوقت، والتعارض بيتقرأ من الـ tooltip والشارة، مش سطر كامل بيقطع */}
       {/* الحصص الضيقة: وقت البداية بس عشان ميتقطعش؛ العريضة: النطاق كامل */}
