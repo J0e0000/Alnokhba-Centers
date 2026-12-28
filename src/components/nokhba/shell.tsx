@@ -91,10 +91,14 @@ export type HubDef = {
 };
 
 export const HUBS: HubDef[] = [
+  /* جولة «حضور اليوم» (مراجعة 28/12 بند ٢٩): تبويب واحد بس — كل اللي كان في
+     الأربعة (كروت اليوم · الحضور · الجلسات الخاصة · لوحة اليوم) أقسام جوه
+     شاشة واحدة ReceptionTodayView، ولينكات scan/private/home القديمة شغالة
+     زي ما هي (deep links) بس مش تابات فوق */
   {
-    id: "reception", label: "استقبال الحضور", en: "Reception", short: "الاستقبال", enShort: "Reception",
+    id: "reception", label: "حضور اليوم", en: "Today's attendance", short: "الحضور", enShort: "Attendance",
     icon: <ConciergeBell className="w-5 h-5" />, roles: ["MANAGER", "RECEPTIONIST"],
-    subs: ["reception", "scan", "private", "home"],
+    subs: ["reception"],
   },
   { id: "people", label: "الطلاب والتواصل", en: "People", short: "الطلاب", enShort: "People", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
   { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "ledger", "accounting", "expenses", "books"] },
@@ -132,7 +136,7 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
 
 /* الإنجليزي — تقييم وقت الرسم عبر navLabel()/navShort() (اللغة بتتغير من غير reload) */
 const EN_NAV: Record<ViewId, string> = {
-  home: "Home", today: "Today", scan: "Attendance", reception: "Reception",
+  home: "Home", today: "Today", scan: "Attendance", reception: "Today's attendance",
   payments: "Payments", students: "Students", schedule: "Schedule", groups: "Groups",
   books: "Books & codes", messages: "Messages", accounting: "Accounts", settings: "Settings",
   ledger: "Ledger",
@@ -163,7 +167,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   home: "الرئيسية",
   today: "حصص اليوم",
   scan: "الحضور",
-  reception: "استقبال الحضور",
+  reception: "حضور اليوم",
   payments: "الدفع",
   students: "الطلاب",
   schedule: "الجداول",
@@ -206,7 +210,14 @@ const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
  *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد
  *  (المدير بياخد كل شاشات الـHUBS — الطوارئ والموافقات بقوا جوه تاب الإعدادات وإدارة المركز) */
 const ROLE_ALLOWED: Record<StaffRole, ViewId[]> = {
-  MANAGER: HUBS.flatMap((h) => h.subs),
+  // المدير: كل الشاشات — بالاسم الصريح بعد دمج الاستقبال (الحضور/الجلسات/لوحة اليوم
+  // مش تابات فوق بعد كده، بس لينكاتها المباشرة لسه شغالة)
+  MANAGER: [
+    "reception", "scan", "private", "home",
+    "students", "messages", "payments", "ledger", "accounting", "expenses", "books",
+    "groups", "schedule", "myschedule", "teachers", "teachrequests",
+    "settings", "approvals", "emergency", "reglink", "help",
+  ],
   RECEPTIONIST: ["reception", "scan", "private", "home", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests"],
   // المدرس: home + رسايله + الجداول + جدولي (السيرفر بيفرض ملكية كل حاجة)
   TEACHER: ["home", "messages", "schedule", "myschedule"],

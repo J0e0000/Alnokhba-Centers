@@ -173,6 +173,35 @@ function FinanceTabsView({ user }: { user: SessionUser }) {
   );
 }
 
+/* ═══ «حضور اليوم» — شاشة واحدة بدل ٤ تابات فوق (مراجعة 28/12 بند ٢٩) ═══
+   كروت اليوم (الأساسي) · مسح QR · الجلسات الخاصة · لوحة اليوم — كلهم أقسام
+   جوه شاشة واحدة، والتبديل بينهم شرائح صغيرة جوه المحتوى مش شريط تابات مستقل.
+   الوظايف الأربعة كلها محفوظة، واللينكات المباشرة القديمة (#scan/#private) شغالة. */
+function ReceptionTodayView({ user, openSession, goScanForSession, sessionOverride, clearSessionOverride, setView }: {
+  user: SessionUser;
+  openSession: (id: string, opts?: { tab?: "overview" | "attendance" | "operations" | "review"; qrFullscreen?: boolean }) => void;
+  goScanForSession: (id: string) => void;
+  sessionOverride: string | null;
+  clearSessionOverride: () => void;
+  setView: (v: ViewId) => void;
+}) {
+  const [seg, setSeg] = useState<"cards" | "scan" | "private" | "dashboard">("cards");
+  return (
+    <div className="space-y-3">
+      <div className="inline-flex rounded-xl border border-border bg-card p-1 gap-1 max-w-full overflow-x-auto nk-scroll">
+        <SegBtn on={seg === "cards"} onClick={() => setSeg("cards")}>كروت اليوم</SegBtn>
+        <SegBtn on={seg === "scan"} onClick={() => setSeg("scan")}>مسح QR</SegBtn>
+        <SegBtn on={seg === "private"} onClick={() => setSeg("private")}>الجلسات الخاصة</SegBtn>
+        <SegBtn on={seg === "dashboard"} onClick={() => setSeg("dashboard")}>لوحة اليوم</SegBtn>
+      </div>
+      {seg === "cards" && <ReceptionView user={user} />}
+      {seg === "scan" && <ScanView user={user} sessionOverride={sessionOverride} clearSessionOverride={clearSessionOverride} />}
+      {seg === "private" && <PrivateSessionsView />}
+      {seg === "dashboard" && <TodayView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />}
+    </div>
+  );
+}
+
 // شاشات الأدمن كلها chunk واحد مشترك — بتتحمل بس للبورتال الإداري
 const AdminCentersView = dynamic(() => import("./admin").then((m) => m.AdminCentersView), { loading: () => <ViewLoading /> });
 const AdminAccountsView = dynamic(() => import("./admin").then((m) => m.AdminAccountsView), { loading: () => <ViewLoading /> });
@@ -450,7 +479,16 @@ export function App() {
         );
         break;
       case "reception":
-        content = <ReceptionView user={user} />;
+        content = (
+          <ReceptionTodayView
+            user={user}
+            openSession={openSession}
+            goScanForSession={goScanForSession}
+            sessionOverride={sessionOverride}
+            clearSessionOverride={() => setSessionOverride(null)}
+            setView={(v) => { setView(v); setStudentId(null); setSessionId(null); }}
+          />
+        );
         break;
       case "payments":
         content = <PaymentsView user={user} />;

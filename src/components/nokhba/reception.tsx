@@ -625,8 +625,8 @@ export function ReceptionView({ user }: { user: SessionUser }) {
         </div>
       )}
 
-      {/* اقتراحات تحسين للمدير (§1) — سياقية، مختصرة، قابلة للتجاهل، ومفيش تفعيل تلقائي */}
-      <ManagerSuggestions features={features} role={user.role} />
+      {/* الاقتراحات التحفيزية اتنقلت للإعدادات ← الحضور (مراجعة 28/12 بند ١) —
+          مفيش بانر فوق محتوى الكروت؛ المفاتيح نفسها موجودة في الإعدادات بنص واضح */}
 
       {/* نتيجة البحث الواحد — السيناريوهات A-D */}
       {result && (
@@ -1885,54 +1885,8 @@ function SessionDrawer(props: {
   );
 }
 
-/* ============================ اقتراحات المدير (§1) ============================
-   سياقية ومختصرة وقابلة للتجاهل — وبتتفعل من الإعدادات فقط، مفيش تفعيل تلقائي.
-============================================================================ */
-const SUGGEST_DISMISS_KEY = "nk-reception-suggestions-dismissed";
-
-function ManagerSuggestions({ features, role }: { features: Features | null; role: string }) {
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- قراءة أولية محفوظة من localStorage وقت الإقلاع (نفس نمط staff-screen)
-    try { setDismissed(JSON.parse(localStorage.getItem(SUGGEST_DISMISS_KEY) ?? "[]") as string[]); } catch { /* ماشي */ }
-  }, []);
-  if (role !== "MANAGER" || !features) return null;
-
-  const suggestions: { id: string; text: string }[] = [];
-  if (!features.autoDetect) suggestions.push({ id: "autoDetect", text: "فعّل «التعرف التلقائي على الحصص» — الحصص هتظهر لوحدها وقتها من غير فتح يدوي." });
-  if (!features.autoOpen) suggestions.push({ id: "autoOpen", text: "فعّل «الفتح التلقائي بأول حضور» — أول طالب يسجل بيفتح الحصة ويسجل وقت أول حضور." });
-  if (!features.walkin) suggestions.push({ id: "walkin", text: "فعّل «حضور الزائر» لو بتيجي طلاب مش مسجلين في المجموعة — بتضبط الأدوار والسياسة المالية." });
-  if (!features.smartSuggest) suggestions.push({ id: "smartSuggest", text: "فعّل «الاقتراحات الذكية» — الطلاب بيقترحوا وانت بتكتب وتسرّع تحديد الطالب." });
-  const visible = suggestions.filter((s) => !dismissed.includes(s.id)).slice(0, 2);
-  if (visible.length === 0) return null;
-
-  function dismiss(id: string) {
-    const next = [...dismissed, id];
-    setDismissed(next);
-    try { localStorage.setItem(SUGGEST_DISMISS_KEY, JSON.stringify(next)); } catch { /* ماشي */ }
-  }
-
-  return (
-    <div className="space-y-1.5">
-      {visible.map((s) => (
-        <div key={s.id} className="rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200 px-3 py-2.5 text-xs font-extrabold">
-          <div className="flex items-start sm:items-center justify-between gap-2">
-            <span className="flex items-start gap-1.5 flex-1 min-w-0 leading-relaxed text-start">
-              <Zap className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden />
-              <span>{s.text}</span>
-            </span>
-            <button onClick={() => dismiss(s.id)} className="rounded-full hover:bg-indigo-100 dark:hover:bg-indigo-900/60 p-1 shrink-0" aria-label="تجاهل الاقتراح">
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <p className="text-[10.5px] font-bold opacity-80 mt-1 ps-5 text-start">
-            التفعيل من: الإعدادات ← الحضور ← الاستقبال الذكي
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
+/* اقتراحات المدير (§1) اتشالت من الشاشة (مراجعة 28/12 بند ١) — كانت بانر فوق
+   الكروت بيغطي المحتوى، والمفاتيح نفسها موجودة في الإعدادات ← الحضور بنص واضح */
 
 /* ============================ الجلسات الخاصة جنب الحصص (2026-12) ============================
    نفس عمليات شاشة الجلسات الخاصة بالظبط (فتح/قفل/إلغاء/تحصيل أجرة) بس مدموجة في
