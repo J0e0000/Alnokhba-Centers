@@ -316,8 +316,8 @@ export function PaymentsView({ user }: { user: SessionUser }) {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="الدفع"
-        subtitle="اختار الطالب وسجّل الفلوس اللي دفعها"
+        title="تحصيل من طالب"
+        subtitle="اختار الطالب وسجّل الفلوس اللي دفعها — كل تحصيل بطلعله إيصال"
         action={
           <button
             onClick={remindDebtors}

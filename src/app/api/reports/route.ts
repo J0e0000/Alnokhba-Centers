@@ -199,19 +199,24 @@ export const GET = handler(async (req: Request) => {
       const [sessions, payments, expenses, payouts, privateSessions] = await Promise.all([
         db.sessionInstance.findMany({ where: sessionWhere, select: { date: true, totalRevenue: true, teacherShare: true, centerShare: true, presentCount: true } }),
         db.studentTransaction.findMany({ where: { centerId, type: "PAYMENT", createdAt: cairoRange(from, to) }, select: { amount: true, createdAt: true } }),
-        db.expense.findMany({ where: { centerId, deletedAt: null, date: { gte: from, lte: to } }, select: { amount: true, date: true } }),
+        db.expense.findMany({ where: { centerId, deletedAt: null, date: { gte: from, lte: to } }, select: { amount: true, date: true, category: true } }),
         db.teacherSettlement.findMany({ where: { centerId, type: "PAID", date: { gte: from, lte: to } }, select: { amount: true, date: true } }),
         // الجلسات الخاصة — تشغيل بره الحضور الفردي: العدد والحضور الكلي فقط (بدون أي PII)
         db.privateSession.findMany({ where: { centerId, status: { in: ["ACTIVE", "CLOSED"] }, date: { gte: from, lte: to } }, select: { date: true, attendanceCount: true } }),
       ]);
-      const byDate = new Map<string, { revenue: number; teacher: number; center: number; collected: number; expenses: number; payouts: number; present: number; privateCount: number; privatePresent: number }>();
+      // تسمية الفلوس (مراجعة 28/12 13:05): المصروفات بتتفصّل ٣ أنواع — صرف مرتبات
+      // (تسديدات المدرسين الفعلية + بنود مرتبات مسجلة) · تشغيل · أخرى — ومجموعهم
+      // هو اللي بيدخل معادلة صافي السنتر بنفس القيمة القديمة بالحرف
+      type DayRec = { revenue: number; teacher: number; center: number; collected: number; expenses: number; payouts: number; expSalaries: number; expOps: number; expOther: number; present: number; privateCount: number; privatePresent: number };
+      const blankDay = (): DayRec => ({ revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, expSalaries: 0, expOps: 0, expOther: 0, present: 0, privateCount: 0, privatePresent: 0 });
+      const byDate = new Map<string, DayRec>();
       for (const s of sessions) {
-        const d = byDate.get(s.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
+        const d = byDate.get(s.date) ?? blankDay();
         d.revenue += s.totalRevenue ?? 0; d.teacher += s.teacherShare ?? 0; d.center += s.centerShare ?? 0; d.present += s.presentCount ?? 0;
         byDate.set(s.date, d);
       }
       for (const ps of privateSessions) {
-        const d = byDate.get(ps.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
+        const d = byDate.get(ps.date) ?? blankDay();
         d.privateCount += 1; d.privatePresent += ps.attendanceCount ?? 0;
         byDate.set(ps.date, d);
       }
@@ -219,16 +224,20 @@ export const GET = handler(async (req: Request) => {
         for (const p of payments) {
           if (!inCairoRange(p.createdAt, from, to)) continue;
           const d = cairoDateStr(p.createdAt);
-          const e = byDate.get(d) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
+          const e = byDate.get(d) ?? blankDay();
           e.collected += p.amount; byDate.set(d, e);
         }
       }
       for (const e of expenses) {
-        const d = byDate.get(e.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
-        d.expenses += e.amount; byDate.set(e.date, d);
+        const d = byDate.get(e.date) ?? blankDay();
+        d.expenses += e.amount;
+        if (e.category === "SALARIES") d.expSalaries += e.amount;
+        else if (e.category === "OTHER") d.expOther += e.amount;
+        else d.expOps += e.amount;
+        byDate.set(e.date, d);
       }
       for (const p of payouts) {
-        const d = byDate.get(p.date) ?? { revenue: 0, teacher: 0, center: 0, collected: 0, expenses: 0, payouts: 0, present: 0, privateCount: 0, privatePresent: 0 };
+        const d = byDate.get(p.date) ?? blankDay();
         d.payouts += Math.abs(p.amount); byDate.set(p.date, d);
       }
       columns = [
@@ -237,39 +246,47 @@ export const GET = handler(async (req: Request) => {
         { key: "privateCount", label: "جلسات خاصة", type: "number" },
         { key: "privatePresent", label: "حضور الخاصة", type: "number" },
         { key: "revenue", label: "الإيراد", type: "money" },
-        { key: "teacher", label: hasSessionOnlyFilter ? "نصيب المدرسين (مستحق)" : "نصيب المدرسين (المصروف)", type: "money" },
-        { key: "center", label: "نصيب السنتر", type: "money" },
         { key: "collected", label: "المحصّل", type: "money" },
-        { key: "expenses", label: "المصروفات", type: "money" },
+        // تسمية الفلوس (13:05): صرف المدرسين بيبان تحت «صرف مرتبات» بدل بند منفصل
+        { key: "salaries", label: "صرف مرتبات", type: "money" },
+        { key: "ops", label: "مصروفات تشغيل", type: "money" },
+        { key: "otherExp", label: "أخرى", type: "money" },
+        { key: "expenses", label: "إجمالي المصروفات", type: "money" },
         { key: "net", label: "صافي السنتر", type: "money" },
       ];
       rows = [...byDate.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, d]) => {
         // لو فيه تحصيل فعلي أكبر من إيراد الحصص المقفولة (مثلاً حصص لسه مفتوحة أو مدفوعات مباشرة)
         // بنبني الإيراد من نفس مصدر المحصّل عشان الإيراد ونصيب السنتر والصافي يبقوا متسقين
-        // المعادلة الموحدة (مراجعة 28/12 بند ١): صافي السنتر = الإيراد − المصروفات − صرف المدرسين الفعلي
-        // و«نصيب المدرسين» في التقرير العادي = المدفوع فعلاً (مش مستحق مش متصرف) — والصافي بيساوي الإجمالي في كل صف
+        // المعادلة الموحدة زي ما هي (مراجعة 28/12 بند ١ + توضيح 13:05): صافي السنتر =
+        // الإيراد − المصروفات − صرف المدرسين — بس صرف المدرسين معروض جوه «صرف مرتبات»،
+        // و«إجمالي المصروفات» هنا = صرف مرتبات + تشغيل + أخرى = نفس المجموع اللي بيدخل المعادلة
         const effectiveRevenue = !hasSessionOnlyFilter && d.collected > d.revenue ? d.collected : d.revenue;
-        const teacherShown = hasSessionOnlyFilter ? d.teacher : d.payouts;
-        const effectiveCenter = Math.max(0, effectiveRevenue - teacherShown);
-        const net = effectiveCenter - d.expenses;
+        const salariesShown = d.payouts + d.expSalaries;
+        const expensesTotal = salariesShown + d.expOps + d.expOther;
+        const net = effectiveRevenue - expensesTotal;
         return {
           date, present: d.present, privateCount: d.privateCount, privatePresent: d.privatePresent,
-          revenue: effectiveRevenue, teacher: teacherShown, center: effectiveCenter,
-          collected: d.collected, expenses: d.expenses, payouts: d.payouts, net,
+          revenue: effectiveRevenue, teacher: hasSessionOnlyFilter ? d.teacher : d.payouts,
+          center: Math.max(0, effectiveRevenue - (hasSessionOnlyFilter ? d.teacher : d.payouts)),
+          collected: d.collected,
+          salaries: salariesShown, ops: d.expOps, otherExp: d.expOther,
+          expenses: expensesTotal, payouts: d.payouts, net,
         };
       });
       totals = rows.reduce<Record<string, number>>((acc, r) => ({
         present: (acc.present ?? 0) + Number(r.present), privateCount: (acc.privateCount ?? 0) + Number(r.privateCount),
         privatePresent: (acc.privatePresent ?? 0) + Number(r.privatePresent), revenue: (acc.revenue ?? 0) + Number(r.revenue),
         teacher: (acc.teacher ?? 0) + Number(r.teacher), center: (acc.center ?? 0) + Number(r.center),
-        collected: (acc.collected ?? 0) + Number(r.collected), expenses: (acc.expenses ?? 0) + Number(r.expenses),
+        collected: (acc.collected ?? 0) + Number(r.collected),
+        salaries: (acc.salaries ?? 0) + Number(r.salaries), ops: (acc.ops ?? 0) + Number(r.ops),
+        otherExp: (acc.otherExp ?? 0) + Number(r.otherExp),
+        expenses: (acc.expenses ?? 0) + Number(r.expenses),
         payouts: (acc.payouts ?? 0) + Number(r.payouts), net: (acc.net ?? 0) + Number(r.net),
       }), {} as Record<string, number>);
       statCards = [
         { label: "إجمالي الإيراد", value: totals.revenue ?? 0, kind: "money" },
-        { label: "نصيب السنتر", value: totals.center ?? 0, kind: "money" },
         { label: "المحصّل", value: totals.collected ?? 0, kind: "money" },
-        { label: "المصروفات", value: totals.expenses ?? 0, kind: "money" },
+        { label: "إجمالي المصروفات (مرتبات + تشغيل + أخرى)", value: totals.expenses ?? 0, kind: "money" },
         { label: "صافي السنتر", value: totals.net ?? 0, kind: "money" },
       ];
       break;

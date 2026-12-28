@@ -447,7 +447,7 @@ export function PipelineHome({ user, setView, openSession }: {
           {isManager && (
             <>
               <QuickBtn icon={Zap} label="امسح الحضور" onClick={() => setView("scan")} primary />
-              <QuickBtn icon={Wallet} label="تسجيل دفعة" onClick={() => setView("payments")} />
+              <QuickBtn icon={Wallet} label="تحصيل من طالب" onClick={() => setView("payments")} />
               <QuickBtn icon={UserPlus} label="إضافة طالب" onClick={() => setView("students")} />
               <QuickBtn icon={BarChart3} label="التقارير" onClick={() => setView("reports")} />
             </>
@@ -461,7 +461,7 @@ export function PipelineHome({ user, setView, openSession }: {
           {!isManager && !isTeacher && (
             <>
               <QuickBtn icon={ScanLine} label="امسح QR" onClick={() => setView("scan")} primary />
-              <QuickBtn icon={Wallet} label="تسجيل دفعة" onClick={() => setView("payments")} />
+              <QuickBtn icon={Wallet} label="تحصيل من طالب" onClick={() => setView("payments")} />
               <QuickBtn icon={UserPlus} label="إضافة طالب" onClick={() => setView("students")} />
               <QuickBtn icon={Users} label="الطلاب" onClick={() => setView("students")} />
               <QuickBtn icon={CalendarDays} label="الجدول الأسبوعي" onClick={() => setView("schedule")} />

@@ -137,7 +137,7 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
 /* الإنجليزي — تقييم وقت الرسم عبر navLabel()/navShort() (اللغة بتتغير من غير reload) */
 const EN_NAV: Record<ViewId, string> = {
   home: "Home", today: "Today", scan: "Attendance", reception: "Today's attendance",
-  payments: "Payments", students: "Students", schedule: "Schedule", groups: "Groups",
+  payments: "Collections", students: "Students", schedule: "Schedule", groups: "Groups",
   books: "Books & codes", messages: "Messages", accounting: "Accounts", settings: "Settings",
   ledger: "Ledger",
   emergency: "Emergency", approvals: "Approvals", teachers: "Teachers",
@@ -168,7 +168,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   today: "حصص اليوم",
   scan: "الحضور",
   reception: "حضور اليوم",
-  payments: "الدفع",
+  payments: "تحصيل",
   students: "الطلاب",
   schedule: "الجداول",
   groups: "المجموعات",

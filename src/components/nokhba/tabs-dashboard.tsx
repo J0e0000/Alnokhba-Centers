@@ -213,7 +213,7 @@ export function TabsDashboardView({ user, setView, openSession, goScanForSession
       {isManager && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           <BigAction icon={<Zap className="w-7 h-7" />} label="امسح الحضور" desc="كشف حصة شغالة" onClick={() => setView("scan")} primary />
-          <BigAction icon={<Wallet className="w-6 h-6" />} label="تسجيل دفعة" desc="استلام فلوس" onClick={() => setView("payments")} />
+          <BigAction icon={<Wallet className="w-6 h-6" />} label="تحصيل من طالب" desc="استلام فلوس وإيصال" onClick={() => setView("payments")} />
           <BigAction icon={<UserPlus className="w-6 h-6" />} label="إضافة طالب" desc="تسجيل طالب جديد" onClick={() => setView("students")} />
           <BigAction icon={<FileCheck2 className="w-6 h-6" />} label="الامتحانات" desc="إنشاء ومراجعة" onClick={() => setView("exams")} />
           <BigAction icon={<ClipboardList className="w-6 h-6" />} label="الواجبات" desc="متابعة التسليم" onClick={() => setView("assignments")} />

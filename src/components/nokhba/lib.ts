@@ -214,7 +214,7 @@ export const STUDENT_STATUS: Record<string, { label: string; cls: string }> = {
 
 export const TXN_LABEL: Record<string, { label: string; cls: string }> = {
   CHARGE: { label: "حصة", cls: "bg-orange-50 text-orange-700 border-orange-200" },
-  PAYMENT: { label: "دفع", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  PAYMENT: { label: "تحصيل", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   REFUND: { label: "استرداد", cls: "bg-rose-50 text-rose-700 border-rose-200" },
   ADJUSTMENT: { label: "تسوية", cls: "bg-sky-50 text-sky-700 border-sky-200" },
 };

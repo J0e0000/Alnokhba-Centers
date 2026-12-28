@@ -35,6 +35,24 @@ type ExpensesData = {
 
 const CATEGORIES = ["ELECTRICITY", "WATER", "MAINTENANCE", "CLEANING", "RENT", "SALARIES", "SUPPLIES", "OTHER"] as const;
 
+/* تسمية الفلوس (مراجعة 28/12 13:05): الفلوس الخارجة اسمها «تسجيل مصروفات» بنوع
+   إجباري من تلاتة — مفيش مصروف من غير نوع. التفصيل الكهربا/إيجار/… بيبقى تحت
+   «مصروفات تشغيل»، وصرف المدرسين بيتسجل SALARIES فيظهر جوه «صرف مرتبات». */
+const EXPENSE_GROUPS = [
+  { id: "SALARIES", label: "صرف مرتبات", hint: "رواتب المدرسين والموظفين" },
+  { id: "OPS", label: "مصروفات تشغيل", hint: "كهربا · إيجار · مياه · صيانة · نظافة" },
+  { id: "OTHER", label: "أخرى", hint: "أي مصروف مش من اللي فوق" },
+] as const;
+type ExpenseGroupId = (typeof EXPENSE_GROUPS)[number]["id"];
+const OPS_CATEGORIES = ["RENT", "ELECTRICITY", "WATER", "CLEANING", "MAINTENANCE", "SUPPLIES"] as const;
+
+function groupOf(category: string): ExpenseGroupId {
+  if (category === "SALARIES") return "SALARIES";
+  if (category === "OTHER") return "OTHER";
+  return "OPS";
+}
+const GROUP_LABEL: Record<ExpenseGroupId, string> = { SALARIES: "صرف مرتبات", OPS: "مصروفات تشغيل", OTHER: "أخرى" };
+
 type EditState = { id: string; category: string; amount: string; date: string; note: string };
 
 export function ExpensesView({ user }: { user: SessionUser }) {
@@ -50,7 +68,15 @@ export function ExpensesView({ user }: { user: SessionUser }) {
   const canAdd = userCan(user, "ADD_EXPENSE");
   const canEdit = user.role === "MANAGER" || userCan(user, "EDIT_EXPENSE");
 
-  const [form, setForm] = useState({ category: "ELECTRICITY", amount: "", note: "", date: todayStr() });
+  const [form, setForm] = useState<{ group: ExpenseGroupId; category: string; amount: string; note: string; date: string }>({ group: "OPS", category: "ELECTRICITY", amount: "", note: "", date: todayStr() });
+
+  function pickGroup(g: ExpenseGroupId) {
+    setForm((f) => ({
+      ...f,
+      group: g,
+      category: g === "SALARIES" ? "SALARIES" : g === "OTHER" ? "OTHER" : "ELECTRICITY",
+    }));
+  }
 
   const load = useCallback(async (d: string) => {
     setBusy(true);
@@ -78,9 +104,9 @@ export function ExpensesView({ user }: { user: SessionUser }) {
         method: "POST",
         body: { category: form.category, amount: form.amount, note: form.note, date: form.date },
       });
-      toast.success("المصروف اتسجل في القايمة والتقارير.");
+      toast.success(`المصروف اتسجل بنوعه (${GROUP_LABEL[form.group]}) في القايمة والتقارير.`);
       setAddOpen(false);
-      setForm({ category: "ELECTRICITY", amount: "", note: "", date: date });
+      setForm({ group: "OPS", category: "ELECTRICITY", amount: "", note: "", date: date });
       load(date);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "حصل خطأ.");
@@ -128,10 +154,10 @@ export function ExpensesView({ user }: { user: SessionUser }) {
     <div className="space-y-4">
       <PageHeader
         title="مصروفات السنتر"
-        subtitle="مصروفات التشغيل — إضافة وتعديل بحماية صلاحيات."
+        subtitle="تسجيل مصروفات بنوعها الإجباري — مرتبات · تشغيل · أخرى — وتعديل بحماية صلاحيات."
         action={
           canAdd ? (
-            <button onClick={() => { setForm({ category: "ELECTRICITY", amount: "", note: "", date }); setAddOpen(true); }}
+            <button onClick={() => { setForm({ group: "OPS", category: "ELECTRICITY", amount: "", note: "", date }); setAddOpen(true); }}
               className="inline-flex items-center gap-2 rounded-xl nk-brand-bg text-white px-4 py-2.5 text-xs font-extrabold transition active:scale-[0.97]">
               <Plus className="w-4 h-4" /> إضافة مصروف
             </button>
@@ -196,7 +222,7 @@ export function ExpensesView({ user }: { user: SessionUser }) {
               <div key={e.id} className="rounded-xl border border-border bg-card px-3.5 py-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <Chip className="bg-muted border-border text-foreground font-extrabold">{EXPENSE_LABEL[e.category] ?? e.category}</Chip>
+                    <Chip className="bg-muted border-border text-foreground font-extrabold">{GROUP_LABEL[groupOf(e.category)]}{groupOf(e.category) === "OPS" ? ` · ${EXPENSE_LABEL[e.category] ?? e.category}` : ""}</Chip>
                     <span className="font-black text-base">{fmtE(e.amount)}</span>
                     {e.note && <span className="text-xs font-semibold text-muted-foreground">{e.note}</span>}
                   </div>
@@ -226,23 +252,42 @@ export function ExpensesView({ user }: { user: SessionUser }) {
       {/* ===== دايلوج الإضافة ===== */}
       <Dialog open={addOpen} onOpenChange={(o) => { if (!o) setAddOpen(false); }}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>إضافة مصروف</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>تسجيل مصروفات — النوع إجباري</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <Field label="النوع">
-              <div className="grid grid-cols-4 gap-1.5">
-                {CATEGORIES.map((c) => (
-                  <button key={c} onClick={() => setForm((f) => ({ ...f, category: c }))}
+            <Field label="النوع — مفيش مصروف من غير نوع">
+              <div className="grid grid-cols-3 gap-1.5">
+                {EXPENSE_GROUPS.map((g) => (
+                  <button key={g.id} onClick={() => pickGroup(g.id)}
                     className={cn(
                       "rounded-lg border px-2 py-2 text-[11px] font-extrabold transition",
-                      form.category === c
+                      form.group === g.id
                         ? "nk-brand-bg text-white border-transparent"
                         : "border-border bg-card text-muted-foreground hover:bg-muted",
-                    )}>
-                    {EXPENSE_LABEL[c]}
+                    )}
+                    aria-pressed={form.group === g.id}>
+                    {g.label}
+                    <span className={cn("block text-[9.5px] font-bold mt-0.5 leading-tight", form.group === g.id ? "text-white/80" : "text-muted-foreground")}>{g.hint}</span>
                   </button>
                 ))}
               </div>
             </Field>
+            {form.group === "OPS" && (
+              <Field label="نوع التشغيل">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {OPS_CATEGORIES.map((c) => (
+                    <button key={c} onClick={() => setForm((f) => ({ ...f, category: c }))}
+                      className={cn(
+                        "rounded-lg border px-2 py-2 text-[11px] font-extrabold transition",
+                        form.category === c
+                          ? "nk-brand-bg text-white border-transparent"
+                          : "border-border bg-card text-muted-foreground hover:bg-muted",
+                      )}>
+                      {EXPENSE_LABEL[c]}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            )}
             <Field label="المبلغ (جنيه)">
               <input className={inputCls(false)} inputMode="decimal" value={form.amount}
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} placeholder="مثال: 350 أو 350.75" />
@@ -271,23 +316,46 @@ export function ExpensesView({ user }: { user: SessionUser }) {
       {/* ===== دايلوج التعديل ===== */}
       <Dialog open={!!edit} onOpenChange={(o) => { if (!o) setEdit(null); }}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>تعديل مصروف</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>تعديل مصروف — النوع إجباري</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <Field label="النوع">
-              <div className="grid grid-cols-4 gap-1.5">
-                {CATEGORIES.map((c) => (
-                  <button key={c} onClick={() => setEdit((f) => f && { ...f, category: c })}
+            <Field label="النوع — مفيش مصروف من غير نوع">
+              <div className="grid grid-cols-3 gap-1.5">
+                {EXPENSE_GROUPS.map((g) => (
+                  <button key={g.id}
+                    onClick={() => setEdit((f) => f && {
+                      ...f,
+                      category: g.id === "SALARIES" ? "SALARIES" : g.id === "OTHER" ? "OTHER" : f.category === "SALARIES" || f.category === "OTHER" ? "ELECTRICITY" : f.category,
+                    })}
                     className={cn(
                       "rounded-lg border px-2 py-2 text-[11px] font-extrabold transition",
-                      edit?.category === c
+                      edit && groupOf(edit.category) === g.id
                         ? "nk-brand-bg text-white border-transparent"
                         : "border-border bg-card text-muted-foreground hover:bg-muted",
-                    )}>
-                    {EXPENSE_LABEL[c]}
+                    )}
+                    aria-pressed={!!edit && groupOf(edit.category) === g.id}>
+                    {g.label}
+                    <span className={cn("block text-[9.5px] font-bold mt-0.5 leading-tight", edit && groupOf(edit.category) === g.id ? "text-white/80" : "text-muted-foreground")}>{g.hint}</span>
                   </button>
                 ))}
               </div>
             </Field>
+            {edit && groupOf(edit.category) === "OPS" && (
+              <Field label="نوع التشغيل">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {OPS_CATEGORIES.map((c) => (
+                    <button key={c} onClick={() => setEdit((f) => f && { ...f, category: c })}
+                      className={cn(
+                        "rounded-lg border px-2 py-2 text-[11px] font-extrabold transition",
+                        edit?.category === c
+                          ? "nk-brand-bg text-white border-transparent"
+                          : "border-border bg-card text-muted-foreground hover:bg-muted",
+                      )}>
+                      {EXPENSE_LABEL[c]}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            )}
             <Field label="المبلغ (جنيه)">
               <input className={inputCls(false)} inputMode="decimal" value={edit?.amount ?? ""}
                 onChange={(e) => setEdit((f) => f && { ...f, amount: e.target.value })} />
