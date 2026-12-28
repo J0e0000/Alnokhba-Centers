@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   MessageSquareText, Loader2, Plus, Send, SkipForward, XCircle, Megaphone, MessageCircle,
   RotateCcw, Copy, Check, StopCircle, Users, AlertTriangle, RefreshCw, CheckCheck,
-  Pencil, ShieldCheck, Timer, FileText, Inbox,
+  Pencil, ShieldCheck, Timer, FileText, Inbox, ChevronDown,
 } from "lucide-react";
-import { api, type SessionUser } from "./lib";
+import { api, type SessionUser, formatDateOf, formatTimeISO12 } from "./lib";
 import { PageHeader, EmptyState, Loading } from "./shared";
 import { openWhatsAppHandoff } from "./wa";
 import { AnnouncementsView } from "./announcements";
@@ -100,6 +100,7 @@ type QueueItem = {
   handoffCount: number;
   lastError: string | null;
   messageText: string;
+  templateKey?: string;
   createdAt: string;
 };
 
@@ -171,6 +172,8 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
   const [handoffs, setHandoffs] = useState(0); // تسليمات هذه الجلسة
   const [paused, setPaused] = useState(false); // استراحة الـ 100
   const [createOpen, setCreateOpen] = useState(false);
+  // مراجعة 28/12 13:05: فلتر واحد للقايمة — الكل / محتاجة تدخل (فشلت) / انتظار / اتبعتت / متخطاة
+  const [listFilter, setListFilter] = useState<"all" | "need" | "queued" | "sent" | "skipped">("all");
   const [editTarget, setEditTarget] = useState<{ id: string; name: string; text: string } | null>(null);
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null); // حماية الرقم — عداد التبريد
   const [nowTick, setNowTick] = useState(Date.now());
@@ -296,17 +299,21 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
   const progress = stats && stats.total > 0
     ? Math.round(((stats.sent + stats.sending + stats.skipped + stats.failed + stats.cancelled) / stats.total) * 100)
     : 0;
+  // القايمة بالتصنيف المختار — الرسايل الفاشلة بتظهر في «محتاجة تدخل» مش مبعترة في القايمة
+  const filteredItems = useMemo(() => {
+    const items = data?.items ?? [];
+    if (listFilter === "all") return items;
+    if (listFilter === "need") return items.filter((i) => i.status === "FAILED");
+    if (listFilter === "queued") return items.filter((i) => i.status === "QUEUED" || i.status === "SENDING");
+    if (listFilter === "sent") return items.filter((i) => i.status === "SENT");
+    return items.filter((i) => i.status === "SKIPPED" || i.status === "CANCELLED");
+  }, [data, listFilter]);
 
   return (
     <div className="space-y-5">
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-extrabold text-base">طابور رسائل الواتساب</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              رسائل واتساب لولياء الأمور: واحدة واحدة بضغطتك، والتقدّم محفوظ حتى لو قفلت الصفحة
-            </p>
-          </div>
+          <h2 className="font-extrabold text-base">رسايل واتساب لولياء الأمور</h2>
           <div className="flex items-center gap-2">
             <button onClick={load} disabled={loading}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground px-2.5 py-2 rounded-lg disabled:opacity-50">
@@ -314,14 +321,14 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
             </button>
             <button onClick={() => setCreateOpen(true)}
               className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow disabled:opacity-60">
-              <Plus className="w-4 h-4" /> دفعة جديدة
+              <Plus className="w-4 h-4" /> رسالة جديدة
             </button>
           </div>
         </div>
       ) : (
         <PageHeader
-          title="طابور الرسائل"
-          subtitle="رسائل واتساب لولياء الأمور: واحدة واحدة بضغطتك، والتقدّم محفوظ حتى لو قفلت الصفحة"
+          title="رسايل واتساب لولياء الأمور"
+          subtitle="إرسال بضغطة واحدة، والتقدّم محفوظ حتى لو قفلت الصفحة"
           action={
             <div className="flex items-center gap-2">
               <button onClick={load} disabled={loading}
@@ -330,7 +337,7 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
               </button>
               <button onClick={() => setCreateOpen(true)}
                 className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow disabled:opacity-60">
-                <Plus className="w-4 h-4" /> دفعة جديدة
+                <Plus className="w-4 h-4" /> رسالة جديدة
               </button>
             </div>
           }
@@ -342,12 +349,12 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
       ) : !data?.batch ? (
         <EmptyState
           icon={<MessageSquareText className="w-10 h-10" />}
-          title="مفيش طابور رسائل لسه"
-          hint="اعمل دفعة جديدة: تنبيه رصيد لكل اللي عليهم فلوس، أو رسالة لمجموعة، أو حملة عامة، والنظام هيجهّز الرسايل واحدة واحدة تفتحها في واتساب بنفسك."
+          title="مفيش رسايل لسه"
+          hint="دوس «رسالة جديدة»: تنبيه رصيد، رسالة لمجموعة، أو حملة عامة — والنظام يجهزها واحدة واحدة تفتحها في واتساب بنفسك."
           action={
             <button onClick={() => setCreateOpen(true)}
               className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center gap-2 shadow">
-              <Plus className="w-4 h-4" /> اعمل أول دفعة
+              <Plus className="w-4 h-4" /> رسالة جديدة
             </button>
           }
         />
@@ -392,28 +399,30 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
 
             {stats && (
               <>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {/* سطر فلتر واحد بالعدادات (مراجعة 28/12 13:05) — بدل ٦ كروت أرقام + شريط تقدّم */}
+                <div className="flex flex-wrap items-center gap-1.5">
                   {([
-                    ["الكل", stats.total, "text-foreground"],
-                    ["انتظار", stats.queued, "text-muted-foreground"],
-                    ["فتح واتساب", stats.sending, "text-amber-600"],
-                    ["مرسلة", stats.sent, "text-emerald-600"],
-                    ["فاشلة", stats.failed, "text-rose-600 dark:text-rose-400"],
-                    ["متخطاة", stats.skipped, "text-muted-foreground"],
-                  ] as const).map(([label, value, cls]) => (
-                    <div key={label} className="rounded-xl border border-border bg-card/70 p-2.5 text-center">
-                      <div className={`text-lg font-extrabold ${cls}`}>{value}</div>
-                      <div className="text-[10px] font-bold text-muted-foreground">{label}</div>
-                    </div>
+                    ["all", `الكل ${stats.total}`],
+                    ["need", `محتاجة تدخل ${stats.failed > 0 ? `· ${stats.failed}` : ""}`],
+                    ["queued", `في الانتظار ${stats.queued}`],
+                    ["sent", `اتبعتت ${stats.sent}`],
+                    ["skipped", `متخطاة ${stats.skipped}`],
+                  ] as const).map(([k, label]) => (
+                    <button
+                      key={k}
+                      onClick={() => setListFilter(k)}
+                      className={cn(
+                        "rounded-full border px-3 py-1.5 text-xs font-bold transition",
+                        listFilter === k
+                          ? k === "need" ? "bg-amber-600 text-white border-transparent" : "nk-brand-bg text-white border-transparent"
+                          : k === "need" && stats.failed > 0 ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800" : "bg-card border-border text-muted-foreground",
+                      )}
+                      aria-pressed={listFilter === k}
+                    >
+                      {label}
+                    </button>
                   ))}
-                </div>
-                <div>
-                  <div className="flex justify-between text-[11px] font-bold text-muted-foreground mb-1">
-                    <span>التقدّم</span><span>{progress}%</span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-                    <div className="h-full nk-brand-bg transition" style={{ width: `${progress}%` }} />
-                  </div>
+                  <span className="ms-auto text-[11px] font-bold text-muted-foreground">تقدّم {progress}%</span>
                 </div>
               </>
             )}
@@ -528,7 +537,9 @@ export function MessageQueueView({ user, embedded }: { user: SessionUser; embedd
               <span className="text-[11px] text-muted-foreground font-bold">أول 200 رسالة</span>
             </div>
             <div className="max-h-[26rem] overflow-y-auto divide-y divide-border">
-              {data.items.map((it) => (
+              {filteredItems.length === 0 ? (
+                <p className="text-center text-xs font-bold text-muted-foreground py-6">مفيش رسايل في التصنيف ده.</p>
+              ) : filteredItems.map((it) => (
                 <QueueRow
                   key={it.id}
                   item={it}
@@ -615,49 +626,69 @@ function QueueRow({ item, busy, act, onEdit }: {
   act: (action: string, itemId?: string, error?: string) => Promise<Record<string, unknown> | null>;
   onEdit: (item: QueueItem) => void;
 }) {
+  // مراجعة 28/12 13:05: كل رسالة سطر واحد — الطالب · النوع · الحالة · الوقت —
+  // والتفاصيل (النص الكامل والأزرار) تفتح بالضغط
+  const [open, setOpen] = useState(false);
+  const typeLabel = item.templateKey === "low_balance" ? "رصيد" : item.templateKey === "payment_confirm" ? "دفعات" : "عام";
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="font-bold text-sm truncate">{item.recipientName}</span>
-          <span dir="ltr" className="text-[11px] text-muted-foreground font-semibold">{item.recipientPhone}</span>
-          <span className={`text-[10px] font-extrabold rounded-full px-2 py-0.5 ${STATUS_STYLE[item.status]}`}>
-            {STATUS_LABEL[item.status]}
+    <div>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-muted/30 text-start"
+        aria-expanded={open}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-bold text-sm truncate">{item.recipientName}</span>
+            <span className="text-[10px] font-extrabold rounded-full bg-muted px-2 py-0.5 text-muted-foreground">{typeLabel}</span>
+            <span className={`text-[10px] font-extrabold rounded-full px-2 py-0.5 ${STATUS_STYLE[item.status]}`}>
+              {STATUS_LABEL[item.status]}
+            </span>
           </span>
+          <span className="block text-[11px] text-muted-foreground mt-0.5 truncate">
+            <span dir="ltr">{item.recipientPhone}</span> · {formatDateOf(item.createdAt)} · {formatTimeISO12(item.createdAt)}
+            {item.lastError && <span className="text-rose-600 dark:text-rose-400"> · {item.lastError}</span>}
+          </span>
+        </span>
+        <ChevronDown className={cn("w-4 h-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div className="px-4 pb-3 space-y-2">
+          <div className="rounded-xl bg-muted/60 p-3 text-sm leading-relaxed max-h-40 overflow-y-auto" aria-label="نص الرسالة">
+            {item.messageText}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(item.status === "QUEUED" || item.status === "FAILED") && (
+              <button disabled={busy}
+                onClick={() => onEdit(item)}
+                className="inline-flex items-center gap-1 text-xs font-bold border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted disabled:opacity-50">
+                <Pencil className="w-3.5 h-3.5" /> تعديل النص
+              </button>
+            )}
+            {item.status === "SENDING" && (
+              <>
+                <button disabled={busy}
+                  onClick={() => act("confirm-sent", item.id)}
+                  className="inline-flex items-center gap-1 text-xs font-extrabold bg-emerald-100 text-emerald-700 rounded-lg px-2.5 py-1.5 hover:bg-emerald-200 disabled:opacity-50 dark:text-emerald-300">
+                  <CheckCheck className="w-3.5 h-3.5" /> تم الإرسال
+                </button>
+                <button disabled={busy}
+                  onClick={() => act("fail", item.id, "أكدها الموظف: فشل التسليم")}
+                  className="inline-flex items-center gap-1 text-xs font-extrabold bg-rose-50 text-rose-600 rounded-lg px-2.5 py-1.5 hover:bg-rose-100 disabled:opacity-50 dark:bg-rose-950/40 dark:text-rose-400">
+                  <XCircle className="w-3.5 h-3.5" /> فشل
+                </button>
+              </>
+            )}
+            {item.status !== "SENDING" && item.status !== "SENT" && (
+              <button disabled={busy}
+                onClick={() => act("retry-item", item.id)}
+                className="inline-flex items-center gap-1 text-xs font-bold border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted disabled:opacity-50">
+                <RotateCcw className="w-3.5 h-3.5" /> رجوع للانتظار
+              </button>
+            )}
+          </div>
         </div>
-        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{item.messageText.split("\n")[0]}</p>
-        {item.lastError && <p className="text-[11px] text-rose-600 mt-0.5 dark:text-rose-400">{item.lastError}</p>}
-      </div>
-      <div className="flex items-center gap-1 shrink-0">
-        {(item.status === "QUEUED" || item.status === "FAILED") && (
-          <button title="تعديل النص" disabled={busy}
-            onClick={() => onEdit(item)}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground hover:text-foreground rounded-lg px-2 py-1.5 disabled:opacity-50">
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-        )}
-        {item.status === "SENDING" && (
-          <>
-            <button title="تأكيد: بعتها فعلًا في واتساب" disabled={busy}
-              onClick={() => act("confirm-sent", item.id)}
-              className="inline-flex items-center gap-1 text-[11px] font-extrabold bg-emerald-100 text-emerald-700 rounded-lg px-2.5 py-1.5 hover:bg-emerald-200 disabled:opacity-50 dark:text-emerald-300">
-              <CheckCheck className="w-3.5 h-3.5" /> تم الإرسال
-            </button>
-            <button title="الرقم غلط / مفيش رد" disabled={busy}
-              onClick={() => act("fail", item.id, "أكدها الموظف: فشل التسليم")}
-              className="inline-flex items-center gap-1 text-[11px] font-extrabold bg-rose-50 text-rose-600 rounded-lg px-2.5 py-1.5 hover:bg-rose-100 disabled:opacity-50 dark:bg-rose-950/40 dark:text-rose-400">
-              <XCircle className="w-3.5 h-3.5" /> فشل
-            </button>
-          </>
-        )}
-        {item.status !== "SENDING" && item.status !== "SENT" && (
-          <button title="أعدها للانتظار" disabled={busy}
-            onClick={() => act("retry-item", item.id)}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground hover:text-foreground rounded-lg px-2 py-1.5 disabled:opacity-50">
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
+      )}
     </div>
   );
 }

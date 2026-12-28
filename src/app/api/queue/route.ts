@@ -179,6 +179,7 @@ export const GET = handler(async (req: Request) => {
       handoffCount: i.handoffCount,
       lastError: i.lastError,
       messageText: i.messageText,
+      templateKey: i.templateKey,
       createdAt: i.createdAt,
     })),
   });
