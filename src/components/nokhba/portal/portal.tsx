@@ -694,6 +694,19 @@ export function PortalApp() {
         </div>
       </main>
 
+      {/* بنود المالك 28/12 (بند ١٠): واتساب السنتر — آخر الشاشة، بيختفي لو مفيش رقم */}
+      {s.center.whatsapp && (
+        <div className="px-4 pb-2 print:hidden">
+          <a
+            href={`https://wa.me/${(() => { let p = String(s.center.whatsapp).replace(/\D/g, ""); if (p.startsWith("0")) p = "20" + p.slice(1); return p; })()}?text=${encodeURIComponent(`مساعدة من طالب — ${s.name}`)}`}
+            target="_blank" rel="noreferrer"
+            className="block text-center text-[11px] font-bold text-muted-foreground underline underline-offset-2 hover:text-foreground py-1.5"
+          >
+            واتساب السنتر: <span dir="ltr">{s.center.whatsapp}</span>
+          </a>
+        </div>
+      )}
+
       {/* ===== bottom nav، تابات: الرئيسية / جدولي / الإعلانات / الرسائل ===== */}
       <nav className="fixed bottom-0 inset-x-0 z-40 nk-portal-nav border-t md:inset-y-0 md:bottom-auto md:end-auto md:start-0 md:w-16 md:border-t-0 md:border-e" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 4px)" }} aria-label="تنقل الطالب">
         <div className="mx-auto max-w-lg grid grid-cols-4 h-16 md:max-w-none md:grid-cols-1 md:h-auto md:grid-rows-4 md:gap-1.5 md:py-3">

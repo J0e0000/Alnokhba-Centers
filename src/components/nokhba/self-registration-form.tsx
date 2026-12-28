@@ -42,6 +42,33 @@ type CenterInfo = {
 
 type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string; pendingUrl?: string };
 
+/** بنود المالك 28/12 (بند ١٠): زرار واتساب السنتر — اسم السنتر ورقمه، يفتح wa.me
+    برسالة جاهزة، ويختفي بهدوء لو مفيش رقم */
+function CenterWhatsAppButton({ whatsapp, centerName, full = false }: { whatsapp: string | null | undefined; centerName: string; full?: boolean }) {
+  if (!whatsapp || !String(whatsapp).trim()) return null;
+  const intl = (() => {
+    let p = String(whatsapp).replace(/\D/g, "");
+    if (p.startsWith("0")) p = "20" + p.slice(1);
+    return p;
+  })();
+  const msg = encodeURIComponent(`عايز أسأل على التسجيل في ${centerName}`);
+  return (
+    <a
+      href={`https://wa.me/${intl}?text=${msg}`}
+      target="_blank" rel="noreferrer"
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-extrabold text-emerald-700 hover:bg-emerald-100 transition dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300",
+        full && "w-full justify-center",
+      )}
+    >
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="currentColor" aria-hidden="true">
+        <path d="M12.04 2a9.9 9.9 0 0 0-8.51 14.93L2 22l5.2-1.5A9.9 9.9 0 1 0 12.04 2Zm0 1.8a8.1 8.1 0 1 1-4.13 15.06l-.3-.18-3.06.88.9-2.98-.2-.31A8.1 8.1 0 0 1 12.04 3.8Zm-3.1 3.4c-.2 0-.5.06-.75.34-.27.3-.95 1-.95 2.4 0 1.4 1.02 2.77 1.16 2.96.14.2 2 3.06 4.85 4.17 2.4.94 2.9.76 3.42.71.52-.05 1.68-.68 1.92-1.35.24-.67.24-1.24.17-1.36-.07-.12-.26-.2-.54-.33-.28-.15-1.68-.83-1.94-.92-.26-.1-.45-.15-.64.14-.19.3-.73.96-.9 1.15-.16.2-.33.22-.6.08-.28-.15-1.2-.44-2.29-1.4-.85-.75-1.42-1.68-1.58-1.96-.17-.28-.02-.43.12-.57.12-.13.28-.33.42-.5.14-.17.19-.3.28-.5.1-.19.05-.36-.02-.5-.07-.15-.64-1.55-.88-2.12-.23-.56-.47-.5-.64-.5h-.55Z"/>
+      </svg>
+      واتساب السنتر — {String(whatsapp)}
+    </a>
+  );
+}
+
 const inputBase =
   "w-full h-12 rounded-xl border border-input bg-card px-4 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition";
 
@@ -204,6 +231,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
         <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
           أي مشكلة أو تعديل؟ كلّم إدارة السنتر مباشرة — بيانات التسجيل موجودة عندهم.
         </p>
+        <CenterWhatsAppButton whatsapp={info?.whatsapp} centerName={info?.center.name ?? ""} full />
         <button
           onClick={() => {
             setResult(null);
@@ -231,6 +259,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   return (
     <div className="space-y-4">
       <div className="flex flex-col items-center gap-2 text-center">
+        <CenterWhatsAppButton whatsapp={info?.whatsapp} centerName={c.name} />
         {c.logo ? (
           <img src={c.logo} alt={"شعار " + c.name} className="h-12 w-auto max-w-[160px] object-contain rounded-lg" />
         ) : (

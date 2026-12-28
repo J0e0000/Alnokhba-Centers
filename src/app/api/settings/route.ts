@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import { requireManager } from "@/lib/auth";
+import { requireManager , ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw } from "@/lib/normalize";
 import { normalizeCenterBranding } from "@/lib/branding";
@@ -114,7 +114,14 @@ export const PATCH = handler(async (req: Request) => {
     }
   }
   if (body.phone !== undefined) data.phone = cleanRaw(String(body.phone)) || null;
-  if (body.whatsapp !== undefined) data.whatsapp = cleanRaw(String(body.whatsapp)) || null;
+  if (body.whatsapp !== undefined) {
+    const wa = cleanRaw(String(body.whatsapp)) || null;
+    // بنود المالك 28/12 (بند ١٠-٤): تحقق قبل الحفظ — الرقم بيظهر للناس فلازم يكون صح
+    if (wa && !/^01[0125]\d{8}$/.test(wa.replace(/\D/g, ""))) {
+      throw new ApiError("رقم الواتساب لازم 11 رقم مصري يبدأ بـ 010/011/012/015 — الرقم ده بيظهر لأولياء الأمور والطلاب.", 422);
+    }
+    data.whatsapp = wa;
+  }
   if (body.address !== undefined) data.address = String(body.address).trim() || null;
   if (body.slogan !== undefined) data.slogan = String(body.slogan).trim() || null;
   if (body.signature !== undefined) data.signature = String(body.signature).trim() || null;

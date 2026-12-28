@@ -479,6 +479,17 @@ async function main() {
   const openMsgs = await db.notificationAttempt.findMany({ where: { template: "إلغاء حصة", dedupeKey: { startsWith: `cancel:${sesOpen.id}:` } } });
   check("الحصة المفتوحة: الرسالة للحاضر بس (حاضر واحد → رسالة واحدة)", openMsgs.length === 1, `count=${openMsgs.length}`);
 
+  /* ━━━ ١٢) بنود المالك ١٠ — رقم واتساب السنتر ━━━ */
+  console.log("\n━━━ ١٢) owner-10: واتساب السنتر ━━━");
+  // رقم غلط → مرفوض من الإعدادات
+  const badWa = await call("/api/settings", "PATCH", { whatsapp: "01012345" });
+  check("رقم واتساب ناقص → مرفوض برسالة التحقق", badWa.status >= 400 && String(badWa.json?.error ?? badWa.json?.message ?? "").includes("11 رقم"), JSON.stringify(badWa.json).slice(0, 110));
+  // رقم صح → يتحفظ ويظهر في رد الرابط العام
+  const okWa = await call("/api/settings", "PATCH", { whatsapp: "01014996636" });
+  check("رقم واتساب صحيح → يتحفظ", okWa.status === 200, JSON.stringify(okWa.json).slice(0, 90));
+  const pub2 = await fetch(`${baseUrl}/api/public/registration?t=${regLink.token}`).then((r) => r.json());
+  check("الرقم في رد الرابط العام للتسجيل", pub2?.whatsapp === "01014996636", `wa=${pub2?.whatsapp}`);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

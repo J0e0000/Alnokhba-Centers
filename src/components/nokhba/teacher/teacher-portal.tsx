@@ -420,6 +420,16 @@ function TeacherHome({ data, onRefresh, refreshing }: { data: HomeData; onRefres
         <div>
           <h2 className="text-2xl font-extrabold">أهلاً يا <span className="nk-brand-text">{greetName}</span></h2>
           <p className="text-sm text-muted-foreground font-bold mt-0.5">بورتال المدرس، {t.center.name}</p>
+          {/* بنود المالك 28/12 (بند ١٠): واتساب السنتر — بيختفي لو مفيش رقم */}
+          {t.center.whatsapp && (
+            <a
+              href={`https://wa.me/${(() => { let p = String(t.center.whatsapp).replace(/\D/g, ""); if (p.startsWith("0")) p = "20" + p.slice(1); return p; })()}?text=${encodeURIComponent(`مساعدة من مدرس — ${t.name}`)}`}
+              target="_blank" rel="noreferrer"
+              className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              واتساب السنتر: <span dir="ltr">{t.center.whatsapp}</span>
+            </a>
+          )}
         </div>
         <button
           onClick={onRefresh}
