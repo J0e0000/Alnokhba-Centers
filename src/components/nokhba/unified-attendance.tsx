@@ -1155,6 +1155,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       {showQuickAdd && (
         <QuickRegisterDialog
           onClose={() => setShowQuickAdd(false)}
+          canWallet={isManager} /* بنود المالك 28/12 بند ٥: المحفظة للمدير بس */
           onCreated={(st) => {
             setShowQuickAdd(false);
             toast.success(`اتسجّل، كوده ${st.code}`);

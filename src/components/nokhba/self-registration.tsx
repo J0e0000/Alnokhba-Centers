@@ -336,10 +336,13 @@ export function RegistrationManagerView({ user }: { user: SessionUser }) {
                           ✓ دفع كاش تلقائي {fmtEgp(s.autoCashPi ?? 0)} ج
                         </Chip>
                       )}
-                      <button onClick={() => setWalletSub(s)} title="محفظة الطالب — شحن يدوي أو صرف تمن الحصة"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-extrabold hover:bg-muted transition">
-                        <Wallet className="w-3.5 h-3.5" /> المحفظة
-                      </button>
+                      {/* بنود المالك 28/12 بند ٥: زرار المحفظة للمدير بس */}
+                      {user.role === "MANAGER" && (
+                        <button onClick={() => setWalletSub(s)} title="محفظة الطالب — شحن يدوي أو صرف تمن الحصة"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-extrabold hover:bg-muted transition">
+                          <Wallet className="w-3.5 h-3.5" /> المحفظة
+                        </button>
+                      )}
                     </div>
                   )}
                   {(s.status === "PENDING" || s.status === "REJECTED") && (

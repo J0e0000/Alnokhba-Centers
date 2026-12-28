@@ -57,7 +57,11 @@ export const GET = handler(async (req: Request) => {
   const user = await requireCenterUser();
   await requireModule(user.centerId, "finance", user);
   // سور الحماية: رصيد الطالب + آخر حركاته = بيانات مالية — صلاحية «عرض الحالة المالية»
-  // إجبارية (المدرس بصلاحيات صفرية افتراضيًا مش يقدر يقرأ أموال الطلاب — spec §12)
+  // بنود المالك 28/12 (بند ٥): شاشة المحفظة للمدير بس — الاستقبال والمدرس 403
+  // (سداد الحصة العادي بيفضل شغال من مسار الحضور — اللي اتقفل شاشة المحفظة نفسها)
+  if (user.role !== "MANAGER") {
+    throw new ApiError("المحفظة للمدير بس — كلم مدير السنتر.", 403);
+  }
   if (!hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS")) {
     throw new ApiError("مش عندك صلاحية عرض المحافظ.", 403);
   }
@@ -79,6 +83,11 @@ export const GET = handler(async (req: Request) => {
 export const POST = handler(async (req: Request) => {
   const user = await requireCenterUser();
   await requireModule(user.centerId, "finance", user);
+  // بنود المالك 28/12 (بند ٥): كل عمليات المحفظة للمدير بس سيرفريًا —
+  // ده بيقفل السحب كمان للاستقبال؛ لو المالك عايز الاستقبال يسحب يرجع في سطر واحد
+  if (user.role !== "MANAGER") {
+    throw new ApiError("عمليات المحفظة للمدير بس — كلم مدير السنتر.", 403);
+  }
   const body = await readJson<WalletBody>(req);
   const action = body.action;
   if (action !== "add" && action !== "withdraw" && action !== "settle") throw new ApiError("عملية غير معروفة.", 400);

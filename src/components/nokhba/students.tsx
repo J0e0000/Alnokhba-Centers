@@ -6,7 +6,7 @@ import {
   UserPlus, Users, Phone, ChevronLeft, X, Loader2, GraduationCap, BookOpen,
   CheckSquare, Square, Printer, XCircle, Layers, MessageSquareText,
   Plus, Trash2, ClipboardPaste, Copy, Check, Download, MessageCircle,
-  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info, Link2, Wallet, CheckCircle2, MoreVertical, SlidersHorizontal,
+  QrCode, PartyPopper, ShieldCheck, RotateCcw, Info, Link2, Wallet, CheckCircle2, MoreVertical, SlidersHorizontal, Banknote,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl, smartPhoneDigits } from "@/lib/normalize";
@@ -375,7 +375,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                 >
                   <button
                     onClick={() => setWalletStudent(s)}
-                    title="تحصيل من الطالب — كاش أو محفظة"
+                    title={user.role === "MANAGER" ? "تحصيل من الطالب — كاش أو محفظة" : "تحصيل من الطالب — نقدي"}
                     className="nk-brand-bg text-white font-extrabold rounded-lg px-3.5 py-2 text-xs flex items-center gap-1.5 active:scale-[0.97] transition"
                   >
                     <Wallet className="w-3.5 h-3.5" /> تحصيل
@@ -476,17 +476,27 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
         />
       )}
 
-      {/* تحصيل من كارت القايمة (بند ١٣:٠٥: زرار «تحصيل» الأساسي في الكارت) */}
+      {/* تحصيل من كارت القايمة (بند ١٣:٠٥) — بنود المالك 28/12 بند ٥:
+          المحفظة للمدير بس، ولغير المدير تحصيل نقدي مباشر من /api/payments (مش المحفظة) */}
       {walletStudent && (
-        <WalletDialog
-          open
-          onOpenChange={(v) => { if (!v) setWalletStudent(null); }}
-          studentId={walletStudent.id}
-          studentName={walletStudent.name}
-          canSettle={userCan(user, "ADJUST_BALANCE")}
-          canAdd={user.role === "MANAGER"} /* بنود المالك 28/12: الشحن للمدير بس */
-          onBalanceChanged={() => setReloadKey((k) => k + 1)}
-        />
+        user.role === "MANAGER" ? (
+          <WalletDialog
+            open
+            onOpenChange={(v) => { if (!v) setWalletStudent(null); }}
+            studentId={walletStudent.id}
+            studentName={walletStudent.name}
+            canSettle={userCan(user, "ADJUST_BALANCE")}
+            canAdd
+            onBalanceChanged={() => setReloadKey((k) => k + 1)}
+          />
+        ) : (
+          <CashCollectDialog
+            studentId={walletStudent.id}
+            studentName={walletStudent.name}
+            onClose={() => setWalletStudent(null)}
+            onSaved={() => { setWalletStudent(null); setReloadKey((k) => k + 1); }}
+          />
+        )
       )}
 
       <StudentFormDialog
@@ -515,6 +525,56 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
 }
 
 // =====================================================================
+
+/** بنود المالك 28/12 بند ٥: تحصيل نقدي مباشر لغير المدير — بيمشي على /api/payments
+    (نفس مسار الاستقبال العادي) ومش بيلمس شاشة المحفظة المقفولة عليه */
+function CashCollectDialog({ studentId, studentName, onClose, onSaved }: {
+  studentId: string; studentName: string; onClose: () => void; onSaved: () => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<"CASH" | "VODAFONE" | "INSTAPAY">("CASH");
+  const [busy, setBusy] = useState(false);
+  const amt = parseFloat(amount) || 0;
+  async function save() {
+    if (busy || !(amt > 0)) return;
+    setBusy(true);
+    try {
+      const res = await api<{ receipt: { number: string | number } | null; balance: number }>("/api/payments", {
+        method: "POST",
+        body: { studentId, amount: amt, method, type: "PAYMENT", idemKey: `cash-collect:${studentId}:${Date.now()}` },
+      });
+      toast.success(`اتحصّل ${amt.toLocaleString("en-EG")} ج من ${studentName}${res.receipt ? ` — إيصال #${res.receipt.number}` : ""}`);
+      window.dispatchEvent(new CustomEvent("nk-payments-changed"));
+      onSaved();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-sm" dir="rtl">
+        <DialogHeader>
+          <DialogTitle>تحصيل من {studentName}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <input dir="ltr" inputMode="decimal" className="w-full h-12 rounded-xl border-2 border-input bg-card px-3.5 text-center font-extrabold nk-num"
+            placeholder="المبلغ بالجنيه" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} autoFocus />
+          <div className="flex gap-1.5">
+            {(["CASH", "VODAFONE", "INSTAPAY"] as const).map((m) => (
+              <button key={m} onClick={() => setMethod(m)}
+                className={cn("flex-1 rounded-lg px-2 py-2.5 text-xs font-extrabold transition", method === m ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
+                {m === "CASH" ? "كاش" : m === "VODAFONE" ? "فودافون" : "انستاباي"}
+              </button>
+            ))}
+          </div>
+          <button onClick={save} disabled={busy || !(amt > 0)}
+            className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3 disabled:opacity-50 flex items-center justify-center gap-2">
+            {busy ? <Loader2 className="w-4.5 h-4.5 animate-spin" /> : <Banknote className="w-4.5 h-4.5" />}
+            سجّل التحصيل {amt > 0 ? `(${amt.toLocaleString("en-EG")} ج)` : ""}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 type Academics = {
   grades: { id: string; name: string; stage?: string | null }[];
@@ -1092,8 +1152,8 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
           </div>
         ) : null}
       </DialogContent>
-      {/* §5 محفظة الطالب بعد التسجيل */}
-      {saved && walletOpen && (
+      {/* §5 محفظة الطالب بعد التسجيل — للمدير بس (بند ٥، المالك 28/12) */}
+      {saved && walletOpen && user.role === "MANAGER" && (
         <WalletDialog
           open={walletOpen}
           onOpenChange={setWalletOpen}
@@ -1101,7 +1161,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
           studentName={saved.name}
           defaultWithdrawPi={autoPaid?.pi ?? null}
           canSettle={userCan(user, "ADJUST_BALANCE")}
-          canAdd={user.role === "MANAGER"} /* بنود المالك 28/12: الشحن للمدير بس */
+          canAdd
         />
       )}
     </Dialog>

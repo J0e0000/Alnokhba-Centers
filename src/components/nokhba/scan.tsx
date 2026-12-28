@@ -717,6 +717,7 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
       {showQuickAdd && (
         <QuickRegisterDialog
           onClose={() => setShowQuickAdd(false)}
+          canWallet={user.role === "MANAGER"} /* بنود المالك 28/12 بند ٥: المحفظة للمدير بس */
           onCreated={async (st) => {
             setShowQuickAdd(false);
             toast.success(`تم تسجيل ${st.name}، كوده ${st.code}. جاري فتح كارته...`);

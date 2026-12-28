@@ -28,7 +28,7 @@ function inferDad(name: string): string {
   return parts.length >= 2 ? parts[1] : "";
 }
 
-export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDuplicate }: {
+export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDuplicate, canWallet = false }: {
   onClose: () => void;
   onCreated: (st: { id: string; code: string; name: string }) => void;
   /** تعبئة مسبقة من سياق الاستقبال (اسم مكتوب/صف المجموعة المستهدفة) */
@@ -37,6 +37,8 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
   target?: { sessionId?: string; scheduleSlotId?: string; label?: string };
   /** طالب مكرر قوي (نفس الاسم + نفس الموبايل) → الشاشة تحوّله لمسار الحضور */
   onDuplicate?: (existing: { id: string; name: string; code: string }) => void;
+  /** بنود المالك 28/12 (بند ٥): شاشة المحفظة للمدير بس — لغيره الزرار بيتخفي */
+  canWallet?: boolean;
 }) {
   const [academics, setAcademics] = useState<{
     grades: { id: string; name: string }[];
@@ -300,11 +302,13 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
               <b className="nk-num">{(autoPaid.pi / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 })}</b> ج
               {autoPaid.receipt ? <> — إيصال <b className="nk-num">#{autoPaid.receipt}</b></> : null}
             </p>
-            <button onClick={() => setWalletOpen(true)}
-              className="w-full rounded-xl border-2 border-border bg-card font-extrabold px-4 py-3.5 flex items-center justify-center gap-2 hover:bg-muted transition active:scale-[0.99]">
-              <Wallet className="w-4.5 h-4.5" />
-              محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)
-            </button>
+            {canWallet && (
+              <button onClick={() => setWalletOpen(true)}
+                className="w-full rounded-xl border-2 border-border bg-card font-extrabold px-4 py-3.5 flex items-center justify-center gap-2 hover:bg-muted transition active:scale-[0.99]">
+                <Wallet className="w-4.5 h-4.5" />
+                محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)
+              </button>
+            )}
             <button onClick={finish} disabled={busy}
               className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-3.5 shadow active:scale-[0.99] flex items-center justify-center gap-2">
               <CheckCircle2 className="w-5 h-5" /> تمام — قفل

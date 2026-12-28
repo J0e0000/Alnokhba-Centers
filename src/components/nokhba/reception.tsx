@@ -967,6 +967,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
         <QuickRegisterDialog
           preset={quickReg.preset}
           target={quickReg.target}
+          canWallet={user.role === "MANAGER"}
           onClose={() => { setQuickReg(null); setScopedTarget(null); }}
           onCreated={(st) => quickRegisterFor(st, !!quickReg.target)}
           onDuplicate={(existing) => {
@@ -1103,11 +1104,14 @@ function SearchResultPanel(props: {
             الرصيد: {fmtEGP(r.balance)}
           </span>
         )}
-        <button onClick={() => setWalletOpen(true)}
-          title="محفظة C — سداد من المحفظة / شحن / صرف / تسوية"
-          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-xs font-extrabold hover:bg-muted transition active:scale-[0.97]">
-          <WalletIcon className="w-3.5 h-3.5" /> محفظة
-        </button>
+        {/* بنود المالك 28/12 (بند ٥): زرار المحفظة للمدير بس — الشاشة كلها مقفولة لغيره */}
+        {user.role === "MANAGER" && (
+          <button onClick={() => setWalletOpen(true)}
+            title="محفظة C — سداد من المحفظة / شحن / صرف / تسوية"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-xs font-extrabold hover:bg-muted transition active:scale-[0.97]">
+            <WalletIcon className="w-3.5 h-3.5" /> محفظة
+          </button>
+        )}
       </div>
 
       {/* مدفوعاته — ظاهرة قبل التسجيل (بند ٣٠): عليه كام / دفع إيه النهاردة */}
@@ -1678,16 +1682,18 @@ function LessonCard(props: {
                           ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {/* §9 محفظة الطالب — دايمًا جنب الأزرار: شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز) */}
-                      <button
-                        onClick={() => setWalletRow(row)}
-                        data-tour="rec-wallet"
-                        className="rounded-lg border px-1.5 py-1.5 hover:bg-muted disabled:opacity-50"
-                        aria-label={`محفظة ${row.name}`}
-                        title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
-                      >
-                        <WalletIcon className="w-3.5 h-3.5" />
-                      </button>
+                      {/* §9 محفظة الطالب — للمدير بس (بند ٥، المالك 28/12) */}
+                      {user.role === "MANAGER" && (
+                        <button
+                          onClick={() => setWalletRow(row)}
+                          data-tour="rec-wallet"
+                          className="rounded-lg border px-1.5 py-1.5 hover:bg-muted disabled:opacity-50"
+                          aria-label={`محفظة ${row.name}`}
+                          title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
+                        >
+                          <WalletIcon className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -1953,16 +1959,18 @@ function SessionDrawer(props: {
                           {busy.has(`row:${c.sessionId}:${row.studentId}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}حضور
                         </button>
                       )}
-                      {/* §9 محفظة الطالب — دايمًا جنب الأزرار */}
-                      <button
-                        onClick={() => setWalletRow(row)}
-                        disabled={busy.has(`pay:${row.studentId}`)}
-                        className="rounded-lg border px-1.5 py-1.5 hover:bg-muted disabled:opacity-50 flex items-center gap-1"
-                        aria-label={`محفظة ${row.name}`}
-                        title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
-                      >
-                        <WalletIcon className="w-3.5 h-3.5" />
-                      </button>
+                      {/* §9 محفظة الطالب — للمدير بس (بند ٥، المالك 28/12) */}
+                      {user.role === "MANAGER" && (
+                        <button
+                          onClick={() => setWalletRow(row)}
+                          disabled={busy.has(`pay:${row.studentId}`)}
+                          className="rounded-lg border px-1.5 py-1.5 hover:bg-muted disabled:opacity-50 flex items-center gap-1"
+                          aria-label={`محفظة ${row.name}`}
+                          title="محفظة الطالب — شحن بمبلغ يدوي أو صرف (تمن الحصة جاهز)"
+                        >
+                          <WalletIcon className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       {row.attStatus && !row.checkoutAt && c.status === "OPEN" && (
                         <button
                           disabled={busy.has(`out:${row.attendanceId}`)}
