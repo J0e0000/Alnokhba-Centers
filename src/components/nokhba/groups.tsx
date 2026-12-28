@@ -450,6 +450,11 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
   const [regenBusy, setRegenBusy] = useState(false);
   // إنشاء المجموعة في خطوتين (brief الإنتاج ٤.٣): ١ الأساسيات (اسم/صف/مادة/سعر) ثم ٢ الموعد والمدرس والقاعة
   const [step, setStep] = useState(0);
+  // مراجعة 28/12 بند ٩: سعر الحصة الفاضي يطلع رسالة واضحة تحت الحقل + تحديد الحقل — مش زرار ساكت
+  const [priceError, setPriceError] = useState(false);
+  const priceRef = useRef<HTMLInputElement>(null);
+  // مراجعة 28/12 بند ٣: السعة الافتراضية = سعة القاعة المختارة، والحفظ فوق سعة القاعة محتاج تأكيد صريح
+  const [capacityOverride, setCapacityOverride] = useState(false);
   const existing = useMemoExisting(mode, editId, data, groupsList);
   // initial state computed once on mount، dialog is conditionally rendered so it remounts
   const [form, setForm] = useState(() => {
@@ -491,8 +496,15 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
     return base;
   });
 
+  // القاعة المختارة وسعتها — لتحذير السعة جوه الفورم (مراجعة 28/12 بند ٣)
+  const selectedRoom = (data.rooms ?? []).find((r) => r.id === form.roomId) ?? null;
+  const capacityNum = form.capacity.trim() === "" ? null : parseInt(form.capacity, 10);
+  const overRoomCap = !!(selectedRoom?.capacity != null && capacityNum != null && capacityNum > selectedRoom.capacity);
+
   async function save() {
     if (busy) return; // حماية من الضغطة المزدوجة قبل ما الـdisabled يلحق يمسك — duplicate سهل يتعمل (طلب 3/12)
+    // الحفظ فوق سعة القاعة ممنوع غير بتأكيد صريح من المدير (مراجعة 28/12 بند ٣) — التحذير ظاهر جوه الفورم
+    if (mode === "group" && overRoomCap && !capacityOverride) return;
     setBusy(true);
     try {
       const body: Record<string, unknown> = { type: mode, name: form.name.trim() };
@@ -601,7 +613,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           {mode === "group" ? (
             <>
               <Field label="اسم المجموعة" required hint="مثلاً: A أو B أو الأول الثانوي A">
-                <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="A" />
+                <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="اسم المجموعة" />
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="الصف" required>
@@ -621,16 +633,25 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="سعر الحصة (ج)" required>
-                      <input dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num")} value={form.price}
-                        onChange={(e) => setForm({ ...form, price: e.target.value.replace(/[^\d.]/g, "") })} placeholder="65" />
+                      <input ref={priceRef} dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num", priceError && !form.price && "border-red-400 ring-2 ring-red-200")} value={form.price}
+                        onChange={(e) => { setForm({ ...form, price: e.target.value.replace(/[^\d.]/g, "") }); if (e.target.value) setPriceError(false); }} placeholder="65" />
+                      {priceError && !form.price && (
+                        <p className="mt-1 text-[11px] font-extrabold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/40">
+                          لازم سعر الحصة — اكتب السعر عشان تكمل
+                        </p>
+                      )}
                     </Field>
                     <Field label="% المدرس" required hint="الباقي للسنتر">
                       <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.teacherPercent}
                         onChange={(e) => setForm({ ...form, teacherPercent: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} placeholder="70" />
                     </Field>
                   </div>
-                  <button type="button" onClick={() => setStep(1)}
-                    disabled={!form.name.trim() || !form.gradeId || !form.subjectId || !form.price}
+                  <button type="button" onClick={() => {
+                    // مراجعة 28/12 بند ٩: رسالة واضحة تحت الحقل + تحديد الحقل — الزرار مش بيسكت
+                    if (!form.price.trim()) { setPriceError(true); priceRef.current?.focus(); return; }
+                    setPriceError(false); setStep(1);
+                  }}
+                    disabled={!form.name.trim() || !form.gradeId || !form.subjectId}
                     className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3 text-sm shadow disabled:opacity-60">
                     التالي: الموعد والمدرس
                   </button>
@@ -675,7 +696,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                   {editId ? (
                     <input className={inputCls(false)} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="قاعة 2" />
                   ) : (data.rooms ?? []).length > 0 ? (
-                    <select className={inputCls(false)} value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}>
+                    <select className={inputCls(false)} value={form.roomId} onChange={(e) => {
+                      // مراجعة 28/12 بند ٣: السعة الافتراضية = سعة القاعة المختارة (والمدير يقدر يعدلها بعدها)
+                      const rid = e.target.value;
+                      const r = (data.rooms ?? []).find((x) => x.id === rid);
+                      setForm({ ...form, roomId: rid, capacity: r?.capacity != null ? String(r.capacity) : form.capacity });
+                      setCapacityOverride(false);
+                    }}>
                       <option value="">بدون قاعة</option>
                       {(data.rooms ?? []).map((r) => (
                         <option key={r.id} value={r.id}>{r.name}{r.capacity != null ? ` (${r.capacity} مقعد)` : ""}</option>
@@ -686,9 +713,17 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                   )}
                 </Field>
                 {/* §8 سعة المجموعة — عدد المقاعد، فاضية = بدون حد */}
-                <Field label="السعة (اختياري)" hint="عدد المقاعد — الفاضي = بدون حد. التسجيل بيتمنع تلقائيًا لما المجموعة تكتمل">
-                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.capacity}
-                    onChange={(e) => setForm({ ...form, capacity: e.target.value.replace(/[^\d]/g, "").slice(0, 5) })} placeholder="بدون حد" />
+                <Field label="السعة (اختياري)" hint="افتراضيًا سعة القاعة المختارة — الفاضي = بدون حد. التسجيل بيتمنع تلقائيًا لما المجموعة تكتمل">
+                  <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num", overRoomCap && !capacityOverride && "border-amber-400 ring-2 ring-amber-200")} value={form.capacity}
+                    onChange={(e) => { setForm({ ...form, capacity: e.target.value.replace(/[^\d]/g, "").slice(0, 5) }); setCapacityOverride(false); }} placeholder="بدون حد" />
+                  {overRoomCap && !capacityOverride && selectedRoom && (
+                    <div className="mt-1 text-[11px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5 dark:text-amber-300 dark:bg-amber-500/10 dark:border-amber-500/40">
+                      السعة المدخلة ({capacityNum}) أكبر من سعة «{selectedRoom.name}» ({selectedRoom.capacity} مقعد).
+                      <button type="button" onClick={() => setCapacityOverride(true)} className="underline underline-offset-2 ms-1">
+                        أكّد الحفظ رغم السعة
+                      </button>
+                    </div>
+                  )}
                 </Field>
                 <Field label="أكواد المجموعة (اختياري)" hint="أكواد سريعة للبحث والتحديد — مثال: 111 أو 91A2 — فريدة داخل السنتر وبتقدر تضيف أكتر من كود مفصولة بفواصل">
                   <input className={inputCls(false)} value={form.codes} onChange={(e) => setForm({ ...form, codes: e.target.value })} placeholder="مثال: 111، 91A2" dir="ltr" />
@@ -841,7 +876,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
             {mode === "group" && step === 1 && (
               <button onClick={() => setStep(0)} className="rounded-xl border border-border bg-card font-bold px-5">رجوع</button>
             )}
-            <button onClick={save} disabled={busy} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
+            <button onClick={save} disabled={busy || (mode === "group" && overRoomCap && !capacityOverride)} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
               {busy && <Loader2 className="w-4.5 h-4.5 animate-spin" />} حفظ
             </button>
             <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
