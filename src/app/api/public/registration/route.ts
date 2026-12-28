@@ -260,10 +260,31 @@ export const GET = handler(async (req: Request) => {
   });
   if (!link) return fail("رابط التسجيل ده مش موجود.", 404);
   // §5 المدرسين لكل مادة — من مجموعات السنتر الشغالة؛ الطالب يقدر يختار المدرس بعد المادة (اختياري)
+  // مراجعة 28/12 13:40-١/٢: الفانل الكامل مرحلة ← مواد الصف ← مدرس ← مجموعة بمواعيدها وقاعتها —
+  // ومفيش سعر للطالب (13:45-١)
   const centerGroups = await db.group.findMany({
     where: { centerId: link.centerId, isActive: true },
-    select: { subject: { select: { name: true } }, teacher: { select: { name: true } } },
+    select: {
+      id: true, room: true, order: true,
+      subject: { select: { name: true } },
+      teacher: { select: { name: true } },
+      grade: { select: { name: true } },
+      schedules: { where: { isActive: true }, orderBy: { startTime: "asc" }, select: { dayOfWeek: true, startTime: true, endTime: true, room: true } },
+    },
   });
+  const DAY_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  const groups = centerGroups
+    .filter((g) => g.grade?.name)
+    .map((g) => {
+      const slots = g.schedules.map((s) => `${DAY_AR[s.dayOfWeek] ?? ""} ${s.startTime.slice(0, 5)}-${s.endTime.slice(0, 5)}`);
+      return {
+        grade: g.grade?.name ?? "",
+        subject: g.subject.name,
+        teacher: g.teacher?.name ?? "",
+        room: g.room ?? g.schedules[0]?.room ?? "",
+        schedule: slots.join(" · "),
+      };
+    });
   const subjTeachers = new Map<string, Set<string>>();
   for (const g of centerGroups) {
     if (!g.teacher) continue;
@@ -285,5 +306,6 @@ export const GET = handler(async (req: Request) => {
     grades: link.center.grades.map((g) => g.name),
     subjects: link.center.subjects.map((s) => s.name),
     subjectTeachers: [...subjTeachers.entries()].map(([subject, ts]) => ({ subject, teachers: [...ts] })),
+    groups, // مجموعات الصف بمواعيدها وقاعتها — من غير سعر (13:45-١)
   });
 });

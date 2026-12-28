@@ -162,18 +162,23 @@ async function syncOne(subId: string, actor: RegistrationSyncActor): Promise<Syn
       const byOrder = (a: { order: number | null }, b: { order: number | null }) => (a.order ?? 0) - (b.order ?? 0);
       const chosen: typeof centerGroups = [];
       const used = new Set<string>();
+
+      /* مراجعة 28/12 13:45-٢: «الطالب ماينفعش يتحط في مجموعة مش بتاعة صفه» —
+         قيد سيرفري صارم: الالتحاق في مجموعات صف الطالب بس. مش هيحصل
+         fallback لمجموعة صف تاني (ده اللي حط طالب تاني ثانوي في مجموعة
+         تالت ثانوي بسعر مختلف). لو مفيش مجموعة مطابقة للصف — التسجيل
+         بيكمل من غير التحاق والمدير بيلحقه يدوي من كارت التسجيل. */
+      const inGrade = gradeNorm ? centerGroups.filter((g) => norm(g.grade?.name ?? "") === gradeNorm) : [];
       for (const subj of wantSubjects) {
-        const inSubject = centerGroups.filter((g) => norm(g.subject.name) === subj && !used.has(g.id));
+        const inSubject = inGrade.filter((g) => norm(g.subject.name) === subj && !used.has(g.id));
         if (!inSubject.length) continue;
         const byTeacher = inSubject.filter((g) => g.teacher && wantTeachers.has(norm(g.teacher.name)));
-        const pool = byTeacher.length ? byTeacher : inSubject;
-        const byGrade = gradeNorm ? pool.filter((g) => norm(g.grade?.name ?? "") === gradeNorm) : [];
-        const pick = (byGrade.length ? byGrade : pool).sort(byOrder)[0];
+        const pick = (byTeacher.length ? byTeacher : inSubject).sort(byOrder)[0];
         if (pick) { used.add(pick.id); chosen.push(pick); }
       }
       for (const t of wantTeachers) {
         if (chosen.some((g) => g.teacher && norm(g.teacher.name) === t)) continue;
-        const pick = centerGroups.filter((g) => g.teacher && norm(g.teacher.name) === t && !used.has(g.id)).sort(byOrder)[0];
+        const pick = inGrade.filter((g) => g.teacher && norm(g.teacher.name) === t && !used.has(g.id)).sort(byOrder)[0];
         if (pick) { used.add(pick.id); chosen.push(pick); }
       }
       for (const g of chosen) {
@@ -184,34 +189,15 @@ async function syncOne(subId: string, actor: RegistrationSyncActor): Promise<Syn
         });
         enrolled++;
       }
-      autoCashPi = chosen[0]?.sessionPrice ?? 0;
+      /* مراجعة 28/12 13:40-٣ + 13:45-٣: الكاش صفر حركة وصفر رصيد عند التسجيل —
+         الدفعة التلقائية (+٨٣ ج وإيصال) اتشالت خالص. التحصيل بيبقى قرار
+         الاستقبال بعد الموافقة، ومفيش أي مبلغ بيتسجل لحظة التسجيل. */
+      autoCashPi = 0;
     }
 
-    // ===== §5: دفعة كاش تلقائية بقيمة تمن الحصة (لو في مجموعة بسعر) — بنفس معاملة الاعتماد =====
-    // idempotent بمفتاح ثابت على مستوى الطالب — إعادة المزامنة/السباق مايعملوش دفعة تانية.
-    if (autoCashPi > 0) {
-      const agg = await tx.studentTransaction.aggregate({ where: { studentId: student.id }, _sum: { amount: true } });
-      const before = agg._sum.amount ?? 0;
-      const txn = await tx.studentTransaction.create({
-        data: {
-          centerId: sub.centerId, studentId: student.id,
-          type: "PAYMENT", amount: autoCashPi, method: "CASH",
-          reason: "دفعة كاش تلقائية — أول تسجيل",
-          idemKey: `autocash:${student.id}`,
-          createdBy: actor.id,
-        },
-      });
-      const last = await tx.receipt.findFirst({ where: { centerId: sub.centerId }, orderBy: { seq: "desc" }, select: { seq: true } });
-      const seq = (last?.seq ?? 0) + 1;
-      await tx.receipt.create({
-        data: {
-          centerId: sub.centerId, seq, number: `RC-${String(seq).padStart(6, "0")}`,
-          txnId: txn.id, studentId: student.id, amount: autoCashPi, method: "CASH",
-          balanceBefore: before, balanceAfter: before + autoCashPi,
-          issuedBy: actor.id, issuedByName: actor.name, date: todayStr(),
-        },
-      });
-    }
+    // ===== الدفعة التلقائية اتشالت (مراجعة 28/12 13:40-٣): صفر حركة مالية وصفر رصيد
+    // عند التسجيل — التحصيل قرار الاستقبال بعد الموافقة. الكتلة القديمة (PAYMENT + إيصال
+    // بمفتاح autocash:<studentId>) اتشالت خالص — مش بيتولد من هنا تاني.
 
     await tx.registrationSubmission.update({
       where: { id: sub.id },

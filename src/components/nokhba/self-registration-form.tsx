@@ -20,6 +20,7 @@ import { BrandLockup } from "./shared";
 ============================================================ */
 
 type SubjectTeachers = { subject: string; teachers: string[] };
+type GroupOffer = { grade: string; subject: string; teacher: string; room: string; schedule: string };
 
 type CenterInfo = {
   isActive: boolean;
@@ -31,6 +32,7 @@ type CenterInfo = {
   grades: string[];
   subjects?: string[]; // §1 مواد السنتر لاختيارها في الفورم
   subjectTeachers?: SubjectTeachers[]; // §5 مدرسين كل مادة — لاختيار المدرس بعد المادة
+  groups?: GroupOffer[]; // مراجعة 28/12 13:40-٢: مجموعات الصف بمواعيدها وقاعتها — من غير سعر (13:45-١)
 };
 
 type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string };
@@ -48,6 +50,8 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   const [pickedTeachers, setPickedTeachers] = useState<string[]>([]); // §5 المدرس المختار لكل مادة (أسماء فريدة)
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
+  // مراجعة 28/12 13:40-٦: رسائل عربية تحت الحقول — كلها مرة واحدة بدل tooltip المتصفح
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -70,13 +74,19 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
+    // مراجعة 28/12 13:40-٦: تحقق يدوي — كل الأخطاء تظهر مرة واحدة بالعربي، مفيش required
+    const errs: Record<string, string> = {};
     const name = form.name.replace(/\s+/g, " ").trim();
-    if (name.length < 5) { toast.error(entityType === "TEACHER" ? "اكتب اسم المدرس الكامل." : "اكتب اسم الطالب الكامل (3 أسماء على الأقل)."); return; }
+    if (name.length < 5) errs.name = entityType === "TEACHER" ? "اكتب اسم المدرس الكامل (حرفين على الأقل واسم مرتب)." : "اكتب اسم الطالب الكامل — 3 أسماء على الأقل.";
     if (entityType === "TEACHER") {
-      if (!normalizeDigits(form.phone).replace(/\D/g, "")) { toast.error("اكتب موبايل المدرس — مطلوب."); return; }
+      if (!/^01[0125]\d{8}$/.test(normalizeDigits(form.phone).replace(/\D/g, ""))) errs.phone = "اكتب موبايل المدرس صح — 11 رقم بادي بـ 01.";
     } else {
-      if (!normalizeDigits(form.parentPhone).replace(/\D/g, "")) { toast.error("اكتب موبايل ولي الأمر — مطلوب."); return; }
+      if (!/^01[0125]\d{8}$/.test(normalizeDigits(form.parentPhone).replace(/\D/g, ""))) errs.parentPhone = "اكتب موبايل ولي الأمر صح — 11 رقم بادي بـ 01.";
+      if (info!.grades.length > 0 && !form.gradeName) errs.gradeName = "اختار المرحلة الدراسية — منها بنحدد المواد والمجموعات.";
+      if ((info!.groups?.length ?? 0) > 0 && pickedSubjects.length === 0) errs.subjects = "اختار مادة واحدة على الأقل من مواد المرحلة.";
     }
+    if (Object.keys(errs).length) { setErrors(errs); window.scrollTo({ top: 200, behavior: "smooth" }); return; }
+    setErrors({});
     setBusy(true);
     try {
       const res = await fetch("/api/public/registration", {
@@ -196,7 +206,15 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
           </p>
         </div>
       ) : (
-        <form onSubmit={submit} className="nk-glass rounded-3xl p-6 space-y-4">
+        <form onSubmit={submit} noValidate className="nk-glass rounded-3xl p-6 space-y-4">
+          {Object.keys(errors).length > 0 && (
+            <div className="rounded-xl border-2 border-rose-300 bg-rose-50 p-3 space-y-1" role="alert">
+              <p className="text-xs font-extrabold text-rose-800">كمّل الحاجات دي الأول:</p>
+              {Object.values(errors).map((msg, i) => (
+                <p key={i} className="text-[11px] font-bold text-rose-700">• {msg}</p>
+              ))}
+            </div>
+          )}
           <div className="rounded-xl bg-muted/50 px-3.5 py-2.5 flex items-start gap-2 text-[11px] font-bold text-muted-foreground leading-relaxed">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 nk-brand-text" />
             بيانات التسجيل بتوصل إدارة السنتر مباشرة — ومش بتتشارك مع أي حد تاني.
@@ -217,7 +235,8 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
           <label className="block space-y-1.5">
             <span className="text-sm font-bold">{entityType === "TEACHER" ? "اسم المدرس الكامل" : "اسم الطالب الكامل"} <span className="text-rose-500">*</span></span>
             <input className={inputBase} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder={entityType === "TEACHER" ? "مثال: أ. محمد عبد الرحمن" : "مثال: أحمد محمد علي"} maxLength={120} required />
+              placeholder={entityType === "TEACHER" ? "مثال: أ. محمد عبد الرحمن" : "مثال: أحمد محمد علي"} maxLength={120} />
+            {errors.name && <span className="block text-[11px] font-bold text-rose-600">{errors.name}</span>}
           </label>
 
           {entityType === "TEACHER" ? (
@@ -226,7 +245,8 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                 <span className="text-sm font-bold">موبايل المدرس <span className="text-rose-500">*</span></span>
                 <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.phone}
                   onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                  placeholder="01xxxxxxxxx" maxLength={15} required />
+                  placeholder="01xxxxxxxxx" maxLength={15} />
+              {errors.phone && <span className="block text-[11px] font-bold text-rose-600">{errors.phone}</span>}
               </label>
               <label className="block space-y-1.5">
                 <span className="text-sm font-bold">المادة (اختياري)</span>
@@ -244,7 +264,8 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                   <span className="text-sm font-bold">موبايل ولي الأمر <span className="text-rose-500">*</span></span>
                   <input className={cn(inputBase, "text-start")} dir="ltr" inputMode="numeric" value={form.parentPhone}
                     onChange={(e) => setForm((f) => ({ ...f, parentPhone: e.target.value }))}
-                    placeholder="01xxxxxxxxx" maxLength={15} required />
+                    placeholder="01xxxxxxxxx" maxLength={15} />
+                {errors.parentPhone && <span className="block text-[11px] font-bold text-rose-600">{errors.parentPhone}</span>}
                 </label>
                 <label className="block space-y-1.5">
                   <span className="text-sm font-bold">موبايل الطالب (اختياري)</span>
@@ -261,9 +282,13 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                     onChange={(e) => setForm((f) => ({ ...f, parentName: e.target.value }))} maxLength={80} />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="text-sm font-bold">المرحلة الدراسية {info!.grades.length > 0 ? "" : "(اختياري)"}</span>
+                  <span className="text-sm font-bold">المرحلة الدراسية {info!.grades.length > 0 ? <span className="text-rose-500">*</span> : "(اختياري)"}</span>
                   {info!.grades.length > 0 ? (
-                    <select className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}>
+                    <select className={inputBase} value={form.gradeName} onChange={(e) => {
+                      setForm((f) => ({ ...f, gradeName: e.target.value }));
+                      // المرحلة بتغير → المواد والمدرسين والمجموعات تتظبط من الأول (13:40-١)
+                      setPickedSubjects([]); setPickedTeachers([]);
+                    }}>
                       <option value="">اختار المرحلة...</option>
                       {info!.grades.map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
@@ -271,54 +296,90 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                     <input className={inputBase} value={form.gradeName} onChange={(e) => setForm((f) => ({ ...f, gradeName: e.target.value }))}
                       placeholder="مثال: الصف الثالث الإعدادي" maxLength={60} />
                   )}
+                  {errors.gradeName && <span className="block text-[11px] font-bold text-rose-600">{errors.gradeName}</span>}
                 </label>
               </div>
 
-              {/* §1: مواد الطالب — بتحدد المجموعات المؤهلة والجدول (اختياري) */}
-              {(info!.subjects?.length ?? 0) > 0 && (
-                <div className="block space-y-1.5">
-                  <span className="text-sm font-bold">المواد اللي عايز يسجلها (اختياري)</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {info!.subjects!.map((s) => {
-                      const on = pickedSubjects.includes(s);
-                      return (
-                        <button key={s} type="button"
-                          onClick={() => {
-                            const next = on ? pickedSubjects.filter((x) => x !== s) : [...pickedSubjects, s];
-                            setPickedSubjects(next);
-                            // مادة اتشالت → مدرسينها اللي مختارين يتشالوا معاها
-                            const allowed = new Set((info?.subjectTeachers ?? []).filter((st) => next.includes(st.subject)).flatMap((st) => st.teachers));
-                            setPickedTeachers((pt) => pt.filter((x) => allowed.has(x)));
-                          }}
-                          className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
-                          {s}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* §5: اختيار المدرس (اختياري) — مدرسين المواد المختارة من مجموعات السنتر */}
+              {/* مراجعة 28/12 13:40-١: الفانل — مواد المرحلة المختارة بس (من مجموعات الصف الفعلي) */}
               {(() => {
-                const options = [...new Set((info!.subjectTeachers ?? []).filter((st) => pickedSubjects.includes(st.subject)).flatMap((st) => st.teachers))];
-                if (options.length === 0) return null;
+                const gradeGroups = (info!.groups ?? []).filter((g) => g.grade === form.gradeName);
+                const gradeSubjects = gradeGroups.length ? [...new Set(gradeGroups.map((g) => g.subject))] : (info!.subjects ?? []);
+                if (gradeSubjects.length === 0) return null;
                 return (
-                  <div className="block space-y-1.5">
-                    <span className="text-sm font-bold">المدرس اللي عايزه يدرّسه (اختياري)</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {options.map((tch) => {
-                        const on = pickedTeachers.includes(tch);
-                        return (
-                          <button key={tch} type="button" onClick={() => setPickedTeachers((p) => on ? p.filter((x) => x !== tch) : [...p, tch])}
-                            className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
-                            {tch}
-                          </button>
-                        );
-                      })}
+                  <>
+                    <div className="block space-y-1.5">
+                      <span className="text-sm font-bold">المواد اللي عايز يسجلها {gradeGroups.length ? "(مواد المرحلة دي بس)" : "(اختياري)"}</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {gradeSubjects.map((s) => {
+                          const on = pickedSubjects.includes(s);
+                          return (
+                            <button key={s} type="button"
+                              onClick={() => {
+                                const next = on ? pickedSubjects.filter((x) => x !== s) : [...pickedSubjects, s];
+                                setPickedSubjects(next);
+                                const allowed = new Set((info?.subjectTeachers ?? []).filter((st) => next.includes(st.subject)).flatMap((st) => st.teachers));
+                                setPickedTeachers((pt) => pt.filter((x) => allowed.has(x)));
+                              }}
+                              className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
+                              {s}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {errors.subjects && <span className="block text-[11px] font-bold text-rose-600">{errors.subjects}</span>}
                     </div>
-                    <p className="text-[10px] font-bold text-muted-foreground">لو اختار مدرس، هيتسجل في مجموعته على طول أول ما الإدارة تعتمد التسجيل.</p>
-                  </div>
+
+                    {/* المدرس من مجموعات المرحلة + المادة */}
+                    {(() => {
+                      const options = [...new Set(gradeGroups.filter((g) => pickedSubjects.includes(g.subject) && g.teacher).map((g) => g.teacher))];
+                      if (options.length === 0) return null;
+                      return (
+                        <div className="block space-y-1.5">
+                          <span className="text-sm font-bold">المدرس اللي عايزه يدرّسه (اختياري)</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {options.map((tch) => {
+                              const on = pickedTeachers.includes(tch);
+                              return (
+                                <button key={tch} type="button" onClick={() => setPickedTeachers((p) => on ? p.filter((x) => x !== tch) : [...p, tch])}
+                                  className={cn("rounded-full px-3 py-1.5 text-xs font-extrabold transition border", on ? "nk-brand-bg text-white border-transparent" : "border-border hover:bg-muted")}>
+                                  {tch}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* المجموعة والمواعيد والقاعة — ظاهرة قبل التسجيل، ومفيش سعر للطالب (13:40-٢ / 13:45-١) */}
+                    {(() => {
+                      const norm = (v: string) => v.replace(/\s+/g, " ").trim().toLowerCase();
+                      const matching = gradeGroups.filter((g) =>
+                        pickedSubjects.some((s) => norm(s) === norm(g.subject))
+                        && (pickedTeachers.length === 0 || pickedTeachers.some((t) => norm(t) === norm(g.teacher))));
+                      if (matching.length === 0) return null;
+                      const seen = new Set<string>();
+                      return (
+                        <div className="space-y-1.5">
+                          <span className="text-sm font-bold">المجموعة والمواعيد</span>
+                          {matching.map((g) => {
+                            const key = `${g.subject}|${g.teacher}|${g.schedule}`;
+                            const dup = seen.has(key); seen.add(key);
+                            if (dup) return null;
+                            return (
+                              <div key={key} className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs font-bold">
+                                <p className="font-extrabold text-sm m-0">{g.subject}{g.teacher ? ` — ${g.teacher}` : ""}</p>
+                                <p className="text-muted-foreground m-0 mt-0.5">
+                                  {g.schedule || "المواعيد بتتأكدها الإدارة"}{g.room ? ` · قاعة ${g.room}` : ""}
+                                </p>
+                              </div>
+                            );
+                          })}
+                          <p className="text-[10px] font-bold text-muted-foreground m-0">التحاق بالمجموعة بيتم بعد اعتماد الإدارة، ومفيش أي فلوس بتتسجل عند التسجيل.</p>
+                        </div>
+                      );
+                    })()}
+                  </>
                 );
               })()}
 

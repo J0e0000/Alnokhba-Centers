@@ -3,7 +3,7 @@ import { ok, handler, readJson } from "@/lib/api";
 import { requireManager, ApiError } from "@/lib/auth";
 import { generateTeacherCode } from "@/lib/teacher-auth";
 import { logAudit, AUDIT } from "@/lib/audit";
-import { syncRegistrations, type SyncOutcome } from "@/lib/registrations";
+import { syncRegistrations } from "@/lib/registrations";
 import { notifyStaff } from "@/lib/staff-notify";
 
 export const dynamic = "force-dynamic";
@@ -22,13 +22,12 @@ export const dynamic = "force-dynamic";
 export const GET = handler(async (req: Request) => {
   const user = await requireManager();
   const url = new URL(req.url);
-  const nosync = url.searchParams.get("nosync") === "1";
 
-  // المزامنة التلقائية: أول ما الإدارة تبقى متاحة بتسحب المعلّق من الطابور السحابي
-  let sync: SyncOutcome | null = null;
-  if (!nosync) {
-    sync = await syncRegistrations(user.centerId, user);
-  }
+  /* مراجعة 28/12 13:40-٣: مفيش مزامنة تلقائية على القراءة — التسجيل بيفضل
+     «في انتظار الموافقة» لحد ما المدير يعتمده بنفسه (مزامنة الآن / اعتماد صف).
+     المزامنة التلقائية كانت بتسجل الطالب وتلحق المجموعات وتسجل دفعة أول ما
+     حد يفتح الشاشة — من غير أي قرار موافقة فعلي. */
+  void url;
 
   const [submissions, summary] = await Promise.all([
     db.registrationSubmission.findMany({
@@ -86,7 +85,7 @@ export const GET = handler(async (req: Request) => {
     synced: counts["SYNCED"] ?? 0,
     duplicates: counts["SKIPPED_DUPLICATE"] ?? 0,
     rejected: counts["REJECTED"] ?? 0,
-    lastSync: sync,
+    lastSync: null,
   });
 });
 
