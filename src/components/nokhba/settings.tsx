@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   Palette, MessageCircle, Users, ScrollText, Loader2, Save, Plus, Pencil, Trash2,
   ShieldCheck, Eye, Upload, Variable, Smartphone, SlidersHorizontal, ScanLine,
-  Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check, Sun, Moon,
+  Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check, Sun, Moon, Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser } from "./lib";
@@ -522,6 +522,9 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
           </div>
         </SectionCard>
 
+        {/* مراجعة 28/12 بند ٥: بذر/إكمال المنهج — زر واضح للمدير: فحص مبدئي ثم تأكيد ثم تقرير */}
+        {user.role === "MANAGER" && <CurriculumSeedCard />}
+
         {/* identity note */}
         <div className="nk-card rounded-2xl p-4 flex items-start gap-3">
           <ShieldCheck className="w-8 h-8 nk-brand-text shrink-0" />
@@ -535,6 +538,80 @@ function BrandingTab({ user, singleTenant = false, onBrandingChanged }: { user: 
       </div>
       </div>
     </div>
+  );
+}
+
+/** بذر/إكمال المنهج المصري الكاني — فحص مبدئي (dry run) → تأكيد بأرقام → تنفيذ → تقرير بالعدد.
+ *  idempotent: بيضيف الناقص بس، وبيرفض برسالة واضحة لو المنهج مكتمل خلاص (مراجعة 28/12 بند ٥). */
+function CurriculumSeedCard() {
+  const [busy, setBusy] = useState(false);
+  const [precheck, setPrecheck] = useState<{ stages: number; grades: number; streams: number; subjects: number; subjectGrades: number; skippedCount: number } | null>(null);
+  const [report, setReport] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function run(dryRun: boolean) {
+    setBusy(true); setErr(null);
+    try {
+      const res = await api<{ ok: boolean; dryRun: boolean; created: { stages: number; grades: number; streams: number; subjects: number; subjectGrades: number }; skipped: string[]; error?: string }>(
+        "/api/center/seed-curriculum", { method: "POST", body: { dryRun } },
+      );
+      if (dryRun) {
+        setPrecheck({ ...res.created, skippedCount: res.skipped.length });
+      } else {
+        const c = res.created;
+        setReport(`اتضاف: ${c.stages} مرحلة · ${c.grades} صف · ${c.streams} شعبة · ${c.subjects} مادة · ${c.subjectGrades} ربط صف→مادة${res.skipped.length ? ` — و${res.skipped.length} عنصر كان موجود بالفعل واتسجل بدون تكرار` : ""}.`);
+        setPrecheck(null);
+        toast.success("المنهج جاهز — الصفوف والمواد ظهروا في التسجيل والمجموعات.");
+      }
+    } catch (e) {
+      const msg = (e as Error & { data?: { error?: string } })?.data?.error || "فشل البذر — جرب تاني.";
+      setErr(msg);
+      setPrecheck(null);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <SectionCard title="المنهج الدراسي — الصفوف والمواد" icon={<Grid3x3 className="w-4 h-4" />}>
+      <div className="space-y-3">
+        <p className="text-xs font-bold text-muted-foreground leading-relaxed">
+          المنهج المصري الكامل: 3 مراحل · 12 صف (من KG لثالثة ثانوي) · الشعب والمسارات · المواد ومصفوفة الصف→مادة.
+          البذر بيضيف الناقص بس — اللي موجود ما بيتكررش وبيتفعل لو كان موقوف. مفيش أي طلاب أو مدرسين بيتعملوا من هنا.
+        </p>
+        {report && (
+          <div className="rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 px-3 py-2.5 text-xs font-extrabold dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+            {report}
+          </div>
+        )}
+        {err && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 text-amber-800 px-3 py-2.5 text-xs font-extrabold dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">
+            {err}
+          </div>
+        )}
+        {precheck ? (
+          <div className="rounded-xl border border-border bg-muted/40 px-3 py-3 space-y-2">
+            <p className="text-xs font-extrabold">فحص مبدئي — هيضاف بالظبط:</p>
+            <div className="flex flex-wrap gap-2 text-[11px] font-extrabold">
+              <span className="rounded-lg bg-card border px-2.5 py-1.5 nk-num">{precheck.stages} مرحلة</span>
+              <span className="rounded-lg bg-card border px-2.5 py-1.5 nk-num">{precheck.grades} صف</span>
+              <span className="rounded-lg bg-card border px-2.5 py-1.5 nk-num">{precheck.streams} شعبة</span>
+              <span className="rounded-lg bg-card border px-2.5 py-1.5 nk-num">{precheck.subjects} مادة</span>
+              <span className="rounded-lg bg-card border px-2.5 py-1.5 nk-num">{precheck.subjectGrades} ربط</span>
+              {precheck.skippedCount > 0 && <span className="rounded-lg bg-card border px-2.5 py-1.5 nk-num text-muted-foreground">{precheck.skippedCount} موجود بالفعل (يتخطى)</span>}
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button onClick={() => run(false)} disabled={busy} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-xs shadow disabled:opacity-60">
+                {busy ? "جاري..." : "تأكيد البذر"}
+              </button>
+              <button onClick={() => setPrecheck(null)} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-4 py-2.5 text-xs">إلغاء</button>
+            </div>
+          </div>
+        ) : (
+          <button onClick={() => run(true)} disabled={busy} className="rounded-xl border border-border bg-card font-extrabold px-4 py-2.5 text-xs flex items-center gap-2 disabled:opacity-60">
+            <Grid3x3 className="w-3.5 h-3.5" /> {busy ? "جاري الفحص..." : "فحص مبدئي للبذر"}
+          </button>
+        )}
+      </div>
+    </SectionCard>
   );
 }
 
@@ -883,6 +960,10 @@ function grantsPlusAdd(resolved?: string[]): Record<string, boolean> {
 
 function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState({ name: "", username: "", password: "", canAddStudents: true, role: "RECEPTIONIST", teacherRefId: "" });
+  // مراجعة 28/12 بند ٤: كلمة سر مؤقتة بتتعرض مرة واحدة + إجبار تغييرها عند أول دخول (اختيار المدير)
+  const [forcePasswordChange, setForcePasswordChange] = useState(true);
+  const [done, setDone] = useState<{ username: string; password: string } | null>(null);
+  const [copiedPw, setCopiedPw] = useState(false);
   const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -895,15 +976,66 @@ function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
   }, [form.role, teachers.length]);
 
   async function save() {
+    // مراجعة 28/12 بند ٤: حساب مدرس مش مربوط بمدرس ممنوع — رسالة واضحة قبل الوصول للسيرفر
+    if (form.role === "TEACHER" && !form.teacherRefId) {
+      toast.error("حساب المدرس لازم يتربط بمدرس من الجدول — اختار المدرس أو غيّر الوظيفة.");
+      return;
+    }
+    if (!forcePasswordChange && form.password.length < 8) {
+      toast.error("كلمة السر لازم 8 حروف على الأقل — أو سيب «كلمة سر مؤقتة» مفعّلة وسيبها للنظام.");
+      return;
+    }
     setBusy(true);
     try {
-      await api("/api/staff", { method: "POST", body: { ...form, teacherRefId: form.role === "TEACHER" && form.teacherRefId ? form.teacherRefId : null } });
-      toast.success("تم إضافة الموظف.");
-      onSaved();
+      const res = await api<{ staff: { id: string }; oneTimePassword?: string }>("/api/staff", {
+        method: "POST",
+        body: { ...form, password: forcePasswordChange ? "" : form.password, forcePasswordChange, teacherRefId: form.role === "TEACHER" && form.teacherRefId ? form.teacherRefId : null },
+      });
+      if (res.oneTimePassword) {
+        setDone({ username: form.username, password: res.oneTimePassword });
+      } else {
+        toast.success("تم إضافة الموظف.");
+        onSaved();
+      }
     } catch { /* toast */ } finally { setBusy(false); }
   }
 
   const roleLabels: Record<string, string> = { MANAGER: "مدير (صلاحيات كاملة)", TEACHER: "مدرس (جدول الحصص بس)", RECEPTIONIST: "موظف استقبال (عمليات يومية)" };
+
+  if (done) {
+    // الكلمة المؤقتة بتتعرض مرة واحدة دي بس — زي شاشة الحسابات في لوحة الأدمن بالظبط
+    return (
+      <Dialog open onOpenChange={(o) => { if (!o) { onSaved(); onClose(); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>حساب جاهز — انقل كلمة السر دلوقتي</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-sm font-bold">
+              <span className="text-muted-foreground">اسم الدخول: </span>
+              <span dir="ltr" className="nk-num">{done.username}</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border-2 border-dashed border-[var(--brand)]/50 bg-muted/40 px-3 py-3">
+              <code dir="ltr" className="flex-1 text-lg font-extrabold tracking-wider text-left nk-num break-all">{done.password}</code>
+              <button onClick={async () => {
+                try { await navigator.clipboard.writeText(done.password); setCopiedPw(true); toast.success("اتنسخت."); } catch { /* ignore */ }
+              }}
+                className={cn("shrink-0 inline-flex items-center gap-1.5 text-xs font-extrabold rounded-lg px-3 py-2 border",
+                  copiedPw ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "nk-brand-bg-soft nk-brand-text border-transparent")}>
+                {copiedPw ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedPw ? "اتنسخت" : "نسخ"}
+              </button>
+            </div>
+            <p className="text-xs font-bold text-muted-foreground leading-relaxed">
+              الكلمة بتتعرض مرة واحدة دي بس ومش هتتخزن في أي مكان — أول دخول هيطلب منه يغيّرها، ولحد ما يغيّرها مش هيوصل لأي شاشة.
+            </p>
+            <button onClick={() => { onSaved(); onClose(); }}
+              className="w-full nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm shadow">تم — اقفل</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -922,18 +1054,28 @@ function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
           <Field label="اسم المستخدم (إنجليزي)" required hint="بحروف إنجليزية وأرقام بس">
             <input dir="ltr" className={inputCls(false)} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.replace(/[^a-zA-Z0-9_.]/g, "").toLowerCase() })} placeholder="sara" />
           </Field>
-          <Field label="كلمة السر" required hint="8 حروف على الأقل — الأطول أقوى">
-            <PasswordInput showStrength generate minLength={8} className={inputCls(false)} value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
-          </Field>
+          {!forcePasswordChange && (
+            <Field label="كلمة السر" required hint="8 حروف على الأقل — الأطول أقوى">
+              <PasswordInput showStrength generate minLength={8} className={inputCls(false)} value={form.password} onChange={(v) => setForm({ ...form, password: v })} />
+            </Field>
+          )}
+          <label className={cn("flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5")}>
+            <span className="text-xs font-bold leading-relaxed">
+              كلمة سر مؤقتة بتتعرض مرة واحدة + إجبار تغييرها عند أول دخول
+              <span className="block text-[10px] font-bold text-muted-foreground">النظام يولّد كلمة قوية — الموظف يغيّرها بنفسه من أول دخول</span>
+            </span>
+            <input type="checkbox" className="w-5 h-5 accent-[var(--c-primary)] shrink-0" checked={forcePasswordChange}
+              onChange={(e) => setForcePasswordChange(e.target.checked)} />
+          </label>
           <label className={cn("flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5", form.role !== "RECEPTIONIST" && "opacity-40 pointer-events-none")}>
             <span className="text-xs font-bold">يسمح له يضيف طلاب جدد</span>
             <input type="checkbox" className="w-5 h-5 accent-[var(--c-primary)]" checked={form.canAddStudents} disabled={form.role !== "RECEPTIONIST"}
               onChange={(e) => setForm({ ...form, canAddStudents: e.target.checked })} />
           </label>
           {form.role === "TEACHER" && (
-            <Field label="ربطه بمدرس من الجدول" hint="عشان داشبورده يعرض حصصه هو بس، اختياري">
+            <Field label="ربطه بمدرس من الجدول" required hint="ممنوع حفظ حساب مدرس مش مربوط بمدرس — داشبورده بيعرض حصصه هو بس">
               <select className={inputCls(false)} value={form.teacherRefId} onChange={(e) => setForm({ ...form, teacherRefId: e.target.value })}>
-                <option value="">من غير ربط (بيشوف جدول السنتر كله)</option>
+                <option value="">— اختار المدرس —</option>
                 {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </Field>
@@ -952,13 +1094,15 @@ function AddStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: ()
 
 /** حوار ربط حساب مدرس (موظف) بكيان مدرس من الجدول، الداشبورد بيفلتر حصصه بيه */
 function LinkTeacherDialog({ staff, onClose, onSaved }: {
-  staff: { id: string; name: string; teacherRefId?: string | null };
+  staff: { id: string; name: string; role?: string; teacherRefId?: string | null };
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
   const [val, setVal] = useState(staff.teacherRefId ?? "");
   const [busy, setBusy] = useState(false);
+  // مراجعة 28/12 بند ٤: حساب مدرس لازم يفضل مربوط — مش بيفك الربط
+  const mustStayLinked = staff.role === "TEACHER";
 
   useEffect(() => {
     api<{ teachers: { id: string; name: string; isActive: boolean }[] }>("/api/teachers", { silent: true })
@@ -967,6 +1111,10 @@ function LinkTeacherDialog({ staff, onClose, onSaved }: {
   }, []);
 
   async function save() {
+    if (mustStayLinked && !val) {
+      toast.error("حساب المدرس لازم يفضل مربوط بمدرس — اختار المدرس أو غيّر وظيفة الحساب.");
+      return;
+    }
     setBusy(true);
     try {
       await api("/api/staff", { method: "PATCH", body: { id: staff.id, teacherRefId: val || null } });
@@ -982,15 +1130,16 @@ function LinkTeacherDialog({ staff, onClose, onSaved }: {
           <DialogTitle>ربط {staff.name} بمدرس</DialogTitle>
         </DialogHeader>
         <div className="space-y-3.5">
-          <Field label="المدرس في الجدول">
+          <Field label="المدرس في الجدول" required={mustStayLinked}>
             <select className={inputCls(false)} value={val} onChange={(e) => setVal(e.target.value)}>
-              <option value="">من غير ربط (بيشوف جدول السنتر كله)</option>
+              {!mustStayLinked && <option value="">من غير ربط (بيشوف جدول السنتر كله)</option>}
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </Field>
           <p className="text-[11px] text-muted-foreground font-semibold leading-relaxed bg-muted/50 rounded-xl p-3">
             الحساب المربوط ببيشوف في الرئيسية حصصه هو بس (المفتوحة والمخططة)، وعدد طلابه.
             المدرس الواحد مينفعش يتربط بحسابين.
+            {mustStayLinked && " حسابات المدرس لازم تفضل مربطة بمدرس — مش بتفك الربط."}
           </p>
           <div className="flex gap-2">
             <button onClick={save} disabled={busy} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60">{busy ? "جاري..." : "حفظ"}</button>

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import { requireManager, hashPassword, ApiError, SESSION_COOKIE } from "@/lib/auth";
+import { requireManager, hashPassword, generateStrongPassword, ApiError, SESSION_COOKIE } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw, validateOptionalPhone } from "@/lib/normalize";
@@ -42,6 +42,8 @@ type StaffBody = {
   role?: string; canAddStudents?: boolean; isActive?: boolean; phone?: string;
   // ربط حساب TEACHER بكيان مدرس من الجدول (null/"" = فك الربط) — داشبورد المدرس بيفلتر بيه
   teacherRefId?: string | null;
+  // مراجعة 28/12 بند ٤: كلمة سر مؤقتة سيرفريًا + إجبار تغييرها عند أول دخول — بتتعرض مرة واحدة في الرد
+  forcePasswordChange?: boolean;
   permissions?: Record<string, boolean>; // أي صلاحية من الكتالوج: تفعيل/تعطيل فوق الافتراضي
   modules?: Record<string, boolean>; // أقسام المنتج للحساب: false = مقفول له، true = رجّع وراثة السنتر
 };
@@ -85,18 +87,26 @@ export const POST = handler(async (req: Request) => {
   }
 
   // ربط المدرس (للـ TEACHER بس — أي دور تاني بنمحيه)
+  // مراجعة 28/12 بند ٤: حساب مدرس مش مربوط بمدرس ممنوع — إما تربطه أو تمنع الحفظ برسالة
+  if (role === "TEACHER" && !body.teacherRefId) {
+    throw new ApiError("حساب المدرس لازم يتربط بمدرس من الجدول — اختار المدرس أو غيّر الوظيفة.", 400);
+  }
   const teacherRefId = role === "TEACHER" ? await resolveTeacherRef(user.centerId, body.teacherRefId) : null;
+
+  // كلمة سر مؤقتة بتتولد سيرفريًا + إجبار تغييرها عند أول دخول (بتتعرض مرة واحدة في الرد — مش في أي لوج)
+  const tempPassword = body.forcePasswordChange ? generateStrongPassword() : null;
 
   const staff = await db.user.create({
     data: {
       centerId: user.centerId, name, username,
-      passwordHash: hashPassword(password), role,
+      passwordHash: hashPassword(tempPassword ?? password), role,
       canAddStudents: role === "RECEPTIONIST" ? Boolean(body.canAddStudents ?? true) : true,
       teacherRefId,
+      ...(body.forcePasswordChange ? { mustChangePassword: true } : {}),
     },
   });
-  await logAudit({ user, action: AUDIT.STAFF_ADDED, entity: "USER", entityId: staff.id, after: { name, username, role } });
-  return ok({ staff: { id: staff.id } }, { status: 201 });
+  await logAudit({ user, action: AUDIT.STAFF_ADDED, entity: "USER", entityId: staff.id, after: { name, username, role, tempPassword: Boolean(tempPassword) } });
+  return ok({ staff: { id: staff.id }, ...(tempPassword ? { oneTimePassword: tempPassword } : {}) }, { status: 201 });
 });
 
 /** PATCH /api/staff — update staff (manager) */
@@ -151,6 +161,15 @@ export const PATCH = handler(async (req: Request) => {
       : null;
     data.teacherRefId = resolved;
     // التبديل من مدرس لمدرس: resolveTeacherRef بيمنع لو مربوط — بس لو نفسه هو فالـ NOT فوق بيغطي
+  }
+
+  // مراجعة 28/12 بند ٤: حساب مدرس لازم يفضل مربوط بمدرس — منع الفك ومنع تحويل الدور لمدرس من غير ربط
+  {
+    const effectiveRole = (data.role as string | undefined) ?? target.role;
+    const effectiveTeacherRef = "teacherRefId" in data ? (data.teacherRefId as string | null) : target.teacherRefId;
+    if (effectiveRole === "TEACHER" && !effectiveTeacherRef) {
+      throw new ApiError("حساب المدرس لازم يتربط بمدرس من الجدول — اختار المدرس أو غيّر الوظيفة.", 400);
+    }
   }
 
   // ===== الصلاحيات الدقيقة (المدير بيتحكم فيها لكل موظف — الكتالوج كامل لأي دور غير المدير) =====

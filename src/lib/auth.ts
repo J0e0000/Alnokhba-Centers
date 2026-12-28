@@ -463,6 +463,23 @@ export async function lockoutClear(key: string): Promise<void> {
 
 // ============================= STUDENT CODES =============================
 
+/** كلمة سر قوية متولدة (16 خانة، حروف+أرقام بدون أحرف متشابهة، فيشر-ييتس بـrandomInt) —
+ *  للكلمات المؤقتة اللي بتتعرض مرة واحدة + إجبار التغيير عند أول دخول.
+ *  الكلمة نفسها عمره ما بتتخزن في أي لوج — بترجع في رد الـAPI اللي أنشأها بس.
+ *  (كانت متكررة inline في /api/admin — دي النسخة المشتركة بعد مراجعة 28/12 بند ٤) */
+export function generateStrongPassword(): string {
+  const alpha = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ";
+  const digits = "23456789";
+  const all = alpha + digits;
+  const chars = [alpha[randomInt(alpha.length)], alpha[randomInt(alpha.length)], digits[randomInt(digits.length)], digits[randomInt(digits.length)]];
+  for (let i = 0; i < 12; i++) chars.push(all[randomInt(all.length)]);
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
 /** Generate a unique 5-digit code within the center (10000-99999). */
 export async function generateStudentCode(
   centerId: string,

@@ -772,18 +772,18 @@ export const POST = handler(async (req: Request) => {
 
   if (body.action === "center-seed-curriculum") {
     // بذر المنهج المصري الكامل لسنتر موجود (brief الإنتاج ٢.٤): مراحل + 12 صف + شعب + مواد + مصفوفة.
-    // آمن بالكامل: بيرفض لو السنتر عليه بيانات دراسية بالفعل (بتنفذ مرة واحدة للسنتر الجديد)،
-    // ومفيش فيه أي طلاب أو مدرسين أو مجموعات أو مدفوعات — منهج بس. dryRun=true بيجيب الأرقام من غير كتابة.
+    // آمن بالكامل: البذر idempotent على مستوى العنصر — بيضيف الناقص بس وبيسجل الموجود في skipped،
+    // والرفض النهائي بس لما المنهج يبقى مكتمل (مراجعة 28/12 بند ٥: سنتر جزئي زي QAE1 يكمّل 12 صف).
     const dryRun = body.dryRun === true;
-    const existingGrades = await db.grade.count({ where: { centerId: center.id } });
-    const existingSubjects = await db.subject.count({ where: { centerId: center.id } });
-    if (existingGrades > 0 || existingSubjects > 0) {
+    const res = await seedCenterCurriculum(center.id, dryRun);
+    // الرفض الواضح بس لما مفيش أي حاجة ناقصة (التشغيل التاني على سنتر مكتمل)
+    const nothingToAdd = res.created.grades === 0 && res.created.subjects === 0 && res.created.stages === 0;
+    if (nothingToAdd && !dryRun) {
       throw new ApiError(
-        `البذر بيتنفذ مرة واحدة للسنتر الجديد — «${center.name}» عليه بيانات دراسية بالفعل (${existingGrades} صف، ${existingSubjects} مادة). التشغيل التاني مرفوض عشان مفيش تكرار. متأكد إن ده السنتر الصح؟`,
+        `«${center.name}» عليه المنهج الكامل خلاص (12 صف + المواد) — مفيش حاجة تتزرع. التشغيل التاني مرفوض عشان مفيش تكرار.`,
         409,
       );
     }
-    const res = await seedCenterCurriculum(center.id, dryRun);
     if (!dryRun) {
       await logAudit({
         user, action: "بذر المنهج المصري الكامل للسنتر",
