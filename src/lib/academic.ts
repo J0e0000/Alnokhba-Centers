@@ -423,7 +423,7 @@ export async function enrollStudentTx(
 ): Promise<{ studentGroupId: string | null; status: string; subjectId: string | null }> {
   const student = await tx.student.findFirst({
     where: { id: input.studentId, centerId, status: { not: "ARCHIVED" } },
-    select: { id: true, name: true, gradeId: true, streamId: true },
+    select: { id: true, name: true, gradeId: true, streamId: true, grade: { select: { name: true } } },
   });
   if (!student) throw new ApiError("الطالب مش موجود في السنتر.", 404);
 
@@ -436,12 +436,22 @@ export async function enrollStudentTx(
     const group = await tx.group.findFirst({
       where: { id: input.groupId, centerId, isActive: true },
       select: {
-        id: true, name: true, subjectId: true, subjectGradeId: true, capacity: true, sessionPrice: true,
+        id: true, name: true, gradeId: true, subjectId: true, subjectGradeId: true, capacity: true, sessionPrice: true,
+        grade: { select: { name: true } },
         subjectGrade: { select: { streamId: true } },
         _count: { select: { students: { where: { status: "ACTIVE", student: { status: "ACTIVE" } } } } },
       },
     });
     if (!group) throw new ApiError("المجموعة مش موجودة أو موقوفة.", 422);
+    // قيد الصف (مراجعة 28/12 13:45-٢): الطالب ما ينفعش يتحط في مجموعة مش بتاعة صفه —
+    // مرفوض من السيرفر برسالة واضحة في كل مسارات التسجيل (الطالب الجديد بيمر هنا بعد إنشائه).
+    // قيد الـDB نفسه (constraint) محتاج migration بنسخة احتياطية — ده الحارس على مستوى كل الكود.
+    if (student.gradeId && group.gradeId !== student.gradeId) {
+      throw new ApiError(
+        `«${student.name}» في «${student.grade?.name ?? "صفه"}» ومجموعة «${group.name}» بتاعة «${group.grade?.name ?? "صف تاني"}» — ممنوع تسجيله في مجموعة صف تاني. اختار مجموعة من صفه.`,
+        422,
+      );
+    }
     subjectId = group.subjectId;
     if (group.capacity != null && group._count.students >= group.capacity) {
       throw new ApiError(`المجموعة «${group.name}» كملت عددها — فيه مجموعات تانية لنفس المادة.`, 409);

@@ -85,13 +85,17 @@ export type SearchOption = {
 };
 
 export type SearchResult = {
-  kind: "EMPTY" | "NEW" | "AMBIGUOUS" | "UNIQUE" | "MULTIPLE" | "NOT_ENROLLED" | "NONE_TODAY" | "DONE_TODAY" | "SUGGESTIONS";
+  kind: "EMPTY" | "NEW" | "AMBIGUOUS" | "UNIQUE" | "MULTIPLE" | "NOT_ENROLLED" | "NONE_TODAY" | "DONE_TODAY" | "SUGGESTIONS" | "NO_GROUPS";
   student?: { id: string; name: string; code: string; gradeName: string | null; status: string };
   option?: SearchOption;
   options?: SearchOption[];
   students?: { id: string; name: string; code: string; grade: string | null }[];
   /** مجموعات الطالب النشطة — لتشتق حصص استثنائية للمجموعات من غير حصة النهاردة */
   registrations?: { groupId: string; groupName: string; subject: string; price: number }[];
+  /** «إضافة طالب لمجموعة» (طلب المالك 28/12): مجموعات صف الطالب بس — بمواعيدها ومدرسها وقاعتها */
+  eligibleGroups?: EligibleGroup[];
+  gradeName?: string | null;
+  canManageGroups?: boolean;
   balance?: number | null;
   /** تحصيلات اليوم (بند ٣٠: «دفع إيه») — تظهر تحت الطالب قبل التسجيل بصلاحية المالية */
   paidToday?: { amount: number; method: string | null; createdAt: string }[];
@@ -99,6 +103,16 @@ export type SearchResult = {
   message?: string;
   scanned?: string;
 };
+
+/** مجموعة من صف الطالب — كارت الاختيار لما الطالب يكون مش مسجل في أي مجموعة */
+export type EligibleGroup = {
+  id: string; name: string; subject: string;
+  teacher: string | null; room: string | null;
+  price: number; capacity: number | null; enrolled: number;
+  schedule: { dayOfWeek: number; startTime: string; endTime: string }[];
+};
+
+const DOW_AR = ["الأحد", "الإتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
 
 /** ناتج الدفعة المدموجة من attend — المبالغ بالبياستر */
 export type PayOutcomeUI = {
@@ -1256,6 +1270,14 @@ function SearchResultPanel(props: {
         </div>
       )}
 
+      {r.kind === "NO_GROUPS" && (
+        <NoGroupsPicker
+          result={r}
+          canSeeAmounts={!!features?.canSeeAmounts}
+          onEnrolled={() => onPickStudent(r.student!.id)}
+        />
+      )}
+
       {r.kind === "NONE_TODAY" && (
         <p className="text-sm font-extrabold text-muted-foreground flex items-center gap-1"><AlertTriangle className="w-4 h-4" />{r.message}</p>
       )}
@@ -1282,6 +1304,93 @@ function SearchResultPanel(props: {
           {features?.canRecordPayment && features.canSeeAmounts && features.quickPay && (
             <PaySplitRow pricePi={adhocRegs[0]?.price ?? 0} balancePi={r.balance ?? null} features={features} value={payDraft} onChange={setPayDraft} />
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---- «إضافة طالب لمجموعة» (طلب المالك 28/12) — الطالب مش مسجل في أي مجموعة:
+   قايمة مجموعات صفه بس (أي شعبة)، كل واحدة بمواعيدها ومدرسها وقاعتها وعدد المسجلين،
+   والاختيار بيلحقه فورًا في الجدول والحضور والمالية. ممنوع تظهر مجموعات صف تاني
+   (والسيرفر برضه بيرفض أي إضافة بره الصف). لو مفيش مجموعات — رسالة صريحة + زرار إضافة. ---- */
+function NoGroupsPicker({ result: r, canSeeAmounts, onEnrolled }: {
+  result: SearchResult;
+  canSeeAmounts: boolean;
+  onEnrolled: () => void;
+}) {
+  const [enrollBusy, setEnrollBusy] = useState<string | null>(null);
+
+  async function enrollInGroup(g: EligibleGroup) {
+    if (!r.student || enrollBusy) return;
+    setEnrollBusy(g.id);
+    try {
+      await api(`/api/students/${r.student.id}`, { method: "PATCH", body: { addGroupIds: [g.id] } });
+      toast.success(`${r.student.name} اتسجل في «${g.subject} — ${g.name}» — ظهر في الجدول والحضور والمالية.`);
+      onEnrolled(); // إعادة البحث — الطالب بقى مسجل والشاشة تكمل فلو الحضور عادي
+    } catch { /* toast from api */ } finally {
+      setEnrollBusy(null);
+    }
+  }
+
+  const groups = r.eligibleGroups ?? [];
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-extrabold text-amber-700 flex items-center gap-1"><AlertTriangle className="w-4 h-4" />{r.message}</p>
+      {groups.length === 0 ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 space-y-2">
+          <p className="text-sm font-extrabold text-amber-800 m-0">
+            {r.student?.gradeName
+              ? `مفيش مجموعات ${r.student.gradeName}`
+              : "الطالب ملوش صف مسجل"}
+          </p>
+          <p className="text-xs font-bold text-muted-foreground m-0">
+            {r.student?.gradeName
+              ? "مفيش ولا مجموعة شغالة للصف ده في السنتر — ضيف مجموعة جديدة للصف ده."
+              : "حدد صف الطالب الأول من بياناته، وبعدها هتظهر مجموعات صفه هنا."}
+          </p>
+          {r.canManageGroups && r.student?.gradeName && (
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "groups" } }))}
+              className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2 text-sm flex items-center gap-1.5"
+            >
+              <UserPlus className="w-4 h-4" /> إضافة مجموعة
+            </button>
+          )}
+          {!r.canManageGroups && r.student?.gradeName && (
+            <p className="text-[11px] font-bold text-muted-foreground m-0">إضافة المجموعات للمدير — كلّمه عشان يضيف مجموعة للصف ده.</p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-1.5 max-h-80 overflow-y-auto nk-scroll">
+          {groups.map((g) => (
+            <div key={g.id} className="rounded-xl border p-2.5 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold">
+                <span className="font-extrabold text-sm">{g.subject} — {g.name}</span>
+                {g.teacher && <span className="text-muted-foreground">{g.teacher}</span>}
+                {g.room && <span className="text-muted-foreground">· {g.room}</span>}
+                <span className="text-muted-foreground nk-num">· {g.enrolled}{g.capacity != null ? `/${g.capacity}` : ""} مسجل</span>
+                {canSeeAmounts && <span className="text-muted-foreground nk-num">· {fmtEGP(g.price)}</span>}
+              </div>
+              <p className="text-[11px] font-bold text-muted-foreground m-0">
+                {g.schedule.length
+                  ? g.schedule.map((s) => `${DOW_AR[s.dayOfWeek] ?? ""} ${formatTimeRange12(s.startTime, s.endTime)}`).join(" · ")
+                  : "بدون موعد مسجل — المواعيد بتتحدد من جدول الحصص"}
+              </p>
+              {r.canRegister ? (
+                <button
+                  disabled={enrollBusy === g.id}
+                  onClick={() => void enrollInGroup(g)}
+                  className="nk-brand-bg text-white rounded-lg px-3 py-1.5 text-xs font-extrabold disabled:opacity-60 flex items-center gap-1"
+                >
+                  {enrollBusy === g.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
+                  سجّله في المجموعة دي
+                </button>
+              ) : (
+                <p className="text-[11px] font-bold text-amber-700 m-0">مش عندك صلاحية تسجيل طلاب في مجموعات — كلّم المدير.</p>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -212,6 +212,63 @@ export const GET = handler(async (req: Request) => {
   const regMap = new Map(regs.map((r) => [r.groupId, r]));
   const groupIds = regs.map((r) => r.groupId);
 
+  // مدفوعات الطالب — مرئية قبل التسجيل (مراجعة 28/12 بند ٣٠) — بصلاحية المالية
+  const finVisible = hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS");
+  const balance = finVisible ? await studentBalance(student.id) : null;
+  // «دفع إيه النهاردة» — تحصيلات اليوم بتوقيت القاهرة (نفس حدود expectedCash)
+  let paidToday: { amount: number; method: string | null; createdAt: string }[] = [];
+  if (finVisible) {
+    const bounds = cairoDayBounds(date);
+    const pays = await db.studentTransaction.findMany({
+      where: { studentId: student.id, centerId: user.centerId, type: "PAYMENT", createdAt: { gte: bounds.start, lte: bounds.end } },
+      select: { amount: true, method: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    });
+    paidToday = pays.map((p) => ({ amount: p.amount, method: p.method, createdAt: p.createdAt.toISOString() }));
+  }
+
+  // ───────── «إضافة طالب لمجموعة» (طلب المالك 28/12): الطالب مش مسجل في أي مجموعة ─────────
+  // ما نقفلش على كده — نرجّع قايمة مجموعات صفه بس (أي شعبة)، كل واحدة بمواعيدها ومدرسها
+  // وقاعتها وعدد المسجلين، والاختيار بيلحقه في الجدول والحضور والمالية. ممنوع صف تاني.
+  if (groupIds.length === 0) {
+    const eligible = student.gradeId
+      ? await db.group.findMany({
+          where: { centerId: user.centerId, gradeId: student.gradeId, isActive: true },
+          include: {
+            subject: { select: { name: true } },
+            teacher: { select: { name: true } },
+            grade: { select: { name: true } },
+            roomRef: { select: { name: true } },
+            schedules: { where: { isActive: true }, orderBy: [{ dayOfWeek: "asc" }, { startMin: "asc" }] },
+            _count: { select: { students: { where: { status: "ACTIVE" } } } },
+          },
+          orderBy: [{ order: "asc" }, { name: "asc" }],
+        })
+      : [];
+    return ok({
+      kind: "NO_GROUPS" as const,
+      canRegister,
+      student,
+      balance,
+      paidToday,
+      gradeName: student.gradeName,
+      canManageGroups: user.role === "MANAGER",
+      eligibleGroups: eligible.map((g) => ({
+        id: g.id, name: g.name, subject: g.subject.name,
+        teacher: g.teacher?.name ?? null,
+        room: g.roomRef?.name ?? g.room ?? null,
+        price: g.sessionPrice,
+        capacity: g.capacity,
+        enrolled: g._count.students,
+        schedule: g.schedules.map((s) => ({ dayOfWeek: s.dayOfWeek, startTime: s.startTime, endTime: s.endTime })),
+      })),
+      message: student.gradeId
+        ? `«${student.name}» مش مسجل في أي مجموعة — دي مجموعات صفه (${student.gradeName}). اختار واحدة وهيدخل فيها على طول.`
+        : `«${student.name}» مش مسجل في أي مجموعة وملوش صف مسجل — حدد صفه الأول من بياناته.`,
+    });
+  }
+
   const sessionsToday = groupIds.length
     ? await db.sessionInstance.findMany({
         where: {
@@ -313,24 +370,6 @@ export const GET = handler(async (req: Request) => {
   // rec_auto_group مقفولة → حتى الحصة الفريدة بتتعرض للاختيار اليدوي (مفيش تحديد تلقائي)
   if (kind === "UNIQUE" && !caps.rec_auto_group.enabled) kind = "MULTIPLE";
 
-  // مدفوعات الطالب — مرئية قبل التسجيل (مراجعة 28/12 بند ٣٠: «تحت كل طالب بيتسجل
-  // تبان مدفوعاته عليه كام / دفع إيه عشان الاستقبال يقرر قبل ما يسجّل») — بصلاحية
-  // المالية؛ من غير الصلاحية الرد من غير أرقام مالية زي ما هو.
-  const finVisible = hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS");
-  const balance = finVisible ? await studentBalance(student.id) : null;
-  // «دفع إيه النهاردة» — تحصيلات اليوم بتوقيت القاهرة (نفس حدود expectedCash)
-  let paidToday: { amount: number; method: string | null; createdAt: string }[] = [];
-  if (finVisible) {
-    const bounds = cairoDayBounds(date);
-    const pays = await db.studentTransaction.findMany({
-      where: { studentId: student.id, centerId: user.centerId, type: "PAYMENT", createdAt: { gte: bounds.start, lte: bounds.end } },
-      select: { amount: true, method: true, createdAt: true },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-    });
-    paidToday = pays.map((p) => ({ amount: p.amount, method: p.method, createdAt: p.createdAt.toISOString() }));
-  }
-
   return ok({
     kind,
     student,
@@ -354,7 +393,6 @@ export const GET = handler(async (req: Request) => {
       kind === "UNIQUE" ? "حصة واحدة مناسبة — تسجيل مباشر."
       : kind === "MULTIPLE" ? "الطالب مسجل في أكتر من حصة — اختار الحصة الصح."
       : kind === "DONE_TODAY" ? "حضّر كل حصصه المتاحة النهاردة — مفيش حاجة تتسجل تاني."
-      : groupIds.length === 0 ? "الطالب ده مش مسجل في أي مجموعة أصلًا."
       : "مفيش حصة مناسبة ليه النهاردة في الحصص المعروضة.",
   });
 });

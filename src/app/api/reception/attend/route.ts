@@ -447,6 +447,16 @@ export const POST = handler(async (req: Request) => {
           // ② التسجيل في المجموعة / الزائر الدائم — جوه نفس الترانزاكشن
           let registration = st.registrations.find((x) => x.groupId === groupId) ?? null;
           if (!registration && needsEnroll) {
+            // قيد الصف (مراجعة 28/12 13:45-٢): التسجيل الدائم في مجموعة صف تاني مرفوض سيرفريًا —
+            // الاستقبال يستخدم قايمة مجموعات صف الطالب (شاشة تسجيل الحضور) بدل المرحلة الغلط.
+            if (st.gradeId && sessionRow.group && sessionRow.group.gradeId !== st.gradeId) {
+              const gGrade = await tx.grade.findUnique({ where: { id: sessionRow.group.gradeId }, select: { name: true } });
+              const sGrade = await tx.grade.findUnique({ where: { id: st.gradeId }, select: { name: true } });
+              throw new ApiError(
+                `«${st.name}» في «${sGrade?.name ?? "صفه"}» ومجموعة «${sessionRow.group.name}» بتاعة «${gGrade?.name ?? "صف تاني"}» — ممنوع التسجيل الدائم في مجموعة صف تاني.`,
+                422,
+              );
+            }
             try {
               registration = await tx.studentGroup.create({
                 data: { studentId: st.id, groupId, registeredBy: user.id },

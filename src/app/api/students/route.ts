@@ -153,6 +153,18 @@ export const POST = handler(async (req: Request) => {
     ? await db.group.findMany({ where: { id: { in: groupIds }, centerId: user.centerId, isActive: true } })
     : [];
   if (groupIds.length !== groups.length) throw new ApiError("في مجموعة من اللي اخترتها مش موجودة.");
+  // قيد الصف (مراجعة 28/12 13:45-٢): الطالب الجديد بيتسجل في مجموعات صفه بس — مرفوض سيرفريًا
+  if (gradeId) {
+    const wrongGrade = groups.find((g) => g.gradeId !== gradeId);
+    if (wrongGrade) {
+      const gGrade = await db.grade.findUnique({ where: { id: wrongGrade.gradeId }, select: { name: true } });
+      const sGrade = await db.grade.findUnique({ where: { id: gradeId }, select: { name: true } });
+      throw new ApiError(
+        `مجموعة «${wrongGrade.name}» بتاعة «${gGrade?.name ?? "صف تاني"}» والطالب في «${sGrade?.name ?? gradeId}» — ممنوع التسجيل في مجموعة صف تاني.`,
+        422,
+      );
+    }
+  }
 
   // §1: تطبيع مواد الطالب — أسماء نصية، ≤10 مواد، JSON string (نفس نمط السكيما)
   function subjectsJson(raw: unknown): string | null {

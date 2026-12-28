@@ -223,6 +223,18 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
     // Group registrations
     if (Array.isArray(body.addGroupIds) && body.addGroupIds.length) {
       const groups = await tx.group.findMany({ where: { id: { in: body.addGroupIds.map(String) }, centerId: user.centerId } });
+      // قيد الصف (مراجعة 28/12 13:45-٢): مجموعات صف تاني مرفوضة سيرفريًا —
+      // لو الصف اتغير في نفس الطلب، الصف الجديد هو المرجع (تحديث الطالب حصل فوق في نفس المعاملة).
+      const effectiveGradeId = (data.gradeId as string | undefined) ?? student.gradeId;
+      const wrongGrade = groups.find((g) => effectiveGradeId && g.gradeId !== effectiveGradeId);
+      if (wrongGrade) {
+        const gGrade = await tx.grade.findUnique({ where: { id: wrongGrade.gradeId }, select: { name: true } });
+        const sGrade = effectiveGradeId ? await tx.grade.findUnique({ where: { id: effectiveGradeId }, select: { name: true } }) : null;
+        throw new ApiError(
+          `مجموعة «${wrongGrade.name}» بتاعة «${gGrade?.name ?? "صف تاني"}» والطالب في «${sGrade?.name ?? "صف مش مسجل"}» — ممنوع التسجيل في مجموعة صف تاني.`,
+          422,
+        );
+      }
       // §8 سعة المجموعة — الفحص جوه نفس المعاملة قبل الإنشاء/التفعيل
       // (عضوية الطالب الحالية مش بتتحسب ضداه — إعادة تفعيل CANCELLED بياخد مقعد جديد)
       const full = await groupsAtCapacity(tx, {

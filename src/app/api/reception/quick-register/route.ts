@@ -160,6 +160,14 @@ export const POST = handler(async (req: Request) => {
   }
   const grade = await db.grade.findFirst({ where: { id: gradeId, centerId: user.centerId } });
   if (!grade) throw new ApiError("المرحلة اللي اخترتها مش موجودة في السنتر ده.");
+  // قيد الصف (مراجعة 28/12 13:45-٢): طالب جديد في مجموعة صف تاني مرفوض —
+  // المرحلة من المجموعة تلقائيًا؛ لو اتحددت صراحةً واختلفت عن صف المجموعة الطلب بيرجع برسالة واضحة.
+  if (targetGroup && gradeId !== targetGroup.gradeId) {
+    throw new ApiError(
+      `المرحلة المختارة «${grade.name}» مش صف المجموعة «${targetGroup.name}» — سجّله في مجموعة من صفه.`,
+      422,
+    );
+  }
 
   if (wantAttend && targetGroup && !sessionRow && !slotToOpen) {
     // مجموعة بدون حصة محددة: مفيش SessionInstance — حضور بلا حصة ممنوع
