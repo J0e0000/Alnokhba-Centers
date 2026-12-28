@@ -271,7 +271,8 @@ type AdminAction = {
     | "set-user-permissions" | "set-user-modules" | "set-user-status"
     | "center-create" | "admin-create" | "admin-remove"
     | "center-create-staff" | "center-seed-curriculum"
-    | "center-cleanup-demo" | "center-update-info" | "set-user-name";
+    | "center-cleanup-demo" | "center-update-info" | "set-user-name"
+    | "set-user-username" | "transfer-user-center" | "link-teacher-ref";
   centerId?: string; planId?: string; months?: number;
   status?: string; markPaid?: boolean;
   // support access
@@ -300,6 +301,8 @@ type AdminAction = {
   mustChange?: boolean;
   // إنشاء حساب موظف لسنتر موجود
   username?: string; role?: string;
+  // مراجعة 28/12 13:20 — نقل حساب بين سنترات + ربط حساب مدرس بمدرس
+  toCenterId?: string; teacherRefId?: string | null;
   // بذر المنهج للسنتر الموجود — dryRun بيجيب الأرقام من غير كتابة
   dryRun?: boolean;
   // تعديل هوية السنتر + تنظيف بيانات الاختبار
@@ -400,6 +403,98 @@ export const POST = handler(async (req: Request) => {
       before: { name: target.name }, after: { name: newName, username: target.username },
     });
     return ok({ ok: true });
+  }
+
+  // =================== مراجعة 28/12 13:20 — الأدمن يعدّل أي حساب من نفس الشاشة ===================
+  // تغيير اسم الدخول — فريد على مستوى المنصة، والعملية بتتسجل بدون أي كلمة سر
+  if (body.action === "set-user-username") {
+    const target = await db.user.findUnique({ where: { id: String(body.targetUserId ?? "") } });
+    if (!target) throw new ApiError("الحساب مش موجود.", 404);
+    const uname = String(body.newUsername ?? "").trim().toLowerCase();
+    if (!/^[a-z0-9_.@-]{3,32}$/.test(uname)) {
+      throw new ApiError("اسم المستخدم: حروف إنجليزية/أرقام و . _ @ - (3-32 خانة) من غير مسافات.", 422);
+    }
+    const clash = await db.user.findUnique({ where: { username: uname } });
+    if (clash && clash.id !== target.id) throw new ApiError(`اسم المستخدم «${uname}» مستخدم لحساب تاني.`, 409);
+    if (uname === target.username) return ok({ ok: true, username: uname });
+    await db.user.update({ where: { id: target.id }, data: { username: uname } });
+    await logAudit({
+      user, action: "تغيير اسم الدخول لحساب",
+      entity: "USER", entityId: target.id,
+      before: { name: target.name, username: target.username },
+      after: { username: uname, note: "الجلسات المفتوحة فضلت شغالة — الدخول الجاي باسم المستخدم الجديد" },
+    });
+    return ok({ ok: true, username: uname });
+  }
+
+  // نقل حساب من سنتر لسنتر — الحساب نفسه (اسم الدخول/الكلمة/الصلاحيات/الأقسام) بينتقل،
+  // وارتباطات البيانات بتفضل في سنترها الأصلي (تفصيلها في التقرير). نقل مدير = السنتر الهدف لازم يكون من غير مدير نشط.
+  if (body.action === "transfer-user-center") {
+    const target = await db.user.findUnique({ where: { id: String(body.targetUserId ?? "") } });
+    if (!target) throw new ApiError("الحساب مش موجود.", 404);
+    if (target.role === "ADMIN") throw new ApiError("حساب أدمن المنصة ملوش سنتر أصلًا — مفيش نقل.", 400);
+    if (!target.centerId) throw new ApiError("الحساب ملوش سنتر حالي (طلب انضمام؟) — عيّنه الأول.", 400);
+    const toCenterId = String(body.toCenterId ?? "");
+    const toCenter = await db.center.findUnique({ where: { id: toCenterId }, select: { id: true, name: true, status: true } });
+    if (!toCenter) throw new ApiError("السنتر الهدف مش موجود.", 404);
+    if (toCenter.id === target.centerId) throw new ApiError("الحساب أصلًا في السنتر ده.", 400);
+    const fromCenter = await db.center.findUnique({ where: { id: target.centerId }, select: { name: true } });
+
+    const data: Record<string, unknown> = { centerId: toCenter.id };
+    if (target.role === "MANAGER") {
+      const mgrCount = await db.user.count({ where: { centerId: toCenter.id, role: "MANAGER", isActive: true, NOT: { id: target.id } } });
+      if (mgrCount >= 1) throw new ApiError(`السنتر «${toCenter.name}» عليه مدير نشط خلاص — المدير الواحد للسنتر.`, 409);
+    }
+    // حساب مدرس مربوط بمدرس في السنتر القديم: الربط بيفك (كيان المدرس ومجموعاته وتسجيلاته
+    // بتاعة السنتر القديم بتفضل مكانها) — والأدمن يقدر يربطه بمدرس في السنتر الجديد من نفس الشاشة.
+    if (target.role === "TEACHER" && target.teacherRefId) {
+      data.teacherRefId = null;
+    }
+    await db.user.update({ where: { id: target.id }, data: data as never });
+    await logAudit({
+      user, action: "نقل حساب بين سنترات",
+      entity: "USER", entityId: target.id,
+      before: { name: target.name, username: target.username, role: target.role, centerId: target.centerId, centerName: fromCenter?.name ?? "", teacherRefId: target.teacherRefId },
+      after: { centerId: toCenter.id, centerName: toCenter.name, teacherRefId: data.teacherRefId ?? null, permissions: "اتنقلت مع الحساب", modules: "اتنقلت مع الحساب" },
+      reason: "من لوحة المنصة (مراجعة 28/12 13:20-٤)",
+    });
+    return ok({ ok: true, toCenter: toCenter.name, unlinkedTeacherRef: data.teacherRefId === null });
+  }
+
+  // ربط/فك ربط حساب مدرس بمدرس من الجدول — نفس قواعد شاشة الموظفين بس من لوحة المنصة
+  if (body.action === "link-teacher-ref") {
+    const target = await db.user.findUnique({ where: { id: String(body.targetUserId ?? "") } });
+    if (!target) throw new ApiError("الحساب مش موجود.", 404);
+    if (!target.centerId) throw new ApiError("الحساب ملوش سنتر — الربط محتاج سنتر.", 400);
+    if (target.role !== "TEACHER") throw new ApiError("الربط بمدرس لحسابات المدرسين بس (الدور = مدرس).", 400);
+    const rawRef = body.teacherRefId == null ? null : String(body.teacherRefId);
+    if (rawRef === null || rawRef === "") {
+      // فك الربط
+      if (!target.teacherRefId) return ok({ ok: true, teacherRefId: null });
+      await db.user.update({ where: { id: target.id }, data: { teacherRefId: null } });
+      await logAudit({
+        user, action: "فك ربط حساب مدرس",
+        entity: "USER", entityId: target.id,
+        before: { name: target.name, teacherRefId: target.teacherRefId },
+        after: { teacherRefId: null, note: "الحساب بقى بيشوف جدول السنتر كله" },
+      });
+      return ok({ ok: true, teacherRefId: null });
+    }
+    const teacher = await db.teacher.findFirst({ where: { id: rawRef, centerId: target.centerId } });
+    if (!teacher) throw new ApiError("المدرس ده مش موجود في سنتر الحساب.", 404);
+    const clash = await db.user.findFirst({
+      where: { teacherRefId: teacher.id, NOT: { id: target.id } },
+      select: { id: true, name: true, username: true },
+    });
+    if (clash) throw new ApiError(`المدرس ده مربوط بحساب «${clash.name}» (${clash.username}) — افكه الأول.`, 409);
+    await db.user.update({ where: { id: target.id }, data: { teacherRefId: teacher.id } });
+    await logAudit({
+      user, action: "ربط حساب مدرس بمدرس",
+      entity: "USER", entityId: target.id,
+      before: { name: target.name, username: target.username, teacherRefId: target.teacherRefId },
+      after: { teacherRefId: teacher.id, teacherName: teacher.name },
+    });
+    return ok({ ok: true, teacherRefId: teacher.id, teacherName: teacher.name });
   }
 
   // =================== تحرير حساب موظف من لوحة الأدمن (لكل حساب) ===================

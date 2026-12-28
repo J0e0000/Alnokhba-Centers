@@ -143,6 +143,64 @@ async function main() {
   const week = wb.getWorksheet("ملخص الأسبوع");
   check("شيتات الدفتر التفصيلي وملخص الأسبوع لسه موجودين", !!defter && !!week);
 
+  /* ━━━ ٣) لوحة الأدمن 13:20 — تعديل أي حساب: اسم الدخول · نقل · ربط مدرس ━━━ */
+  console.log("\n━━━ ٣) لوحة الأدمن 13:20 — اسم الدخول · النقل · ربط المدرس ━━━");
+  const recUser = await db.user.create({
+    data: { centerId, username: `rec-${stamp}`, passwordHash: "x", name: "موظف نقل", role: "RECEPTIONIST", isActive: true },
+  });
+  // تغيير اسم الدخول
+  const nu = await call("/api/admin", "POST", { action: "set-user-username", targetUserId: recUser.id, newUsername: `rec-new-${stamp}` }, adminToken);
+  check("تغيير اسم الدخول → 200", nu.status === 200, JSON.stringify(nu.json).slice(0, 90));
+  const afterU = await db.user.findUnique({ where: { id: recUser.id } });
+  check("الاسم الجديد اتحفظ والقديم مش موجود", afterU?.username === `rec-new-${stamp}`);
+  const clash = await call("/api/admin", "POST", { action: "set-user-username", targetUserId: recUser.id, newUsername: `mgr-${stamp}` }, adminToken);
+  check("اسم مستخدم متكرر → 409", clash.status === 409);
+
+  // سنتر تاني + نقل الحساب له
+  const c2 = await call("/api/admin", "POST", { action: "center-create", name: "سنتر النقل", slug: `tr-${stamp}`, fullCurriculum: false }, adminToken);
+  const toCenterId = String(c2.json?.center?.id ?? "");
+  check("السنتر الهدف اتعمل", !!toCenterId);
+  const tr = await call("/api/admin", "POST", { action: "transfer-user-center", targetUserId: recUser.id, toCenterId }, adminToken);
+  check("نقل الحساب → 200", tr.status === 200, JSON.stringify(tr.json).slice(0, 90));
+  const afterT = await db.user.findUnique({ where: { id: recUser.id } });
+  check("الحساب بقى في السنتر الهدف", afterT?.centerId === toCenterId);
+  const auditT = await db.auditLog.findFirst({ where: { entityId: recUser.id, action: { contains: "نقل" } }, orderBy: { createdAt: "desc" } });
+  check("النقل مدوّن في سجل العمليات بالسنترين", !!auditT && JSON.stringify(auditT.after ?? {}).includes("سنتر النقل"));
+
+  // نقل حساب مدرس مربوط → الربط بيفك
+  const teacherUser = await db.user.create({
+    data: { centerId, username: `tst-${stamp}`, passwordHash: "x", name: "حساب مدرس نقل", role: "TEACHER", isActive: true },
+  });
+  const tRec = await db.teacher.create({ data: { centerId, name: `مدرس مربوط ${stamp}`, isActive: true } });
+  await db.user.update({ where: { id: teacherUser.id }, data: { teacherRefId: tRec.id } });
+  const trT = await call("/api/admin", "POST", { action: "transfer-user-center", targetUserId: teacherUser.id, toCenterId }, adminToken);
+  const afterTT = await db.user.findUnique({ where: { id: teacherUser.id } });
+  check("نقل حساب مدرس مربوط → 200 والربط اتفك", trT.status === 200 && afterTT?.centerId === toCenterId && afterTT?.teacherRefId === null, JSON.stringify({ s: trT.status, ref: afterTT?.teacherRefId }));
+  check("كيان المدرس فضل في السنتر القديم", (await db.teacher.findUnique({ where: { id: tRec.id } }))?.centerId === centerId);
+
+  // نقل مدير لسنتر عليه مدير → مرفوض (سنتر النقل بياخد مدير نشط الأول)
+  const mgr2 = await db.user.create({ data: { centerId, username: `m2-${stamp}`, passwordHash: "x", name: "مدير تاني", role: "MANAGER", isActive: true } });
+  await db.user.create({ data: { centerId: toCenterId, username: `m3-${stamp}`, passwordHash: "x", name: "مدير السنتر الهدف", role: "MANAGER", isActive: true } });
+  const mgr2Blocked = await call("/api/admin", "POST", { action: "transfer-user-center", targetUserId: mgr2.id, toCenterId }, adminToken);
+  check("نقل مدير لسنتر عليه مدير نشط → 409", mgr2Blocked.status === 409, JSON.stringify(mgr2Blocked.json).slice(0, 90));
+
+  // ربط/فك ربط — حساب مدرس في سنتر النقل يتربط بمدرس جديد هناك
+  const t2 = await db.teacher.create({ data: { centerId: toCenterId, name: `مدرس الهدف ${stamp}`, isActive: true } });
+  const lk = await call("/api/admin", "POST", { action: "link-teacher-ref", targetUserId: teacherUser.id, teacherRefId: t2.id }, adminToken);
+  check("ربط حساب مدرس بمدرس السنتر الهدف → 200", lk.status === 200 && lk.json?.teacherName?.includes("مدرس الهدف"), JSON.stringify(lk.json).slice(0, 90));
+  const clashLink = await db.user.create({ data: { centerId: toCenterId, username: `t2-${stamp}`, passwordHash: "x", name: "حساب مدرس تاني", role: "TEACHER", isActive: true } });
+  const lk2 = await call("/api/admin", "POST", { action: "link-teacher-ref", targetUserId: clashLink.id, teacherRefId: t2.id }, adminToken);
+  check("ربط نفس المدرس لحساب تاني → 409", lk2.status === 409, JSON.stringify(lk2.json).slice(0, 90));
+  const ul = await call("/api/admin", "POST", { action: "link-teacher-ref", targetUserId: teacherUser.id, teacherRefId: null }, adminToken);
+  const afterUL = await db.user.findUnique({ where: { id: teacherUser.id } });
+  check("فك الربط → 200 والحساب بقى من غير مدرس", ul.status === 200 && afterUL?.teacherRefId === null);
+
+  // سجل العمليات: عمليات الحسابات دي كلها مدوّنة بدون أي كلمة سر
+  const accLogs = await db.auditLog.findMany({ where: { entity: "USER", entityId: { in: [recUser.id, teacherUser.id] } }, orderBy: { createdAt: "desc" } });
+  const logBlob = JSON.stringify(accLogs.map((l) => ({ a: l.action, b: l.before, f: l.after, r: l.reason })));
+  check("سجل العمليات مسجل (مين · غيّر إيه · امتى)", accLogs.length >= 4, `${accLogs.length} سطر`);
+  check("مفيش أي كلمة سر في أي سجل", !logBlob.toLowerCase().includes("passwordhash") && !logBlob.includes("كلمة السر الجديدة"), "نظيف");
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

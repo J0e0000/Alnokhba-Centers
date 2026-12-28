@@ -6,7 +6,7 @@ import {
   Building2, BadgeCheck, GraduationCap, Receipt, MonitorCog, Activity,
   MoreHorizontal, RefreshCcw, AlertTriangle, Users, CalendarDays, Wallet, Loader2, Check,
   UserCog, HardDriveDownload, DatabaseBackup, ShieldCheck, LifeBuoy, UserPlus, UserMinus, ArchiveRestore, FileSpreadsheet, Download, Eye,
-  Grid3x3, Presentation, Copy,
+  Grid3x3, Presentation, Copy, AtSign, ArrowLeftRight, Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, fmtE, formatDateAR, darkenForAA, STUDENT_STATUS, formatDateTimeAR, formatDateOf } from "./lib";
@@ -525,13 +525,16 @@ function CreateStaffDialog({ center, onClose, onSaved }: {
   );
 }
 
-function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, onRename, busyId }: {
+function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, onRename, onEditUsername, onTransfer, onLinkTeacher, busyId }: {
   u: AdminData["users"][number];
   onSetPw: () => void;
   onSupport: (() => void) | null;
   onToggle: (() => void) | null;
   onRemove: (() => void) | null;
   onRename?: (() => void) | null;
+  onEditUsername?: (() => void) | null;
+  onTransfer?: (() => void) | null;
+  onLinkTeacher?: (() => void) | null;
   busyId: string | null;
 }) {
   const busy = busyId === u.id;
@@ -556,6 +559,24 @@ function AccountRow({ u, onSetPw, onSupport, onToggle, onRemove, onRename, busyI
           <button onClick={onRename} disabled={busy}
             className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
             تعديل الاسم
+          </button>
+        )}
+        {onEditUsername && (
+          <button onClick={onEditUsername} disabled={busy}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+            <AtSign className="w-3.5 h-3.5" /> اسم الدخول
+          </button>
+        )}
+        {onTransfer && (
+          <button onClick={onTransfer} disabled={busy}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+            <ArrowLeftRight className="w-3.5 h-3.5" /> نقل لسنتر
+          </button>
+        )}
+        {onLinkTeacher && (
+          <button onClick={onLinkTeacher} disabled={busy}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted/60">
+            <Link2 className="w-3.5 h-3.5" /> {u.teacherRefName ? "تبديل/فك ربط المدرس" : "ربط بمدرس"}
           </button>
         )}
         {onSupport && (
@@ -647,6 +668,52 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
     } catch { /* toast */ } finally { setBusyId(null); }
   }
 
+  // مراجعة 28/12 13:20 — تغيير اسم الدخول
+  async function editUsername(u: AdminData["users"][number]) {
+    const nu = window.prompt(`اسم الدخول الجديد لـ ${u.name} (دلوقتي: ${u.username}) — حروف إنجليزية/أرقام من غير مسافات`, u.username);
+    if (!nu || !nu.trim() || nu.trim() === u.username) return;
+    setBusyId(u.id);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "set-user-username", targetUserId: u.id, newUsername: nu.trim() } });
+      toast.success("اسم الدخول اتغير — الدخول الجاي بالاسم الجديد، ومسجل في سجل العمليات.");
+      reload();
+    } catch { /* toast */ } finally { setBusyId(null); }
+  }
+
+  // نقل حساب بين سنترات — دايلوج اختيار السنتر الهدف
+  const [transferFor, setTransferFor] = useState<AdminData["users"][number] | null>(null);
+  const [transferTo, setTransferTo] = useState("");
+  const [transferBusy, setTransferBusy] = useState(false);
+  async function doTransfer() {
+    if (!transferFor || !transferTo) return;
+    const toName = data?.centers.find((c) => c.id === transferTo)?.name ?? "";
+    if (!confirm(`نقل حساب «${transferFor.username}» لـ«${toName}»؟\nالحساب (اسم الدخول والكلمة والصلاحيات) بينتقل، وارتباطات البيانات في السنتر القديم بتفضل مكانها — والنقل بيتسجل في سجل العمليات.`)) return;
+    setTransferBusy(true);
+    try {
+      await api("/api/admin", { method: "POST", body: { action: "transfer-user-center", targetUserId: transferFor.id, toCenterId: transferTo } });
+      toast.success(`الحساب اتنقل لـ${toName} — ومدوّن في سجل العمليات.`);
+      setTransferFor(null); setTransferTo("");
+      reload();
+    } catch { /* toast */ } finally { setTransferBusy(false); }
+  }
+
+  // ربط/فك ربط حساب مدرس بمدرس من الجدول
+  const [linkFor, setLinkFor] = useState<AdminData["users"][number] | null>(null);
+  const [linkTo, setLinkTo] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
+  const linkTeachers = linkFor ? (data?.teachers ?? []).filter((tc) => tc.centerId === linkFor.centerId) : [];
+  async function doLink(unlinkOnly = false) {
+    if (!linkFor) return;
+    const ref = unlinkOnly || !linkTo ? "" : linkTo;
+    setLinkBusy(true);
+    try {
+      const res = await api<{ teacherName?: string }>("/api/admin", { method: "POST", body: { action: "link-teacher-ref", targetUserId: linkFor.id, teacherRefId: ref } });
+      toast.success(ref ? `الحساب اتربط بالمدرس ${res.teacherName ?? ""} — ومسجل في سجل العمليات.` : "الربط اتفك — الحساب هيشوف جدول السنتر كله.");
+      setLinkFor(null); setLinkTo("");
+      reload();
+    } catch { /* toast */ } finally { setLinkBusy(false); }
+  }
+
   if (!data) return <Loading />;
   const totalAccounts = data.users.length;
 
@@ -722,6 +789,9 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
                   <AccountRow key={u.id} u={u} busyId={busyId}
                     onSetPw={() => setPwFor(u)}
                     onRename={() => renameUser(u)}
+                    onEditUsername={() => editUsername(u)}
+                    onTransfer={() => { setTransferFor(u); setTransferTo(""); }}
+                    onLinkTeacher={u.role === "TEACHER" ? () => { setLinkFor(u); setLinkTo(u.teacherRefId ?? ""); } : null}
                     onSupport={u.isActive ? () => { setSupportFor(u); setSupportReason(`مساعدة ${u.name} — ${centerName}`); } : null}
                     onToggle={() => toggleActive(u)}
                     onRemove={null} />
@@ -767,6 +837,77 @@ export function AdminAccountsView({ data, reload }: { data: AdminData | null; re
       </SectionCard>
 
       {pwFor && <PasswordSetDialog target={pwFor} onClose={() => setPwFor(null)} onSaved={reload} />}
+
+      {/* نقل حساب بين سنترات (مراجعة 28/12 13:20-٤) */}
+      <Dialog open={!!transferFor} onOpenChange={(o) => { if (!o) setTransferFor(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>نقل حساب — {transferFor?.name}</DialogTitle>
+            <DialogDescription>
+              اسم الدخول وكلمة السر والصلاحيات والأقسام بينتقلوا مع الحساب. ارتباطات البيانات (مجموعات المدرس وتسجيلاته ومستحقاته في السنتر القديم) بتفضل مكانها — ولو حساب مدرس مربوط، الربط بيفك وتقدر تربطه بمدرس في السنتر الجديد من زر «ربط بمدرس».
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-extrabold text-muted-foreground">السنتر الهدف</span>
+              <select
+                className="w-full h-11 rounded-xl border border-input bg-card px-3 text-sm font-bold"
+                value={transferTo}
+                onChange={(e) => setTransferTo(e.target.value)}>
+                <option value="">اختار السنتر…</option>
+                {(data?.centers ?? []).filter((c) => c.id !== transferFor?.centerId).map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              {transferFor?.role === "MANAGER" && <span className="block text-[11px] font-bold text-muted-foreground">السنتر الهدف لازم يكون من غير مدير نشط — لو عليه مدير النقل هيترد.</span>}
+            </label>
+            <div className="flex items-center gap-2">
+              <button onClick={doTransfer} disabled={transferBusy || !transferTo}
+                className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
+                {transferBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowLeftRight className="w-4 h-4" />} انقل الحساب
+              </button>
+              <button onClick={() => setTransferFor(null)} disabled={transferBusy} className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ربط/فك ربط حساب مدرس بمدرس (مراجعة 28/12 13:20-٥) */}
+      <Dialog open={!!linkFor} onOpenChange={(o) => { if (!o) setLinkFor(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>ربط حساب مدرس — {linkFor?.name}</DialogTitle>
+            <DialogDescription>الحساب بيشوف جدول المدرس المرتبط به بس. كل مدرس مربوط بحساب واحد — والربط بيتمسح لو الحساب اتنقل لسنتر تاني.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-extrabold text-muted-foreground">المدرس من جدول السنتر</span>
+              <select
+                className="w-full h-11 rounded-xl border border-input bg-card px-3 text-sm font-bold"
+                value={linkTo}
+                onChange={(e) => setLinkTo(e.target.value)}>
+                <option value="">— من غير ربط —</option>
+                {linkTeachers.map((tc) => (
+                  <option key={tc.id} value={tc.id}>{tc.name}{tc.staffUsername && tc.staffUsername !== linkFor?.username ? " (مربوط بحساب تاني)" : ""}</option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-2">
+              <button onClick={() => doLink(false)} disabled={linkBusy}
+                className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 shadow disabled:opacity-60">
+                {linkBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />} {linkTo ? "اربط" : "سيبه من غير ربط"}
+              </button>
+              {linkFor?.teacherRefId && (
+                <button onClick={() => doLink(true)} disabled={linkBusy}
+                  className="text-sm font-extrabold text-amber-700 border border-amber-200 rounded-xl px-3.5 py-2.5 hover:bg-amber-50 disabled:opacity-60">
+                  فك الربط
+                </button>
+              )}
+              <button onClick={() => setLinkFor(null)} disabled={linkBusy} className="text-sm font-bold text-muted-foreground hover:text-foreground px-3 py-2.5">إلغاء</button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {staffFor && <CreateStaffDialog center={staffFor} onClose={() => setStaffFor(null)} onSaved={reload} />}
 
