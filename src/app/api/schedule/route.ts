@@ -54,9 +54,9 @@ export const GET = handler(async () => {
 
   // بنود المالك 28/12 (بند ١٢): todayStatus لكل سلوت — حالة حصة النهاردة لنفس السلوت
   // (OPEN/CLOSED/CANCELLED/null) من SessionInstance بتاريخ النهاردة — استعلام مجمّع واحد
-  const today = todayStr();
+  const todayDate = todayStr();
   const todaySessions = await db.sessionInstance.findMany({
-    where: { centerId: user.centerId, date: today, scheduleId: { not: null }, status: { in: ["OPEN", "CLOSED", "CANCELLED"] } },
+    where: { centerId: user.centerId, date: todayDate, scheduleId: { not: null }, status: { in: ["OPEN", "CLOSED", "CANCELLED"] } },
     select: { scheduleId: true, status: true, startTime: true, endTime: true },
   });
   const todayStatusBySlot = new Map(todaySessions.map((s) => [s.scheduleId!, s.status]));

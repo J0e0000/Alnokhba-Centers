@@ -45,8 +45,21 @@ type Slot = {
   id: string; dayOfWeek: number; startTime: string; endTime: string; room: string | null;
   groupId: string; groupName: string; subject: string; grade: string; teacher: string;
   teacherId: string | null; price: number; teacherPercent: number; students: number;
+  // بنود المالك 28/12 (بند ١٢): حالة حصة النهاردة للسلوت — OPEN/CLOSED/CANCELLED/null
+  todayStatus?: string | null;
   updatedAt: string; lastOverrideAt: string | null;
 };
+
+/** حالة حصة النهاردة للعرض (بند ١٢): CLOSED رمادي · CANCELLED أحمر · OPEN والوقت جواه = شغالة */
+function todayLiveStatus(slot: Pick<Slot, "todayStatus" | "startTime" | "endTime">): "CLOSED" | "CANCELLED" | "RUNNING" | null {
+  if (slot.todayStatus === "CLOSED") return "CLOSED";
+  if (slot.todayStatus === "CANCELLED") return "CANCELLED";
+  if (slot.todayStatus === "OPEN") {
+    const now = new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+    return now >= slot.startTime && now < slot.endTime ? "RUNNING" : null; // مفتوحة بره وقتها = زي ما هي
+  }
+  return null;
+}
 
 type Room = { id: string; name: string; capacity: number | null; note?: string | null };
 
@@ -608,16 +621,25 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
                       <div className="space-y-1.5">
                         {roomSlots.sort((a, b) => a.startTime.localeCompare(b.startTime)).map((s) => {
                           const flags = dayFlags.get(s.id) ?? [];
-                          const blocked = blockingFlags(flags).length > 0;
+                          // بنود المالك 28/12 (بند ١٢): نفس منطق الشبكة — الحالة تحكم اللون والتعارض بيتشال للخلصت/الملغية
+                          const todaySt = todayLiveStatus(s);
+                          const hideConflict = todaySt === "CLOSED" || todaySt === "CANCELLED";
+                          const blocked = !hideConflict && blockingFlags(flags).length > 0;
                           return (
                             <button key={s.id} onClick={() => setDetailsSlot(s)}
                               className={cn("w-full rounded-xl border p-3 text-start transition active:scale-[0.99]",
-                                blocked ? "border-amber-300 bg-amber-50/70 dark:bg-amber-500/10" : "border-emerald-200 bg-emerald-50/50 dark:bg-emerald-500/5 dark:border-emerald-500/30")}>
+                                todaySt === "CLOSED" ? "border-border bg-muted text-muted-foreground opacity-90"
+                                : todaySt === "CANCELLED" ? "border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800/60"
+                                : todaySt === "RUNNING" ? "nk-brand-bg text-white border-transparent"
+                                : blocked ? "border-amber-300 bg-amber-50/70 dark:bg-amber-500/10" : "border-emerald-200 bg-emerald-50/50 dark:bg-emerald-500/5 dark:border-emerald-500/30")}>
                               <div className="flex items-center gap-2">
                                 <span className="nk-num text-[11px] font-extrabold shrink-0 rounded-lg bg-background border border-border px-2 py-1">
                                   {formatTimeRange12(s.startTime, s.endTime)}
                                 </span>
                                 <span className="flex-1 min-w-0 font-extrabold text-[13px] truncate">{s.subject}، {s.grade} {s.groupName}</span>
+                                {todaySt === "CLOSED" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-background border border-border shrink-0">خلصت</span>}
+                                {todaySt === "CANCELLED" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-background border border-rose-300 text-rose-700 shrink-0">ملغية</span>}
+                                {todaySt === "RUNNING" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-white/25 shrink-0">شغالة</span>}
                                 {blocked ? <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" aria-label="تعارض" />
                                   : <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-label="مفيش تعارض" />}
                               </div>
@@ -848,14 +870,22 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
 }) {
   const blocked = blockingFlags(flags);
   const hints = hintFlags(flags);
+  // بنود المالك 28/12 (بند ١٢): الحصة اللي خلصت/اتلغت — التعارض مش مهم ويتشال
+  const todaySt = todayLiveStatus(slot);
+  const hideConflict = todaySt === "CLOSED" || todaySt === "CANCELLED";
+  const effBlocked = hideConflict ? [] : blocked;
+  const effHints = hideConflict ? [] : hints;
   const s0 = Math.max(toMin(slot.startTime), DAY_START_MIN);
   const e0 = Math.min(toMin(slot.endTime), DAY_START_MIN + DAY_SPAN_MIN);
   const startPct = ((s0 - DAY_START_MIN) / DAY_SPAN_MIN) * 100;
   const widthPct = Math.max(((e0 - s0) / DAY_SPAN_MIN) * 100, 4.2);
   const laneH = 100 / lanes;
-  const statusText = blocked.length > 0
-    ? `فيه تعارض، ${blocked.map((f) => f.label).join(" و ")}`
-    : hints.length > 0 ? `تكرار محتمل، ${hints[0].label}` : "مفيش تعارض موارد";
+  const statusText = todaySt === "CLOSED" ? "حصة النهاردة دي خلصت"
+    : todaySt === "CANCELLED" ? "حصة النهاردة دي ملغية"
+    : todaySt === "RUNNING" ? "شغالة دلوقتي"
+    : effBlocked.length > 0
+    ? `فيه تعارض، ${effBlocked.map((f) => f.label).join(" و ")}`
+    : effHints.length > 0 ? `تكرار محتمل، ${effHints[0].label}` : "مفيش تعارض موارد";
   return (
     <button
       draggable={draggable}
@@ -872,7 +902,13 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
       }}
       className={cn(
         "@container absolute z-10 rounded-lg border-2 px-2 py-1 flex flex-col justify-center text-start overflow-hidden transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-grab active:cursor-grabbing",
-        blocked.length > 0
+        todaySt === "CLOSED"
+          ? "border-border bg-muted hover:bg-muted text-muted-foreground opacity-90"
+          : todaySt === "CANCELLED"
+          ? "border-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:border-rose-800/60"
+          : todaySt === "RUNNING"
+          ? "nk-brand-bg text-white border-transparent hover:opacity-95"
+          : effBlocked.length > 0
           ? "border-amber-400 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/15 dark:border-amber-500/60"
           : "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/40",
         dragging && "opacity-40 scale-[0.98]",
@@ -880,12 +916,21 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
     >
       {/* سطر 1: المادة لوحدها، عشان تتقرى حتى في البلوك الضيق */}
       <span className="flex items-center gap-1 min-w-0">
-        {blocked.length > 0
+        {todaySt === "CLOSED"
+          ? <DoorClosed className="w-3 h-3 shrink-0" aria-hidden="true" />
+          : todaySt === "CANCELLED"
+          ? <Ban className="w-3 h-3 shrink-0" aria-hidden="true" />
+          : todaySt === "RUNNING"
+          ? <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" aria-hidden="true" />
+          : effBlocked.length > 0
           ? <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" aria-hidden="true" />
-          : hints.length > 0
+          : effHints.length > 0
             ? <Info className="w-3 h-3 shrink-0 text-sky-600" aria-hidden="true" />
             : <CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-600" aria-hidden="true" />}
         <span className="font-extrabold text-[12px] truncate">{slot.subject}</span>
+        {todaySt === "CLOSED" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-background/60 shrink-0">خلصت</span>}
+        {todaySt === "CANCELLED" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-background/60 shrink-0">ملغية</span>}
+        {todaySt === "RUNNING" && <span className="text-[9px] font-extrabold rounded-full px-1.5 py-0.5 bg-white/25 shrink-0">شغالة</span>}
       </span>
       {/* سطر 2: الصف والمجموعة + المدرس */}
       <span className="hidden @min-[92px]:block text-[10px] font-bold text-muted-foreground truncate">
@@ -896,11 +941,11 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
       {/* الحصص الضيقة: وقت البداية بس عشان ميتقطعش؛ العريضة: النطاق كامل */}
       <span className="inline-block @min-[92px]:hidden text-[9.5px] font-extrabold text-muted-foreground/80 truncate nk-num">
         {formatTime12(slot.startTime)}
-        {blocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · تعارض</span>}
+        {effBlocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · تعارض</span>}
       </span>
       <span className="hidden @min-[92px]:inline-block text-[9.5px] font-extrabold text-muted-foreground/80 truncate nk-num">
         {formatTimeRange12(slot.startTime, slot.endTime)}
-        {blocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · تعارض</span>}
+        {effBlocked.length > 0 && <span className="text-amber-700 dark:text-amber-300"> · تعارض</span>}
       </span>
     </button>
   );
