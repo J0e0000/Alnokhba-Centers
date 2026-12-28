@@ -239,6 +239,62 @@ async function main() {
     row2After?.attendanceId === null && row2After?.attStatus === null && row1After?.attendanceId === att1!.id,
     `t2=${row2After?.attStatus} t1=${row1After?.attStatus}`);
 
+  /* ━━━ ٥) بنود المالك ١ — مدرس جديد بمجموعته لكل صف: سعر + أقساط + مواعيد ━━━ */
+  console.log("\n━━━ ٥) owner-1: مدرس جديد = مدرس + مجموعة لكل صف في معاملة واحدة ━━━");
+  const grade2 = grades[1]; // الصف الثاني الابتدائي
+  const mathId = subjMath!.id;
+  const t1 = await call("/api/academics", "POST", {
+    type: "teacher", name: `أ/ مدرس الويزارد ${stamp}`, phone: "01055500001",
+    grades: [p1.id, grade2.id], subjectIds: [mathId], languageSection: "ARABIC",
+    gradeGroups: [
+      { gradeId: p1.id, price: 80, installments: 2, slots: [{ dayOfWeek: 6, start: "16:00", end: "17:30" }, { dayOfWeek: 3, start: "16:00", end: "17:30" }] },
+      { gradeId: grade2.id, price: 100, slots: [{ dayOfWeek: 4, start: "18:00", end: "19:30" }] },
+    ],
+  });
+  check("مدرس بمجموعتيه → 201 ومعاه عدد المجموعات", t1.status === 201 && t1.json?.groups === 2, JSON.stringify(t1.json).slice(0, 90));
+  const t1Teacher = await db.teacher.findFirst({ where: { centerId, name: { contains: "الويزارد" } } });
+  const t1Groups = await db.group.findMany({ where: { centerId, teacherId: t1Teacher!.id }, include: { schedules: true } });
+  check("المدرس اتعمل وعليه مجموعتين بسعرين مختلفين", t1Groups.length === 2 && t1Groups.map((g) => g.sessionPrice).sort((a, b) => a - b).join(",") === "8000,10000", t1Groups.map((g) => `${g.sessionPrice}(${g.schedules.length}سلوت)`).join(" · "));
+  const gP1 = t1Groups.find((g) => g.gradeId === p1.id);
+  check("مجموعة الصف الأول: قسطين وسلوتين (مواعيد متعددة)", gP1?.installments === 2 && gP1?.schedules.length === 2, `inst=${gP1?.installments} slots=${gP1?.schedules.length}`);
+  check("النطاق اتكتب (صفوف+مادة) في نفس المعاملة",
+    (await db.teacherGrade.count({ where: { teacherId: t1Teacher!.id } })) === 2
+    && (await db.teacherSubject.count({ where: { teacherId: t1Teacher!.id } })) === 1);
+
+  // حفظ ناقص: صف من غير سعر → 422 ومفيش أي كتابة
+  const beforeCount = await db.teacher.count({ where: { centerId } });
+  const bad = await call("/api/academics", "POST", {
+    type: "teacher", name: `أ/ ناقص ${stamp}`, phone: "01055500002",
+    grades: [p1.id], subjectIds: [mathId], languageSection: "ARABIC",
+    gradeGroups: [{ gradeId: p1.id, price: 0, slots: [{ dayOfWeek: 6, start: "16:00", end: "17:30" }] }],
+  });
+  const afterCount = await db.teacher.count({ where: { centerId } });
+  check("صف من غير سعر → 422 برسالة عربية", bad.status === 422 && String(bad.json?.error ?? "").includes("سعر"), bad.json?.error);
+  check("الرفض نضيف — مفيش مدرس اتعمل (المعاملة تراجعت)", afterCount === beforeCount, `${beforeCount}→${afterCount}`);
+
+  // صف من غير موعد → 422
+  const bad2 = await call("/api/academics", "POST", {
+    type: "teacher", name: `أ/ بدون موعد ${stamp}`, phone: "01055500003",
+    grades: [p1.id], subjectIds: [mathId], languageSection: "ARABIC",
+    gradeGroups: [{ gradeId: p1.id, price: 80, slots: [] }],
+  });
+  check("صف من غير موعد → 422", bad2.status === 422 && String(bad2.json?.error ?? "").includes("موعد"), bad2.json?.error);
+
+  // تعارض جوه نفس المعاملة: صفين بنفس الوقت لنفس المدرس الجديد —
+  // أول مجموعة بتتحفظ جوه المعاملة والفحص بتاع التانية بيمسك سلوتها (نفس المدرس) → 409 + تراجع كامل
+  const conflict = await call("/api/academics", "POST", {
+    type: "teacher", name: `أ/ متعارض ${stamp}`, phone: "01055500004",
+    grades: [p1.id, grade2.id], subjectIds: [mathId], languageSection: "ARABIC",
+    gradeGroups: [
+      { gradeId: p1.id, price: 80, slots: [{ dayOfWeek: 5, start: "10:00", end: "11:30" }] },
+      { gradeId: grade2.id, price: 100, slots: [{ dayOfWeek: 5, start: "10:00", end: "11:30" }] },
+    ],
+  });
+  // الفحص بيمسك نفس المدرس (سلوت المجموعة الأولى جوه نفس المعاملة) — التانية لازم تترفض
+  check("تعارض داخل المعاملة (نفس المدرس بنفس الوقت) → 409", conflict.status === 409, JSON.stringify(conflict.json).slice(0, 100));
+  check("التعارض رجّع المعاملة كلها — مفيش مدرس ولا مجموعة نص مكتوبة",
+    (await db.teacher.count({ where: { centerId, name: { contains: "متعارض" } } })) === 0);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

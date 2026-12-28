@@ -81,7 +81,7 @@ export const GET = handler(async () => {
     }
 
     // المجموعات الفريدة (المدرس ممكن يدرّس نفس المجموعة أكتر من يوم)
-    const groupMap = new Map<string, { name: string; students: number; subject: string; grade: string }>();
+    const groupMap = new Map<string, { name: string; students: number; subject: string; grade: string; price: number; gradeId: string }>();
     for (const s of mySlots) {
       if (!s.group || groupMap.has(s.groupId)) continue;
       groupMap.set(s.groupId, {
@@ -89,12 +89,22 @@ export const GET = handler(async () => {
         students: s.group._count.students,
         subject: s.group.subject.name,
         grade: s.group.grade.name,
+        price: s.group.sessionPrice,
+        gradeId: s.group.gradeId,
       });
     }
     const groups = [...groupMap.values()];
     const subjects = [...new Set(groups.map((g) => g.subject))];
     const grades = [...new Set(groups.map((g) => g.grade))];
     const totalStudents = groups.reduce((sum, g) => sum + g.students, 0);
+    // بنود المالك 28/12 (بند ١): سطر كارت المدرس «٣ صفوف · سعر من ٨٠ لـ١٥٠ · مواعيد: ...»
+    const prices = [...new Set(groups.map((g) => g.price))];
+    const schedulesLine = mySlots
+      .slice()
+      .sort((a, b) => a.dayOfWeek - b.dayOfWeek || toMin(a.startTime) - toMin(b.startTime))
+      .map((s) => `${dayNameAR(s.dayOfWeek)} ${s.startTime}-${s.endTime}`)
+      .slice(0, 6)
+      .join(" · ");
 
     return {
       id: t.id,
@@ -110,6 +120,11 @@ export const GET = handler(async () => {
       groups: groups.map((g) => g.name),
       weeklySessions: mySlots.length,
       totalStudents,
+      // بنود المالك 28/12 (بند ١): عدد الصفوف الفريدة + نطاق السعر + المواعيد
+      gradeRows: grades.length,
+      priceMin: prices.length ? Math.min(...prices) : null,
+      priceMax: prices.length ? Math.max(...prices) : null,
+      schedulesLine: schedulesLine || null,
       next: next && next.group
         ? {
             dayOfWeek: next.dayOfWeek,

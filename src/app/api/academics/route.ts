@@ -6,7 +6,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { toPiastres, cleanRaw } from "@/lib/normalize";
 import { generateTeacherCode } from "@/lib/teacher-auth";
 import { bumpScheduleCache } from "@/lib/schedule-cache";
-import { createGroup, setTeacherScope } from "@/lib/academic";
+import { createGroup, setTeacherScope, applyTeacherScopeInTx, createGroupInTx } from "@/lib/academic";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -172,6 +172,7 @@ export const GET = handler(async (req: Request) => {
       grade: g.grade.name, gradeId: g.gradeId,
       teacher: g.teacher?.name ?? null, teacherId: g.teacherId,
       price: g.sessionPrice, teacherPercent: g.teacherPercent, room: g.room,
+      installments: g.installments,
       whatsapp: g.whatsappUrl,
       // §8 السعة: المقاعد المطلوبة (null = بلا حد) + المتاح = السعة − المسجلين النشطين
       capacity: g.capacity,
@@ -190,6 +191,8 @@ type CreateBody = {
   // group
   gradeId?: string; subjectId?: string; teacherId?: string;
   price?: number; teacherPercent?: number; room?: string;
+  installments?: number | null; // بنود المالك 28/12 — عدد أقساط سعر الحصة
+  gradeGroups?: { gradeId: string; price: number; installments?: number | null; slots: { dayOfWeek: unknown; start: unknown; end: unknown }[] }[];
   whatsapp?: string; // لينك جروب واتساب أولياء الأمور (فاضي = مسح)
   codes?: string[]; // §7 أكواد المجموعة (متعددة) — فريدة داخل السنتر
   capacity?: number | null; // §8 سعة المجموعة (عدد المقاعد — null = بدون حد)
@@ -311,6 +314,65 @@ export const POST = handler(async (req: Request) => {
 
   if (body.type === "teacher") {
     const loginCode = await generateTeacherCode(user.centerId);
+    // بنود المالك 28/12 (بند ١): «مدرس جديد» بمجموعته لكل صف في معاملة واحدة —
+    // لكل صف مختار: سعر الحصة + عدد الأقساط (اختياري) + مواعيد المحاضرات.
+    // المدرس + النطاق + مجموعة لكل صف عبر createGroupInTx (فحص تعارض المدرس/القاعة
+    // يفضل في مكان واحد) + سلوت لكل موعد — مفيش حفظ ناقص: صف من غير سعر أو موعد بيرفض.
+    const gradeGroups = Array.isArray(body.gradeGroups) ? body.gradeGroups : null;
+    const actor = { id: user.id, name: user.name, centerId: user.centerId };
+    if (gradeGroups && gradeGroups.length > 0) {
+      const grades = Array.isArray(body.grades) ? body.grades.map(String) : [];
+      const normalized = gradeGroups.map((g: { gradeId?: unknown; price?: unknown; installments?: unknown; slots?: unknown }) => {
+        const gid = String(g.gradeId ?? "");
+        const priceEgp = Number(g.price ?? 0);
+        if (!gid) throw new ApiError("فيه صف من المختارة من غير تحديد — راجع الخطوة التانية.", 422);
+        if (!Number.isFinite(priceEgp) || priceEgp <= 0) throw new ApiError(`اكتب سعر الحصة لكل صف — فيه صف من غير سعر.`, 422);
+        if (priceEgp > 2000) throw new ApiError("سعر الحصة كبير بشكل غير منطقي — راجعه.", 422);
+        const slots = Array.isArray(g.slots) ? g.slots : [];
+        if (slots.length === 0) throw new ApiError(`لازم موعد واحد على الأقل لكل صف — فيه صف من غير موعد.`, 422);
+        const inst = g.installments == null || String(g.installments).trim() === "" ? null : Number(g.installments);
+        if (inst !== null && (!Number.isInteger(inst) || inst < 1)) {
+          throw new ApiError("عدد الأقساط لازم رقم من 1 — أو سيبه فاضي.", 422);
+        }
+        return { gradeId: gid, pricePi: toPiastres(priceEgp), installments: inst, slots };
+      });
+      const missing = grades.filter((gid) => !normalized.some((n: { gradeId: string }) => n.gradeId === gid));
+      if (missing.length > 0) throw new ApiError("فيه صف مختار من غير سعر ومواعيد — كمّل تفاصيله.", 422);
+
+      const created = await db.$transaction(async (tx) => {
+        const teacher = await tx.teacher.create({
+          data: { centerId: user.centerId, name, phone: cleanRaw(String(body.phone ?? "")) || null, loginCode },
+        });
+        await applyTeacherScopeInTx(tx, user.centerId, teacher.id, {
+          grades: Array.isArray(body.grades) ? body.grades.map(String) : [],
+          subjects: Array.isArray(body.subjectIds) ? body.subjectIds.map(String) : [],
+          streams: Array.isArray(body.streamKeys) ? body.streamKeys.map(String) : [],
+          languageSection: String(body.languageSection ?? ""),
+        });
+        const groupsMade: { name: string; auditAfter: Record<string, unknown> }[] = [];
+        for (const g of normalized) {
+          const res = await createGroupInTx(tx, user.centerId, {
+            gradeId: g.gradeId,
+            subjectId: String(body.subjectIds?.[0] ?? ""),
+            teacherId: teacher.id,
+            slots: g.slots,
+            price: g.pricePi,
+            teacherPercent: Number(body.teacherPercent ?? 50),
+            installments: g.installments,
+          }, actor);
+          groupsMade.push({ name: res.name, auditAfter: res.auditAfter });
+        }
+        return { teacher, groupsMade };
+      }, { timeout: 20_000 }); // معاملة المدرس الويزارد: مدرس + نطاق + فحص تعارض لكل مجموعة
+      // التدقيق بعد المعاملة (ممنوع db العام جوه معاملة) — كل مجموعة بسطرها
+      for (const g of created.groupsMade) {
+        await logAudit({ user, action: AUDIT.GROUP_CREATED, entity: "GROUP", after: g.auditAfter, reason: "من معاملة «مدرس جديد»" }).catch(() => {});
+      }
+      await logAudit({ user, action: AUDIT.TEACHER_CREATED, entity: "TEACHER", entityId: created.teacher.id, after: { event: "teacher-with-groups", groups: created.groupsMade.length } });
+      bumpScheduleCache(user.centerId); // مجموعات جديدة بمواعيدها — الجدول بيتحدث فورًا
+      return ok({ teacher: { id: created.teacher.id, loginCode }, groups: created.groupsMade.length }, { status: 201 });
+    }
+    // المسار القديم (من غير تفاصيل الصفوف) زي ما هو — التوافق مع أي مستدعي قديم
     const teacher = await db.teacher.create({
       data: { centerId: user.centerId, name, phone: cleanRaw(String(body.phone ?? "")) || null, loginCode },
     });
@@ -321,7 +383,7 @@ export const POST = handler(async (req: Request) => {
       subjects: Array.isArray(body.subjectIds) ? body.subjectIds.map(String) : [],
       streams: Array.isArray(body.streamKeys) ? body.streamKeys.map(String) : [],
       languageSection: String(body.languageSection ?? ""),
-    }, { id: user.id, name: user.name, centerId: user.centerId });
+    }, actor);
     // التدقيق أنواع وIDs بس — الكود نفسه عمره ما يتسجل (موافقة المالك 2026-12-01)
     await logAudit({ user, action: AUDIT.TEACHER_CREATED, entity: "TEACHER", entityId: teacher.id, after: { event: "teacher-code-issued" } });
     return ok({ teacher: { id: teacher.id, loginCode } }, { status: 201 });
@@ -345,6 +407,7 @@ export const POST = handler(async (req: Request) => {
       streamId: body.streamId ?? null,
       price,
       teacherPercent: Number(body.teacherPercent ?? 50),
+      ...(body.installments != null && Number(body.installments) > 0 ? { installments: Number(body.installments) } : {}),
       name,
       whatsappUrl: normalizeWhatsapp(body.whatsapp),
       ...(capacity !== undefined ? { capacity } : {}),
@@ -391,6 +454,11 @@ export const PATCH = handler(async (req: Request) => {
       const price = toPiastres(Number(body.price));
       if (price <= 0) throw new ApiError("سعر الحصة لازم يكون أكبر من صفر.");
       data.sessionPrice = price;
+    }
+    if (body.installments !== undefined) {
+      const inst = body.installments == null || body.installments <= 0 ? null : Math.round(Number(body.installments));
+      if (inst !== null && (inst < 1 || inst > 36)) throw new ApiError("عدد الأقساط لازم رقم من 1 لـ 36.", 422);
+      data.installments = inst;
     }
     if (body.teacherPercent !== undefined && body.teacherPercent !== null) {
       const pct = Number(body.teacherPercent);

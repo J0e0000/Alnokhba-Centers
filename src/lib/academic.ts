@@ -81,6 +81,17 @@ export async function resolveSubjectGrade(
   subjectId: string,
   streamId?: string | null,
 ): Promise<SubjectGradeRef> {
+  return resolveSubjectGradeTx(db, centerId, gradeId, subjectId, streamId);
+}
+
+/** نفس الفحص جوه معاملة مُمرّرة — لمسارات الحفظ المجمّع (مدرس جديد بمجموعاته) */
+export async function resolveSubjectGradeTx(
+  db: Prisma.TransactionClient,
+  centerId: string,
+  gradeId: string,
+  subjectId: string,
+  streamId?: string | null,
+): Promise<SubjectGradeRef> {
   const rows = await db.subjectGrade.findMany({
     where: { centerId, gradeId, subjectId, isOffered: true },
     select: { id: true, gradeId: true, subjectId: true, streamId: true, isOffered: true, electiveGroup: true },
@@ -122,6 +133,24 @@ export async function setTeacherScope(
   input: TeacherScopeInput,
   actor?: { id: string; name: string; centerId: string | null },
 ): Promise<{ grades: number; subjects: number; streams: number }> {
+  const res = await db.$transaction((tx) => applyTeacherScopeInTx(tx, centerId, teacherId, input));
+  await logAudit({
+    user: actor ?? { id: "system", name: "النظام", centerId },
+    action: AUDIT.TEACHER_CREATED,
+    entity: "TEACHER",
+    entityId: teacherId,
+    after: { scope: res },
+  });
+  return res;
+}
+
+/** نفس القواعد جوه معاملة مُمرّرة — لمسار «مدرس جديد + نطاقه + مجموعاته» في معاملة واحدة */
+export async function applyTeacherScopeInTx(
+  tx: Prisma.TransactionClient,
+  centerId: string,
+  teacherId: string,
+  input: TeacherScopeInput,
+): Promise<{ grades: number; subjects: number; streams: number }> {
   const section = String(input.languageSection ?? "").toUpperCase();
   if (!["ARABIC", "ENGLISH", "BOTH"].includes(section)) {
     throw new ApiError("اختار القسم اللغوي: عربي أو إنجليزي أو الاثنين.", 422);
@@ -132,10 +161,10 @@ export async function setTeacherScope(
   if (gradeIds.length === 0) throw new ApiError("اختار صف واحد على الأقل للمدرس.", 422);
   if (subjectIds.length === 0) throw new ApiError("اختار مادة واحدة على الأقل للمدرس.", 422);
 
-  const teacher = await db.teacher.findFirst({ where: { id: teacherId, centerId }, select: { id: true, name: true } });
+  const teacher = await tx.teacher.findFirst({ where: { id: teacherId, centerId }, select: { id: true, name: true } });
   if (!teacher) throw new ApiError("المدرس مش موجود في السنتر.", 404);
 
-  const grades = await db.grade.findMany({
+  const grades = await tx.grade.findMany({
     where: { centerId, id: { in: gradeIds } },
     select: { id: true, name: true, order: true, stageRef: { select: { order: true, name: true } } },
   });
@@ -144,16 +173,16 @@ export async function setTeacherScope(
   // المواد لازم تكون معروضة في صف مختار على الأقل — القاعدة اللي بتمنع «فيزياء لأولى ابتدائي».
   // تحلّف ذكي للسنترات القديمة: لو مفيش أي مصفوفة مواد لأي صف من المختارة
   // (سنتر قبل البذر) الفحص بيتخطى — أول مصفوفة تيجي للصف يشتدّ الفحص عليه.
-  const matrixCount = await db.subjectGrade.count({ where: { centerId, gradeId: { in: gradeIds } } });
+  const matrixCount = await tx.subjectGrade.count({ where: { centerId, gradeId: { in: gradeIds } } });
   if (matrixCount > 0) {
-    const offered = await db.subjectGrade.findMany({
+    const offered = await tx.subjectGrade.findMany({
       where: { centerId, subjectId: { in: subjectIds }, gradeId: { in: gradeIds }, isOffered: true },
       select: { subjectId: true, subject: { select: { name: true } } },
     });
     const offeredSet = new Set(offered.map((o) => o.subjectId));
     const missing = subjectIds.filter((s) => !offeredSet.has(s));
     if (missing.length > 0) {
-      const names = await db.subject.findMany({ where: { id: { in: missing } }, select: { name: true } });
+      const names = await tx.subject.findMany({ where: { id: { in: missing } }, select: { name: true } });
       throw new ApiError(`${names.map((n) => n.name).join("، ")} مش بتُدرَّس في الصفوف المختارة — راجع الصفوف أو المواد.`, 422);
     }
   }
@@ -163,7 +192,7 @@ export async function setTeacherScope(
   const streamIds: string[] = [];
   if (secondaryGrades.length > 0) {
     const secondaryGradeIds = secondaryGrades.map((g) => g.id);
-    const streams = await db.stream.findMany({
+    const streams = await tx.stream.findMany({
       where: { centerId, gradeId: { in: secondaryGradeIds }, isActive: true },
       select: { id: true, key: true, name: true, gradeId: true },
     });
@@ -184,25 +213,16 @@ export async function setTeacherScope(
     throw new ApiError("الشعب بتخص الصفوف الثانوية بس — شيلها أو ضيف صف ثانوي.", 422);
   }
 
-  await db.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.teacher.update({ where: { id: teacherId }, data: { languageSection: section } });
-    await tx.teacherGrade.deleteMany({ where: { teacherId } });
-    await tx.teacherSubject.deleteMany({ where: { teacherId } });
-    await tx.teacherStream.deleteMany({ where: { teacherId } });
-    await tx.teacherGrade.createMany({ data: gradeIds.map((gradeId) => ({ centerId, teacherId, gradeId })) });
-    await tx.teacherSubject.createMany({ data: subjectIds.map((subjectId) => ({ centerId, teacherId, subjectId })) });
-    if (streamIds.length > 0) {
-      await tx.teacherStream.createMany({ data: streamIds.map((streamId) => ({ centerId, teacherId, streamId })) });
-    }
-  });
+  await tx.teacher.update({ where: { id: teacherId }, data: { languageSection: section } });
+  await tx.teacherGrade.deleteMany({ where: { teacherId } });
+  await tx.teacherSubject.deleteMany({ where: { teacherId } });
+  await tx.teacherStream.deleteMany({ where: { teacherId } });
+  await tx.teacherGrade.createMany({ data: gradeIds.map((gradeId) => ({ centerId, teacherId, gradeId })) });
+  await tx.teacherSubject.createMany({ data: subjectIds.map((subjectId) => ({ centerId, teacherId, subjectId })) });
+  if (streamIds.length > 0) {
+    await tx.teacherStream.createMany({ data: streamIds.map((streamId) => ({ centerId, teacherId, streamId })) });
+  }
 
-  await logAudit({
-    user: actor ?? { id: "system", name: "النظام", centerId },
-    action: AUDIT.TEACHER_CREATED,
-    entity: "TEACHER",
-    entityId: teacherId,
-    after: { scope: { grades: gradeIds.length, subjects: subjectIds.length, streams: streamIds.length, section } },
-  });
   return { grades: gradeIds.length, subjects: subjectIds.length, streams: streamIds.length };
 }
 
@@ -231,6 +251,8 @@ export type CreateGroupInput = {
   name?: string;
   capacity?: number | null;
   whatsappUrl?: string | null;
+  // بنود المالك 28/12: عدد الأقساط اللي سعر الحصة بتتقسم عليهم — null/undefined = من غير أقساط
+  installments?: number | null;
   codes?: string[];
   streamId?: string | null;
 };
@@ -248,17 +270,46 @@ export async function createGroup(
   centerId: string,
   input: CreateGroupInput,
   actor?: { id: string; name: string; centerId: string | null },
-): Promise<{ groupId: string; name: string; slotCount: number }> {
-  const grade = await db.grade.findFirst({ where: { id: input.gradeId, centerId }, select: { id: true, name: true } });
+): Promise<{ groupId: string; name: string; slotCount: number; auditAfter: Record<string, unknown> }> {
+  // الغلاف: نفس القواعد جوه معاملة واحدة — والقلب createGroupInTx بتقبل معاملة جاهزة
+  // عشان مسارات زي «مدرس جديد بمجموعاته» تقدر تحفظ المدرس + النطاق + كل المجموعات
+  // في معاملة واحدة من غير معاملة جوه معاملة (P2028).
+  return db.$transaction((tx) => createGroupInTx(tx, centerId, input, actor)).then(async (res) => {
+    // التدقيق بعد المعاملة — ممنوع كتابة بالـdb العام جوه معاملة (انسحاق SQLite)
+    await logAudit({
+      user: actor ?? { id: "system", name: "النظام", centerId },
+      action: AUDIT.GROUP_CREATED,
+      entity: "GROUP",
+      entityId: res.groupId,
+      after: res.auditAfter,
+    }).catch(() => {});
+    return res;
+  });
+}
+
+export async function createGroupInTx(
+  tx: Prisma.TransactionClient,
+  centerId: string,
+  input: CreateGroupInput,
+  actor?: { id: string; name: string; centerId: string | null },
+): Promise<{ groupId: string; name: string; slotCount: number; auditAfter: Record<string, unknown> }> {
+  // كل القراءات والكتابة على الـtx المُمرّر — عشان المسارات اللي عندها معاملة
+  // أعلى (مدرس جديد بمجموعاته) تفضل كلها في نفس المعاملة.
+  const grade = await tx.grade.findFirst({ where: { id: input.gradeId, centerId }, select: { id: true, name: true } });
   if (!grade) throw new ApiError("اختار الصف.", 422);
-  const subject = await db.subject.findFirst({ where: { id: input.subjectId, centerId }, select: { id: true, name: true, isActive: true } });
+  const subject = await tx.subject.findFirst({ where: { id: input.subjectId, centerId }, select: { id: true, name: true, isActive: true } });
   if (!subject || !subject.isActive) throw new ApiError("اختار المادة.", 422);
-  const teacher = await db.teacher.findFirst({ where: { id: input.teacherId, centerId, isActive: true }, select: { id: true, name: true } });
+  const teacher = await tx.teacher.findFirst({ where: { id: input.teacherId, centerId, isActive: true }, select: { id: true, name: true } });
   if (!teacher) throw new ApiError("لازم تختار مدرس للمجموعة.", 422);
 
   if (input.price <= 0) throw new ApiError("سعر الحصة لازم يكون أكبر من صفر.", 422);
   const pct = input.teacherPercent ?? 50;
   if (!Number.isInteger(pct) || pct < 0 || pct > 100) throw new ApiError("نسبة المدرس لازم تكون من 0 لـ 100.", 422);
+  // أقساط المالك 28/12: رقم صحيح ≥ 1 أو null (من غير أقساط)
+  const installments = input.installments == null ? null : Math.round(Number(input.installments));
+  if (installments !== null && (!Number.isInteger(installments) || installments < 1 || installments > 36)) {
+    throw new ApiError("عدد الأقساط لازم رقم من 1 لـ 36 — أو سيبه فاضي لو مفيش تقسيم.", 422);
+  }
 
   const slots = (input.slots ?? []).map(normalizeSlot);
   if (slots.length === 0) throw new ApiError("لازم وقت للمجموعة — حدد اليوم ووقت البداية والنهاية.", 422);
@@ -266,27 +317,27 @@ export async function createGroup(
   // صلة المادة×الصف: لو الصف لسه من غير أي مصفوفة (سنتر قديم قبل البذر)
   // بننشئ سطر «كل الشعب» للمادة من غير اختراع منهج — أول مصفوفة تيجي للصف
   // يبقى الحكم صارم («المادة دي مش بتُدرَّس في الصف ده»).
-  const gradeMatrixCount = await db.subjectGrade.count({ where: { centerId, gradeId: grade.id } });
+  const gradeMatrixCount = await tx.subjectGrade.count({ where: { centerId, gradeId: grade.id } });
   let subjectGrade: SubjectGradeRef;
   if (gradeMatrixCount === 0) {
-    subjectGrade = await db.subjectGrade.create({
+    subjectGrade = await tx.subjectGrade.create({
       data: { centerId, gradeId: grade.id, subjectId: subject.id, isOffered: true },
       select: { id: true, gradeId: true, subjectId: true, streamId: true, isOffered: true, electiveGroup: true },
     });
   } else {
-    subjectGrade = await resolveSubjectGrade(centerId, grade.id, subject.id, input.streamId ?? null);
+    subjectGrade = await resolveSubjectGradeTx(tx, centerId, grade.id, subject.id, input.streamId ?? null);
   }
 
   // نطاق المدرس: بيدرّس المادة في الصف ده؟ — للمدرس «غير المكتمل» (من قبل
   // البذر، مفيش نطاق له خالص) بنتحلّف زي السلوك القديم بدل ما نكسر شغله،
   // وبنسيبه في شاشة صحة البيانات عشان الاستقبال يكمله.
   const [scopeGradeCount, scopeSubjectCount, teachesGrade] = await Promise.all([
-    db.teacherGrade.count({ where: { centerId, teacherId: teacher.id } }),
-    db.teacherSubject.count({ where: { centerId, teacherId: teacher.id } }),
-    db.teacherGrade.findFirst({ where: { centerId, teacherId: teacher.id, gradeId: grade.id } }),
+    tx.teacherGrade.count({ where: { centerId, teacherId: teacher.id } }),
+    tx.teacherSubject.count({ where: { centerId, teacherId: teacher.id } }),
+    tx.teacherGrade.findFirst({ where: { centerId, teacherId: teacher.id, gradeId: grade.id } }),
   ]);
   if (scopeGradeCount > 0 || scopeSubjectCount > 0) {
-    const teachesSubject = await db.teacherSubject.findFirst({
+    const teachesSubject = await tx.teacherSubject.findFirst({
       where: { centerId, teacherId: teacher.id, subjectId: subject.id },
     });
     if (!teachesSubject || !teachesGrade) {
@@ -295,8 +346,8 @@ export async function createGroup(
     // شعبة الصف ضمن شعب المدرس (أو مدرس «عام» بيدرّس الكل)
     if (subjectGrade.streamId) {
       const [teacherHasStream, teacherGeneral] = await Promise.all([
-        db.teacherStream.findFirst({ where: { centerId, teacherId: teacher.id, streamId: subjectGrade.streamId } }),
-        db.teacherStream.findFirst({
+        tx.teacherStream.findFirst({ where: { centerId, teacherId: teacher.id, streamId: subjectGrade.streamId } }),
+        tx.teacherStream.findFirst({
           where: { centerId, teacherId: teacher.id, stream: { key: "general", gradeId: grade.id } },
         }),
       ]);
@@ -309,7 +360,7 @@ export async function createGroup(
   // القاعة: ملك السنتر وفعالة — وبتتسجل كـFK + label
   let roomLabel: string | null = null;
   if (input.roomId) {
-    const room = await db.room.findFirst({ where: { id: input.roomId, centerId, isActive: true }, select: { id: true, name: true } });
+    const room = await tx.room.findFirst({ where: { id: input.roomId, centerId, isActive: true }, select: { id: true, name: true } });
     if (!room) throw new ApiError("القاعة مش موجودة في السنتر.", 422);
     roomLabel = room.name;
   }
@@ -317,85 +368,83 @@ export async function createGroup(
   const groupName = (input.name ?? "").trim() ||
     `${subject.name} — ${grade.name} — ${DAY_NAMES[slots[0].dayOfWeek]} ${minToHHmm(slots[0].startMin)}`;
 
-  // التعارض بيتفحص جوه المعاملة عشان مايبقاش سباق بين حفظين في نفس اللحظة
-  const created = await db.$transaction(async (tx: Prisma.TransactionClient) => {
-    const conflicts = await tx.scheduleSlot.findMany({
-      where: {
-        centerId,
-        dayOfWeek: { in: [...new Set(slots.map((s) => s.dayOfWeek))] },
-        isActive: true,
-        OR: [
-          { group: { teacherId: teacher.id } },
-          ...(input.roomId ? [{ roomId: input.roomId }] : []),
-        ],
-      },
-      select: {
-        dayOfWeek: true, startMin: true, endMin: true, startTime: true, endTime: true,
-        group: { select: { name: true } },
-      },
-    });
-    for (const want of slots) {
-      for (const have of conflicts) {
-        if (have.dayOfWeek !== want.dayOfWeek) continue;
-        const hS = have.startMin ?? hhmmToMin(have.startTime);
-        const hE = have.endMin ?? hhmmToMin(have.endTime);
-        if (slotsOverlap(want.startMin, want.endMin, hS, hE)) {
-          throw new ApiError(
-            `تعارض في المواعيد: المدرس/القاعة محجوزين ${DAY_NAMES[want.dayOfWeek]} ${minToHHmm(hS)}-${minToHHmm(hE)} مع مجموعة «${have.group?.name ?? "أخرى"}».`,
-            409,
-          );
-        }
+  // التعارض بيتفحص جوه نفس المعاملة عشان مايبقاش سباق بين حفظين في نفس اللحظة
+  const conflicts = await tx.scheduleSlot.findMany({
+    where: {
+      centerId,
+      dayOfWeek: { in: [...new Set(slots.map((s) => s.dayOfWeek))] },
+      isActive: true,
+      OR: [
+        { group: { teacherId: teacher.id } },
+        ...(input.roomId ? [{ roomId: input.roomId }] : []),
+      ],
+    },
+    select: {
+      dayOfWeek: true, startMin: true, endMin: true, startTime: true, endTime: true,
+      group: { select: { name: true } },
+    },
+  });
+  for (const want of slots) {
+    for (const have of conflicts) {
+      if (have.dayOfWeek !== want.dayOfWeek) continue;
+      const hS = have.startMin ?? hhmmToMin(have.startTime);
+      const hE = have.endMin ?? hhmmToMin(have.endTime);
+      if (slotsOverlap(want.startMin, want.endMin, hS, hE)) {
+        throw new ApiError(
+          `تعارض في المواعيد: المدرس/القاعة محجوزين ${DAY_NAMES[want.dayOfWeek]} ${minToHHmm(hS)}-${minToHHmm(hE)} مع مجموعة «${have.group?.name ?? "أخرى"}».`,
+          409,
+        );
       }
     }
+  }
 
-    const group = await tx.group.create({
-      data: {
-        centerId,
-        name: groupName,
-        gradeId: grade.id,
-        subjectId: subject.id,
-        subjectGradeId: subjectGrade.id,
-        teacherId: teacher.id,
-        sessionPrice: input.price,
-        teacherPercent: pct,
-        roomId: input.roomId || null,
-        room: roomLabel,
-        whatsappUrl: input.whatsappUrl || null,
-        ...(input.capacity !== undefined && input.capacity !== null ? { capacity: input.capacity } : {}),
-      },
-      select: { id: true, name: true },
-    });
-    await tx.scheduleSlot.createMany({
-      data: slots.map((s) => ({
-        centerId,
-        dayOfWeek: s.dayOfWeek,
-        startMin: s.startMin,
-        endMin: s.endMin,
-        startTime: minToHHmm(s.startMin),
-        endTime: minToHHmm(s.endMin),
-        groupId: group.id,
-        roomId: input.roomId || null,
-        room: roomLabel,
-      })),
-    });
-    return group;
+  const created = await tx.group.create({
+    data: {
+      centerId,
+      name: groupName,
+      gradeId: grade.id,
+      subjectId: subject.id,
+      subjectGradeId: subjectGrade.id,
+      teacherId: teacher.id,
+      sessionPrice: input.price,
+      teacherPercent: pct,
+      ...(installments !== null ? { installments } : {}),
+      roomId: input.roomId || null,
+      room: roomLabel,
+      whatsappUrl: input.whatsappUrl || null,
+      ...(input.capacity !== undefined && input.capacity !== null ? { capacity: input.capacity } : {}),
+    },
+    select: { id: true, name: true },
+  });
+  await tx.scheduleSlot.createMany({
+    data: slots.map((s) => ({
+      centerId,
+      dayOfWeek: s.dayOfWeek,
+      startMin: s.startMin,
+      endMin: s.endMin,
+      startTime: minToHHmm(s.startMin),
+      endTime: minToHHmm(s.endMin),
+      groupId: created.id,
+      roomId: input.roomId || null,
+      room: roomLabel,
+    })),
   });
 
-  await logAudit({
-    user: actor ?? { id: "system", name: "النظام", centerId },
-    action: AUDIT.GROUP_CREATED,
-    entity: "GROUP",
-    entityId: created.id,
-    after: {
+  // التدقيق بيرجع للنداء الأعلى (بعد الـcommit) — ممنوع db العام جوه المعاملة
+  return {
+    groupId: created.id,
+    name: created.name,
+    slotCount: slots.length,
+    auditAfter: {
       name: created.name,
       subject: subject.name,
       grade: grade.name,
       teacher: teacher.name,
       slots: slots.length,
+      ...(installments !== null ? { installments } : {}),
       subjectGradeId: subjectGrade.id,
     },
-  });
-  return { groupId: created.id, name: created.name, slotCount: slots.length };
+  };
 }
 
 /* ============================================================

@@ -37,6 +37,11 @@ type TeacherRow = {
   hasUser?: boolean;
   subjects: string[]; grades: string[]; groups: string[];
   weeklySessions: number; totalStudents: number;
+  // بنود المالك 28/12 (بند ١): سطر كارت المدرس «٣ صفوف · سعر من ٨٠ لـ١٥٠ · مواعيد: ...»
+  gradeRows?: number;
+  priceMin?: number | null;
+  priceMax?: number | null;
+  schedulesLine?: string | null;
   next: NextSession | null;
   payable?: number;
 };
@@ -410,10 +415,31 @@ function TeacherCard({ tc, isManager, centerName, onPaid, canEnroll = false, onE
 
       {/* أرقام سريعة */}
       <div className="flex flex-wrap gap-1.5">
+        {/* بنود المالك 28/12 (بند ١): «٣ صفوف · سعر من ٨٠ لـ١٥٠ · مواعيد: ...» */}
+        {typeof tc.gradeRows === "number" && (
+          <Chip className="nk-brand-bg-soft nk-brand-text">{tc.gradeRows} {tc.gradeRows === 1 ? "صف" : "صفوف"}</Chip>
+        )}
+        {typeof tc.priceMin === "number" && (
+          <Chip>
+            {t("سعر", "Price")}{" "}
+            <b className="nk-num">{(tc.priceMin / 100).toLocaleString("en-EG")}</b>
+            {typeof tc.priceMax === "number" && tc.priceMax !== tc.priceMin && (
+              <> {t("من", "to")} <b className="nk-num">{(tc.priceMax / 100).toLocaleString("en-EG")}</b></>
+            )}
+            {" ج"}
+          </Chip>
+        )}
         <Chip>{t("حصص الأسبوع:", "Weekly sessions:")} <b className="nk-num">{tc.weeklySessions}</b></Chip>
         <Chip>{t("إجمالي طلابه:", "Their total students:")} <b className="nk-num">{tc.totalStudents}</b></Chip>
         {tc.grades.length > 0 && <Chip className="max-w-full truncate">{tc.grades.join(t("، ", ", "))}</Chip>}
       </div>
+
+      {/* بنود المالك 28/12 (بند ١): «مواعيد: السبت 4:00-5:30 · الأربع 6:00-7:30» */}
+      {tc.schedulesLine && (
+        <p className="text-[11px] font-bold text-muted-foreground m-0 leading-relaxed">
+          {t("مواعيد:", "Schedule:")} <span className="nk-num" dir="ltr">{tc.schedulesLine}</span>
+        </p>
+      )}
 
       {/* تسجيل تلاميذ جدد مع المدرس — نسخ السنترات بس (نفس صلاحية الإضافة الفردية) */}
       {canEnroll && (

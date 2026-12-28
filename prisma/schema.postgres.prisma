@@ -449,6 +449,8 @@ model Group {
   subjectGradeId  String?
   teacherId       String?
   sessionPrice    Int // piastres
+  // عدد الأقساط اللي سعر الحصة بتتقسم عليهم (بنود المالك 28/12) — null = من غير أقساط
+  installments    Int?
   teacherPercent  Int               @default(50) // 0..100
   room            String? // ليجاسي: لعرض الاسم — القاعدة الجديدة roomId (يتكتب منها)
   // القاعة كصلة فعلية (FK → Room) — null = المجموعة من غير قاعة مسجلة

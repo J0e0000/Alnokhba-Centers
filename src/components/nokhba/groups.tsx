@@ -46,6 +46,7 @@ type Academics = {
     room: string | null; whatsapp: string | null; students: number; schedules: number;
     order: number; studentsCount: number; isActive: boolean;
     capacity?: number | null; seatsFree?: number | null; // §8 السعة + المقاعد المتاحة (null = بدون حد)
+    installments?: number | null; // بنود المالك 28/12 — عدد أقساط سعر الحصة
   }[];
 };
 
@@ -266,6 +267,10 @@ export function GroupsView() {
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-2.5">
                     <Chip className="bg-card border-border"><Users className="w-3 h-3" /> {g.studentsCount} طالب</Chip>
+                    {/* بنود المالك 28/12 — عدد أقساط سعر الحصة */}
+                    {g.installments != null && (
+                      <Chip className="bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300">{g.installments} قسط</Chip>
+                    )}
                     {/* §8 سعة المجموعة — أخضر لما فيه أماكن، أحمر لما اتملت */}
                     {typeof g.capacity === "number" && (
                       <Chip className={g.seatsFree === 0
@@ -462,6 +467,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [regenBusy, setRegenBusy] = useState(false);
+  // بنود المالك 28/12 (بند ١): رسالة الخطأ لكل صف في «مدرس جديد" (سعر/مواعيد ناقصة)
+  const [teacherGroupErrors, setTeacherGroupErrors] = useState<Record<string, string>>({});
   // إنشاء المجموعة في خطوتين (brief الإنتاج ٤.٣): ١ الأساسيات (اسم/صف/مادة/سعر) ثم ٢ الموعد والمدرس والقاعة
   const [step, setStep] = useState(0);
   // مراجعة 28/12 بند ٩: سعر الحصة الفاضي يطلع رسالة واضحة تحت الحقل + تحديد الحقل — مش زرار ساكت
@@ -478,10 +485,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
       name: "", gradeId: data.grades[0]?.id ?? "", subjectId: data.subjects[0]?.id ?? "",
       teacherId: "", price: "", teacherPercent: "70", room: "", phone: "", whatsapp: "",
       capacity: "", // §8 السعة — فاضية = بدون حد
+      installments: "", // بنود المالك 28/12 — متقسمة على كام قسط (فاضي = بدون)
       codes: "", // §7 أكواد المجموعة — مفصولة بفواصل/مسافات
       gradeCode: "", // بادئة الكود الهرمي للمرحلة
       gradeStage: "", // المرحلة التعليمية
       gradeNext: "", // إزاحة عدّاد الأكواد للأمام (اختياري — للتعديل فقط)
+      // ===== بنود المالك 28/12 (بند ١): تفاصيل لكل صف في «مدرس جديد" =====
+      gradeGroups: {} as Record<string, { price: string; installments: string; slots: { day: string; start: string; end: string }[] }>,
       // ===== Batch 2 =====
       roomId: "", // القاعة من جدول القاعات (اختياري)
       day: "6", start: "16:00", end: "17:30", // موعد المجموعة الإجباري (الافتراضي: السبت 4:00-5:30)
@@ -497,6 +507,7 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
         teacherId: g.teacherId ?? "", price: String(g.price / 100),
         teacherPercent: String(g.teacherPercent), room: g.room ?? "", whatsapp: g.whatsapp ?? "",
         capacity: g.capacity == null ? "" : String(g.capacity),
+        installments: g.installments == null ? "" : String(g.installments),
         codes: ((g as { codes?: string[] }).codes ?? []).join("، "),
       };
     }
@@ -531,6 +542,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           whatsapp: form.whatsapp.trim(),
           // §8 السعة — فاضية = بدون حد (null)، رقم = حد
           capacity: form.capacity.trim() === "" ? null : parseInt(form.capacity, 10),
+          // بنود المالك 28/12 — عدد أقساط سعر الحصة (فاضي = بدون)
+          installments: form.installments.trim() === "" ? null : parseInt(form.installments, 10),
           // §7 أكواد المجموعة — مفصولة بفواصل عربية/إنجليزية/مسافات
           codes: form.codes.split(/[،,؛;\s]+/).map((c) => c.trim()).filter(Boolean),
         });
@@ -552,6 +565,29 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
           body.subjectIds = form.teacherSubjects;
           body.streamKeys = form.teacherStreams;
           body.languageSection = form.teacherSection;
+        }
+        // بنود المالك 28/12 (بند ١): إنشاء مدرس = مجموعة لكل صف بسعرها وأقساطها ومواعيدها —
+        // مفيش حفظ ناقص: صف من غير سعر أو موعد بيبان غلط تحت الكارت وبيمنع الحفظ.
+        if (!editId) {
+          const errors: Record<string, string> = {};
+          const gradeGroups = form.teacherGrades.map((gid) => {
+            const gg = form.gradeGroups[gid] ?? { price: "", installments: "", slots: [] };
+            const price = parseFloat(gg.price);
+            if (!Number.isFinite(price) || price <= 0) errors[gid] = "لازم سعر الحصة للصف ده عشان تكمل.";
+            else if (price > 2000) errors[gid] = "سعر الحصة كبير بشكل غير منطقي — راجعه.";
+            const validSlots = gg.slots.filter((s) => s.start && s.end);
+            if (errors[gid]) return null;
+            if (validSlots.length === 0) { errors[gid] = "لازم موعد واحد على الأقل للصف ده (يوم + من + إلى)."; return null; }
+            return {
+              gradeId: gid,
+              price,
+              installments: gg.installments.trim() === "" ? null : parseInt(gg.installments, 10),
+              slots: validSlots.map((s) => ({ dayOfWeek: parseInt(s.day, 10), start: s.start, end: s.end })),
+            };
+          }).filter(Boolean);
+          setTeacherGroupErrors(errors);
+          if (Object.keys(errors).length > 0) { toast.error("كمّل سعر ومواعيد كل صف — الحقول الناقصة متعلمة بالأحمر."); return; }
+          body.gradeGroups = gradeGroups;
         }
       }
       if (mode === "grade") {
@@ -625,6 +661,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
             <span className={cn("rounded-full px-3 py-1 transition", step === 1 ? "nk-brand-bg text-white" : "bg-muted text-muted-foreground")}>٢ — الموعد والمدرس</span>
           </div>
         )}
+        {mode === "teacher" && !editId && (
+          <div className="flex items-center gap-2 text-[11px] font-extrabold" aria-label="خطوات تسجيل المدرس">
+            <span className={cn("rounded-full px-3 py-1 transition", step === 0 ? "nk-brand-bg text-white" : "bg-muted text-muted-foreground")}>١ — الاسم والمرحلة والمواد</span>
+            <span className="text-muted-foreground">←</span>
+            <span className={cn("rounded-full px-3 py-1 transition", step === 1 ? "nk-brand-bg text-white" : "bg-muted text-muted-foreground")}>٢ — سعر وقسط ومواعيد كل صف</span>
+          </div>
+        )}
         <div className="space-y-3.5">
           {mode === "group" ? (
             <>
@@ -657,6 +700,13 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                         </p>
                       )}
                     </Field>
+                    {/* بنود المالك 28/12: متقسمة على كام قسط — اختياري (null = من غير تقسيم) */}
+                    <Field label="متقسمة على كام قسط (اختياري)" hint="السعر بيتقسم على العدد ده — فاضي = من غير أقساط">
+                      <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.installments}
+                        onChange={(e) => setForm({ ...form, installments: e.target.value.replace(/[^\d]/g, "").slice(0, 2) })} placeholder="2" />
+                    </Field>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
                     <Field label="% المدرس" required hint="الباقي للسنتر">
                       <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={form.teacherPercent}
                         onChange={(e) => setForm({ ...form, teacherPercent: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })} placeholder="70" />
@@ -754,6 +804,8 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
             </>
           ) : mode === "teacher" ? (
             <>
+              {step === 0 ? (
+              <>
               <Field label="اسم المدرس" required>
                 <input className={inputCls(false)} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="أ. محمد حسن" />
               </Field>
@@ -761,17 +813,32 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                 <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "nk-num")} value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/[^\d]/g, "").slice(0, 11) })} placeholder="01xxxxxxxxx" />
               </Field>
-              {/* ===== Batch 2: نطاق المدرس — الصفوف والمواد والشعب والقسم اللغوي ===== */}
-              <Field label="الصفوف اللي بيدرّسها" required hint="المرحلة بتتشتق من الصفوف — واختيار الصف بيقيد المواد اللي تظهر بعده">
-                <div className="flex flex-wrap gap-1.5">
-                  {data.grades.map((g) => (
-                    <button key={g.id} type="button" onClick={() => setForm({ ...form, teacherGrades: toggle(form.teacherGrades, g.id), teacherStreams: [] })}
-                      className={cn("rounded-full border px-2.5 py-1 text-xs font-bold transition",
-                        form.teacherGrades.includes(g.id)
-                          ? "nk-brand-bg text-white border-transparent shadow"
-                          : "border-border text-muted-foreground hover:bg-muted/60")}>
-                      {g.name}
-                    </button>
+              {/* ===== بنود المالك 28/12: المرحلة بصفوفها — الصفوف متقسمة بالمرحلة، واختيار الصف بيقيد المواد ===== */}
+              <Field label="المرحلة والصفوف اللي بيدرّسها" required hint="اختار المرحلة وتظهر صفوفها — المرحلة بتتشتق من الصفوف تلقائيًا">
+                <div className="space-y-2">
+                  {[...new Set(data.grades.map((g) => g.stage ?? ""))].map((st) => (
+                    <div key={st || "بدون"} className="rounded-xl border border-border bg-muted/30 px-2.5 py-2">
+                      <p className="text-[10.5px] font-extrabold text-muted-foreground m-0 mb-1.5">{st || "صفوف بدون مرحلة"}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {data.grades.filter((g) => (g.stage ?? "") === st).map((g) => {
+                          const on = form.teacherGrades.includes(g.id);
+                          return (
+                            <button key={g.id} type="button"
+                              onClick={() => {
+                                const nextGrades = toggle(form.teacherGrades, g.id);
+                                const nextGroups = { ...form.gradeGroups };
+                                if (on) delete nextGroups[g.id];
+                                else nextGroups[g.id] = { price: "", installments: "", slots: [{ day: "6", start: "16:00", end: "17:30" }] };
+                                setForm({ ...form, teacherGrades: nextGrades, teacherStreams: [], gradeGroups: nextGroups });
+                              }}
+                              className={cn("rounded-full border px-2.5 py-1 text-xs font-bold transition",
+                                on ? "nk-brand-bg text-white border-transparent shadow" : "border-border text-muted-foreground hover:bg-muted/60")}>
+                              {g.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </Field>
@@ -816,6 +883,76 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                   <option value="BOTH">الاثنين</option>
                 </select>
               </Field>
+              <button type="button" onClick={() => setStep(1)}
+                disabled={!form.name.trim() || form.teacherGrades.length === 0 || form.teacherSubjects.length === 0}
+                className="w-full nk-brand-bg text-white font-extrabold rounded-xl py-3 text-sm shadow disabled:opacity-60">
+                التالي: سعر ومواعيد كل صف
+              </button>
+              </>
+              ) : (
+              <>
+              {/* ===== الخطوة ٢: لكل صف مختار — سعر + أقساط + مواعيد المحاضرات (مفيش حفظ ناقص) ===== */}
+              {form.teacherGrades.map((gid) => {
+                const gg = form.gradeGroups[gid] ?? { price: "", installments: "", slots: [{ day: "6", start: "16:00", end: "17:30" }] };
+                const gName = data.grades.find((g) => g.id === gid)?.name ?? "";
+                const err = teacherGroupErrors[gid];
+                const missingSlot = gg.slots.some((s) => !s.start || !s.end);
+                return (
+                  <div key={gid} className={cn("rounded-xl border p-3 space-y-2.5", err ? "border-red-300 bg-red-50/40 dark:border-red-800 dark:bg-red-950/20" : "border-border bg-muted/30")}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-extrabold m-0">{gName}</p>
+                      {gg.slots.length > 1 && <span className="text-[10px] font-bold text-muted-foreground">{gg.slots.length} مواعيد</span>}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label="سعر الحصة (ج)" required>
+                        <input dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num")} value={gg.price}
+                          onChange={(e) => setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, price: e.target.value.replace(/[^\d.]/g, "") } } })}
+                          placeholder="80" />
+                      </Field>
+                      <Field label="متقسمة على كام قسط" hint="اختياري — فاضي = من غير أقساط">
+                        <input dir="ltr" inputMode="numeric" className={cn(inputCls(false), "text-center nk-num")} value={gg.installments}
+                          onChange={(e) => setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, installments: e.target.value.replace(/[^\d]/g, "").slice(0, 2) } } })}
+                          placeholder="2" />
+                      </Field>
+                    </div>
+                    <Field label="مواعيد المحاضرات" required hint="يوم + من + إلى — وضيف أكتر من موعد لو محتاج">
+                      <div className="space-y-1.5">
+                        {gg.slots.map((s, i) => (
+                          <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] gap-1.5 items-center">
+                            <select className={cn(inputCls(false), "h-10 text-xs")} value={s.day}
+                              onChange={(e) => { const slots = gg.slots.slice(); slots[i] = { ...s, day: e.target.value }; setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, slots } } }); }}>
+                              {[["0", "الأحد"], ["1", "الإتنين"], ["2", "التلات"], ["3", "الأربع"], ["4", "الخميس"], ["5", "الجمعة"], ["6", "السبت"]].map(([v, l]) => (
+                                <option key={v} value={v}>{l}</option>
+                              ))}
+                            </select>
+                            <input dir="ltr" type="time" className={cn(inputCls(false), "h-10 text-xs w-28")} value={s.start}
+                              onChange={(e) => { const slots = gg.slots.slice(); slots[i] = { ...s, start: e.target.value }; setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, slots } } }); }} />
+                            <input dir="ltr" type="time" className={cn(inputCls(false), "h-10 text-xs w-28")} value={s.end}
+                              onChange={(e) => { const slots = gg.slots.slice(); slots[i] = { ...s, end: e.target.value }; setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, slots } } }); }} />
+                            <button type="button" disabled={gg.slots.length === 1}
+                              onClick={() => { const slots = gg.slots.filter((_, x) => x !== i); setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, slots } } }); }}
+                              className="rounded-lg border border-border bg-card px-2 py-2 text-xs font-bold text-rose-600 disabled:opacity-40" aria-label="امسح الموعد">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        <button type="button"
+                          onClick={() => setForm({ ...form, gradeGroups: { ...form.gradeGroups, [gid]: { ...gg, slots: [...gg.slots, { day: "6", start: "16:00", end: "17:30" }] } } })}
+                          className="w-full rounded-lg border border-dashed border-border bg-card py-2 text-xs font-extrabold text-muted-foreground hover:bg-muted">
+                          + ضيف موعد تاني
+                        </button>
+                      </div>
+                    </Field>
+                    {(err || missingSlot) && (
+                      <p className="text-[11px] font-extrabold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1 m-0 dark:text-red-300 dark:bg-red-500/10 dark:border-red-500/40">
+                        {err || (missingSlot ? "كل موعد لازم وقت بداية ونهاية." : "")}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+              </>
+              )}
               {editId && (
                 <div className="rounded-xl border border-dashed border-border bg-muted/40 p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -894,10 +1031,10 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
             </div>
           ) : (
           <div className="flex gap-2">
-            {mode === "group" && step === 1 && (
+            {(mode === "group" && step === 1) || (mode === "teacher" && step === 1 && !editId) ? (
               <button onClick={() => setStep(0)} className="rounded-xl border border-border bg-card font-bold px-5">رجوع</button>
-            )}
-            <button onClick={save} disabled={busy || (mode === "group" && overRoomCap && !capacityOverride)} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
+            ) : null}
+            <button onClick={save} disabled={busy || (mode === "group" && overRoomCap && !capacityOverride) || (mode === "teacher" && !editId && step === 0)} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
               {busy && <Loader2 className="w-4.5 h-4.5 animate-spin" />} حفظ
             </button>
             <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
