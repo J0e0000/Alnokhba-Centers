@@ -72,36 +72,68 @@ export const GET = handler(async () => {
   }));
 
   // ===== تنبيهات الجدول الذكية (spec §12) — كشف مشكلة قبل ما تحصل =====
-  const conflicts: { type: string; label: string; detail: string }[] = [];
+  // تصنيف موحد (مراجعة 28/12 بند ٢): CONFLICT = تعارض حقيقي · WARN = تحذير · INFO = معلومة
+  // والتعارض متجمّع: ملاحظة واحدة لكل (يوم + قاعة) و(يوم + مدرس) بكل الحصص المتقاطعة —
+  // بدل ملاحظة لكل زوج (كان بيتضاعف مع أي حصص متوازية ويرفع العدد لأربع أضعاف).
+  // ومفيش تنبيه على حصص منتهية أو ملغية: مجموعات مش نشطة مستبعدة من التنبيهات كلها (مراجعة 28/12 بند ٢).
+  const conflicts: { type: string; severity: "CONFLICT" | "WARN" | "INFO"; label: string; detail: string }[] = [];
+  const planSlots = slots.filter((s) => s.group.isActive);
   // 1) تعارض مدرس/قاعة داخل نفس اليوم (من تعديلات قديمة أو سلوتات متعدلة)
   for (const dow of DAY_ORDER) {
-    const daySlots = slots.filter((s) => s.dayOfWeek === dow);
+    const daySlots = planSlots.filter((s) => s.dayOfWeek === dow);
+    // متقاطعة فعليًا = تداخل فتري حقيقي مع سلوت تاني على نفس المورد
+    const overlapWith = (arr: typeof daySlots) =>
+      arr.filter((s) => arr.some((o) => o.id !== s.id && overlaps(s.startTime, s.endTime, o.startTime, o.endTime)))
+        .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const byRoom = new Map<string, typeof daySlots>();
+    const byTeacher = new Map<string, typeof daySlots>();
+    for (const s of daySlots) {
+      if (s.room) byRoom.set(s.room, [...(byRoom.get(s.room) ?? []), s]);
+      const tid = s.group.teacherId;
+      if (tid) byTeacher.set(tid, [...(byTeacher.get(tid) ?? []), s]);
+    }
+    for (const [room, arr] of byRoom) {
+      const ov = overlapWith(arr);
+      if (ov.length < 2) continue;
+      conflicts.push({
+        type: "ROOM", severity: "CONFLICT", label: `تعارض قاعة — ${room}`,
+        detail: `يوم ${dayNameAR(dow)}: ${ov.map((s) => `${s.group.subject.name} (${formatTime12(s.startTime)})`).join(" مع ")}`,
+      });
+    }
+    for (const [tid, arr] of byTeacher) {
+      const ov = overlapWith(arr);
+      if (ov.length < 2) continue;
+      conflicts.push({
+        type: "TEACHER", severity: "CONFLICT", label: `تعارض مدرس — ${ov[0].group.teacher?.name ?? "—"}`,
+        detail: `يوم ${dayNameAR(dow)}: ${ov.map((s) => `${s.group.subject.name} (${formatTime12(s.startTime)})`).join(" مع ")}`,
+      });
+    }
+    // معلومة: حصص متزامنة سليمة — نفس الوقت في قاعات مختلفة بمدرسين مختلفين (مش تعارض)
+    const parallelGroups = new Set<string>();
     for (let i = 0; i < daySlots.length; i++) {
       for (let j = i + 1; j < daySlots.length; j++) {
         const a = daySlots[i], b = daySlots[j];
         if (!overlaps(a.startTime, a.endTime, b.startTime, b.endTime)) continue;
-        if (a.group.teacherId && a.group.teacherId === b.group.teacherId) {
-          conflicts.push({
-            type: "TEACHER",
-            label: `تعارض مدرس — ${a.group.teacher?.name ?? "—"}`,
-            detail: `يوم ${dayNameAR(dow)}: ${a.group.subject.name} (${a.startTime}) متقاطعة مع ${b.group.subject.name} (${b.startTime})`,
-          });
-        }
-        if (a.room && a.room === b.room) {
-          conflicts.push({
-            type: "ROOM",
-            label: `تعارض قاعة — ${a.room}`,
-            detail: `يوم ${dayNameAR(dow)}: ${a.group.subject.name} (${a.startTime}) مع ${b.group.subject.name} (${b.startTime})`,
-          });
-        }
+        const sameRoom = !!a.room && !!b.room && a.room === b.room;
+        const sameTeacher = !!a.group.teacherId && a.group.teacherId === b.group.teacherId;
+        if (!sameRoom && !sameTeacher) parallelGroups.add(`${a.startTime}`);
       }
-      const s = daySlots[i];
+    }
+    if (parallelGroups.size > 0) {
+      conflicts.push({
+        type: "PARALLEL", severity: "INFO", label: `${parallelGroups.size} موعد فيه حصص متزامنة`,
+        detail: "حصص بنفس الوقت في قاعات مختلفة بمدرسين مختلفين — ده عادي ومسموح",
+      });
+    }
+  }
+  // 1ب) تجاوز سعة القاعة — تحذير (مراجعة 28/12 بند ٣ بتعالجها في فورم المجموعة، ودي رؤية على الجدول)
+  for (const dow of DAY_ORDER) {
+    for (const s of planSlots.filter((x) => x.dayOfWeek === dow)) {
       const cap = s.room ? roomCapMap.get(s.room) ?? null : null;
       const count = s.expectedCount ?? s.group._count.students;
       if (cap != null && count > cap) {
         conflicts.push({
-          type: "CAPACITY",
-          label: `تجاوز سعة القاعة — ${s.room}`,
+          type: "CAPACITY", severity: "WARN", label: `تجاوز سعة القاعة — ${s.room}`,
           detail: `يوم ${dayNameAR(dow)}: ${s.group.subject.name} (${s.group.name}) فيها ${count} طالب وسعة القاعة ${cap}`,
         });
       }
@@ -112,7 +144,7 @@ export const GET = handler(async () => {
   // استعلام groupBy واحد بفهرس (groupId, date) — جولة DB واحدة بدل 40.
   const today = todayStr();
   const since10 = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
-  const activeGroupIds = [...new Set(slots.map((s) => s.groupId))].slice(0, 40);
+  const activeGroupIds = [...new Set(planSlots.map((s) => s.groupId))].slice(0, 40);
   const sessionCounts = activeGroupIds.length
     ? await db.sessionInstance.groupBy({
         by: ["groupId"],
@@ -126,8 +158,7 @@ export const GET = handler(async () => {
     if (!g) continue;
     if ((counted.get(gid) ?? 0) === 0) {
       conflicts.push({
-        type: "GAP",
-        label: `مجموعة ${g.subject.name} — ${g.name} واقفة`,
+        type: "GAP", severity: "WARN", label: `مجموعة ${g.subject.name} — ${g.name} واقفة`,
         detail: "عليها جدول ومفيش أي حصة اتولدت آخر 10 أيام — راجع المواعيد أو فعّل توليد الحصص",
       });
       if (conflicts.length >= 8) break;
@@ -137,8 +168,7 @@ export const GET = handler(async () => {
   const openOld = await db.sessionInstance.count({ where: { centerId: user.centerId, status: "OPEN", date: { lt: today } } });
   if (openOld > 0) {
     conflicts.push({
-      type: "UNCLOSED",
-      label: `${openOld} حصة فاتت ومتقفلتش`,
+      type: "UNCLOSED", severity: "WARN", label: `${openOld} حصة فاتت ومتقفلتش`,
       detail: "اقفلها بعد مراجعة الحضور — الحسابات بتتثبت بالقفل",
     });
   }

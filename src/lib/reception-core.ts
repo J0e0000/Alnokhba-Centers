@@ -84,6 +84,30 @@ export function markOverlaps<T extends OptionLike>(options: T[]): Map<string, st
   return map;
 }
 
+export type ResourceSlotLike = OptionLike & { room?: string | null; teacherId?: string | null };
+
+/** تعارض موارد فعلي بين كروت اليوم: (قاعة + وقت) أو (مدرس + وقت) — مش الوقت لوحده.
+ *  ٣ حصص في ٣ قاعات بثلاث مدرسين في نفس الساعة مش تعارض (مراجعة 28/12 بند ٨).
+ *  الخريطة بترجع لكل كارت معرّف الكروت المتعارضة معه + نوع التعارض. */
+export function markResourceOverlaps<T extends ResourceSlotLike>(slots: T[]): Map<string, { ids: string[]; room: boolean; teacher: boolean }> {
+  const map = new Map<string, { ids: string[]; room: boolean; teacher: boolean }>();
+  for (const s of slots) map.set(s.id, { ids: [], room: false, teacher: false });
+  for (let i = 0; i < slots.length; i++) {
+    for (let j = i + 1; j < slots.length; j++) {
+      const a = slots[i], b = slots[j];
+      if (!rangesOverlap(a.startTime, a.endTime, b.startTime, b.endTime)) continue;
+      const sameRoom = !!a.room && !!b.room && a.room === b.room;
+      const sameTeacher = !!a.teacherId && !!b.teacherId && a.teacherId === b.teacherId;
+      if (!sameRoom && !sameTeacher) continue;
+      const ma = map.get(a.id)!, mb = map.get(b.id)!;
+      ma.ids.push(b.id); mb.ids.push(a.id);
+      if (sameRoom) { ma.room = true; mb.room = true; }
+      if (sameTeacher) { ma.teacher = true; mb.teacher = true; }
+    }
+  }
+  return map;
+}
+
 export type ClassificationKind = "UNIQUE" | "MULTIPLE" | "NONE_TODAY" | "DONE_TODAY";
 
 /**

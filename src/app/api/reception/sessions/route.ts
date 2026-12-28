@@ -4,7 +4,7 @@ import { requireCenterUser, ApiError } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { getCenterCapabilities } from "@/lib/center-capabilities";
 import { todayStr, cairoDateStr } from "@/lib/normalize";
-import { buildCardStats, isLiveNow, markOverlaps, windowsFromConfig, slotPhase, payStateFor, walkinRoleAllowed, walkinModeFrom, displayStatus } from "@/lib/reception-core";
+import { buildCardStats, isLiveNow, markResourceOverlaps, windowsFromConfig, slotPhase, payStateFor, walkinRoleAllowed, walkinModeFrom, displayStatus } from "@/lib/reception-core";
 
 export const dynamic = "force-dynamic";
 
@@ -285,11 +285,16 @@ export const GET = handler(async (req: Request) => {
     })),
   ];
 
-  // تداخل زمني بين الكروت (لتحذير «حصتين بنفس الوقت» في الواجهة)
-  const overlapMap = markOverlaps(cards.map((c) => ({ id: c.id, startTime: c.startTime, endTime: c.endTime })));
+  // تعارض الموارد بين كروت اليوم (مراجعة 28/12 بند ٨): (قاعة + وقت) أو (مدرس + وقت) —
+  // حصص متوازية في قاعات مختلفة بمدرسين مختلفين مش تعارض. البادج على الكارت بيوضّح النوع.
+  const conflictMap = markResourceOverlaps(cards.map((c) => ({ id: c.id, startTime: c.startTime, endTime: c.endTime, room: c.room, teacherId: c.teacherId })));
+  const conflictKindOf = (v: { room: boolean; teacher: boolean }): "" | "ROOM" | "TEACHER" | "ROOM+TEACHER" => (v.room && v.teacher ? "ROOM+TEACHER" : v.room ? "ROOM" : v.teacher ? "TEACHER" : "");
   const phaseOrder: Record<string, number> = { RUNNING: 0, OPEN: 1, AVAILABLE: 2, UPCOMING: 3, PAST: 4, CLOSED: 5 };
   const cardsWithOverlap = cards
-    .map((c) => ({ ...c, overlap: overlapMap.get(c.id) ?? [] }))
+    .map((c) => {
+      const v = conflictMap.get(c.id) ?? { ids: [] as string[], room: false, teacher: false };
+      return { ...c, overlap: v.ids, conflictKind: conflictKindOf(v) };
+    })
     .sort((a, b) => {
       const pa = phaseOrder[a.phase] ?? 9;
       const pb = phaseOrder[b.phase] ?? 9;

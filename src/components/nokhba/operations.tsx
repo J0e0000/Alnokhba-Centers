@@ -56,13 +56,15 @@ export function OperationsView({ setView }: {
 
   const sessions = useMemo(() => data?.sessions ?? [], [data]);
 
-  // تعارضات النهاردة: نفس القاعة بنفس الوقت أو نفس المدرس بنفس الوقت (مش ملغاة)
+  // تعارضات النهاردة: نفس القاعة بنفس الوقت أو نفس المدرس بنفس الوقت (مش ملغاة،
+  // ومش الاتنين خلصوا — تعارض ما فات وقته مش قابل للتصرف — مراجعة 28/12 بند ٢)
   const conflicts = useMemo(() => {
     const out: { kind: "room" | "teacher"; a: SessionRow; b: SessionRow; label: string }[] = [];
     const active = sessions.filter((s) => s.status !== "CANCELLED");
     for (let i = 0; i < active.length; i++) {
       for (let j = i + 1; j < active.length; j++) {
         const a = active[i]; const b = active[j];
+        if (a.status === "CLOSED" && b.status === "CLOSED") continue;
         const overlap = toMin(a.startTime) < toMin(b.endTime) && toMin(a.endTime) > toMin(b.startTime);
         if (!overlap) continue;
         if (a.room && b.room && a.room === b.room) {

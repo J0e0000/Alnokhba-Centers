@@ -65,7 +65,9 @@ export type Card = {
   room: string | null; startTime: string; endTime: string;
   status: "OPEN" | "CLOSED" | "SCHEDULED"; phase: string; live: boolean; price: number;
   firstAttendanceAt: string | null;
+  /** تعارض موارد فعلي (قاعة+وقت أو مدرس+وقت) — مش الوقت لوحده (مراجعة 28/12 بند ٨) */
   overlap: string[];
+  conflictKind: "" | "ROOM" | "TEACHER" | "ROOM+TEACHER";
   stats: CardStats;
   payCounts?: { paid: number; partial: number; unpaid: number; exempt: number };
   rosterTotal: number; rosterPage: number; rosterPageSize: number; hasMore: boolean;
@@ -158,6 +160,17 @@ const PHASE_META: Record<string, { label: string; cls: string }> = {
   CLOSED: { label: "مقفولة", cls: "bg-muted text-muted-foreground border-border" },
   SCHEDULED: { label: "مجدولة", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
 };
+
+/** حالة واحدة واضحة لكل كارت (مراجعة 28/12 بند ١٢) — مفيش لابلين متناقضين في شارة واحدة:
+ *  سلوت ما اتحصصش حصة = «مفتحتش» · حصة خلصت وقتها = «انتهت» */
+function phaseMetaFor(c: { phase: string; status: string; kind: string }): { label: string; cls: string } {
+  const past = PHASE_META.PAST.cls;
+  if (c.phase === "PAST") {
+    if (c.kind === "SLOT") return { label: "مفتحتش", cls: past };
+    return { label: "انتهت", cls: past };
+  }
+  return PHASE_META[c.phase] ?? PHASE_META[c.status] ?? PHASE_META.PAST;
+}
 
 function fmtEGP(pi: number | null | undefined): string {
   if (!pi) return "0 ج";
@@ -1312,7 +1325,7 @@ function LessonCard(props: {
   const online = useOnlineStatus();
   const [chosen, setChosen] = useState<Record<string, ReceptionStatus>>({});
   const [walletRow, setWalletRow] = useState<RosterRow | null>(null);
-  const phaseMeta = PHASE_META[c.phase] ?? PHASE_META[c.status];
+  const phaseMeta = phaseMetaFor(c);
 
   async function markRow(row: RosterRow, status: ReceptionStatus) {
     if (!c.sessionId) return;
@@ -1382,7 +1395,12 @@ function LessonCard(props: {
         )}
         {c.overlap.length > 0 && (
           <div className="text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-0.5 inline-flex items-center gap-1">
-            <AlertTriangle className="w-3 h-3" />متداخلة مع {c.overlap.length} حصة بنفس الوقت
+            <AlertTriangle className="w-3 h-3" />
+            {c.conflictKind === "TEACHER"
+              ? `تعارض مدرس — ${c.teacher ?? "نفس المدرس"} مع ${c.overlap.length} ${c.overlap.length === 1 ? "حصة" : "حصص"} بنفس الوقت`
+              : c.conflictKind === "ROOM"
+                ? `تعارض قاعة — ${c.room ?? ""} مع ${c.overlap.length} ${c.overlap.length === 1 ? "حصة" : "حصص"} بنفس الوقت`
+                : `تعارض قاعة ومدرس مع ${c.overlap.length} ${c.overlap.length === 1 ? "حصة" : "حصص"} بنفس الوقت`}
           </div>
         )}
         {selected && (
@@ -1610,7 +1628,7 @@ function SessionDrawer(props: {
   const [payAmount, setPayAmount] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [walletRow, setWalletRow] = useState<RosterRow | null>(null);
-  const phaseMeta = PHASE_META[c.phase] ?? PHASE_META[c.status];
+  const phaseMeta = phaseMetaFor(c);
 
   async function loadHistory(studentId: string) {
     if (historyFor === studentId) { setHistoryFor(null); setHistory(null); return; }

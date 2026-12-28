@@ -54,7 +54,7 @@ type Room = { id: string; name: string; capacity: number | null; note?: string |
 type ScheduleData = {
   days: { dayOfWeek: number; slots: Slot[] }[];
   rooms: Room[];
-  conflicts?: { type: string; label: string; detail: string }[];
+  conflicts?: { type: string; severity?: "CONFLICT" | "WARN" | "INFO"; label: string; detail: string }[];
   groups: { id: string; name: string; subject: string; grade: string; teacher: string | null; price: number; teacherPercent: number; room: string | null; teacherId: string | null; students?: number }[];
 };
 
@@ -316,7 +316,16 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
       />
 
       {/* ===== تنبيهات الجدول الذكية (سطر واحد قابل للفتح) ===== */}
-      {data.conflicts && data.conflicts.length > 0 && (
+      {/* تصنيف موحد (مراجعة 28/12 بند ٢): تعارض حقيقي / تحذير / معلومة — التعارض الحقيقي أولًا */}
+      {data.conflicts && data.conflicts.length > 0 && (() => {
+        const nConflict = data.conflicts.filter((c) => (c.severity ?? "CONFLICT") === "CONFLICT").length;
+        const nWarn = data.conflicts.filter((c) => c.severity === "WARN").length;
+        const nInfo = data.conflicts.filter((c) => c.severity === "INFO").length;
+        const ordered = [...data.conflicts].sort((a, b) => {
+          const rank = (s?: string) => (s === "WARN" ? 1 : s === "INFO" ? 2 : 0);
+          return rank(a.severity) - rank(b.severity);
+        });
+        return (
         <div className="rounded-xl border border-amber-300/70 bg-amber-50/80 dark:bg-amber-500/10 dark:border-amber-500/40">
           <button
             type="button"
@@ -325,20 +334,34 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
             aria-expanded={alertsOpen}
           >
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">تنبيهات الجدول: {data.conflicts.length} ملاحظة</span>
+            <span className="truncate">
+              تنبيهات الجدول: {nConflict} تعارض حقيقي{nWarn ? ` · ${nWarn} تحذير` : ""}{nInfo ? ` · ${nInfo} معلومة` : ""}
+            </span>
             <span className="ms-auto text-[11px] font-extrabold shrink-0">{alertsOpen ? "إخفاء" : "عرض التفاصيل"}</span>
           </button>
           {alertsOpen && (
             <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-amber-200/70 dark:border-amber-500/20">
-              {data.conflicts.slice(0, 8).map((c, i) => (
+              {ordered.slice(0, 8).map((c, i) => {
+                const sev = c.severity ?? "CONFLICT";
+                const badge = sev === "WARN"
+                  ? "bg-amber-100 text-amber-800 dark:text-amber-200"
+                  : sev === "INFO"
+                    ? "bg-sky-100 text-sky-800 dark:text-sky-200"
+                    : "bg-red-100 text-red-800 dark:text-red-200";
+                const sevLabel = sev === "WARN" ? "تحذير" : sev === "INFO" ? "معلومة" : "تعارض حقيقي";
+                return (
                 <div key={i} className="rounded-lg bg-white/70 px-2.5 py-1.5 dark:bg-white/5">
-                  <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200">{c.label}</p>
+                  <p className="text-xs font-extrabold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 flex-wrap">
+                    <span className={`text-[10px] font-extrabold rounded-full px-2 py-0.5 ${badge}`}>{sevLabel}</span>
+                    {c.label}
+                  </p>
                   <p className="text-[11px] font-bold text-amber-800/80 dark:text-amber-300/80">{c.detail}</p>
                 </div>
-              ))}
-              {data.conflicts.length > 8 && (
+                );
+              })}
+              {ordered.length > 8 && (
                 <p className="text-[10px] font-bold text-amber-800/80 dark:text-amber-300/80">
-                  +{data.conflicts.length - 8} ملاحظة إضافية.
+                  +{ordered.length - 8} ملاحظة إضافية.
                 </p>
               )}
               <p className="text-[10px] font-bold text-amber-800/70 dark:text-amber-300/70">
@@ -347,7 +370,8 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* ===== فلاتر المورد ===== */}
       <div className="nk-card rounded-2xl p-3 flex flex-wrap items-center gap-2">
