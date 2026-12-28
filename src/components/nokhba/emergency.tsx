@@ -202,7 +202,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
           نزّل <b>حزمة الطوارئ</b> خلاص دلوقتي وخليها على جهاز الاستقبال، والرخصة بتبقى شغّالة
           <span className="nk-num"> ٧ أيام </span> من التوليد وموقّعة من السيرفر.
           <span className="block text-amber-700 font-semibold mt-1 dark:text-amber-300">
-            لو النت قطع: افتح الملف من الجهاز، بحث QR/كود، حضور، دفع بالباقي، اشتراكات، وحصص، وكل معاملة بياخد كود فريد ETX.
+            لو النت قطع: افتح الملف من الجهاز، بحث QR/كود، حضور، دفع بالباقي، اشتراكات، وحصص — وكل معاملة بتتسجل بكود فريد تتزامن لما النت يرجع.
           </span>
         </div>
       </div>
@@ -249,7 +249,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
       )}
 
       {/* ===== 2) استيراد ملف الاسترداد ===== */}
-      <SectionCard title="② استيراد ملف الاسترداد (SYNC BACK)" icon={<Upload className="w-4 h-4" />}>
+      <SectionCard title="استيراد ملف الاسترداد" icon={<Upload className="w-4 h-4" />}>
         <div className="space-y-3">
           <button
             onClick={() => recInputRef.current?.click()}
@@ -262,7 +262,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
             {recFile ? (
               <>
                 <p className="font-extrabold text-sm nk-brand-text">{recFile.name}</p>
-                <p className="text-[11px] font-bold text-muted-foreground mt-1">جاهز للفحص، ALNOKHBA_EMERGENCY_RECOVERY</p>
+                <p className="text-[11px] font-bold text-muted-foreground mt-1">جاهز للفحص — هنعاينة اللي جواه قبل أي مزامنة</p>
               </>
             ) : (
               <>
@@ -415,7 +415,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
           )}
 
           <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
-            الاسترداد محكوم: توقيع الرخصة بيتتحقق على السيرفر + الحزمة لازم تكون مسجّلة كمصدرة لسنترك + كل معاملة ETX بتتطابق بمجموع SHA-256، والمتكرر بيتخطى نهائيًا، والتعارض بيتقرر منك. مفيش مسح ولا استبدال للداتا الحية أبدًا.
+            الملف بيتفحص على السيرفر قبل أي حاجة: المتكرر بيتخطى لوحده، والتعارض بيقرر فيه إنت — ومفيش مسح ولا استبدال لبيانات السنتر أبدًا.
           </p>
         </div>
       </SectionCard>

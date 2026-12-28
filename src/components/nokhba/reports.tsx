@@ -157,6 +157,13 @@ export function ReportsView({ user }: { user: SessionUser }) {
       <div className="nk-card rounded-2xl p-4 space-y-3 print:hidden">
         <div className="flex items-center gap-2 font-bold text-sm text-muted-foreground">
           <Filter className="w-4 h-4" /> اختار التقرير والفترة
+          {/* تقرير مبيعات الكتب — بقى من هنا بدل زرار فوق شاشة الأكواد والكتب (بند ٩) */}
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "books", salesReport: true } }))}
+            className="ms-auto text-xs font-extrabold nk-brand-text underline underline-offset-2 hover:opacity-80"
+          >
+            تقرير مبيعات الكتب ←
+          </button>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
           <div className="col-span-2 md:col-span-2">

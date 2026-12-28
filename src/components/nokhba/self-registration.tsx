@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Link2, QrCode, Plus, RefreshCw, Copy, Check, XCircle, Loader2,
-  PowerOff, Power, Inbox, RotateCcw, UserPlus, CloudUpload, Wallet,
+  PowerOff, Power, Inbox, RotateCcw, UserPlus, CloudUpload, Wallet, MoreHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { api, formatDateAR, userCan, type SessionUser } from "./lib";
 import { PageHeader, SectionCard, Stat, Chip, Loading, EmptyState } from "./shared";
 import { Field, inputCls } from "./students";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlNokhbaMark } from "./shared";
 import { WalletDialog } from "./wallet-dialog";
 
@@ -190,19 +192,37 @@ export function RegistrationManagerView({ user }: { user: SessionUser }) {
         title="التسجيل الذاتي"
         subtitle="لينك + QR للسنتر — الطالب يسجّل من موبايله 24/7 حتى لو جهاز السنتر مقفول، والتسجيلات بتنزل هنا وتتزامن بضغطة أو تلقائيًا."
         action={
-          <button onClick={() => load(true)} disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs font-extrabold hover:bg-muted transition disabled:opacity-50">
-            <RefreshCw className={busy ? "w-4 h-4 animate-spin" : "w-4 h-4"} /> مزامنة الآن
-          </button>
+          <div className="flex items-center gap-1.5">
+            {/* الزرار الأساسي — اللي بيتعمل كل يوم (مراجعة 28/12 بند ١٢) */}
+            <button onClick={() => load(true)} disabled={busy}
+              className="inline-flex items-center gap-2 rounded-xl nk-brand-bg text-white px-3.5 py-2.5 text-xs font-extrabold shadow transition disabled:opacity-50">
+              <RefreshCw className={busy ? "w-4 h-4 animate-spin" : "w-4 h-4"} /> مزامنة الآن
+            </button>
+            {/* «تجديد اللينك» خطر — في قائمة ⋯ مش زر بارز */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button disabled={creating}
+                  className="inline-flex items-center rounded-xl border border-border bg-card p-2.5 text-xs font-extrabold hover:bg-muted transition disabled:opacity-50"
+                  aria-label="المزيد">
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => { if (confirm("«تجديد اللينك» بيقفل كل اللينكات النشطة ويعمل واحد جديد — أي لينك قديم مش هيفتح تاني. متأكد؟")) void createLink(true); }} className="text-amber-700 font-extrabold">
+                  <RotateCcw className="w-4 h-4" /> تجديد اللينك (يقفل القديم)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         }
       />
 
-      {/* ===== ملخص الطابور ===== */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="في الانتظار" value={counts.PENDING ?? 0} tone={(counts.PENDING ?? 0) > 0 ? "warning" : "default"} icon={<Inbox className="w-4 h-4" />} />
-        <Stat label="طلاب جدد اتعملوا" value={counts.SYNCED ?? 0} tone="success" icon={<UserPlus className="w-4 h-4" />} />
-        <Stat label="مسجلين بالفعل" value={counts.SKIPPED_DUPLICATE ?? 0} icon={<Copy className="w-4 h-4" />} />
-        <Stat label="مرفوضين" value={counts.REJECTED ?? 0} tone="muted" icon={<XCircle className="w-4 h-4" />} />
+      {/* ===== ملخص الطابور — سطر واحد بدل ٤ كروت (مراجعة 28/12 بند ١٢) ===== */}
+      <div className="rounded-xl border border-border bg-card px-4 py-3 text-xs font-bold text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span>في الانتظار <b className={cn(counts.PENDING ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>{counts.PENDING ?? 0}</b></span>
+        <span>طلاب جدد اتعملوا <b className="text-emerald-600 dark:text-emerald-400">{counts.SYNCED ?? 0}</b></span>
+        <span>مسجلين بالفعل <b className="text-foreground">{counts.SKIPPED_DUPLICATE ?? 0}</b></span>
+        <span>مرفوضين <b className="text-foreground">{counts.REJECTED ?? 0}</b></span>
       </div>
       {lastSync && (lastSync.processed > 0 || lastSync.failed > 0) && (
         <div className="rounded-xl border border-border bg-card px-4 py-3 text-xs font-bold text-muted-foreground flex items-center gap-2">
@@ -219,14 +239,9 @@ export function RegistrationManagerView({ user }: { user: SessionUser }) {
             <Plus className="w-4 h-4" /> لينك جديد
           </button>
         }>
-        <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-3 mb-3 flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
-          <RotateCcw className="w-4 h-4 shrink-0" />
-          محتاج تلغي اللينك المنتشر؟ «تجديد» بيقفل كل اللينكات النشطة ويعمل واحد جديد — التصرف الآمن لو اللينك اتسرّب.
-          <button onClick={() => createLink(true)} disabled={creating}
-            className="ms-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-extrabold text-foreground hover:bg-muted transition disabled:opacity-50">
-            تجديد اللينك
-          </button>
-        </div>
+        <p className="text-[11px] font-bold text-muted-foreground mb-3 flex items-center gap-1.5">
+          <Plus className="w-3.5 h-3.5" /> «لينك جديد» بيضيف لينك تاني — ولو اللينك المنتشر اتسرّب، «تجديد» من قائمة ⋯ فوق.
+        </p>
         {links.length === 0 ? (
           <EmptyState icon={<Link2 className="w-6 h-6" />} title="مفيش لينكات لسه"
             hint="اعمل لينك التسجيل، اطبعه QR وعلّقه على السنتر أو ابعته في جروب الطلاب." />

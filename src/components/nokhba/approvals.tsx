@@ -226,14 +226,10 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
         )}
       </SectionCard>
 
-      {/* ===== سجل القرارات ===== */}
+      {/* ===== سجل القرارات — مخفي لما يكون فاضي (مراجعة 28/12 بند ١٠) ===== */}
+      {rows !== null && history.length > 0 && (
       <SectionCard title={`آخر القرارات (${history.length})`} icon={<Clock className="w-4 h-4" />}>
-        {rows === null ? (
-          <ListSkeleton rows={3} />
-        ) : history.length === 0 ? (
-          <EmptyState title="لسه مفيش قرارات" />
-        ) : (
-          <ul className="divide-y">
+        <ul className="divide-y">
             {history.map((r) => {
               const meta = STATUS_META[r.status];
               return (
@@ -261,8 +257,8 @@ export function ApprovalsView({ user }: { user: SessionUser }) {
               );
             })}
           </ul>
-        )}
       </SectionCard>
+      )}
 
       {/* ===== ديالوج القرار ===== */}
       <Dialog open={!!decision} onOpenChange={(o) => { if (!o) { setDecision(null); setDecisionNote(""); } }}>

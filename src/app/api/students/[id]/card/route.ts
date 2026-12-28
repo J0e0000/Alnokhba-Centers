@@ -43,8 +43,8 @@ export const GET = handler(async (req: Request, ctx: { params: Promise<{ id: str
   const { id } = await ctx.params;
   const cards = await cardsFor(user.centerId, [id], req);
   if (cards.length === 0) throw new ApiError("الطالب ده مش موجود في السنتر ده.", 404);
-  // كارت طالب واحد = استخدام فردي مسموح لطاقم السنتر — بس بيتسجل (spec المرحلة 1)
-  await logAudit({ user, action: AUDIT.CARD_PRINTED, entity: "STUDENT", entityId: id, reason: "عرض/طباعة كارت طالب واحد" }).catch(() => {});
+  // كارت طالب واحد = استخدام فردي — مراجعة 28/12 بند ١٣: عمليات العرض/الطباعة الفردية
+  // مش بتتسجل في سجل العمليات (مش تغييرات وبتزحم السجل) — الكروت بالجملة بتفضل مسجلة.
   return ok({
     center: {
       name: user.center!.name, logo: user.center!.logo, primaryColor: user.center!.primaryColor,

@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Palette, MessageCircle, Users, ScrollText, Loader2, Save, Plus, Pencil, Trash2,
   ShieldCheck, Eye, Upload, Variable, Smartphone, SlidersHorizontal, ScanLine,
-  Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check, Sun, Moon, Copy,
+  Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check, Sun, Moon, Copy, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser, formatDateTimeAR } from "./lib";
@@ -1337,20 +1337,74 @@ function LinkTeacherDialog({ staff, onClose, onSaved }: {
 function AuditTab() {
   const [data, setData] = useState<{
     total: number;
+    actions: { action: string; count: number }[];
+    staff: { name: string; count: number }[];
     logs: { id: string; userName: string; action: string; reason: string | null; createdAt: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[];
   } | null>(null);
   const [page, setPage] = useState(1);
+  // فلتر واحد فوق (مراجعة 28/12 بند ١٣): نوع العملية · الموظف · اليوم
+  const [fAction, setFAction] = useState("");
+  const [fStaff, setFStaff] = useState("");
+  const [fDay, setFDay] = useState("");
+
+  const qs = useMemo(() => {
+    const p = new URLSearchParams({ page: String(page) });
+    if (fAction) p.set("action", fAction);
+    if (fStaff) p.set("user", fStaff);
+    if (fDay) p.set("day", fDay);
+    return p.toString();
+  }, [page, fAction, fStaff, fDay]);
 
   useEffect(() => {
-    api<typeof data>(`/api/audit?page=${page}`).then(setData).catch(() => {});
-  }, [page]);
+    api<typeof data>(`/api/audit?${qs}`).then(setData).catch(() => {});
+  }, [qs]);
+
+  // السطر التاني المكرر (بند ١٣): التفاصيل اللي بتعيد نص العملية متتعرضش
+  const reasonIsDup = (action: string, reason: string | null): boolean => {
+    if (!reason) return false;
+    const a = action.replace(/\s+/g, " ").trim();
+    const r = reason.replace(/\s+/g, " ").trim();
+    return a.includes(r) || r.includes(a);
+  };
 
   if (!data) return <Loading />;
 
   return (
     <SectionCard title={`سجل العمليات (${data.total} عملية)`} icon={<ScrollText className="w-4 h-4" />}>
+      {/* سطر الفلتر الواحد + التصدير */}
+      <div className="flex flex-wrap items-end gap-2 mb-3">
+        <label className="text-[11px] font-bold text-muted-foreground">
+          نوع العملية
+          <select value={fAction} onChange={(e) => { setFAction(e.target.value); setPage(1); }} className="block mt-1 h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold max-w-52">
+            <option value="">الكل</option>
+            {data.actions.map((a) => <option key={a.action} value={a.action}>{a.action} ({a.count})</option>)}
+          </select>
+        </label>
+        <label className="text-[11px] font-bold text-muted-foreground">
+          الموظف
+          <select value={fStaff} onChange={(e) => { setFStaff(e.target.value); setPage(1); }} className="block mt-1 h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold max-w-44">
+            <option value="">الكل</option>
+            {data.staff.map((s) => <option key={s.name} value={s.name}>{s.name} ({s.count})</option>)}
+          </select>
+        </label>
+        <label className="text-[11px] font-bold text-muted-foreground">
+          اليوم
+          <input type="date" dir="ltr" value={fDay} onChange={(e) => { setFDay(e.target.value); setPage(1); }} className="block mt-1 h-10 rounded-xl border border-input bg-card px-3 text-sm font-bold" />
+        </label>
+        <a href={`/api/audit?${qs}&export=csv`}
+          className="h-10 rounded-xl nk-brand-bg text-white px-3.5 py-2.5 text-sm font-extrabold inline-flex items-center gap-1.5 shadow"
+          title="تصدير الفلتر الحالي — CSV يفتح في Excel بالعربي">
+          <Download className="w-4 h-4" /> تصدير
+        </a>
+        {(fAction || fStaff || fDay) && (
+          <button onClick={() => { setFAction(""); setFStaff(""); setFDay(""); setPage(1); }}
+            className="h-10 rounded-xl border border-border bg-card px-3 py-2.5 text-xs font-extrabold text-muted-foreground hover:bg-muted">
+            إلغاء الفلتر
+          </button>
+        )}
+      </div>
       {data.logs.length === 0 ? (
-        <EmptyState title="السجل فاضي" />
+        <EmptyState title="مفيش عمليات في الفلتر ده" hint="غير الفلتر أو الفترة." />
       ) : (
         <>
           <ul className="divide-y max-h-[32rem] overflow-y-auto nk-scroll">
@@ -1366,7 +1420,7 @@ function AuditTab() {
                     </p>
                     <p className="text-[11px] text-muted-foreground font-semibold">
                       {formatDateTimeAR(l.createdAt)}
-                      {l.reason ? ` · ${l.reason}` : ""}
+                      {!reasonIsDup(l.action, l.reason) && l.reason ? ` · ${l.reason}` : ""}
                     </p>
                   </div>
                 </div>

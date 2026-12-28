@@ -79,26 +79,29 @@ export function BooksView({ user }: { user: SessionUser }) {
   // تابين بنفس الشاشة: الكتب (المخزون) / كودات الحصص (البيع السريع)
   const [section, setSection] = useState<"books" | "codes">("books");
 
+  // بند ٩: تقرير المبيعات بقى لينك جوه التقارير — التنقل بيجي بتفصيل salesReport
+  useEffect(() => {
+    const onNav = (e: Event) => {
+      const d = (e as CustomEvent<{ view?: string; salesReport?: boolean }>).detail;
+      if (d?.view === "books" && d.salesReport) { setSection("books"); setShowReport(true); }
+    };
+    window.addEventListener("nk-navigate", onNav);
+    return () => window.removeEventListener("nk-navigate", onNav);
+  }, []);
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="الأكواد والكتب"
         subtitle="كودات الحصص والكتب — المخزون والمبيعات، كل عملية بيع بتتسجل وبتدخل في حسابات السنتر"
         action={isManager ? (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowReport((v) => !v)}
-              className="border border-border bg-card text-foreground font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98]"
-            >
-              <BarChart3 className="w-4.5 h-4.5" /> تقرير المبيعات
-            </button>
-            <button
-              onClick={() => setShowAdd(true)}
-              className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
-            >
-              <BookPlus className="w-4.5 h-4.5" /> إضافة كتاب
-            </button>
-          </div>
+          // الزرار الأساسي واحد (مراجعة 28/12 بند ٩) — تقرير المبيعات بقى لينك من التقارير
+          <button
+            onClick={() => setShowAdd(true)}
+            className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
+          >
+            <BookPlus className="w-4.5 h-4.5" /> إضافة كتاب
+          </button>
         ) : undefined}
       />
 
@@ -126,9 +129,9 @@ export function BooksView({ user }: { user: SessionUser }) {
         <CodesView user={user} />
       ) : (
       <>
-      {/* ===== Stats ===== */}
+      {/* ===== Stats — قيمة المخزون سطر صغير جوه كارت عدد الكتب (بند ٩) ===== */}
       {data && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
           <Stat
             label="اتبايع النهاردة"
             value={<>{data.stats.soldTodayQty} <span className="text-xs font-bold opacity-70">نسخة</span></>}
@@ -136,8 +139,7 @@ export function BooksView({ user }: { user: SessionUser }) {
             tone="brand"
             icon={<TrendingUp className="w-4 h-4" />}
           />
-          <MoneyStat label="قيمة المخزون" piastres={data.stats.inventoryValue} hint="بالسعر الحالي" icon={<Store className="w-4 h-4" />} />
-          <Stat label="عدد الكتب" value={data.books.length} hint="على الرف" icon={<BookOpen className="w-4 h-4" />} />
+          <Stat label="عدد الكتب" value={data.books.length} hint={<>على الرف · قيمة المخزون <span className="nk-num">{fmt(data.stats.inventoryValue)}</span> جنيه بالسعر الحالي</>} icon={<BookOpen className="w-4 h-4" />} />
           <Stat
             label="قرب يخلص"
             value={data.stats.lowStock}

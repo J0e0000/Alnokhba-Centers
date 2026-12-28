@@ -1256,26 +1256,18 @@ function PortalMessages({ onUnread }: { onUnread: (n: number) => void }) {
         ))}
       </div>
 
-      {/* push enable، اختياري */}
+      {/* تنبيهات الموبايل — سطر صغير تحت الرسايل بدل الزرار الكبير فوقها (مراجعة 28/12 بند ١٤) */}
       {pushOn === false && (
         <>
           <button
             onClick={enablePush}
-            className="w-full rounded-2xl border border-dashed border-[color-mix(in_srgb,var(--c-primary)_40%,white)] bg-card p-4 flex items-center gap-3 text-start active:scale-[0.99] transition"
+            className="w-full text-center text-[11.5px] font-bold text-muted-foreground hover:text-foreground py-2.5 underline underline-offset-2"
           >
-            <span className="w-10 h-10 rounded-xl nk-brand-bg-soft nk-brand-text grid place-items-center shrink-0">
-              <BellRing className="w-5 h-5" />
-            </span>
-            <span className="flex-1 min-w-0">
-              <span className="block font-extrabold text-sm">فعّل تنبيهات الموبايل</span>
-              <span className="block text-[11px] font-semibold text-muted-foreground">إشعار بصوت يوصلك حتى لو الموقع مقفول، الدفعات والإعلانات وتغييرات المواعيد فورًا.</span>
-            </span>
-            <ChevronLeft className="w-4 h-4 text-muted-foreground shrink-0" />
+            فعّل تنبيهات الموبايل — إشعار بصوت يوصلك حتى لو الموقع مقفول.
           </button>
-          {/* آيفون جوّه سفاري: التنبيهات محتاجة التطبيق يتضاف للشاشة الرئيسية الأول */}
           {isIOS() && !isStandalone() && (
-            <p className="rounded-2xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 text-[12px] font-semibold text-amber-200 leading-relaxed">
-              على الآيفون: التنبيهات بتشتغل لما تضيف التطبيق للشاشة الرئيسية، دوس زرار المشاركة فوق في سفاري ← «إضافة إلى الشاشة الرئيسية»، وبعدين افتح التطبيق من الأيقونة وفعّل التنبيهات.
+            <p className="text-[10.5px] font-bold text-muted-foreground text-center leading-relaxed px-3">
+              على الآيفون: التنبيهات بتشتغل لما تضيف التطبيق للشاشة الرئيسية الأول (زرار المشاركة في سفاري ← «إضافة إلى الشاشة الرئيسية»).
             </p>
           )}
         </>
