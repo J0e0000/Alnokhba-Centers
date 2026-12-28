@@ -340,7 +340,7 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
       {/* الحضور (قدرات المركز) للمدير بس، السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
       {tab === "attendance" && user.role === "MANAGER" && <AttendanceTab />}
       {tab === "modules" && modulesTabVisible && <ModulesTab />}
-      {tab === "whatsapp" && <WhatsAppTab />}
+      {tab === "whatsapp" && <WhatsAppTab user={user} />}
       {tab === "staff" && <StaffTab />}
       {tab === "agent" && user.role === "MANAGER" && zakiOn && <AgentBrainTab />}
       {tab === "prefs" && <PersonalPrefsTab isAdmin={user.role === "ADMIN"} />}
@@ -697,7 +697,151 @@ const VARIABLES = [
   "{teacher_name}", "{student_code}", "{center_phone}",
 ];
 
-function WhatsAppTab() {
+/* ============================================================
+   رسايل النظام التلاتة (بند ٢٨) — النظام بيبني رسايل أولياء الأمور
+   من القالب اللي اسمه بالظبط واحد من دول (مصدر الحقيقة: /api/notify
+   و src/lib/messages.ts). لو مفيش قالب محفوظ بالاسم ده، بيتبعت
+   النص الافتراضي المكتوب تحت. أي قالب باسم تاني = نص حر للنسخ اليدوي.
+============================================================ */
+const SYSTEM_MESSAGES: {
+  name: string; trigger: string; switchRef: string | null;
+  defaultText: string; vars: string[];
+}[] = [
+  {
+    name: "تأكيد دفعة",
+    trigger: "بيتبعت بعد كل تحصيل من طالب — الموظف يدوس «واتساب للوالد» بعد عملية ناجحة، والإرسال الفعلي بضغطة منه",
+    switchRef: "المفتاح اللي بيقفل وبيفتحها: «تأكيد الدفعات» فوق — لو مقفول، زرار الواتساب مش هيظهر بعد الدفعات أصلًا",
+    defaultText: "وصلنا مبلغ {amount} جنيه من {student_name} ({method}). {balance_state} الحالي: {balance} جنيه. شكراً لثقتكم.",
+    vars: ["{student_name}", "{parent_name}", "{amount}", "{method}", "{balance}", "{balance_state}", "{date}", "{center_name}", "{center_phone}", "{student_code}"],
+  },
+  {
+    name: "تنبيه رصيد",
+    trigger: "بيتبعت للطلاب اللي عليهم فلوس — من طابور «تنبيه الرصيد المنخفض» لما تشغّل المفتاح وتحدد الحد، والموظف بيفتح كل واتساب بنفسه",
+    switchRef: "المفتاح اللي بيقفل وبيفتحها: «تنبيه الرصيد المنخفض» فوق — لو مقفول، الطابور مش هيشتغل",
+    defaultText: "نود التنبيه بأن المتبقي على {student_name} مبلغ {amount_due} جنيه. نرجو السداد عند أقرب فرصة. شكراً لتعاونكم.",
+    vars: ["{student_name}", "{parent_name}", "{amount_due}", "{center_name}", "{center_phone}", "{student_code}"],
+  },
+  {
+    name: "رسالة عامة",
+    trigger: "بتتستخدم في الحملات الجماعية — إعلان أو تذكير لمجموعة أو مستوى كامل من شاشة الرسائل، وكل رسالة بتفتح واتساب لوحدها",
+    switchRef: null,
+    defaultText: "تحية طيبة من {center_name} — رسالة لولي أمر الطالب {student_name}.",
+    vars: ["{student_name}", "{parent_name}", "{center_name}", "{center_phone}", "{student_code}", "{date}"],
+  },
+];
+
+/** عينة قيم لمعاينة الرسالة زي ما هيوصلت لولي الأمر فعلاً */
+const SAMPLE_VARS: Record<string, string> = {
+  "{student_name}": "أحمد محمد",
+  "{parent_name}": "ولي الأمر",
+  "{amount}": "50",
+  "{method}": "كاش",
+  "{balance}": "25",
+  "{balance_state}": "رصيد",
+  "{amount_due}": "75",
+  "{date}": "28 ديسمبر 2026",
+  "{session_time}": "4:00 م",
+  "{subject}": "رياضيات",
+  "{group_name}": "أ",
+  "{teacher_name}": "أ/ حسين",
+};
+
+function fillVars(text: string, centerName: string, centerPhone: string): string {
+  let m = text;
+  const vars = { ...SAMPLE_VARS, "{center_name}": centerName || "السنتر", "{center_phone}": centerPhone || "—" };
+  for (const [k, v] of Object.entries(vars)) m = m.split(k).join(v);
+  return m;
+}
+
+/** كارت رسالة نظام واحدة — المحتوى الحقيقي اللي هيتبعت + معاينة + حفظ بالاسم اللي النظام بيقراه */
+function SystemMessageCard({ msg, tpl, centerName, centerPhone, onSaved }: {
+  msg: typeof SYSTEM_MESSAGES[number];
+  tpl: { id: string; name: string; body: string } | undefined;
+  centerName: string; centerPhone: string;
+  onSaved: () => void;
+}) {
+  const [draft, setDraft] = useState(tpl?.body ?? msg.defaultText);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  useEffect(() => { setDraft(tpl?.body ?? msg.defaultText); }, [tpl?.body, msg.defaultText]);
+  const custom = !!tpl;
+
+  async function save() {
+    setBusy(true);
+    try {
+      if (custom) await api("/api/templates", { method: "PATCH", body: { id: tpl!.id, name: msg.name, body: draft } });
+      else await api("/api/templates", { method: "POST", body: { name: msg.name, body: draft } });
+      toast.success("اتحفظ نص الرسالة — ده اللي هيتبعت من غير تعديل.");
+      setEditing(false);
+      onSaved();
+    } catch { /* toast */ } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="nk-card rounded-2xl p-4 space-y-2.5">
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <h3 className="font-extrabold m-0">{msg.name}</h3>
+        <span className={cn("text-[10.5px] font-extrabold rounded-full border px-2 py-0.5 shrink-0", custom ? "bg-sky-50 border-sky-200 text-sky-700 dark:bg-sky-950/40 dark:border-sky-800/60 dark:text-sky-300" : "bg-muted border-border text-muted-foreground")}>
+          {custom ? "نص مخصص منك" : "النص الافتراضي — عدّله لو حابب"}
+        </span>
+      </div>
+      <p className="text-xs font-bold text-muted-foreground m-0 leading-relaxed">{msg.trigger}</p>
+      {msg.switchRef && <p className="text-[11px] font-extrabold nk-brand-text m-0">{msg.switchRef}</p>}
+
+      {!editing ? (
+        <>
+          <p className="text-sm font-semibold leading-relaxed whitespace-pre-wrap rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-[var(--ok-wash-mint)] dark:bg-emerald-950/30 p-3 m-0">{draft}</p>
+          <div className="flex gap-2 flex-wrap">
+            <button onClick={() => setEditing(true)} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2 text-xs flex items-center gap-1.5 active:scale-[0.98]">
+              <Pencil className="w-3.5 h-3.5" /> تعديل النص
+            </button>
+            <button onClick={() => setShowPreview((v) => !v)} className="rounded-xl border border-border bg-card font-extrabold px-4 py-2 text-xs hover:bg-muted active:scale-[0.98]">
+              {showPreview ? "إخفاء المعاينة" : "معاينة كأنها بتوصل لولي الأمر"}
+            </button>
+          </div>
+          {showPreview && (
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
+              <p className="text-[10.5px] font-extrabold text-muted-foreground m-0 mb-1.5">معاينة بقيم تجريبية — المتغيرات بتبدل ببيانات حقيقية وقت الإرسال:</p>
+              <p className="text-sm font-semibold leading-relaxed whitespace-pre-wrap m-0">{fillVars(draft, centerName, centerPhone)}</p>
+              <p className="text-[10.5px] font-bold text-muted-foreground m-0 mt-1.5">وفي آخر الرسالة بيضاف توقيع السنتر لو مكتوب في «هوية السنتر».</p>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <textarea
+            rows={4}
+            className="w-full rounded-xl border-2 border-input bg-card px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring leading-relaxed"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-label={`نص رسالة ${msg.name}`}
+          />
+          <p className="text-[11px] font-bold text-muted-foreground m-0">دوس على أي متغير تحطه في النص:</p>
+          <div className="flex flex-wrap gap-1.5">
+            {msg.vars.map((v) => (
+              <button key={v} type="button" dir="ltr"
+                onClick={() => setDraft((d) => `${d} ${v}`)}
+                className="rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[11px] font-bold hover:bg-emerald-100 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300">
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={save} disabled={busy} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2 text-xs flex items-center gap-1.5 disabled:opacity-50 active:scale-[0.98]">
+              {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} حفظ
+            </button>
+            <button onClick={() => { setEditing(false); setDraft(tpl?.body ?? msg.defaultText); }} className="rounded-xl border border-border bg-card font-bold px-4 py-2 text-xs hover:bg-muted">
+              إلغاء
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function WhatsAppTab({ user }: { user: SessionUser }) {
   const [templates, setTemplates] = useState<{ id: string; name: string; body: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [edit, setEdit] = useState<{ id?: string; name: string; body: string } | null>(null);
@@ -719,18 +863,53 @@ function WhatsAppTab() {
     } catch { /* toast */ }
   }
 
+  const systemNames = new Set(SYSTEM_MESSAGES.map((m) => m.name));
+  const extraTemplates = templates.filter((t) => !systemNames.has(t.name));
+  const centerName = user.center?.name ?? "";
+  const centerPhone = user.center?.phone ?? "";
+
   return (
     <div className="space-y-4">
+      {/* المفاتيح — إيه الشغال وإيه المقفول */}
       <WhatsAppAlertsCard />
-      <button onClick={() => setEdit({ name: "", body: "" })} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2">
-        <Plus className="w-4.5 h-4.5" /> قالب جديد
-      </button>
 
-      {loading ? <Loading /> : templates.length === 0 ? (
-        <div className="nk-card rounded-2xl"><EmptyState title="مفيش قوالب" hint="اعمل أول قالب، مثلاً تأكيد حضور." /></div>
+      {/* الرسايل التلاتة اللي النظام بيتبعها فعلًا — المحتوى الحقيقي لكل واحدة */}
+      <SectionCard title="الرسايل اللي النظام بيجهزها لولي الأمر" icon={<MessageCircle className="w-4 h-4" />}>
+        <p className="text-xs font-bold text-muted-foreground m-0 mb-3 leading-relaxed">
+          دول التلات أنواع الوحيدين اللي النظام بيجهزهم أوتوماتيك — كل واحد بنصه ومفتاحه. التسليم دايمًا يدوي: النظام يجهز ويفتح واتساب، وانت بتدوس إرسال.
+        </p>
+        {loading ? <Loading /> : (
+          <div className="space-y-3">
+            {SYSTEM_MESSAGES.map((m) => (
+              <SystemMessageCard
+                key={m.name}
+                msg={m}
+                tpl={templates.find((t) => t.name === m.name)}
+                centerName={centerName}
+                centerPhone={centerPhone}
+                onSaved={load}
+              />
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      {/* قوالب إضافية — نصوص حرّة للنسخ والإرسال اليدوي */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h2 className="font-extrabold m-0 text-sm">قوالب إضافية</h2>
+          <p className="text-[11px] font-bold text-muted-foreground m-0">نصوص حرّة تنسخها وتبعتها يدوي — النظام مش بيستخدمها أوتوماتيك، ده استخدام التلات رسايل اللي فوق بس.</p>
+        </div>
+        <button onClick={() => setEdit({ name: "", body: "" })} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2">
+          <Plus className="w-4.5 h-4.5" /> قالب جديد
+        </button>
+      </div>
+
+      {loading ? null : extraTemplates.length === 0 ? (
+        <div className="nk-card rounded-2xl"><EmptyState title="مفيش قوالب إضافية" hint="دي اختيارية — الرسايل الأساسية شغالة من اللي فوق من غيرها." /></div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {templates.map((t) => (
+          {extraTemplates.map((t) => (
             <div key={t.id} className="nk-card rounded-2xl p-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-extrabold">{t.name}</h3>
@@ -754,12 +933,12 @@ function WhatsAppTab() {
             <DialogHeader><DialogTitle>{edit.id ? "تعديل قالب" : "قالب واتساب جديد"}</DialogTitle></DialogHeader>
             <div className="space-y-3.5">
               <Field label="اسم القالب" required>
-                <input className={inputCls(false)} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="تأكيد حضور" />
+                <input className={inputCls(false)} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="تذكير بدوام الغد" />
               </Field>
-              <Field label="نص الرسالة" required hint="دوس على المتغيرات تحت عشان تحطها في الرسالة">
+              <Field label="نص الرسالة" required hint="دي قالب يدوي للنسخ — الرسايل الأوتوماتيكيتها في «الرسايل اللي النظام بيجهزها» فوق">
                 <textarea className={cn(inputCls(false), "min-h-[120px] resize-none leading-relaxed")} value={edit.body}
                   onChange={(e) => setEdit({ ...edit, body: e.target.value })}
-                  placeholder="تم تسجيل حضور الطالب {student_name} في حصة {subject} اليوم." />
+                  placeholder="تذكير: دوام الغد {session_time} في {center_name}." />
               </Field>
               <div>
                 <p className="text-xs font-bold mb-1.5 flex items-center gap-1.5"><Variable className="w-3.5 h-3.5" /> المتغيرات المتاحة</p>
