@@ -336,6 +336,49 @@ async function main() {
   const pend3 = await fetch(`${baseUrl}/api/portal/pending?token=${String(regJson2.pendingUrl.split("pending=")[1])}`).then((r) => r.json());
   check("التسجيل المرفوض بيقول REJECTED على نفس اللينك", pend3?.kind === "REJECTED", JSON.stringify(pend3).slice(0, 100));
 
+  /* ━━━ ٧) بنود المالك ٤ — التخصص والسعر والقاعة والمحفظة والسقف ━━━ */
+  console.log("\n━━━ ٧) owner-4: التخصص · السعر · المحفظة · السقف ٥٠٠٠ ━━━");
+  // (أ) التخصص: شعبة علمي لأول ثانوي — الصف 31 في المنهج
+  const g31 = grades.find((g) => g.name.includes("الأول الثانوي"))!;
+  const sci = await db.stream.create({ data: { centerId, gradeId: g31.id, key: "sci", name: "علمي", system: "GENERAL", isActive: true } });
+  const reg3 = await fetch(`${baseUrl}/api/public/registration`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: regLink.token, name: `طالب التخصص ${stamp}`, parentPhone: "01255553333", gradeName: g31.name, streamId: sci.id, entityType: "STUDENT" }),
+  });
+  const reg3Json = await reg3.json().catch(() => null);
+  check("تسجيل بتخصص → 201", reg3.status === 201, JSON.stringify(reg3Json).slice(0, 90));
+  const sub3 = await db.registrationSubmission.findFirst({ where: { centerId, name: { contains: "طالب التخصص" } } });
+  check("التخصص اتحفظ على التسجيل", sub3?.streamId === sci.id);
+  // شعبة من صف تاني → مرفوضة
+  const regBad = await fetch(`${baseUrl}/api/public/registration`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: regLink.token, name: `طالب تخصص غلط ${stamp}`, parentPhone: "01244443333", gradeName: p1.name, streamId: sci.id, entityType: "STUDENT" }),
+  });
+  check("شعبة مش من الصف → 422", regBad.status === 422, String((await regBad.json())?.error ?? "").slice(0, 90));
+  // الاعتماد → التخصص بيتطبق على الطالب
+  await call("/api/registrations", "POST", { id: sub3!.id });
+  const st3 = await db.student.findUnique({ where: { id: (await db.registrationSubmission.findUnique({ where: { id: sub3!.id } }))!.studentId! } });
+  check("التخصص اتنقل للطالب وقت الاعتماد", st3?.streamId === sci.id);
+
+  // (ب) السعر في رد الراوت العام + (ج) القاعة لسه في الداتا (الإخفاء في الواجهة بس)
+  const pubInfo = await fetch(`${baseUrl}/api/public/registration?t=${regLink.token}`).then((r) => r.json());
+  const withPrice = (pubInfo?.groups ?? []).some((g: { price?: number }) => typeof g.price === "number" && g.price > 0);
+  check("السعر رجع في رد الراوت العام", withPrice, JSON.stringify((pubInfo?.groups ?? []).slice(0, 2)));
+
+  // (و) الشحن للمدير بس — الاستقبال 403 + (ز) السقف ٥٠٠٠
+  const recUser2 = await db.user.create({ data: { centerId, username: `rec-w-${stamp}`, passwordHash: "x", name: "استقبال محفظة", role: "RECEPTIONIST", isActive: true } });
+  const recToken = randomBytes(32).toString("hex");
+  await db.authSession.create({ data: { token: recToken, userId: recUser2.id, expiresAt: new Date(Date.now() + 3600_000) } });
+  const wRec = await fetch(`${baseUrl}/api/wallet`, { method: "POST", headers: { "content-type": "application/json", cookie: `nokhba_session=${recToken}` }, body: JSON.stringify({ action: "add", studentId: st3!.id, amountEgp: 100 }) });
+  const wRecJson = await wRec.json().catch(() => null);
+  check("شحن من حساب استقبال → 403 برسالة المدير", wRec.status === 403 && String(wRecJson?.error ?? "").includes("مدير"));
+  const wCap = await call("/api/wallet", "POST", { action: "add", studentId: st3!.id, amountEgp: 6000 });
+  check("شحن ٦٠٠٠ ج → 422 برسالة السقف ٥٠٠٠", wCap.status === 422 && String(wCap.json?.error ?? "").includes("5,000"), wCap.json?.error);
+  const wOk = await call("/api/wallet", "POST", { action: "add", studentId: st3!.id, amountEgp: 5000 });
+  check("شحن ٥٠٠٠ ج بالظبط → مقبول", wOk.status === 200, JSON.stringify(wOk.json).slice(0, 90));
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

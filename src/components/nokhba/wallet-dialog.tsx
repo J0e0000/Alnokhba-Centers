@@ -41,12 +41,17 @@ export function WalletDialog(props: {
   onLessonPayFromWallet?: () => Promise<void>;
   lessonPayBusy?: boolean;
   canSettle: boolean;
+  /** بنود المالك 28/12 (بند ٤-و): الشحن للمدير بس — زرار الإضافة مخفي لغيره */
+  canAdd?: boolean;
   onBalanceChanged?: () => void;
 }) {
-  const { open, onOpenChange, studentId, studentName, lessonPricePi, lessonLabel, defaultWithdrawPi, onLessonPayFromWallet, lessonPayBusy, canSettle, onBalanceChanged } = props;
+  const { open, onOpenChange, studentId, studentName, lessonPricePi, lessonLabel, defaultWithdrawPi, onLessonPayFromWallet, lessonPayBusy, canSettle, canAdd = true, onBalanceChanged } = props;
   const [data, setData] = useState<WalletData | null>(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<"menu" | "lesson" | "add" | "withdraw" | "settle">("menu");
+  // بنود المالك 28/12 (بند ٤-هـ): المحفظة بتفتح على السحب على طول — والرجوع للاختيار جوه الدايلوج.
+  // ده عكس قرار بند ٥ من مراجعة 28/12، والمالك هو اللي طلبه صريح (بند ٤-هـ) — التعليق ده للجيل الجاي:
+  // ماترجعش الافتراضي لـ"menu" غير بقرار مالك جديد.
+  const [tab, setTab] = useState<"menu" | "lesson" | "add" | "withdraw" | "settle">("withdraw");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<"CASH" | "VODAFONE" | "INSTAPAY">("CASH");
   const [settleDir, setSettleDir] = useState<"credit" | "debt">("credit");
@@ -65,9 +70,9 @@ export function WalletDialog(props: {
   }, [studentId]);
 
   useEffect(() => {
-    // بند ٥ (مراجعة 28/12): المحفظة بتفتح باختيار إضافة/سحب — مش فورم دفع على طول
-    if (open) { setTab("menu"); setAmount(""); void load(); }
-  }, [open, load]);
+    // بنود المالك 28/12 (بند ٤-هـ): بيفتح على السحب مباشرة — الاختيار (menu) لسه متاح من زرار الرجوع
+    if (open) { setTab("withdraw"); setAmount(defaultWithdrawPi ? String(defaultWithdrawPi / 100) : ""); void load(); }
+  }, [open, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const balance = data?.balance ?? null;
   const sufficient = lessonPricePi != null && balance != null && balance >= lessonPricePi;
@@ -130,14 +135,16 @@ export function WalletDialog(props: {
                     </span>
                   </button>
                 )}
-                <button
-                  onClick={() => setTab("add")}
-                  className="rounded-xl border-2 border-border bg-card p-4 text-start font-extrabold transition hover:bg-muted active:scale-[0.99]"
-                  aria-label="إضافة رصيد للمحفظة"
-                >
-                  <span className="flex items-center gap-2 text-sm"><Plus className="w-4.5 h-4.5 text-emerald-600" />إضافة رصيد</span>
-                  <span className="block text-[11px] font-bold text-muted-foreground mt-1">الطالب دفع فلوس في محفظته (كاش/فودافون/انستاباي)</span>
-                </button>
+                {canAdd && (
+                  <button
+                    onClick={() => setTab("add")}
+                    className="rounded-xl border-2 border-border bg-card p-4 text-start font-extrabold transition hover:bg-muted active:scale-[0.99]"
+                    aria-label="إضافة رصيد للمحفظة"
+                  >
+                    <span className="flex items-center gap-2 text-sm"><Plus className="w-4.5 h-4.5 text-emerald-600" />إضافة رصيد</span>
+                    <span className="block text-[11px] font-bold text-muted-foreground mt-1">الطالب دفع فلوس في محفظته (كاش/فودافون/انستاباي)</span>
+                  </button>
+                )}
                 <button
                   onClick={() => { if (defaultWithdrawPi && !amount) setAmount(String(defaultWithdrawPi / 100)); setTab("withdraw"); }}
                   className="rounded-xl border-2 border-border bg-card p-4 text-start font-extrabold transition hover:bg-muted active:scale-[0.99]"
@@ -162,7 +169,7 @@ export function WalletDialog(props: {
                 ← رجوع
               </button>
               <div className="flex gap-1.5 flex-1 overflow-x-auto nk-scroll">
-                {(["lesson", "add", "withdraw"] as const).filter((k) => (k === "lesson" ? lessonPricePi != null : true)).map((k) => (
+                {(["lesson", "add", "withdraw"] as const).filter((k) => (k === "lesson" ? lessonPricePi != null : k === "add" ? canAdd : true)).map((k) => (
                   <button key={k} onClick={() => { setTab(k); if (k === "withdraw" && !amount && defaultWithdrawPi) setAmount(String(defaultWithdrawPi / 100)); }}
                     className={cn("rounded-lg px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition", tab === k ? "nk-brand-bg text-white" : "border border-border hover:bg-muted")}>
                     {k === "lesson" ? "سداد الحصة" : k === "add" ? "إضافة" : "سحب"}

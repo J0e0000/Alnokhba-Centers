@@ -20,7 +20,8 @@ import { BrandLockup } from "./shared";
 ============================================================ */
 
 type SubjectTeachers = { subject: string; teachers: string[] };
-type GroupOffer = { grade: string; subject: string; teacher: string; room: string; schedule: string };
+type GroupOffer = { grade: string; subject: string; teacher: string; room: string; schedule: string; price?: number; streamName?: string | null };
+type StreamOffer = { id: string; name: string };
 
 type CenterInfo = {
   isActive: boolean;
@@ -33,7 +34,10 @@ type CenterInfo = {
   subjects?: string[]; // §1 مواد السنتر لاختيارها في الفورم
   subjectTeachers?: SubjectTeachers[]; // §5 مدرسين كل مادة — لاختيار المدرس بعد المادة
   teacherSchedules?: { teacher: string; schedule: string[] }[]; // بند ٣: مواعيد كل مدرس — بتظهر أول ما يختار
-  groups?: GroupOffer[]; // مراجعة 28/12 13:40-٢: مجموعات الصف بمواعيدها وقاعتها — من غير سعر (13:45-١)
+  groups?: GroupOffer[]; // مجموعات الصف بمواعيدها — والسعر رجع بقرار المالك 28/12 (بند ٤-ب)
+  streamsByGrade?: Record<string, StreamOffer[]>; // بند ٤-أ: شعب الصفوف للتخصص
+  phone?: string | null; // بند ٤-د: زرار «كلم الإدارة»
+  whatsapp?: string | null; // بند ١٠
 };
 
 type SubmitResult = { status: string; name: string; code: string; state: string; centerName: string; pendingUrl?: string };
@@ -45,7 +49,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
   const [info, setInfo] = useState<CenterInfo | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [loadError, setLoadError] = useState("");
-  const [form, setForm] = useState({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "", phone: "", subjectName: "" });
+  const [form, setForm] = useState({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", streamId: "", school: "", note: "", website: "", phone: "", subjectName: "" });
   const [entityType, setEntityType] = useState<"STUDENT" | "TEACHER">("STUDENT");
   const [pickedSubjects, setPickedSubjects] = useState<string[]>([]);
   const [pickedTeachers, setPickedTeachers] = useState<string[]>([]); // §5 المدرس المختار لكل مادة (أسماء فريدة)
@@ -203,7 +207,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
         <button
           onClick={() => {
             setResult(null);
-            setForm({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", school: "", note: "", website: "", phone: "", subjectName: "" });
+            setForm({ name: "", studentPhone: "", parentName: "", parentPhone: "", gradeName: "", streamId: "", school: "", note: "", website: "", phone: "", subjectName: "" });
             setPickedSubjects([]);
             setPickedTeachers([]);
           }}
@@ -351,7 +355,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                   <span className="text-sm font-bold">المرحلة الدراسية {info!.grades.length > 0 ? <span className="text-rose-500">*</span> : "(اختياري)"}</span>
                   {info!.grades.length > 0 ? (
                     <select className={inputBase} value={form.gradeName} onChange={(e) => {
-                      setForm((f) => ({ ...f, gradeName: e.target.value }));
+                      setForm((f) => ({ ...f, gradeName: e.target.value, streamId: "" }));
                       // المرحلة بتغير → المواد والمدرسين والمجموعات تتظبط من الأول (13:40-١)
                       setPickedSubjects([]); setPickedTeachers([]);
                     }}>
@@ -366,11 +370,46 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                 </label>
               </div>
 
-              {/* مراجعة 28/12 13:40-١: الفانل — مواد المرحلة المختارة بس (من مجموعات الصف الفعلي) */}
+              {/* بند ٤-أ (المالك 28/12): التخصص/الشعبة — للصف اللي ليه شعب بس */}
+              {(() => {
+                const gradeStreams = form.gradeName ? (info!.streamsByGrade?.[form.gradeName] ?? []) : [];
+                if (gradeStreams.length === 0) return null;
+                return (
+                  <label className="block space-y-1.5">
+                    <span className="text-sm font-bold">التخصص / الشعبة (اختياري)</span>
+                    <select className={inputBase} value={form.streamId} onChange={(e) => setForm((f) => ({ ...f, streamId: e.target.value }))}>
+                      <option value="">اختار التخصص...</option>
+                      {gradeStreams.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  </label>
+                );
+              })()}
+
+              {/* مراجعة 28/12 13:40-١ + بند ٤-د (المالك 28/12): مواد الصف المختار بس —
+                  مفيش fallback لمواد السنتر ولا مدرس من صف تاني، والصف الفاضي له رسالة وزرار كلم الإدارة */}
               {(() => {
                 const gradeGroups = (info!.groups ?? []).filter((g) => g.grade === form.gradeName);
-                const gradeSubjects = gradeGroups.length ? [...new Set(gradeGroups.map((g) => g.subject))] : (info!.subjects ?? []);
-                if (gradeSubjects.length === 0) return null;
+                const gradeSubjects = [...new Set(gradeGroups.map((g) => g.subject))];
+                if (gradeSubjects.length === 0) {
+                  if (!form.gradeName) return null;
+                  return (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 space-y-2 dark:bg-amber-950/30 dark:border-amber-900">
+                      <p className="text-sm font-extrabold text-amber-800 dark:text-amber-300 m-0">مفيش مجموعات للصف ده دلوقتي</p>
+                      <p className="text-[11px] font-bold text-muted-foreground m-0">سجّل بياناته وهيتكلمك الإدارة أول ما المجموعات تتحدد، أو كلّم الإدارة على طول.</p>
+                      {(info!.whatsapp || info!.phone) && (
+                        <a
+                          href={info!.whatsapp
+                            ? `https://wa.me/${String(info!.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent("عايز أسأل على التسجيل")}`
+                            : `tel:${String(info!.phone).replace(/\D/g, "")}`}
+                          target="_blank" rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-extrabold nk-brand-text hover:bg-muted"
+                        >
+                          كلم الإدارة
+                        </a>
+                      )}
+                    </div>
+                  );
+                }
                 return (
                   <>
                     <div className="block space-y-1.5">
@@ -436,7 +475,7 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                       );
                     })()}
 
-                    {/* المجموعة والمواعيد والقاعة — ظاهرة قبل التسجيل، ومفيش سعر للطالب (13:40-٢ / 13:45-١) */}
+                    {/* المجموعة والمواعيد والسعر — بند ٤-ب (السعر يظهر) و٤-ج (القاعة تتشال) — قرار المالك 28/12 */}
                     {(() => {
                       const norm = (v: string) => v.replace(/\s+/g, " ").trim().toLowerCase();
                       const matching = gradeGroups.filter((g) =>
@@ -446,16 +485,18 @@ export function SelfRegistrationForm({ token, onBackToLogin }: { token: string; 
                       const seen = new Set<string>();
                       return (
                         <div className="space-y-1.5">
-                          <span className="text-sm font-bold">المجموعة والمواعيد</span>
+                          <span className="text-sm font-bold">المجموعة والمواعيد والسعر</span>
                           {matching.map((g) => {
-                            const key = `${g.subject}|${g.teacher}|${g.schedule}`;
+                            const key = `${g.subject}|${g.teacher}|${g.schedule}|${g.streamName ?? ""}`;
                             const dup = seen.has(key); seen.add(key);
                             if (dup) return null;
                             return (
                               <div key={key} className="rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs font-bold">
-                                <p className="font-extrabold text-sm m-0">{g.subject}{g.teacher ? ` — ${g.teacher}` : ""}</p>
+                                <p className="font-extrabold text-sm m-0">
+                                  {g.subject}{g.teacher ? ` — ${g.teacher}` : ""}{g.streamName ? ` · ${g.streamName}` : ""}
+                                </p>
                                 <p className="text-muted-foreground m-0 mt-0.5">
-                                  {g.schedule || "المواعيد بتتأكدها الإدارة"}{g.room ? ` · قاعة ${g.room}` : ""}
+                                  {g.schedule || "المواعيد بتتأكدها الإدارة"}{typeof g.price === "number" ? ` · ${g.price.toLocaleString("en-EG")} ج للحصة` : ""}
                                 </p>
                               </div>
                             );

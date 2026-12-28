@@ -1995,6 +1995,8 @@ model RegistrationSubmission {
   studentId    String?           @unique // مايتلغيش — قفل idempotency على مستوى الداتابيز
   // بنود المالك 28/12 (بند ٢): توكن مؤقت للبورتال المحدود — لينك الطالب يظهر من أول تسجيل
   pendingToken String?           @unique
+  // بنود المالك 28/12 (بند ٤-أ): التخصص/الشعبة المختارة وقت التسجيل — بتتطبق على الطالب وقت الاعتماد
+  streamId     String? // Stream.id من شعب الصف المختار
   studentCode  String? // الكود الفعلي بعد المزامنة (لو اختلف عن المحجوز)
   center       Center            @relation(fields: [centerId], references: [id], onDelete: Cascade)
   student      Student?          @relation("RegistrationStudent", fields: [studentId], references: [id], onDelete: SetNull)

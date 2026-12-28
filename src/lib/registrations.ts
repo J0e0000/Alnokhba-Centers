@@ -114,6 +114,13 @@ async function syncOne(subId: string, actor: RegistrationSyncActor): Promise<Syn
         }
       } catch { /* نص مش صالح — نتجاهله */ }
     }
+    // بنود المالك 28/12 (بند ٤-أ): التخصص المختار في التسجيل الذاتي بيتطبق على الطالب —
+    // بيتحقق سيرفريًا إنه شعبة من صف الطالب الفعلي
+    let appliedStreamId: string | null = null;
+    if (sub.streamId && grade?.id) {
+      const st = await tx.stream.findFirst({ where: { id: sub.streamId, centerId: sub.centerId, gradeId: grade.id, isActive: true }, select: { id: true } });
+      appliedStreamId = st?.id ?? null;
+    }
     const student = await tx.student.create({
       data: {
         centerId: sub.centerId,
@@ -124,6 +131,7 @@ async function syncOne(subId: string, actor: RegistrationSyncActor): Promise<Syn
         parentName: sub.parentName,
         parentPhone: sub.parentPhone,
         gradeId: grade?.id ?? null,
+        ...(appliedStreamId ? { streamId: appliedStreamId } : {}),
         school: sub.school,
         ...(subjectsJson ? { subjects: subjectsJson } : {}),
         status: "ACTIVE",

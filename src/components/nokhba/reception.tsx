@@ -1142,6 +1142,7 @@ function SearchResultPanel(props: {
         lessonLabel={option?.subject ?? null}
         lessonPayBusy={busy.has("wallet-lesson")}
         canSettle={user.role === "MANAGER"}
+        canAdd={user.role === "MANAGER"}
         onBalanceChanged={onBalanceChanged}
         onLessonPayFromWallet={async () => {
           if (!option) return;
@@ -1770,6 +1771,7 @@ function LessonCard(props: {
           }}
           defaultWithdrawPi={c.price}
           canSettle={user.role === "MANAGER"}
+        canAdd={user.role === "MANAGER"}
           onBalanceChanged={() => { if (c.sessionId) void onRefreshCard(c.sessionId); }}
         />
       )}
@@ -2064,6 +2066,7 @@ function SessionDrawer(props: {
           }}
           defaultWithdrawPi={c.price}
           canSettle={user.role === "MANAGER"}
+        canAdd={user.role === "MANAGER"}
           onBalanceChanged={() => { if (c.sessionId) void onRefreshCard(c.sessionId); }}
         />
       )}

@@ -39,6 +39,7 @@ type Body = {
   parentName?: string;
   parentPhone?: string;
   gradeName?: string;
+  streamId?: string; // بند ٤-أ: التخصص/الشعبة (id من شعب الصف)
   school?: string;
   note?: string;
   entityType?: string; // §8: STUDENT (افتراضي) | TEACHER
@@ -108,6 +109,15 @@ export const POST = handler(async (req: Request) => {
   }
 
   const gradeName = String(body.gradeName ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  // بنود المالك 28/12 (بند ٤-أ): التخصص/الشعبة — لازم تكون شعبة فعلية للصف المختار
+  let streamId: string | null = null;
+  if (entityType === "STUDENT" && body.streamId) {
+    const sid = String(body.streamId);
+    const st = await db.stream.findFirst({ where: { id: sid, centerId: link.centerId, isActive: true }, select: { id: true, grade: { select: { name: true } } } });
+    if (!st) return fail("التخصص المختار مش موجود في السنتر.", 422);
+    if (gradeName && st.grade?.name !== gradeName) return fail("التخصص المختار مش من الصف المختار.", 422);
+    streamId = st.id;
+  }
   const school = String(body.school ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || null;
   const note = String(body.note ?? "").trim().slice(0, 200) || null;
 
@@ -171,6 +181,7 @@ export const POST = handler(async (req: Request) => {
         parentPhone: contactPhone,
         // بند ٢ (المالك 28/12): مرحلة المدرس بتتخزن برضه — بتظهر للاستقبال في الموافقات
         gradeName,
+        streamId, // بند ٤-أ: التخصص المختار
         school,
         note,
         submitIp: ip.slice(0, 45),
@@ -264,6 +275,7 @@ export const GET = handler(async (req: Request) => {
         select: {
           name: true, slogan: true, status: true,
           primaryColor: true, secondaryColor: true, accentColor: true, logo: true,
+          phone: true, whatsapp: true, // بند ٤-د «كلم الإدارة» + بند ١٠ (رقم واتساب السنتر)
           grades: { orderBy: { order: "asc" }, select: { name: true } },
           subjects: { select: { name: true } }, // §1 قايمة مواد السنتر لاختيار الطالب في الفورم
         },
@@ -274,13 +286,21 @@ export const GET = handler(async (req: Request) => {
   // §5 المدرسين لكل مادة — من مجموعات السنتر الشغالة؛ الطالب يقدر يختار المدرس بعد المادة (اختياري)
   // مراجعة 28/12 13:40-١/٢: الفانل الكامل مرحلة ← مواد الصف ← مدرس ← مجموعة بمواعيدها وقاعتها —
   // ومفيش سعر للطالب (13:45-١)
+  // بنود المالك 28/12 (بند ٤-أ): شعب الصفوف للتخصص — للصف الثانوي بس بيظهر اختيار التخصص
+  const streams = await db.stream.findMany({
+    where: { centerId: link.centerId, isActive: true },
+    select: { id: true, key: true, name: true, grade: { select: { name: true } } },
+    orderBy: { id: "asc" },
+  });
   const centerGroups = await db.group.findMany({
     where: { centerId: link.centerId, isActive: true },
     select: {
-      id: true, room: true, order: true,
+      id: true, room: true, order: true, sessionPrice: true,
       subject: { select: { name: true } },
       teacher: { select: { name: true } },
       grade: { select: { name: true } },
+      // شعبة المجموعة جاية من صلة المادة×الصف (المجموعة نفسها ملهاش streamId)
+      subjectGrade: { select: { stream: { select: { name: true } } } },
       schedules: { where: { isActive: true }, orderBy: { startTime: "asc" }, select: { dayOfWeek: true, startTime: true, endTime: true, room: true } },
     },
   });
@@ -289,12 +309,16 @@ export const GET = handler(async (req: Request) => {
     .filter((g) => g.grade?.name)
     .map((g) => {
       const slots = g.schedules.map((s) => `${DAY_AR[s.dayOfWeek] ?? ""} ${s.startTime.slice(0, 5)}-${s.endTime.slice(0, 5)}`);
+      const streamName = g.subjectGrade?.stream?.name ?? null;
       return {
         grade: g.grade?.name ?? "",
         subject: g.subject.name,
         teacher: g.teacher?.name ?? "",
         room: g.room ?? g.schedules[0]?.room ?? "",
         schedule: slots.join(" · "),
+        // بنود المالك 28/12 (بند ٤-ب): السعر يرجع للطالب — قرار 13:45-١ اتلغى بقرار المالك
+        price: g.sessionPrice / 100,
+        streamName,
       };
     });
   const subjTeachers = new Map<string, Set<string>>();
@@ -328,6 +352,16 @@ export const GET = handler(async (req: Request) => {
     grades: link.center.grades.map((g) => g.name),
     subjects: link.center.subjects.map((s) => s.name),
     subjectTeachers: [...subjTeachers.entries()].map(([subject, ts]) => ({ subject, teachers: [...ts] })),
+    // بند ٤-أ: شعب الصفوف — الحقل بيظهر للصف اللي ليه شعب بس
+    streamsByGrade: streams.reduce<Record<string, { id: string; name: string }[]>>((acc, s) => {
+      const gn = s.grade?.name;
+      if (!gn) return acc;
+      (acc[gn] ??= []).push({ id: s.id, name: s.name });
+      return acc;
+    }, {}),
+    // بند ٤-د: زرار «كلم الإدارة» + بند ١٠
+    phone: link.center.phone,
+    whatsapp: link.center.whatsapp,
     teacherSchedules: [...teacherScheduleMap.entries()].map(([teacher, schedule]) => ({ teacher, schedule })),
     groups, // مجموعات الصف بمواعيدها وقاعتها — من غير سعر (13:45-١)
   });

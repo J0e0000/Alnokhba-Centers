@@ -92,7 +92,12 @@ export const POST = handler(async (req: Request) => {
 
   const amount = Math.round(Number(body.amountEgp) * 100);
   if (!Number.isFinite(amount) || amount <= 0) throw new ApiError("اكتب مبلغ صحيح أكبر من صفر.", 400);
-  if (amount > 50_000_00) throw new ApiError("أقصى مبلغ للعملية الواحدة 50,000 ج.", 422);
+  // بنود المالك 28/12 (بند ٤-ز) — «أقصى حاجة ينزل عنها ٥٠٠٠»:
+  // القراءة (أ) المنفذة: سقف العملية الواحدة = ٥٠٠٠ ج (ثابت واحد في المكان ده بس).
+  // القراءة (ب) المفتوحة للمالك: أرضية الرصيد بعد أي عملية مينفعش تنزل عن ٥٠٠٠ ج —
+  //   لو قالها، الفحص هنا سطر واحد: (balance - amount) < FLOOR_WALLET_PI → رفض بنفس الرسالة.
+  const MAX_WALLET_OP_PI = 5000_00;
+  if (amount > MAX_WALLET_OP_PI) throw new ApiError("أقصى مبلغ للعملية الواحدة 5,000 ج.", 422);
 
   // مفتاح عدم التكرار — نفس مفتاح العميل = نفس النتيجة (حماية من الدوس المتكرر)
   const bodyIdem = String(body.idemKey ?? "").trim();
@@ -103,8 +108,9 @@ export const POST = handler(async (req: Request) => {
     : null;
 
   // الصلاحيات — فحص سيرفر حقيقي
-  if (action === "add" && !hasPermission(user, "RECORD_PAYMENT")) {
-    throw new ApiError("شحن المحفظة محتاج صلاحية «تسجيل الدفعات».", 403);
+  // بنود المالك 28/12 (بند ٤-و): الشحن للمدير بس — الاستقبال بياخد 403 برسالة واضحة
+  if (action === "add" && user.role !== "MANAGER") {
+    throw new ApiError("شحن المحفظة للمدير بس — كلم مدير السنتر.", 403);
   }
   if (action === "withdraw" && !hasPermission(user, "REFUND_PAYMENT")) {
     throw new ApiError("صرف الرصيد النقدي محتاج صلاحية «الاسترداد» — كلم مدير السنتر.", 403);

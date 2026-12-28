@@ -484,6 +484,7 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
           studentId={walletStudent.id}
           studentName={walletStudent.name}
           canSettle={userCan(user, "ADJUST_BALANCE")}
+          canAdd={user.role === "MANAGER"} /* بنود المالك 28/12: الشحن للمدير بس */
           onBalanceChanged={() => setReloadKey((k) => k + 1)}
         />
       )}
@@ -1100,6 +1101,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
           studentName={saved.name}
           defaultWithdrawPi={autoPaid?.pi ?? null}
           canSettle={userCan(user, "ADJUST_BALANCE")}
+          canAdd={user.role === "MANAGER"} /* بنود المالك 28/12: الشحن للمدير بس */
         />
       )}
     </Dialog>

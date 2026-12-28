@@ -412,6 +412,7 @@ export function QuickRegisterDialog({ onClose, onCreated, preset, target, onDupl
         studentName={created.name}
         defaultWithdrawPi={duePi}
         canSettle={false}
+        canAdd={false} /* بنود المالك 28/12: الشحن للمدير بس */
       />
     )}
     </>

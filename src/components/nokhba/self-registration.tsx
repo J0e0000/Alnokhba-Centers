@@ -388,6 +388,7 @@ export function RegistrationManagerView({ user }: { user: SessionUser }) {
           studentName={walletSub.name}
           defaultWithdrawPi={walletSub.autoCashPi}
           canSettle={userCan(user, "ADJUST_BALANCE")}
+          canAdd={user.role === "MANAGER"} /* بنود المالك 28/12: الشحن للمدير بس */
         />
       )}
 
