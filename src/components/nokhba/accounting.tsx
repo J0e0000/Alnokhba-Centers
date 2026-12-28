@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Wallet, Receipt, Users, BookOpen, Plus, Loader2, Scale, Banknote, DoorClosed, DoorOpen, RotateCcw,
+  CalendarClock, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
@@ -52,7 +53,7 @@ export function AccountingView({ user }: { user: SessionUser }) {
   const [data, setData] = useState<AccountingData | null>(null);
   // بنود المالك 28/12 (بند ٦): تاب «المحافظ» للمدير بس
   const TABS_ALL = user.role === "MANAGER"
-    ? [...TABS, { id: "wallets", label: "المحافظ", icon: <Wallet className="w-4 h-4" /> }] as const
+    ? [...TABS, { id: "day-income", label: "دخل اليوم", icon: <CalendarClock className="w-4 h-4" /> }, { id: "wallets", label: "المحافظ", icon: <Wallet className="w-4 h-4" /> }] as const
     : TABS;
   const [tab, setTab] = useState<(typeof TABS_ALL)[number]["id"]>("cash");
   const [busy, setBusy] = useState(false);
@@ -232,6 +233,7 @@ export function AccountingView({ user }: { user: SessionUser }) {
       {/* ===== JOURNAL ===== */}
       {tab === "refunds" && <RefundsSection />}
       {tab === "wallets" && <WalletsTab user={user} />}
+      {tab === "day-income" && <DayIncomeTab user={user} />}
       {tab === "journal" && (
         <SectionCard title="دفتر اليومية (للتصدير المحاسبي)" icon={<BookOpen className="w-4 h-4" />}>
           {data.journal.length === 0 ? (
@@ -493,6 +495,150 @@ function WalletsTab({ user }: { user: SessionUser }) {
           onBalanceChanged={() => load(q)}
         />
       )}
+    </div>
+  );
+}
+
+/* ============================================================
+   بنود المالك 28/12 (الجزء التاني بند ٨) — تاب «دخل اليوم»:
+   شاشة الفلوس زي ورقة المالك — جدول الحركة (التاريخ · المادة · المدرس · المبلغ)
+   وتحته سطور الحساب بالترتيب: عدد الطلاب · عدد الحصص · الإيراد · الوارد ·
+   المصروفات بند بند + المجموع · أجر المدرسين المستحق · صافي بعد المصروفات ·
+   صافي بعد المصروفات والأجور — والفرق بين المستحق والمتحصّل سطرين مش رقم واحد.
+   كل الأرقام من expectedCash() وsessionMoney() — مفيش حساب في الواجهة.
+   وتحت: كارت الرصيد الحالي للصندوق + تصدير CSV بنفس السطور.
+============================================================ */
+function DayIncomeTab({ user }: { user: SessionUser }) {
+  const [data, setData] = useState<{
+    moves: { at: string; subject: string; teacher: string; amount: number; kind: string }[];
+    presentStudents: number; closedSessions: number;
+    revenue: number; collected: number;
+    expenses: { category: string; amount: number }[]; expensesTotal: number;
+    teacherDueToday: number; teacherPaidToday: number;
+    netAfterExpenses: number; netAfterExpensesAndTeacher: number;
+    cash: { opening: number; cashIn: number; cashOut: number; expected: number; status: string; countedCash: number | null };
+    date: string;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    api<typeof data>("/api/accounting/day-income").then(setData).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  if (loading && !data) return <Loading />;
+  if (!data) return <EmptyState title="مفيش بيانات النهاردة" hint="أول تحصيل أو حصة هتظهر هنا فورًا." />;
+
+  const exportCsv = () => {
+    const lines: string[] = [];
+    lines.push(`دخل اليوم — ${user.center?.name ?? ""} — ${formatDateAR(data.date)}`);
+    lines.push("");
+    lines.push("الوقت,المادة,المدرس,المبلغ (ج),النوع");
+    for (const m of data.moves) lines.push(`${m.at},${m.subject},${m.teacher},${(m.amount / 100).toFixed(2)},${m.kind}`);
+    lines.push("");
+    lines.push("البند,القيمة (ج)");
+    lines.push(`عدد الطلاب (المحضرين),${data.presentStudents}`);
+    lines.push(`عدد الحصص (المقفولة),${data.closedSessions}`);
+    lines.push(`الإيراد (المستحق),${(data.revenue / 100).toFixed(2)}`);
+    lines.push(`الوارد (المتحصّل فعلاً),${(data.collected / 100).toFixed(2)}`);
+    for (const e of data.expenses) lines.push(`مصروف — ${e.category},${(e.amount / 100).toFixed(2)}`);
+    lines.push(`إجمالي المصروفات,${(data.expensesTotal / 100).toFixed(2)}`);
+    lines.push(`أجر المدرسين المستحق النهاردة,${(data.teacherDueToday / 100).toFixed(2)}`);
+    lines.push(`أجر المدرسين المصروف النهاردة,${(data.teacherPaidToday / 100).toFixed(2)}`);
+    lines.push(`صافي بعد المصروفات,${(data.netAfterExpenses / 100).toFixed(2)}`);
+    lines.push(`صافي بعد المصروفات وأجور المدرسين,${(data.netAfterExpensesAndTeacher / 100).toFixed(2)}`);
+    lines.push(`رصيد الصندوق المتوقع,${(data.cash.expected / 100).toFixed(2)}`);
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `day-income-${data.date}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <Chip className="nk-brand-bg-soft nk-brand-text">{formatDateAR(data.date)}</Chip>
+        <button onClick={exportCsv} className="rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-muted">
+          <Download className="w-4 h-4 text-emerald-600" /> تصدير CSV
+        </button>
+      </div>
+
+      {/* جدول الحركة — التاريخ · المادة · المدرس · المبلغ */}
+      <SectionCard title="حركة الفلوس النهاردة" icon={<Banknote className="w-4 h-4" />}>
+        {data.moves.length === 0 ? (
+          <EmptyState icon={<Banknote className="w-8 h-8" />} title="مفيش حركة فلوس النهاردة" hint="أول تحصيل أو مصروف هيظهر هنا فورًا." />
+        ) : (
+          <div className="rounded-xl border border-border overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/60 text-xs font-extrabold text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-start">الوقت</th>
+                  <th className="px-3 py-2 text-start">المادة / البند</th>
+                  <th className="px-3 py-2 text-start">المدرس / مين</th>
+                  <th className="px-3 py-2 text-center">المبلغ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.moves.map((m, i) => (
+                  <tr key={i} className="border-t border-border/60">
+                    <td className="px-3 py-2 text-xs font-bold text-muted-foreground nk-num">{m.at}</td>
+                    <td className="px-3 py-2 font-extrabold">{m.subject}{m.kind ? <span className="text-[10px] font-bold text-muted-foreground block">{m.kind}</span> : null}</td>
+                    <td className="px-3 py-2 text-xs font-bold text-muted-foreground">{m.teacher}</td>
+                    <td className={cn("px-3 py-2 text-center font-extrabold nk-num", m.amount < 0 ? "text-rose-600" : "text-emerald-600")}>
+                      {(m.amount / 100).toLocaleString("en-EG", { maximumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      {/* سطور الحساب — بنفس الترتيب اللي في ورقة المالك */}
+      <SectionCard title="الحساب" icon={<CalendarClock className="w-4 h-4" />}>
+        <div className="space-y-1.5 text-sm font-bold">
+          <Row label="عدد الطلاب (المحضرين)" value={String(data.presentStudents)} />
+          <Row label="عدد الحصص (المقفولة)" value={String(data.closedSessions)} />
+          <div className="border-t my-1" />
+          <Row label="الإيراد (المستحق من الحضور)" value={`${fmt(data.revenue)} ج`} strong />
+          <Row label="الوارد (المتحصّل فعلاً كاش + محفظة)" value={`${fmt(data.collected)} ج`} strong />
+          <p className="text-[10px] font-bold text-muted-foreground m-0">المستحق والمتحصّل سطرين — الفرق بينهم هو اللي لسه متحصّلش (مفيش دمج بينهم).</p>
+          <div className="border-t my-1" />
+          {data.expenses.map((e) => (
+            <Row key={e.category} label={`مصروف — ${e.category}`} value={`${fmt(e.amount)} ج`} />
+          ))}
+          <Row label="إجمالي المصروفات" value={`${fmt(data.expensesTotal)} ج`} />
+          <div className="border-t my-1" />
+          <Row label="أجر المدرسين المستحق النهاردة" value={`${fmt(data.teacherDueToday)} ج`} />
+          <Row label="أجر المدرسين المصروف النهاردة" value={`${fmt(data.teacherPaidToday)} ج`} />
+          <div className="border-t-2 my-2" />
+          <Row label="صافي بعد المصروفات (الوارد − المصروفات)" value={`${fmt(data.netAfterExpenses)} ج`} strong highlight />
+          <Row label="صافي بعد المصروفات وأجور المدرسين" value={`${fmt(data.netAfterExpensesAndTeacher)} ج`} strong highlight />
+          <p className="text-[10px] font-bold text-muted-foreground m-0">السطرين معروضين — لو المالك حسم إنه واحد، الكبير بيبقى اللي يحدده.</p>
+        </div>
+      </SectionCard>
+
+      {/* كارت رصيد الصندوق — نفس شكل خانة الموبايل في رسم المالك */}
+      <div className="rounded-2xl border-2 border-[color:var(--c-primary)]/40 bg-card p-4 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-extrabold text-muted-foreground m-0">الرصيد المتوقع في الصندوق</p>
+          <p className="text-[10px] font-bold text-muted-foreground m-0">افتتاحي {fmt(data.cash.opening)} + وارد {fmt(data.cash.cashIn)} − خارج {fmt(data.cash.cashOut)} · {data.cash.status === "CLOSED" ? "مقفول ومعدود" : "شغال"}</p>
+        </div>
+        <p className={cn("text-2xl font-black nk-num m-0", data.cash.expected < 0 ? "text-rose-600" : "nk-brand-text")}>{fmt(data.cash.expected)} ج</p>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value, strong, highlight }: { label: string; value: string; strong?: boolean; highlight?: boolean }) {
+  return (
+    <div className={cn("flex items-center justify-between gap-3", highlight && "bg-muted/50 rounded-xl px-3 py-1.5")}>
+      <span className="text-muted-foreground">{label}</span>
+      <span className={cn("nk-num", strong ? "font-extrabold" : "font-bold")}>{value}</span>
     </div>
   );
 }
