@@ -128,7 +128,7 @@ export function ExpensesView({ user }: { user: SessionUser }) {
     <div className="space-y-4">
       <PageHeader
         title="مصروفات السنتر"
-        subtitle="تسجيل مصروفات التشغيل (كهرباء/مياه/صيانة/نظافة/إيجار...) — الكاشير يضيف، والمدير يعدّل ويحذف بمسار تدقيق كامل."
+        subtitle="مصروفات التشغيل — إضافة وتعديل بحماية صلاحيات."
         action={
           canAdd ? (
             <button onClick={() => { setForm({ category: "ELECTRICITY", amount: "", note: "", date }); setAddOpen(true); }}

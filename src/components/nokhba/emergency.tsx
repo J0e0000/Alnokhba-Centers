@@ -190,7 +190,7 @@ export function EmergencyView({ user }: { user: SessionUser }) {
     <div className="space-y-5">
       <PageHeader
         title="الطوارئ"
-        subtitle="نظام طوارئ أوفلاين لمدة 7 أيام، حزمة HTML موقّعة تشتغل من غير نت + استرداد محكوم"
+        subtitle="لو النت قطع، نزّل ملف الاسترداد من نظام الطوارئ وارفعه هنا — بنتحقق منه ومش بنمسح أي بيانات"
       />
 
       {/* ===== المبدأ ===== */}
