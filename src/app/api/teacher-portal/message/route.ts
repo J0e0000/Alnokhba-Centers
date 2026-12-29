@@ -28,10 +28,9 @@ export const POST = handler(async (req: Request) => {
       type: "SYSTEM",
       title: `رسالة من المدرس ${teacher.name}`,
       body: text,
-      // بند ١١-٦ (مركز التنبيهات): اللينك لازم يوصل لمكان موجود — «الرسايل» هي
-      // شاشة متابعة رسايل المدرسين، كانت "/app" ومكانها مش معروف للضغطة
+      // بند ١١-٦ + أ-٣: مفيش refId ثابت للمدرس هنا — المنع بـ(type+refId) كان بيسكّت
+      // الجرس بعد أول رسالة من كل مدرس («أول رسالة بس»). كل رسالة = إشعار جديد بنصها.
       link: "messages",
-      refId: teacher.id,
     },
     { roles: ["MANAGER", "RECEPTIONIST"] },
   );
