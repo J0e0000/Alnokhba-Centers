@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { api, fmt, formatTime12, sessionPhase, userCan, type SessionUser, formatDateOf, dayNameAR } from "./lib";
 import { PageHeader, SectionCard, Loading, EmptyState } from "./shared";
 import { t, useLang, getLang } from "@/lib/lang";
-import { DemoCard } from "./demo-card";
+// ب-٨-أ: DemoCard اتنقل لشريط DemoBar في الشل — مش محتاجين النسخة القديمة
 import { InstallCard } from "./pwa";
 import type { ViewId } from "./shell";
 
@@ -749,8 +749,7 @@ export function DashboardView({ user, setView, openSession, goScanForSession }: 
         </div>
       </div>
 
-      {/* وضع التجربة — خارج الجزيرة */}
-      <DemoCard user={user} onGoScan={() => setView("scan")} />
+      {/* ب-٨-أ: وضع التجربة بقى شريط ثابت في الشل (demo-bar.tsx) — الكارت القديم اتشال */}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { Tour } from "../tour";
 import { HelpButton } from "../help";
 import { CENTER_TOUR, RECEPTION_TOUR } from "../help-content";
 import { OnboardingQuest } from "../onboarding";
+import { DemoBar } from "../demo-bar";
 import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, tourScopeKey } from "@/lib/tour-state";
 import { StaffNotificationsBell } from "../staff-bell";
 // زكي بيتحمّل عند الطلب (chunk منفصل) — وبيتركّب بعد ما الشل يهدى (idle)
@@ -613,6 +614,8 @@ export function NovaShell({
         {(role === "TEACHER" ? view === "home" : view === "reception" && role === "MANAGER") ? (
           <OnboardingQuest user={user} setView={(v) => go(v as ViewId)} zakiEnabled={zakiModuleOn} />
         ) : null}
+        {/* ب-٨-أ: شريط وضع التجربة — ثابت فوق كل الشاشات مع السكرول، للمدير بس ولما التجربة متجهزة */}
+        <DemoBar user={user} onScan={() => setView("scan")} />
           <div className="mx-auto max-w-[1200px] w-full">
             {children}
           </div>
