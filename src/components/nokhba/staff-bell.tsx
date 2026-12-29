@@ -97,7 +97,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
     } catch { /* silent */ }
   }
 
-  function onPick(n: StaffNotif) {
+  async function onPick(n: StaffNotif) {
     if (!n.read) void markOne(n.id);
     setOpen(false);
     if (!n.link) return;
@@ -106,6 +106,19 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
     const [view, sub] = n.link.split(":");
     if (sub) {
       try { sessionStorage.setItem("nk-msg-section", sub); } catch { /* private mode */ }
+    } else if (view === "messages") {
+      // أ-٣: لينكات قديمة من غير قسم — ترحيل وقت الضغط من الجرس كمان مش من المركز بس
+      // (مراجعة اللايف 29/12 15:05 بند ١): للمدير بس، لو فيه رسالة مدرس مستنية نفتح على رسائل المدرسين،
+      // والنداء فشل أو مفيش مستني → القسم الافتراضي زي النهاردة
+      if (viewerRole === "MANAGER") {
+        try {
+          const d = await api<{ pendingCount: number }>("/api/teacher-messages", { silent: true });
+          if (d.pendingCount > 0) {
+            try { sessionStorage.setItem("nk-msg-section", "teachers"); } catch { /* private mode */ }
+            window.dispatchEvent(new CustomEvent("nk-msg-section-changed", { detail: { section: "teachers" } }));
+          }
+        } catch { /* فشل النداء → القسم الافتراضي */ }
+      }
     }
     // center: "approvals" | "payments"، admin: "requests" | "centers" ...
     if (variant === "admin") {
