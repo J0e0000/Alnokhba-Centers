@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   CalendarDays, Plus, Pencil, Trash2, Copy, DoorClosed, Play,
@@ -45,6 +45,8 @@ type Slot = {
   id: string; dayOfWeek: number; startTime: string; endTime: string; room: string | null;
   groupId: string; groupName: string; subject: string; grade: string; teacher: string;
   teacherId: string | null; price: number; teacherPercent: number; students: number;
+  // العدد الفعلي المتوقع (مسجلين + شعبة) — الـAPI بيرجعه لكل سلوت لتحذير سعة القاعة
+  expectedCount?: number | null;
   // بنود المالك 28/12 (بند ١٢): حالة حصة النهاردة للسلوت — OPEN/CLOSED/CANCELLED/null
   todayStatus?: string | null;
   updatedAt: string; lastOverrideAt: string | null;
@@ -958,6 +960,35 @@ function SlotChip({ slot, lane, lanes, flags, dragging, draggable, onDragStart, 
 
 type ConflictDTO = { type: string; label: string; detail: string; withSlotId?: string };
 
+// ============================================================
+// أ-٧: تأكيد الإشعار مشترك بين حواري النقل والتعديل — مكان واحد للنص ولمنطق الضغطة-تين
+// (التغيير هيبعت إشعار للمدرس والطلاب مرة واحدة، والتعديل الجديد بيستبدل الإشعار القديم)
+// ============================================================
+
+const NOTIF_CONFIRM_TEXT = "هيتبعت إشعار للمدرس والطلاب مرة واحدة — والتعديل الجديد بيستبدل الإشعار القديم. تأكد؟";
+const NOTIF_CONFIRM_BTN = "موافق — احفظ وابعت الإشعار";
+const NOTIF_CONFIRM_BTN_EDIT = "موافق، احفظ وابعت الإشعار";
+
+/** الضغطة الأولى بتفعّل سطر التأكيد وترجع false، التانية بترجع true وتحفظ فعليًا */
+function useNotifConfirm() {
+  const [notifConfirm, setNotifConfirm] = useState(false);
+  const requestConfirm = useCallback(() => {
+    if (!notifConfirm) { setNotifConfirm(true); return false; }
+    return true;
+  }, [notifConfirm]);
+  const resetNotifConfirm = useCallback(() => setNotifConfirm(false), []);
+  return { notifConfirm, requestConfirm, resetNotifConfirm };
+}
+
+function NotifConfirmLine({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <p className="text-[11px] font-extrabold rounded-xl border-2 border-sky-300 bg-sky-50 px-3 py-2 text-sky-800 dark:bg-sky-950/40 dark:border-sky-800 dark:text-sky-300" role="alert">
+      {NOTIF_CONFIRM_TEXT}
+    </p>
+  );
+}
+
 function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClose, onSaved, onStale }: {
   open: boolean;
   slot: Slot | null; // وضع التعديل
@@ -975,6 +1006,8 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
   const [busy, setBusy] = useState(false);
   const [serverConflicts, setServerConflicts] = useState<ConflictDTO[]>([]);
   const [overrideReason, setOverrideReason] = useState("");
+  // أ-٧: تأكيد الإشعار للحوار التعديل — نفس منطق النقل بالحرف (المكان المشترك فوق)
+  const { notifConfirm, requestConfirm, resetNotifConfirm } = useNotifConfirm();
 
   const [form, setForm] = useState(() => {
     if (base) {
@@ -1005,6 +1038,11 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
   const effStart = form.custom ? form.start : BLOCKS[form.blockIdx].start;
   const effEnd = form.custom ? form.end : fromMin(toMin(BLOCKS[form.blockIdx].start) + form.durBlocks * 120);
   const validTimes = /^\d{2}:\d{2}$/.test(effStart) && /^\d{2}:\d{2}$/.test(effEnd) && effEnd > effStart;
+
+  // أ-٧: هل التعديل غيّر اليوم أو وقت البداية أو النهاية؟ (قاعة بس → LOCATION_CHANGE من غير تأكيد إشعار،
+  // والوقت هو الأساس ونصه بذكر المكان الجديد — السيرفر بيتصرف في الحالتين من نفس المقارنة الفعلية)
+  const timeChanged = isEdit && !!slot
+    && (form.day !== slot.dayOfWeek || effStart !== slot.startTime || effEnd !== slot.endTime);
 
   // معاينة التعارض الحية، نفس منطق السيرفر (تداخل فتري، استبعاد الذات)
   const preview = useMemo(() => {
@@ -1039,12 +1077,15 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
 
   function requestClose() {
     if (dirty && !confirm("في تغييرات مش محفوظة، تقفل برضه؟")) return;
+    resetNotifConfirm();
     onClose();
   }
 
   async function save(confirmed = false) {
     if (busy) return; // منع الإرسال المكرر
     if (!validTimes) { toast.error("وقت النهاية لازم بعد البداية."); return; }
+    // أ-٧: أول ضغط مع تغيير ميعاد فعلي → تأكيد الإشعار (نفس سلوك النقل)، الضغطة التانية بتحفظ
+    if (timeChanged && !requestConfirm()) return;
     setBusy(true);
     try {
       const body: Record<string, unknown> = {
@@ -1254,6 +1295,9 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
               </p>
             )}
 
+            {/* أ-٧: سطر التأكيد المشترك — يظهر بعد أول ضغطة حفظ مع تغيير ميعاد */}
+            <NotifConfirmLine show={notifConfirm && timeChanged} />
+
             <div className="flex gap-2">
               <button
                 onClick={() => save(serverConflicts.length > 0)}
@@ -1263,7 +1307,9 @@ function SlotDialog({ open, slot, copySlot, seed, allSlots, groups, rooms, onClo
                   showingConflicts ? "bg-amber-500 text-white" : "nk-brand-bg text-white",
                 )}>
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                {serverConflicts.length > 0 ? "حفظ رغم التعارض" : isEdit ? "حفظ التعديل" : "إضافة"}
+                {notifConfirm && timeChanged
+                  ? NOTIF_CONFIRM_BTN_EDIT
+                  : serverConflicts.length > 0 ? "حفظ رغم التعارض" : isEdit ? "حفظ التعديل" : "إضافة"}
               </button>
               <button onClick={requestClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
             </div>
@@ -1291,8 +1337,8 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
   const [busy, setBusy] = useState(false);
   const [serverConflicts, setServerConflicts] = useState<ConflictDTO[]>([]);
   const [overrideReason, setOverrideReason] = useState("");
-  // ب-٤: تأكيد قبل الحفظ — التغيير هيبعت إشعار للمدرس والطلاب مرة واحدة
-  const [notifConfirm, setNotifConfirm] = useState(false);
+  // ب-٤ + أ-٧: تأكيد قبل الحفظ — نفس المكان المشترك مع حوار التعديل (useNotifConfirm فوق)
+  const { notifConfirm, requestConfirm, resetNotifConfirm } = useNotifConfirm();
   const [form, setForm] = useState(() => ({
     day: seed?.day ?? slot.dayOfWeek,
     room: seed?.room ?? (slot.room ?? ""),
@@ -1325,7 +1371,7 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
   }, [days, form.day, form.room, effStart, effEnd, slot]);
 
   function requestClose() {
-    setNotifConfirm(false);
+    resetNotifConfirm();
     onClose();
   }
 
@@ -1333,7 +1379,7 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
     if (busy) return;
     // ب-٤: أول ضغط مع تغيير فعلي (ميعاد/يوم/قاعة) → تأكيد الإشعار، الضغط التانية تحفظ.
     // مفيش تأكيد لو مفيش تغيير أصلًا (الزرار متقفل لما moved = false)
-    if (!notifConfirm) { setNotifConfirm(true); return; }
+    if (!requestConfirm()) return;
     setBusy(true);
     try {
       const body: Record<string, unknown> = {
@@ -1429,18 +1475,15 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
             </div>
           )}
 
-          {notifConfirm && (
-            <p className="text-[11px] font-extrabold rounded-xl border-2 border-sky-300 bg-sky-50 px-3 py-2 text-sky-800 dark:bg-sky-950/40 dark:border-sky-800 dark:text-sky-300" role="alert">
-              هيتبعت إشعار للمدرس والطلاب مرة واحدة — والتعديل الجديد بيستبدل الإشعار القديم. تأكد؟
-            </p>
-          )}
+          {/* أ-٧: سطر التأكيد المشترك بين الحوارين */}
+          <NotifConfirmLine show={notifConfirm} />
 
           <div className="flex gap-2">
             <button onClick={() => save(serverConflicts.length > 0)}
               disabled={busy || !moved || (serverConflicts.length > 0 && !overrideReason.trim())}
               className={cn("flex-1 font-extrabold rounded-xl py-3.5 shadow active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50",
                 showingConflicts ? "bg-amber-500 text-white" : "nk-brand-bg text-white")}>
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} {notifConfirm ? "موافق — احفظ وابعت الإشعار" : "تأكيد النقل"}
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} {notifConfirm ? NOTIF_CONFIRM_BTN : "تأكيد النقل"}
             </button>
             <button onClick={requestClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
           </div>
