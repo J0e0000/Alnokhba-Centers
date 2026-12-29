@@ -61,6 +61,9 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
   const [newOpen, setNewOpen] = useState(false);
   const [newSource, setNewSource] = useState<"ROSTER" | "OPEN">("ROSTER");
   const [pendingApprovals, setPendingApprovals] = useState(0);
+  // بنود المالك 28/12 (بند ١١): قفل من الكارت — لازم فوق الـearly return (ترتيب الـhooks)
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const [closeConfirm, setCloseConfirm] = useState<{ id: string; label: string; pending: number } | null>(null);
   const caps = useCaps();
   const printSheet = usePrint();
 
@@ -154,8 +157,6 @@ export function TodayView({ user, setView, openSession, goScanForSession }: {
   const isStaff = user.role === "MANAGER" || user.role === "RECEPTIONIST";
   // بنود المالك 28/12 (بند ١١): قفل من الكارت — END_SESSION زي فحص السيرفر بالظبط
   const canEndSession = userCan(user, "END_SESSION");
-  const [closingId, setClosingId] = useState<string | null>(null);
-  const [closeConfirm, setCloseConfirm] = useState<{ id: string; label: string; pending: number } | null>(null);
   async function closeFromCard(id: string, label: string, confirm = false) {
     setClosingId(id);
     try {
