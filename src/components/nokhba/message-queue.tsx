@@ -35,6 +35,36 @@ export function MessagesView({ user }: { user: SessionUser }) {
   // المدرس: إعلانات مجموعاته هو بس، طابور واتساب أولياء الأمور مش من صلاحياته
   const isTeacher = user.role === "TEACHER";
 
+  // أ-٤: عدّاد طابور رسايل المدرسين — للمدير بس، بيتحدث مع البولينج وحدث nk-staff-notifs
+  const [pendingTeacher, setPendingTeacher] = useState(0);
+  const autoOpenedRef = useRef(false);
+
+  const loadPending = useCallback(async () => {
+    if (user.role !== "MANAGER") return;
+    try {
+      const d = await api<{ pendingCount: number }>("/api/teacher-messages", { silent: true });
+      setPendingTeacher(d.pendingCount);
+      // أول تحميل بس: لو فيه رسايل مستنية والشاشة لسه على الافتراضي — افتح قسم رسائل المدرسين
+      if (!autoOpenedRef.current) {
+        autoOpenedRef.current = true;
+        if (d.pendingCount > 0) setSection((s) => (s === "portal" ? "teachers" : s));
+      }
+    } catch { /* silent */ }
+  }, [user.role]);
+
+  useEffect(() => { void loadPending(); }, [loadPending]);
+  // تحديث الرقم عند أي حدث إشعارات أو رجوع للتاب — من غير ما نقلب الشاشة على تاب تاني
+  // (نفس نمط staff-bell وapprovals)
+  useEffect(() => {
+    const onEvt = () => void loadPending();
+    window.addEventListener("nk-staff-notifs", onEvt);
+    window.addEventListener("focus", onEvt);
+    return () => {
+      window.removeEventListener("nk-staff-notifs", onEvt);
+      window.removeEventListener("focus", onEvt);
+    };
+  }, [loadPending]);
+
   const chips: { id: MessagesSection; label: string; icon: React.ReactNode }[] = isTeacher
     ? [{ id: "portal", label: "إعلانات البورتال", icon: <Megaphone className="w-4 h-4" aria-hidden="true" /> }]
     : [
@@ -43,8 +73,9 @@ export function MessagesView({ user }: { user: SessionUser }) {
         // فحص رسايل الأهل — سجل كل رسالة جهزها النظام بنصها وحالتها (بند ٥)
         { id: "parents", label: "فحص رسايل الأهل", icon: <CheckCheck className="w-4 h-4" aria-hidden="true" /> },
         // رسائل المدرسين لأولياء الأمور — طابور موافقة المدير (المواصفة: مفيش إرسال مباشر من المدرس)
+        // أ-٤: العدد مستني على التاب نفسه — مؤشر بصري إن فيه طابور محتاج قرار
         ...(user.role === "MANAGER"
-          ? [{ id: "teachers" as MessagesSection, label: "رسائل المدرسين", icon: <Inbox className="w-4 h-4" aria-hidden="true" /> }]
+          ? [{ id: "teachers" as MessagesSection, label: pendingTeacher > 0 ? `رسائل المدرسين (${pendingTeacher})` : "رسائل المدرسين", icon: <Inbox className="w-4 h-4" aria-hidden="true" /> }]
           : []),
       ];
 
