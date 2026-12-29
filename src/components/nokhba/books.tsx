@@ -58,6 +58,8 @@ export function BooksView({ user }: { user: SessionUser }) {
   const [editBook, setEditBook] = useState<BookRow | null>(null);
   const [restockBook, setRestockBook] = useState<BookRow | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  // ب-٦: إشارة فتح فورم «إضافة كود» — بتزيد مع كل ضغطة على زرار الهيدر لما تاب الكودات مفتوح
+  const [addCodeSignal, setAddCodeSignal] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState<BookRow | null>(null);
   const [showReport, setShowReport] = useState(false);
 
@@ -95,13 +97,23 @@ export function BooksView({ user }: { user: SessionUser }) {
         title="الأكواد والكتب"
         subtitle="كودات الحصص والكتب — المخزون والمبيعات، كل عملية بيع بتتسجل وبتدخل في حسابات السنتر"
         action={isManager ? (
-          // الزرار الأساسي واحد (مراجعة 28/12 بند ٩) — تقرير المبيعات بقى لينك من التقارير
+          // الزرار الأساسي واحد (مراجعة 28/12 بند ٩) — ب-٦: بيتبدل مع التاب المفتوح:
+          // «الكتب والمخزون» → إضافة كتاب · «كودات الحصص» → إضافة كود
+          section === "codes" ? (
+            <button
+              onClick={() => setAddCodeSignal((n) => n + 1)}
+              className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
+            >
+              <KeyRound className="w-4.5 h-4.5" /> إضافة كود
+            </button>
+          ) : (
           <button
             onClick={() => setShowAdd(true)}
             className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]"
           >
             <BookPlus className="w-4.5 h-4.5" /> إضافة كتاب
           </button>
+          )
         ) : undefined}
       />
 
@@ -126,7 +138,7 @@ export function BooksView({ user }: { user: SessionUser }) {
       </div>
 
       {section === "codes" ? (
-        <CodesView user={user} />
+        <CodesView user={user} openAddSignal={addCodeSignal} />
       ) : (
       <>
       {/* ===== Stats — قيمة المخزون سطر صغير جوه كارت عدد الكتب (بند ٩) ===== */}

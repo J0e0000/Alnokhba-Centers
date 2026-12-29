@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   QrCode, ShoppingCart, Loader2, Plus, Minus, Pencil, Trash2, BarChart3,
@@ -55,7 +55,7 @@ type TodayReport = {
   books: { qty: number; revenue: number; cost: number; grossProfit: number };
 };
 
-export function CodesView({ user }: { user: SessionUser }) {
+export function CodesView({ user, openAddSignal }: { user: SessionUser; openAddSignal?: number }) {
   const isManager = user.role === "MANAGER";
   const [data, setData] = useState<CodesData | null>(null);
   const [report, setReport] = useState<TodayReport | null>(null);
@@ -74,6 +74,18 @@ export function CodesView({ user }: { user: SessionUser }) {
   const [editing, setEditing] = useState<CodeTypeRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<CodeTypeRow | null>(null);
   const [restockType, setRestockType] = useState<CodeTypeRow | null>(null);
+
+  // ب-٦: فتح فورم «إضافة كود» من زرار الهيدر — إشارة رقمية بتزيد مع كل ضغطة،
+  // والتغيير بيفتح الفورم (أول تحميل مش بيشغله — useRef للقيمة السابقة)
+  const prevAddSignal = useRef<number | undefined>(openAddSignal);
+  useEffect(() => {
+    if (openAddSignal === undefined) return;
+    if (prevAddSignal.current !== undefined && openAddSignal !== prevAddSignal.current) {
+      setEditing(null);
+      setFormOpen(true);
+    }
+    prevAddSignal.current = openAddSignal;
+  }, [openAddSignal]);
 
   const load = useCallback(async () => {
     try {
@@ -269,17 +281,12 @@ export function CodesView({ user }: { user: SessionUser }) {
       )}
 
       {/* ===== إدارة الأنواع (مدير) ===== */}
+      {/* ب-٦: زرار «إضافة كود» بقى في هيدر الشاشة جنب «إضافة كتاب» — واحد واضح فوق من غير سكرول */}
       {isManager && (
         <SectionCard
           title="أنواع الأكواد"
           icon={<QrCode className="w-4 h-4" />}
         >
-          <div className="flex justify-end mb-2">
-            <button onClick={() => { setEditing(null); setFormOpen(true); }}
-              className="nk-brand-bg text-white text-xs font-extrabold rounded-lg px-3 py-2 inline-flex items-center gap-1.5 shadow active:scale-95">
-              <Plus className="w-3.5 h-3.5" /> إضافة كود
-            </button>
-          </div>
           {types.length === 0 ? (
             <EmptyState title="مفيش أنواع أكواد لسه" hint='اضغط "إضافة كود" وسجّل أول نوع (مثال: كود حصة فيزياء) بسعره.' />
           ) : (
