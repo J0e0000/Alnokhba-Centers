@@ -81,7 +81,12 @@ export function MessagesView({ user }: { user: SessionUser }) {
 
   useEffect(() => { void loadPending(); }, [loadPending]);
   // تحديث الرقم عند أي حدث إشعارات أو رجوع للتاب — من غير ما نقلب الشاشة على تاب تاني
-  // (نفس نمط staff-bell وapprovals)
+  // (نفس نمط staff-bell وapprovals) — المرحلة ٣ + مراجعة اللايف: عدّاد 15 ثانية زي الجرس بالظبط
+  // عشان رسالة جديدة من مدرس تبان في العدّاد والطابور من غير أي ضغطة
+  useEffect(() => {
+    const t = setInterval(() => void loadPending(), 15_000);
+    return () => clearInterval(t);
+  }, [loadPending]);
   useEffect(() => {
     const onEvt = () => void loadPending();
     window.addEventListener("nk-staff-notifs", onEvt);

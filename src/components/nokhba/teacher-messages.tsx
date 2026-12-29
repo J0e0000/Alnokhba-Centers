@@ -73,6 +73,18 @@ export function TeacherMessagesSection(_props: { user: SessionUser }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // تحديث حي: حدث الإشعارات بعد أي قرار + عدّاد 15 ثانية زي الجرس —
+  // رسالة جديدة من بورتال المدرس تظهر في الطابور والعدّاد من غير ضغطة «تحديث الحالات»
+  useEffect(() => {
+    const onEvt = () => load();
+    window.addEventListener("nk-staff-notifs", onEvt);
+    const t = setInterval(() => load(), 15_000);
+    return () => {
+      window.removeEventListener("nk-staff-notifs", onEvt);
+      clearInterval(t);
+    };
+  }, [load]);
+
   async function submitDecision() {
     if (!decide) return;
     setSaveBusy(true);
