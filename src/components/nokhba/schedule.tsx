@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import {
   CalendarDays, Plus, Pencil, Trash2, Copy, DoorClosed, Play,
   MapPin, Loader2, GraduationCap, Building2, X, Check, Ban, Printer, AlertTriangle,
-  Move, Info, CheckCircle2, Users, Percent, Coins, CalendarClock, Lock,
+  Move, Info, CheckCircle2, Users, Percent, Coins, CalendarClock, Lock, CalendarRange,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -16,6 +17,10 @@ import { usePrint, PrintableDaySchedule, type DayScheduleHall } from "./print";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+
+// المرحلة ٢ (REORG-V1): «جدول المدرسين» كانت شريحة جوه ScheduleTabsView اللي اتشالت
+// لأن شريطها الداخلي بقى مكرر مع تابات القسم — والوظيفة نفسها محفوظة هنا كوضع داخلي (chunk منفصل)
+const TeacherSchedulesView = dynamic(() => import("./teacher-schedules").then((m) => m.TeacherSchedulesView), { loading: () => <Loading label="جاري تحميل جدول المدرسين..." /> });
 
 /* ============================================================
    الجدول التفاعلي v2، شبكة القاعات × 7 بلوكات ثابتة (08:00→22:00)
@@ -194,6 +199,8 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
   // السحب والإفلات
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // المرحلة ٢: وضع «جدول المدرسين» — بدل الشريط المكرر القديم
+  const [teacherSchedMode, setTeacherSchedMode] = useState(false);
 
   const cairoNow = cairoToday();
 
@@ -330,6 +337,25 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
 
   const empty = roomRows.length === 0 && offGrid.length === 0;
 
+  // المرحلة ٢: وضع «جدول المدرسين» — نفس الشاشة من غير شريط تابات مكرر، والرجوع بضغطة
+  if (teacherSchedMode) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="جدول المدرسين"
+          subtitle="اختار مدرس وشوف أسبوعه كامل — باليوم والتاريخ والوقت والقاعة والعدد المتوقع"
+          action={
+            <button onClick={() => setTeacherSchedMode(false)}
+              className="border-2 border-border bg-card font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98]">
+              <CalendarDays className="w-4.5 h-4.5" /> الجدول التفاعلي
+            </button>
+          }
+        />
+        <TeacherSchedulesView user={user} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -337,6 +363,10 @@ export function ScheduleView({ user, openSession }: { user: SessionUser; openSes
         subtitle="جدول تفاعلي، كل قاعة صف، وكل بلوك ساعتين عمود"
         action={
           <div className="flex gap-2 flex-wrap">
+            <button onClick={() => setTeacherSchedMode(true)}
+              className="border-2 border-border bg-card font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98]">
+              <CalendarRange className="w-4.5 h-4.5" /> جدول المدرسين
+            </button>
             <button onClick={printSchedule}
               className="border-2 border-[color-mix(in_srgb,var(--c-primary)_35%,white)] bg-card nk-brand-text font-extrabold rounded-xl px-4 py-2.5 flex items-center gap-2 active:scale-[0.98]">
               <Printer className="w-4.5 h-4.5" /> طباعة اليوم

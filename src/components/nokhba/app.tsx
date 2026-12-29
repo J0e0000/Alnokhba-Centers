@@ -117,7 +117,6 @@ const SettingsView = dynamic(() => import("./settings").then((m) => m.SettingsVi
 const SessionLiveView = dynamic(() => import("./session-live").then((m) => m.SessionLiveView), { loading: () => <ViewLoading /> });
 const EmergencyView = dynamic(() => import("./emergency").then((m) => m.EmergencyView), { loading: () => <ViewLoading /> });
 const ApprovalsView = dynamic(() => import("./approvals").then((m) => m.ApprovalsView), { loading: () => <ViewLoading /> });
-const TeacherSchedulesView = dynamic(() => import("./teacher-schedules").then((m) => m.TeacherSchedulesView), { loading: () => <ViewLoading /> });
 const TeacherRequestsView = dynamic(() => import("./teacher-requests").then((m) => m.TeacherRequestsView), { loading: () => <ViewLoading /> });
 const TeacherMyScheduleView = dynamic(() => import("./teacher-my-schedule").then((m) => m.TeacherMyScheduleView), { loading: () => <ViewLoading /> });
 const ExpensesView = dynamic(() => import("./expenses-view").then((m) => m.ExpensesView), { loading: () => <ViewLoading /> });
@@ -129,80 +128,13 @@ const PrefsView = dynamic(() => import("./settings").then((m) => m.PersonalPrefs
 // سدة أمان: أي خطأ وقت تشغيل في فيو مبيهدمش التطبيق كله (كان بيكسر /app في تاب الجلسات الخاصة)
 import { ViewBoundary } from "./view-boundary";
 
-/* ═══ شاشات مدموجة (جولة تبسيط الصفحات) ═══
-   الجداول: المجموعات + جدول المدرسين في شاشة واحدة (كانت teachersched منفصلة)
-   المالية: الحسابات + التقارير في شاشة واحدة (كانت reports منفصلة) */
-
-function SegBtn({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      className={on
-        ? "rounded-lg px-4 py-2 text-xs font-extrabold nk-brand-bg text-white shadow transition active:scale-[0.97]"
-        : "rounded-lg px-4 py-2 text-xs font-extrabold text-muted-foreground hover:bg-muted transition active:scale-[0.97]"}
-    >
-      {children}
-    </button>
-  );
-}
-
-function ScheduleTabsView({ user, openSession }: {
-  user: SessionUser;
-  openSession: (id: string, opts?: { tab?: "overview" | "attendance" | "operations" | "review"; qrFullscreen?: boolean }) => void;
-}) {
-  const [seg, setSeg] = useState<"groups" | "teachers">("groups");
-  return (
-    <div className="space-y-3">
-      <div className="inline-flex rounded-xl border border-border bg-card p-1 gap-1">
-        <SegBtn on={seg === "groups"} onClick={() => setSeg("groups")}>المجموعات</SegBtn>
-        <SegBtn on={seg === "teachers"} onClick={() => setSeg("teachers")}>المدرسين</SegBtn>
-      </div>
-      {seg === "groups" ? <ScheduleView user={user} openSession={openSession} /> : <TeacherSchedulesView user={user} />}
-    </div>
-  );
-}
-
-function FinanceTabsView({ user }: { user: SessionUser }) {
-  const [seg, setSeg] = useState<"ledger" | "reports">("ledger");
-  return (
-    <div className="space-y-3">
-      <div className="inline-flex rounded-xl border border-border bg-card p-1 gap-1">
-        <SegBtn on={seg === "ledger"} onClick={() => setSeg("ledger")}>الحسابات</SegBtn>
-        <SegBtn on={seg === "reports"} onClick={() => setSeg("reports")}>التقارير</SegBtn>
-      </div>
-      {seg === "ledger" ? <AccountingView user={user} /> : <ReportsView user={user} />}
-    </div>
-  );
-}
-
-/* ═══ «حضور اليوم» — شاشة واحدة بدل ٤ تابات فوق (مراجعة 28/12 بند ٢٩) ═══
-   كروت اليوم (الأساسي) · مسح QR · الجلسات الخاصة · لوحة اليوم — كلهم أقسام
-   جوه شاشة واحدة، والتبديل بينهم شرائح صغيرة جوه المحتوى مش شريط تابات مستقل.
-   الوظايف الأربعة كلها محفوظة، واللينكات المباشرة القديمة (#scan/#private) شغالة. */
-function ReceptionTodayView({ user, openSession, goScanForSession, sessionOverride, clearSessionOverride, setView }: {
-  user: SessionUser;
-  openSession: (id: string, opts?: { tab?: "overview" | "attendance" | "operations" | "review"; qrFullscreen?: boolean }) => void;
-  goScanForSession: (id: string) => void;
-  sessionOverride: string | null;
-  clearSessionOverride: () => void;
-  setView: (v: ViewId) => void;
-}) {
-  const [seg, setSeg] = useState<"cards" | "scan" | "private" | "dashboard">("cards");
-  return (
-    <div className="space-y-3">
-      <div className="inline-flex rounded-xl border border-border bg-card p-1 gap-1 max-w-full overflow-x-auto nk-scroll">
-        <SegBtn on={seg === "cards"} onClick={() => setSeg("cards")}>كروت اليوم</SegBtn>
-        <SegBtn on={seg === "scan"} onClick={() => setSeg("scan")}>مسح QR</SegBtn>
-        <SegBtn on={seg === "private"} onClick={() => setSeg("private")}>الجلسات الخاصة</SegBtn>
-        <SegBtn on={seg === "dashboard"} onClick={() => setSeg("dashboard")}>لوحة اليوم</SegBtn>
-      </div>
-      {seg === "cards" && <ReceptionView user={user} />}
-      {seg === "scan" && <ScanView user={user} sessionOverride={sessionOverride} clearSessionOverride={clearSessionOverride} />}
-      {seg === "private" && <PrivateSessionsView />}
-      {seg === "dashboard" && <TodayView user={user} setView={setView} openSession={openSession} goScanForSession={goScanForSession} />}
-    </div>
-  );
-}
+/* ═══ المرحلة ٢ (REORG-V1): الشاشات المدموجة القديمة اتشالت ═══
+   - ScheduleTabsView (المجموعات/المدرسين): الشريط بقى مكرر مع تابات قسم «المجموعات» —
+     و«جدول المدرسين» محفوظ كوضع داخلي جوه ScheduleView نفسها (زرار في الهيدر)
+   - FinanceTabsView (الحسابات/التقارير): الحسابات بتفتح مباشرة، والتقارير بقت تاب مستقل
+     جوه «الإعدادات والتقارير» (case reports)
+   - ReceptionTodayView (كروت/مسح/خاصة/لوحة اليوم): كل الشاشات الأربعة تابات حقيقية
+     جوه تاب «الرئيسية» — اللينكات المباشرة (#scan/#private/#today) شغالة زي ما هي */
 
 // شاشات الأدمن كلها chunk واحد مشترك — بتتحمل بس للبورتال الإداري
 const AdminCentersView = dynamic(() => import("./admin").then((m) => m.AdminCentersView), { loading: () => <ViewLoading /> });
@@ -480,16 +412,9 @@ export function App() {
         );
         break;
       case "reception":
-        content = (
-          <ReceptionTodayView
-            user={user}
-            openSession={openSession}
-            goScanForSession={goScanForSession}
-            sessionOverride={sessionOverride}
-            clearSessionOverride={() => setSessionOverride(null)}
-            setView={(v) => { setView(v); setStudentId(null); setSessionId(null); }}
-          />
-        );
+        // المرحلة ٢: كروت اليوم مباشرة — المسح والجلسات الخاصة ولوحة اليوم تابات جوه «الرئيسية»،
+        // وsessionOverride/goScanForSession بيوصلوا لـScanView من case scan زي ما هم
+        content = <ReceptionView user={user} />;
         break;
       case "payments":
         content = <PaymentsView user={user} />;
@@ -508,7 +433,8 @@ export function App() {
         content = <TeachersView user={user} singleTenant={singleTenant} />;
         break;
       case "schedule":
-        content = <ScheduleTabsView user={user} openSession={openSession} />;
+        // المرحلة ٢: الجداول مباشرة — «جدول المدرسين» زرار جوه الشاشة نفسها
+        content = <ScheduleView user={user} openSession={openSession} />;
         break;
       case "groups":
         content = <GroupsView />;
@@ -523,7 +449,8 @@ export function App() {
         content = <MessagesView user={user} />;
         break;
       case "accounting":
-        content = <FinanceTabsView user={user} />;
+        // المرحلة ٢: الحسابات مباشرة — شريط التقارير اتشال والتقارير تاب مستقل (case reports)
+        content = <AccountingView user={user} />;
         break;
       case "settings":
         content = (
