@@ -1,0 +1,532 @@
+"use client";
+
+/* ============================================================
+   مركز التنبيهات (بند ١١ — الجزء التاني، المالك ٢٨/١٢ ١٨:١٠)
+   ------------------------------------------------------------
+   شاشة واحدة ب٣ تبويبات:
+   · إشعاراتي (StaffNotification) — للكل: فلاتر النوع/المقروء/التاريخ/بحث + تحميل المزيد
+   · رسايل الأهل (NotificationAttempt) — بحالتها الحقيقية: PENDING محضرة ومستنية
+     إرسال يدوي · OPENED · SENT · FAILED بسبب واضح + زرار واتساب لكل سطر.
+     ممنوع أي نص يقول «اتبعتت» من غير تأكيد — الحالة هنا هي الحقيقة.
+   · إعلانات الطلاب (StudentNotification مجمّعة) — للمدير بس.
+   الباج = عدد غير المقروء من نفس الليستة المفلترة، وبيتحدث لحظيًا بعد أي تعليم.
+   التعليم: مقروء فردي + الكل + إرجاع كغير مقروء.
+============================================================ */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Bell, CheckCheck, ChevronDown, ClipboardCheck, UserPlus, Scale, UserCheck, Send,
+  GraduationCap, Inbox, CalendarCheck2, Loader2, Search, MessageCircle, RotateCcw,
+  Users, Megaphone, X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { api, formatDateOf, formatTimeISO12 } from "./lib";
+import { toWaNumber } from "@/lib/wa-number";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+
+/* ─────────────────────────── أنواع ─────────────────────────── */
+
+type StaffNotif = {
+  id: string; type: string; title: string; body: string;
+  link: string | null; refId: string | null; read: boolean; createdAt: string;
+};
+
+type ParentAttempt = {
+  id: string; template: string; status: "PENDING" | "OPENED" | "SENT" | "FAILED";
+  recipient: string; createdAt: string; error: string | null; body: string;
+  student: { name: string; code: string } | null;
+};
+
+type StudentAgg = { type: string; title: string; count: number; unread: number; lastAt: string | null };
+
+const STAFF_TYPE_LABEL: Record<string, string> = {
+  APPROVAL_REQUEST: "طلب موافقة",
+  APPROVAL_DECIDED: "قرار موافقة",
+  SIGNUP_REQUEST: "طلب انضمام",
+  ATTENDANCE: "حضور",
+  PUBLISH: "نشر",
+  ENROLLMENT: "تسجيل",
+  TEACHER_REQUEST: "طلب مدرس",
+  TEACHER_REQUEST_DECIDED: "قرار طلب مدرس",
+  SYSTEM: "النظام",
+};
+
+const STAFF_TYPES = Object.keys(STAFF_TYPE_LABEL);
+
+const STUDENT_TYPE_LABEL: Record<string, string> = {
+  ANNOUNCEMENT: "إعلان",
+  SCHEDULE_CHANGE: "تغيير جدول",
+  TIME_CHANGE: "تغيير ميعاد",
+  LOCATION_CHANGE: "تغيير مكان",
+  PAYMENT: "دفعة",
+  REFUND: "استرداد",
+  ADJUSTMENT: "تسوية",
+  ATTENDANCE: "حضور",
+  WALLET: "محفظة",
+  QUIZ: "كويز",
+};
+
+const STUDENT_TYPES = Object.keys(STUDENT_TYPE_LABEL);
+
+const PARENT_STATUS_META: Record<ParentAttempt["status"], { label: string; cls: string }> = {
+  PENDING: { label: "محضرة — مستنية إرسال يدوي", cls: "bg-muted text-muted-foreground border-border" },
+  OPENED: { label: "اتفتح واتساب", cls: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300" },
+  SENT: { label: "اتبعتت ✓ (مؤكدة يدوي)", cls: "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300" },
+  FAILED: { label: "فشلت", cls: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300" },
+};
+
+const TYPE_ICON: Record<string, React.ReactNode> = {
+  APPROVAL_REQUEST: <ClipboardCheck className="w-4 h-4" />,
+  APPROVAL_DECIDED: <Scale className="w-4 h-4" />,
+  SIGNUP_REQUEST: <UserPlus className="w-4 h-4" />,
+  ATTENDANCE: <UserCheck className="w-4 h-4" />,
+  PUBLISH: <Send className="w-4 h-4" />,
+  ENROLLMENT: <GraduationCap className="w-4 h-4" />,
+  TEACHER_REQUEST: <Inbox className="w-4 h-4" />,
+  TEACHER_REQUEST_DECIDED: <CalendarCheck2 className="w-4 h-4" />,
+  SYSTEM: <Bell className="w-4 h-4" />,
+};
+
+/** فتح واتساب برسالة جاهزة — نفس قاعدة تسليم wa.me اليدوي (مفيش إرسال آلي) */
+function waLink(phone: string, body: string): string {
+  const p = toWaNumber(phone) ?? "";
+  return p ? `https://wa.me/${p}?text=${encodeURIComponent(body)}` : "";
+}
+
+function notifyBellRefresh() {
+  window.dispatchEvent(new CustomEvent("nk-staff-notifs"));
+}
+
+/* ─────────────────────────── الفلاتر ─────────────────────────── */
+
+type Filters = { type: string; read: string; from: string; to: string; q: string };
+
+const EMPTY_FILTERS: Filters = { type: "", read: "all", from: "", to: "", q: "" };
+
+function FilterBar({ f, setF, typeMode }: { f: Filters; setF: (f: Filters) => void; typeMode: "select" | "staff" | "text" }) {
+  const inputCls = "h-9 rounded-lg border border-input bg-card px-2.5 text-xs font-bold";
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <div className="relative min-w-[150px] flex-1">
+        <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+        <input
+          value={f.q}
+          onChange={(e) => setF({ ...f, q: e.target.value })}
+          placeholder="بحث في النص…"
+          className={cn(inputCls, "w-full pr-8")}
+          aria-label="بحث نصي"
+        />
+      </div>
+      {typeMode === "staff" ? (
+        <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={inputCls} aria-label="فلتر النوع">
+          <option value="">كل الأنواع</option>
+          {STAFF_TYPES.map((tp) => <option key={tp} value={tp}>{STAFF_TYPE_LABEL[tp]}</option>)}
+        </select>
+      ) : typeMode === "select" ? (
+        <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={inputCls} aria-label="فلتر النوع">
+          <option value="">كل الأنواع</option>
+          {STUDENT_TYPES.map((tp) => <option key={tp} value={tp}>{STUDENT_TYPE_LABEL[tp]}</option>)}
+        </select>
+      ) : (
+        <input value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} placeholder="نوع الرسالة (مثل: حضور)" className={inputCls} aria-label="فلتر النوع" />
+      )}
+      <select value={f.read} onChange={(e) => setF({ ...f, read: e.target.value })} className={inputCls} aria-label="فلتر المقروء">
+        <option value="all">الكل</option>
+        <option value="unread">غير مقروء</option>
+        <option value="read">مقروء</option>
+      </select>
+      <input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className={inputCls} aria-label="من تاريخ" />
+      <input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className={inputCls} aria-label="لتاريخ" />
+      {(f.q || f.type || f.read !== "all" || f.from || f.to) && (
+        <button onClick={() => setF({ ...EMPTY_FILTERS })} className="rounded-lg border border-border px-2 py-1.5 text-[11px] font-extrabold hover:bg-muted flex items-center gap-1">
+          <X className="w-3 h-3" /> مسح الفلاتر
+        </button>
+      )}
+    </div>
+  );
+}
+
+function LoadMore({ loaded, total, busy, onClick }: { loaded: number; total: number; busy: boolean; onClick: () => void }) {
+  if (loaded >= total) {
+    return total > 0 ? <p className="text-center text-[11px] font-bold text-muted-foreground py-2">خلصنا — {total} سطر</p> : null;
+  }
+  return (
+    <button onClick={onClick} disabled={busy} className="w-full rounded-xl border border-border py-2.5 text-xs font-extrabold hover:bg-muted flex items-center justify-center gap-1.5 disabled:opacity-60">
+      {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ChevronDown className="w-3.5 h-3.5" />}
+      تحميل المزيد ({loaded} من {total})
+    </button>
+  );
+}
+
+/* ─────────────────────────── تبويب إشعاراتي ─────────────────────────── */
+
+export function StaffNotifsPanel({ compact = false }: { compact?: boolean }) {
+  const [items, setItems] = useState<StaffNotif[]>([]);
+  const [total, setTotal] = useState(0);
+  const [unread, setUnread] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState<Filters>({ ...EMPTY_FILTERS });
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const pageSize = compact ? 15 : 25;
+
+  const load = useCallback(async (page: number, append: boolean, fl: Filters) => {
+    const ps = new URLSearchParams({ tab: "staff", page: String(page), pageSize: String(pageSize) });
+    if (fl.q) ps.set("q", fl.q);
+    if (fl.type) ps.set("type", fl.type);
+    if (fl.read !== "all") ps.set("read", fl.read);
+    if (fl.from) ps.set("from", fl.from);
+    if (fl.to) ps.set("to", fl.to);
+    try {
+      const d = await api<{ total: number; unread: number; notifications: StaffNotif[] }>(`/api/notifications/staff?${ps}`, { silent: true });
+      setItems((cur) => (append ? [...cur, ...d.notifications] : d.notifications));
+      setTotal(d.total);
+      setUnread(d.unread);
+    } catch { /* silent */ }
+  }, [pageSize]);
+
+  // التحميل الأول + إعادة التحميل مع أي تغيير فلتر (من معالج الحدث مش من الإيفكت مباشرة)
+  useEffect(() => {
+    setLoading(true);
+    load(1, false, f).finally(() => setLoading(false));
+  }, [f, load]);
+
+  async function mark(id: string, action: "read" | "unread") {
+    try {
+      await api("/api/notifications/staff", { method: "POST", body: { action, id }, silent: true });
+      setItems((list) => list.map((n) => (n.id === id ? { ...n, read: action === "read" } : n)));
+      setUnread((u) => Math.max(0, Math.min(total, u + (action === "read" ? -1 : 1))));
+      notifyBellRefresh();
+    } catch { /* silent */ }
+  }
+
+  async function markAll() {
+    try {
+      await api("/api/notifications/staff", { method: "POST", body: { action: "readAll" }, silent: true });
+      setItems((list) => list.map((n) => ({ ...n, read: true })));
+      setUnread(0);
+      notifyBellRefresh();
+    } catch { /* silent */ }
+  }
+
+  function onPick(n: StaffNotif) {
+    if (!n.read) void mark(n.id, "read");
+    if (!n.link) return;
+    if (typeof window !== "undefined") {
+      const admin = new URLSearchParams(window.location.search).get("view") === undefined && window.location.pathname.includes("/admin");
+      window.dispatchEvent(new CustomEvent(admin ? "nk-navigate-admin" : "nk-navigate", { detail: { view: n.link } }));
+    }
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <FilterBar f={f} setF={setF} typeMode="staff" />
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-extrabold text-muted-foreground">
+          {total} إشعار · <span className={unread > 0 ? "text-rose-600 dark:text-rose-400" : ""}>{unread} غير مقروء</span>
+        </p>
+        {unread > 0 && (
+          <button onClick={markAll} className="text-[11px] font-extrabold nk-brand-text hover:underline flex items-center gap-1">
+            <CheckCheck className="w-3.5 h-3.5" /> قراءة الكل
+          </button>
+        )}
+      </div>
+
+      {loading && items.length === 0 ? (
+        <div className="py-10 grid place-items-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /></div>
+      ) : items.length === 0 ? (
+        <p className="py-10 text-center text-xs font-bold text-muted-foreground">مفيش إشعارات بالفلاتر دي.</p>
+      ) : (
+        <ul className={cn("divide-y divide-border rounded-xl border border-border overflow-hidden", compact && "max-h-[60vh] overflow-y-auto nk-scroll")}>
+          {items.map((n) => {
+            const expanded = expandedId === n.id;
+            return (
+              <li key={n.id} className={cn(!n.read && "bg-sky-50/60 dark:bg-sky-950/60")}>
+                <div className="flex items-start gap-3 px-3 py-2.5">
+                  <span className={cn(
+                    "w-8 h-8 rounded-xl grid place-items-center shrink-0",
+                    !n.read ? "nk-brand-grad text-white" : "bg-muted text-muted-foreground",
+                  )}>
+                    {TYPE_ICON[n.type] ?? TYPE_ICON.SYSTEM}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <button onClick={() => { setExpandedId(expanded ? null : n.id); if (!n.read) void mark(n.id, "read"); }} className="w-full text-start">
+                      <span className="block text-[13px] font-extrabold">{n.title}</span>
+                      <span className={cn("block text-[11px] text-muted-foreground font-semibold leading-relaxed", !expanded && "line-clamp-2")}>{n.body}</span>
+                    </button>
+                    <span className="flex items-center gap-2 mt-0.5">
+                      <span className="block text-[10px] text-muted-foreground/80 font-bold">{STAFF_TYPE_LABEL[n.type] ?? n.type} · {formatDateOf(n.createdAt)} {formatTimeISO12(n.createdAt)}</span>
+                      {n.link && expanded && (
+                        <button onClick={() => onPick(n)} className="text-[11px] font-extrabold nk-brand-text hover:underline">فتح الشاشة ←</button>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex flex-col items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => mark(n.id, n.read ? "unread" : "read")}
+                      title={n.read ? "إرجاع كغير مقروء" : "تعليم مقروء"}
+                      className="w-7 h-7 rounded-lg grid place-items-center text-muted-foreground hover:bg-muted transition"
+                    >
+                      {n.read ? <RotateCcw className="w-3.5 h-3.5" /> : <CheckCheck className="w-3.5 h-3.5" />}
+                    </button>
+                    {!n.read && <span className="w-2 h-2 rounded-full bg-rose-500" aria-hidden />}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <LoadMore loaded={items.length} total={total} busy={busy} onClick={() => { setBusy(true); load(items.length / pageSize + 1, true, f).finally(() => setBusy(false)); }} />
+    </div>
+  );
+}
+
+/* ─────────────────────────── تبويب رسايل الأهل ─────────────────────────── */
+
+function ParentMessagesPanel() {
+  const [items, setItems] = useState<ParentAttempt[]>([]);
+  const [total, setTotal] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState<Filters>({ ...EMPTY_FILTERS });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const pageSize = 25;
+
+  const load = useCallback(async (page: number, append: boolean, fl: Filters) => {
+    const ps = new URLSearchParams({ tab: "parents", page: String(page), pageSize: String(pageSize) });
+    if (fl.q) ps.set("q", fl.q);
+    if (fl.type) ps.set("type", fl.type);
+    if (fl.read !== "all") ps.set("read", fl.read);
+    if (fl.from) ps.set("from", fl.from);
+    if (fl.to) ps.set("to", fl.to);
+    try {
+      const d = await api<{ total: number; pendingCount: number; attempts: ParentAttempt[] }>(`/api/notifications/staff?${ps}`, { silent: true });
+      setItems((cur) => (append ? [...cur, ...d.attempts] : d.attempts));
+      setTotal(d.total);
+      setPendingCount(d.pendingCount);
+    } catch { /* silent */ }
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    load(1, false, f).finally(() => setLoading(false));
+  }, [f, load]);
+
+  const statusChips: { id: string; label: string }[] = [
+    { id: "", label: "الكل" },
+    { id: "PENDING", label: "محضرة" },
+    { id: "OPENED", label: "اتفتح واتساب" },
+    { id: "SENT", label: "اتبعتت" },
+    { id: "FAILED", label: "فشلت" },
+  ];
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={cn(
+          "rounded-full border px-3 py-1 text-[11px] font-extrabold",
+          pendingCount > 0 ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300" : "bg-muted text-muted-foreground border-border",
+        )}>
+          مستنية إرسال: {pendingCount}
+        </span>
+        <span className="text-[10.5px] font-bold text-muted-foreground">التسليم يدوي عبر واتساب — الحالة هنا هي الحقيقة، ومفيش حاجة بتبعت لوحدها.</span>
+      </div>
+      <FilterBar f={f} setF={setF} typeMode="text" />
+      <div className="flex gap-1.5 flex-wrap">
+        {statusChips.map((c) => (
+          <button
+            key={c.id || "all"}
+            onClick={() => setF({ ...f, read: c.id === "PENDING" ? "unread" : c.id ? "read" : "all", type: f.type })}
+            className={cn(
+              "rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition",
+              (c.id === "" && f.read === "all") || (c.id === "PENDING" && f.read === "unread") || (c.id && c.id !== "PENDING" && f.read === "read")
+                ? "nk-brand-bg text-white" : "border border-border hover:bg-muted",
+            )}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {loading && items.length === 0 ? (
+        <div className="py-10 grid place-items-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /></div>
+      ) : items.length === 0 ? (
+        <p className="py-10 text-center text-xs font-bold text-muted-foreground">مفيش رسايل بالفلاتر دي.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {items.map((a) => {
+            const meta = PARENT_STATUS_META[a.status] ?? PARENT_STATUS_META.PENDING;
+            const open = openId === a.id;
+            const wa = waLink(a.recipient, a.body);
+            return (
+              <div key={a.id} className="rounded-xl border border-border bg-card">
+                <button onClick={() => setOpenId(open ? null : a.id)} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-start hover:bg-muted/40 transition" aria-expanded={open}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-extrabold truncate">
+                      {a.student?.name ?? "طالب محذوف"} <span className="text-[11px] font-bold text-muted-foreground">{a.student?.code ? `· ${a.student.code}` : ""}</span>
+                    </span>
+                    <span className="block text-[11px] font-bold text-muted-foreground truncate">
+                      {a.template} · {formatDateOf(a.createdAt)} · {formatTimeISO12(a.createdAt)}
+                    </span>
+                  </span>
+                  <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap", meta.cls)}>{meta.label}</span>
+                  <ChevronDown className={cn("w-4 h-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} aria-hidden />
+                </button>
+                {open && (
+                  <div className="px-3 pb-3 space-y-2">
+                    <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-[var(--ok-wash-mint)] dark:bg-emerald-950/30 p-3">
+                      <p className="text-[10.5px] font-extrabold text-muted-foreground m-0 mb-1">النص اللي جهّزه النظام (تمام زي ما وصل):</p>
+                      <p className="text-[13px] font-semibold leading-relaxed whitespace-pre-wrap m-0">{a.body}</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-[11px] font-bold text-muted-foreground m-0">
+                        المستلم: <span dir="ltr">{a.recipient || "—"}</span>
+                        {a.error ? ` · ${a.error}` : ""}
+                      </p>
+                      {wa ? (
+                        <a
+                          href={wa}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setOpenId(null)}
+                          className="rounded-xl bg-[var(--whatsapp)] text-white font-extrabold px-3 py-2 text-xs flex items-center gap-1.5 active:scale-[0.97] transition"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" /> افتح واتساب
+                        </a>
+                      ) : (
+                        <span className="text-[11px] font-extrabold text-rose-600">مفيش رقم واتساب صحيح للمستلم</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <LoadMore loaded={items.length} total={total} busy={busy} onClick={() => { setBusy(true); load(items.length / pageSize + 1, true, f).finally(() => setBusy(false)); }} />
+    </div>
+  );
+}
+
+/* ─────────────────────────── تبويب إعلانات الطلاب (مجمّعة) ─────────────────────────── */
+
+function StudentAnnouncementsPanel() {
+  const [rows, setRows] = useState<StudentAgg[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState<Filters>({ ...EMPTY_FILTERS });
+  const pageSize = 25;
+  const [page, setPage] = useState(1);
+
+  const load = useCallback(async (p: number, fl: Filters) => {
+    const ps = new URLSearchParams({ tab: "students", page: String(p), pageSize: String(pageSize) });
+    if (fl.q) ps.set("q", fl.q);
+    if (fl.type) ps.set("type", fl.type);
+    if (fl.from) ps.set("from", fl.from);
+    if (fl.to) ps.set("to", fl.to);
+    try {
+      const d = await api<{ total: number; groups: StudentAgg[] }>(`/api/notifications/staff?${ps}`, { silent: true });
+      setRows((cur) => (p === 1 ? d.groups : [...cur, ...d.groups]));
+      setTotal(d.total);
+    } catch { /* silent */ }
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    setPage(1);
+    load(1, f).finally(() => setLoading(false));
+  }, [f, load]);
+
+  return (
+    <div className="space-y-2.5">
+      <p className="text-[10.5px] font-bold text-muted-foreground">كل رسالة وصلت لطلاب السنتر مجمّعة بالنوع والعنوان — «غير مقروء» يعني لسه مفتحش أصلًا في بورتال الطالب.</p>
+      <FilterBar f={f} setF={setF} typeMode="select" />
+      {loading && rows.length === 0 ? (
+        <div className="py-10 grid place-items-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /></div>
+      ) : rows.length === 0 ? (
+        <p className="py-10 text-center text-xs font-bold text-muted-foreground">مفيش إعلانات/رسايل طلاب بالفلاتر دي.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-xl border border-border overflow-hidden">
+          {rows.map((g, i) => (
+            <li key={`${g.type}|${g.title}|${i}`} className="flex items-start gap-3 px-3 py-2.5">
+              <span className="w-8 h-8 rounded-xl grid place-items-center shrink-0 bg-muted text-muted-foreground">
+                {g.type === "ANNOUNCEMENT" ? <Megaphone className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-extrabold truncate">{g.title}</p>
+                <p className="text-[11px] font-bold text-muted-foreground">
+                  {STUDENT_TYPE_LABEL[g.type] ?? g.type} · {g.count} طالب استلموه
+                  {g.unread > 0 ? ` · ${g.unread} غير مقروء` : " · الكل فتحوه"}
+                  {g.lastAt ? ` · آخر واحدة ${formatDateOf(g.lastAt)}` : ""}
+                </p>
+              </div>
+              {g.unread > 0 && <span className="shrink-0 rounded-full bg-rose-600 text-white text-[10px] font-extrabold px-2 py-0.5">{g.unread}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <LoadMore loaded={page * pageSize} total={total} busy={busy} onClick={() => { const np = page + 1; setPage(np); setBusy(true); load(np, f).finally(() => setBusy(false)); }} />
+    </div>
+  );
+}
+
+/* ─────────────────────────── الشاشة الكاملة ─────────────────────────── */
+
+export function NotificationsCenter({ open, onClose, user }: {
+  open: boolean;
+  onClose: () => void;
+  user: { role: string };
+}) {
+  const [tab, setTab] = useState<"staff" | "parents" | "students">("staff");
+  const isManager = user.role === "MANAGER";
+
+  useEffect(() => {
+    if (open) setTab("staff");
+  }, [open]);
+
+  const tabs = useMemo(() => {
+    const out: { id: typeof tab; label: string }[] = [{ id: "staff", label: "إشعاراتي" }];
+    out.push({ id: "parents", label: "رسايل الأهل" });
+    if (isManager) out.push({ id: "students", label: "إعلانات الطلاب" });
+    return out;
+  }, [isManager]);
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto nk-scroll">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Bell className="w-4.5 h-4.5" /> مركز التنبيهات
+          </DialogTitle>
+          <DialogDescription className="text-[11px]">
+            كل التنبيهات في مكان واحد — بحالتها الفعلية وفلاتر توصل للي انت بتدور عليه.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-1.5 flex-wrap pb-1">
+          {tabs.map((tb) => (
+            <button
+              key={tb.id}
+              onClick={() => setTab(tb.id)}
+              className={cn(
+                "rounded-lg px-3 py-1.5 text-xs font-extrabold transition",
+                tab === tb.id ? "nk-brand-bg text-white" : "border border-border hover:bg-muted",
+              )}
+              aria-pressed={tab === tb.id}
+            >
+              {tb.label}
+            </button>
+          ))}
+        </div>
+        {tab === "staff" && <StaffNotifsPanel />}
+        {tab === "parents" && <ParentMessagesPanel />}
+        {tab === "students" && <StudentAnnouncementsPanel />}
+      </DialogContent>
+    </Dialog>
+  );
+}

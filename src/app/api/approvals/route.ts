@@ -220,7 +220,7 @@ export const POST = handler(async (req: Request) => {
     body: `${user.name} طلب ${TYPE_LABEL[type]}${student ? ` للطالب ${student.name} (كود ${student.code})` : ""}${payload.sessionLabel ? ` — حصة ${payload.sessionLabel}` : ""}${payload.groupLabel ? ` — ${payload.groupLabel}` : ""}. السبب: ${reason}`,
     link: "approvals",
     refId: request.id,
-  });
+  }, { exceptUserId: user.id });
 
   await logAudit({
     user,
@@ -312,7 +312,7 @@ export const PATCH = handler(async (req: Request) => {
       body: `المدير ${user.name} رفض طلب ${TYPE_LABEL[type]}${request.amount ? ` (${toEGP(Math.abs(request.amount)).toLocaleString("en-EG")} ج)` : ""}. السبب: ${note}`,
       link: "payments",
       refId: request.id,
-    });
+    }, { exceptUserId: user.id });
     return ok({ ok: true, status: "REJECTED" });
   }
 
@@ -441,7 +441,7 @@ export const PATCH = handler(async (req: Request) => {
     body: `المدير ${user.name} اعتمد ${TYPE_LABEL[type]}${amountLabel2}${result.executedTxnId ? " — اتنفذت فورًا" : ""}.${result.executedNote ? ` ${result.executedNote}` : ""}`,
     link: "payments",
     refId: request.id,
-  });
+  }, { exceptUserId: user.id });
 
   return ok({ ok: true, status: "APPROVED", executedTxnId: result.executedTxnId, note: result.executedNote });
 });

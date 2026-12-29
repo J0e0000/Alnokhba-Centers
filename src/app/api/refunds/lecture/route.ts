@@ -147,7 +147,7 @@ export const POST = handler(async (req: Request) => {
     title: `إلغاء محاضرة — سياسة ${policy}`,
     body: `${user.name} لغى «${label}»: ${results.length} مستحق، ${toEGP(totalCash).toLocaleString("en-EG")} ج نقدًا + ${toEGP(totalWallet).toLocaleString("en-EG")} ج رصيد. السبب: ${reason}`,
     link: "accounting", refId: sessionId,
-  });
+  }, { exceptUserId: user.id });
 
   return ok({
     ok: true,

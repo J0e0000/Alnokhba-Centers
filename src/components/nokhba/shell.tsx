@@ -19,6 +19,7 @@ import { loadTourLocal, pushTourProgress, saveTourLocal, startServerToursFetch, 
 import { HelpButton } from "./help";
 import { CENTER_TOUR, RECEPTION_TOUR, ADMIN_TOUR } from "./help-content";
 import { StaffNotificationsBell } from "./staff-bell";
+import { STAFF_ROLE_ALLOWED } from "@/lib/nav-roles";
 import { AgentDock } from "./agent";
 import { UndoRedoButtons } from "./undo-buttons";
 import {
@@ -209,23 +210,12 @@ const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
   seo: "SEO",
 };
 
-/** الوظائف المسموحة لكل دور، نفس قواعد النظام القديم بالظبط
+/** الوظائف المسموحة لكل دور — القايمة نفسها في src/lib/nav-roles.ts (مصدر واحد
+ *  مشترك مع السيرفر: staff-notify.ts بيتحقق من لينك الإشعار قبل الكتابة، بند ١١-٦)
  *  الاستقبال: «التقارير» مش في القائمة تاريخيًا، بس كانت متاحة بالرابط المباشر
  *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد
  *  (المدير بياخد كل شاشات الـHUBS — الطوارئ والموافقات بقوا جوه تاب الإعدادات وإدارة المركز) */
-const ROLE_ALLOWED: Record<StaffRole, ViewId[]> = {
-  // المدير: كل الشاشات — بالاسم الصريح بعد دمج الاستقبال (الحضور/الجلسات/لوحة اليوم
-  // مش تابات فوق بعد كده، بس لينكاتها المباشرة لسه شغالة)
-  MANAGER: [
-    "reception", "scan", "private", "home",
-    "students", "messages", "payments", "ledger", "accounting", "expenses", "books",
-    "groups", "schedule", "myschedule", "teachers", "teachrequests",
-    "settings", "approvals", "emergency", "reglink", "prefs", "help",
-  ],
-  RECEPTIONIST: ["reception", "scan", "private", "home", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests", "prefs"],
-  // المدرس: home + رسايله + الجداول + جدولي (السيرفر بيفرض ملكية كل حاجة)
-  TEACHER: ["home", "messages", "schedule", "myschedule", "prefs"],
-};
+const ROLE_ALLOWED = STAFF_ROLE_ALLOWED as unknown as Record<StaffRole, ViewId[]>;
 
 /** مُصدّرة كمان لواجهة Nova، نفس قواعد الأدوار بالظبط بدون تكرار المنطق */
 export function tabsForRole(role: StaffRole): HubDef[] {

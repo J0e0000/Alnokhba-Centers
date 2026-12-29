@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap, Inbox, CalendarCheck2 } from "lucide-react";
+import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap, Inbox, CalendarCheck2, LayoutList } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, formatDateTimeAR } from "./lib";
 import { t } from "@/lib/lang";
+import { NotificationsCenter } from "./notifications-center";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
@@ -49,12 +50,16 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
   const [loading, setLoading] = useState(false);
   const [primed, setPrimed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // بند ١١: مركز التنبيهات — الشاشة الكاملة بتتفتح من الجرس
+  const [centerOpen, setCenterOpen] = useState(false);
+  const [viewerRole, setViewerRole] = useState<string>("");
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ unread: number; notifications: StaffNotif[] }>("/api/notifications/staff", { silent: true });
+      const d = await api<{ unread: number; notifications: StaffNotif[]; viewerRole?: string }>("/api/notifications/staff", { silent: true });
       setItems(d.notifications);
       setUnread(d.unread);
+      if (d.viewerRole) setViewerRole(d.viewerRole);
       setPrimed(true);
     } catch { /* silent */ }
   }, []);
@@ -134,11 +139,21 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
             <Bell className="w-4 h-4 text-muted-foreground" /> الإشعارات
             {unread > 0 && <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">({unread} جديد)</span>}
           </h3>
-          {unread > 0 && (
-            <button onClick={markAll} className="text-[11px] font-extrabold nk-brand-text hover:underline flex items-center gap-1">
-              <CheckCheck className="w-3.5 h-3.5" /> قراءة الكل
+          <div className="flex items-center gap-2">
+            {unread > 0 && (
+              <button onClick={markAll} className="text-[11px] font-extrabold nk-brand-text hover:underline flex items-center gap-1">
+                <CheckCheck className="w-3.5 h-3.5" /> قراءة الكل
+              </button>
+            )}
+            {/* بند ١١: زرار الشاشة الكاملة — فلاتر + رسايل الأهل + إعلانات الطلاب */}
+            <button
+              onClick={() => { setOpen(false); setCenterOpen(true); }}
+              title="مركز التنبيهات — فلاتر ورسايل الأهل وإعلانات الطلاب"
+              className="rounded-lg border border-border bg-card px-2 py-1 text-[11px] font-extrabold hover:bg-muted flex items-center gap-1"
+            >
+              <LayoutList className="w-3.5 h-3.5" /> المركز
             </button>
-          )}
+          </div>
         </div>
         <div className="max-h-96 overflow-y-auto nk-scroll">
           {!primed ? (
@@ -205,6 +220,7 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
           )}
         </div>
       </PopoverContent>
+      <NotificationsCenter open={centerOpen} onClose={() => setCenterOpen(false)} user={{ role: viewerRole }} />
     </Popover>
   );
 }

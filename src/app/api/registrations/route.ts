@@ -141,7 +141,7 @@ export const PATCH = handler(async (req: Request) => {
     await notifyStaff(
       user.centerId,
       { type: "APPROVAL_DECIDED", title: `اتعمل حساب للمدرس ${teacher.name}`, body: `اسم المستخدم ${newUser.username} — صلاحيات المدرس الافتراضية.`, link: "teachers", refId: teacher.id },
-      { roles: ["MANAGER"] },
+      { roles: ["MANAGER"], exceptUserId: user.id },
     ).catch(() => {});
     return ok({ ok: true, userId: newUser.id, username: newUser.username, initialPassword });
   }
@@ -178,7 +178,7 @@ export const PATCH = handler(async (req: Request) => {
     await notifyStaff(
       user.centerId,
       { type: "APPROVAL_DECIDED", title: `اتعتمد تسجيل المدرس ${sub.name}`, body: "كود دخول البورتال اتولد — ابعته للمدرس بنفسك. حساب موظف لسه متعملش (قرار منفصل).", link: "teachers", refId: teacher.id },
-      { roles: ["MANAGER"] },
+      { roles: ["MANAGER"], exceptUserId: user.id },
     ).catch(() => {});
     await logAudit({
       user, action: "اعتماد تسجيل مدرس من رابط التسجيل", entity: "TEACHER", entityId: teacher.id,

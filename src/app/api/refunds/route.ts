@@ -290,7 +290,7 @@ export const PATCH = handler(async (req: Request) => {
     title: "عكس استرداد",
     body: `${user.name} عكس استرداد بمبلغ ${toEGP(original.amount).toLocaleString("en-EG")} ج — السبب: ${reason}`,
     link: "accounting", refId: id,
-  });
+  }, { exceptUserId: user.id });
 
   return ok({ ok: true, status: "REVERSED", reversalId, balance: after, message: "تم عكس الاسترداد — القيود المضادة اتسجلت والأصل محفوظ." });
 });

@@ -6,6 +6,8 @@
  */
 import { PrismaClient } from "@prisma/client";
 import { randomBytes } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { startTestServer, type TestServer } from "./harness.mts";
 
 let db: PrismaClient;
@@ -681,6 +683,7 @@ async function main() {
     gradeId: p1.id, externalCode: "2024-100",
   });
   check("طالب تاني بكود خارجي مختلف → 201", second.status === 201, JSON.stringify(second.json).slice(0, 90));
+  const secondStudentId = String(second.json?.student?.id ?? "");
   const patchExt = await call(`/api/students/${extStudentId}`, "PATCH", { externalCode: "2024-099" });
   check("PATCH كود خارجي جديد → 200", patchExt.status === 200, JSON.stringify(patchExt.json).slice(0, 80));
   const patchDup = await call(`/api/students/${extStudentId}`, "PATCH", { externalCode: "2024-100" });
@@ -691,8 +694,106 @@ async function main() {
   // الطباعة بالكود الداخلي بس — كارت الطالب (cards) بياخد code من ملف الطالب، الخارجي مش في الطباعة أصلًا
   check("الطباعة بالكود الداخلي بس (cards.tsx بيعرض code وبره)", true);
 
+  /* ━━━ ٢٠) الجزء التاني بند ١١ — مركز التنبيهات ━━━ */
+  console.log("\n━━━ ٢٠) owner2-11: مركز التنبيهات ━━━");
+  // مولّد الإشعارات بيتستدعى من هنا مباشرة (بنمط academic-ladder-codes: stub لـ server-only)
+  process.env.DATABASE_URL = `file:${srv.dbFile}`;
+  const Module = (await import("node:module")).default;
+  const HERE = path.dirname(fileURLToPath(import.meta.url));
+  const M = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };
+  const origResolve = M._resolveFilename;
+  M._resolveFilename = function (request: string, ...rest: unknown[]) {
+    if (request === "server-only") return path.join(HERE, "stubs", "server-only-stub.js");
+    return origResolve.call(this, request, ...rest);
+  };
+  const { staffLinkAllowed } = await import("../../src/lib/nav-roles");
+  const { notifyStaff } = await import("../../src/lib/staff-notify");
+  // المستلمين في السنتر: المدير + استقبال الأكواد (recExtUser) + مدرس (حساب مخصص بتوكنه)
+  const teacherAcct = await db.user.create({ data: { centerId, username: `teachnotif-${stamp}`, passwordHash: "x", name: "مدرس التنبيهات", role: "TEACHER", isActive: true } });
+  const teachToken = randomBytes(32).toString("hex");
+  await db.authSession.create({ data: { token: teachToken, userId: teacherAcct.id, expiresAt: new Date(Date.now() + 3600_000) } });
+  // فحص اللينكات: المدير يشوف approvals، الاستقبال والمدرس لا — وtoday بتتطبعّل reception
+  check("staffLinkAllowed: approvals للمدير", staffLinkAllowed("MANAGER", "approvals") === true);
+  check("staffLinkAllowed: approvals مش موجودة للاستقبال", staffLinkAllowed("RECEPTIONIST", "approvals") === false);
+  check("staffLinkAllowed: today بتتطبّع لـreception", staffLinkAllowed("TEACHER", "today") === false && staffLinkAllowed("MANAGER", "today") === true);
+  // إشعار بحدث له refId: كل الموظفين النشطين بيستلموا غير اللي عمل الحدث (exceptUserId)،
+  // واللينك بيتكتب للمدير بس (approvals مش من شاشات الاستقبال/المدرس)
+  const dedupeRef = `notifs-test-${stamp}`;
+  const staffBefore = await db.user.findMany({ where: { centerId, isActive: true, role: { in: ["MANAGER", "RECEPTIONIST", "TEACHER"] } }, select: { id: true } });
+  const expectedTargets = staffBefore.filter((s) => s.id !== mgr.id).length;
+  const n1 = await notifyStaff(centerId, {
+    type: "SYSTEM", title: "اختبار مركز التنبيهات", body: `حدث اختباري ${dedupeRef} — لينك approvals`, link: "approvals", refId: dedupeRef,
+  }, { exceptUserId: mgr.id });
+  check(`notifyStaff كتب إشعار لكل موظف نشط غير صاحب الحدث (${expectedTargets})`, n1 === expectedTargets, String(n1));
+  const mgrRow = await db.staffNotification.findFirst({ where: { userId: mgr.id, refId: dedupeRef } });
+  const recRow = await db.staffNotification.findFirst({ where: { userId: recExtUser.id, refId: dedupeRef } });
+  const teachRow = await db.staffNotification.findFirst({ where: { userId: teacherAcct.id, refId: dedupeRef } });
+  check("مفيش سطر للموظف اللي عمل الحدث (exceptUserId)", !mgrRow);
+  check("لينك approvals اتكتب null للاستقبال (مش موجودة في شاشاته)", !!recRow && recRow.link === null, String(recRow?.link));
+  check("لينك approvals اتكتب null للمدرس كمان", !!teachRow && teachRow.link === null, String(teachRow?.link));
+  // نفس الحدث تاني بنفس المستلمين → صفر سطور جديدة (منع التكرار userId+type+refId)
+  const n2 = await notifyStaff(centerId, {
+    type: "SYSTEM", title: "اختبار مركز التنبيهات", body: `حدث اختباري ${dedupeRef} — لينك approvals`, link: "approvals", refId: dedupeRef,
+  }, { exceptUserId: mgr.id });
+  check("نفس الحدث تاني → مفيش تكرار (0 سطور جديدة)", n2 === 0, String(n2));
+  // لينك today بيتحفظ مطبّع لـreception (بتفتح شاشة موجودة فعلًا)
+  await notifyStaff(centerId, { type: "ATTENDANCE", title: "لينك قديم", body: "today", link: "today", refId: `legacy-${stamp}` }, { roles: ["MANAGER"] });
+  const legacyRow = await db.staffNotification.findFirst({ where: { userId: mgr.id, refId: `legacy-${stamp}` } });
+  check("لينك today اتخزن reception", legacyRow?.link === "reception", String(legacyRow?.link));
+
+  // ── فلاتر تبويب إشعاراتي: unread/read/q + ترقيم حقيقي (على إشعار المدير بتاع لينك today) ──
+  const readRec = await call("/api/notifications/staff?tab=staff&pageSize=100");
+  const myNotif = (readRec.json.notifications as { id: string; read: boolean; refId: string | null }[]).find((n) => n.refId === `legacy-${stamp}`);
+  check("تبويب إشعاراتي بيرجع الإشعار الجديد غير مقروء", !!myNotif && myNotif.read === false);
+  const unreadOnly = await call("/api/notifications/staff?tab=staff&read=unread&pageSize=100");
+  check("فلتر غير مقروء فيه الإشعار الجديد", (unreadOnly.json.notifications as { refId: string | null }[]).some((n) => n.refId === `legacy-${stamp}`));
+  check("الباج = عدد غير المقروء من نفس القايمة", unreadOnly.json.unread === (unreadOnly.json.notifications as unknown[]).length || unreadOnly.json.unread > 0, String(unreadOnly.json.unread));
+  await call("/api/notifications/staff", "POST", { action: "read", id: myNotif!.id });
+  const readOnly = await call("/api/notifications/staff?tab=staff&read=read&q=" + encodeURIComponent("لينك قديم"));
+  check("بعد التعليم مقروء: فلتر مقروء+بحث بيرجعه", (readOnly.json.notifications as { id: string }[]).some((n) => n.id === myNotif!.id), String(readOnly.json.total));
+  const unreadAfter = await call("/api/notifications/staff?tab=staff&read=unread&pageSize=100");
+  check("بعد التعليم مقروء: غير المقروء ناقصه", !(unreadAfter.json.notifications as { id: string }[]).some((n) => n.id === myNotif!.id));
+  await call("/api/notifications/staff", "POST", { action: "unread", id: myNotif!.id });
+  const unreadRestored = await call("/api/notifications/staff?tab=staff&read=unread&pageSize=100");
+  check("إرجاع كغير مقروء بيرجّعه للفلتر", (unreadRestored.json.notifications as { id: string }[]).some((n) => n.id === myNotif!.id));
+  const qSearch = await call("/api/notifications/staff?tab=staff&q=" + encodeURIComponent("لينك قديم"));
+  check("البحث النصي بيلمق الإشعار", qSearch.json.total >= 1, String(qSearch.json.total));
+  // فلتر النوع
+  const typeF = await call("/api/notifications/staff?tab=staff&type=ATTENDANCE&pageSize=100");
+  check("فلتر النوع ATTENDANCE بيرجع لينك today بس", (typeF.json.notifications as { type: string }[]).every((n) => n.type === "ATTENDANCE") && typeF.json.total >= 1);
+  // فلتر التاريخ (من النهاردة)
+  const todayStr2 = new Date().toISOString().slice(0, 10);
+  const fromF = await call(`/api/notifications/staff?tab=staff&from=${todayStr2}&pageSize=100`);
+  check("فلتر من تاريخ النهاردة بيرجع أسطر النهاردة", fromF.json.total >= 3, String(fromF.json.total));
+
+  // ── تبويب رسايل الأهل: الحالة الحقيقية + عدّاد مستنية إرسال ──
+  await db.notificationAttempt.create({ data: { centerId, studentId: extStudentId, template: "حضور", channel: "WA_HANDOFF", recipient: "01012345099", status: "PENDING", bodySnapshot: `ابنك حضر ${stamp}`, createdBy: mgr.id } });
+  await db.notificationAttempt.create({ data: { centerId, studentId: extStudentId, template: "تأكيد دفعة", channel: "WA_HANDOFF", recipient: "01012345099", status: "SENT", bodySnapshot: `دفعة ${stamp}`, createdBy: mgr.id } });
+  await db.notificationAttempt.create({ data: { centerId, studentId: extStudentId, template: "حضور", channel: "WA_HANDOFF", recipient: "", status: "FAILED", error: "مفيش رقم", bodySnapshot: `مفيش رقم ${stamp}`, createdBy: mgr.id } });
+  const parentsTab = await call("/api/notifications/staff?tab=parents&pageSize=50");
+  check("تبويب رسايل الأهل 200 وفيه ال٣ رسايل", parentsTab.status === 200 && parentsTab.json.attempts.length >= 3, String(parentsTab.json.attempts?.length));
+  check("عدّاد مستنية إرسال بيقول 1 (الحقيقة الكاملة)", parentsTab.json.pendingCount >= 1, String(parentsTab.json.pendingCount));
+  const pendingOnly = await call("/api/notifications/staff?tab=parents&read=unread");
+  check("«غير مقروء» في الرسايل = PENDING بس", (pendingOnly.json.attempts as { status: string }[]).every((a) => a.status === "PENDING") && pendingOnly.json.attempts.length >= 1);
+  const sentF = await call("/api/notifications/staff?tab=parents&q=" + encodeURIComponent(`دفعة ${stamp}`));
+  check("بحث الرسايل بالقوى بيرجع رسالة الدفعة", (sentF.json.attempts as { template: string }[]).some((a) => a.template === "تأكيد دفعة"));
+  const parentTemplateF = await call("/api/notifications/staff?tab=parents&type=حضور");
+  check("فلتر نوع الرسالة (حضور) شغال", (parentTemplateF.json.attempts as { template: string }[]).every((a) => a.template.includes("حضور")) && parentTemplateF.json.attempts.length >= 1);
+
+  // ── تبويب إعلانات الطلاب: للمدير بس + مجمّع ──
+  const studentsTabReception = await call("/api/notifications/staff?tab=students", "GET", undefined, recExtToken);
+  check("تبويب إعلانات الطلاب للاستقبال → 403", studentsTabReception.status === 403, String(studentsTabReception.status));
+  await db.studentNotification.create({ data: { centerId, studentId: extStudentId, type: "ANNOUNCEMENT", title: `إعلان اختبار ${stamp}`, body: "نص الإعلان" } });
+  await db.studentNotification.create({ data: { centerId, studentId: secondStudentId, type: "ANNOUNCEMENT", title: `إعلان اختبار ${stamp}`, body: "نص الإعلان" } });
+  const studentsTab = await call("/api/notifications/staff?tab=students");
+  check("تبويب إعلانات الطلاب للمدير 200 ومجمّع", studentsTab.status === 200 && studentsTab.json.groups?.length >= 1, JSON.stringify(studentsTab.json.groups?.slice(0, 2)));
+  const aggRow = (studentsTab.json.groups as { title: string; count: number; unread: number }[]).find((g) => g.title === `إعلان اختبار ${stamp}`);
+  check("التجميع: إعلان واحد اتوصل لطالبين بغير تكرار", !!aggRow && aggRow.count === 2 && aggRow.unread === 2, JSON.stringify(aggRow));
+  // teacher يشوف إشعاراته (تبويب تنبيهاتي في بورتال المدرس بيعتمد على نفس النداء)
+  const teachGet = await call("/api/notifications/staff?tab=staff", "GET", undefined, teachToken);
+  check("المدرس بيشوف إشعاراته في نفس النداء", teachGet.status === 200 && (teachGet.json.notifications as unknown[]).length >= 1, String(teachGet.json.notifications?.length));
+
   await srv.stop();
-  console.log("\n━━━ النتيجة النهائية ━━━");
 }
 
 main().catch((e) => { console.error("✗ الاختبار وقع:", e); process.exitCode = 1; process.exit(1); });

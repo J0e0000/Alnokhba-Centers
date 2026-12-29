@@ -10,6 +10,7 @@ import { hasPermission } from "@/lib/permissions";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw, normalizeDigits, validateEgyptianPhone, toPiastres } from "@/lib/normalize";
 import { recordUndo } from "@/lib/undo";
+import { notifyManagers } from "@/lib/staff-notify";
 import { manyBalances, groupsAtCapacity } from "@/lib/finance";
 import { PRICING } from "@/lib/pricing";
 import type { Prisma } from "@prisma/client";
@@ -346,23 +347,15 @@ export const POST = handler(async (req: Request) => {
     }
   }
   if (dupWarnings.length > 0) {
-    const managers = await db.user.findMany({
-      where: { centerId: user.centerId, role: "MANAGER" },
-      select: { id: true },
-    });
-    if (managers.length > 0) {
-      await db.staffNotification.createMany({
-        data: managers.map((m) => ({
-          centerId: user.centerId,
-          userId: m.id,
-          type: "SYSTEM",
-          title: "احتمال تكرار في تسجيل طالب",
-          body: `الطالب الجديد «${student.name}» (كود ${student.code}) — ${dupWarnings.join(" · ")}. راجع الملفين لو كان تكرار بالغلط.`,
-          link: "students",
-          refId: `dup-student-${student.id}`,
-        })),
-      });
-    }
+    // بنود المالك 28/12 الجزء التاني بند ١١: مولّد الإشعارات الموحد — بيتحقق من اللينك
+    // ومنع التكرار (refId dup-student-*) وبيستثني اللي عمل الحدث بنفسه
+    await notifyManagers(user.centerId, {
+      type: "SYSTEM",
+      title: "احتمال تكرار في تسجيل طالب",
+      body: `الطالب الجديد «${student.name}» (كود ${student.code}) — ${dupWarnings.join(" · ")}. راجع الملفين لو كان تكرار بالغلط.`,
+      link: "students",
+      refId: `dup-student-${student.id}`,
+    }, { exceptUserId: user.id }).catch(() => {});
   }
 
   await logAudit({

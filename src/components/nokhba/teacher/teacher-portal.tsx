@@ -6,8 +6,9 @@ import {
   Home, CalendarDays, Users, LogOut, LogIn, UserRound, Smartphone,
   Clock, MapPin, GraduationCap, BadgeCheck, Loader2, RefreshCw, Send,
   KeyRound, MessageSquareText, DoorClosed, Users2, CheckCheck, Hourglass, XCircle,
-  Wallet, ClipboardCheck, CheckCircle2, CircleMinus, Banknote, TrendingUp, UserPlus,
+  Wallet, ClipboardCheck, CheckCircle2, CircleMinus, Banknote, TrendingUp, UserPlus, Bell,
 } from "lucide-react";
+import { StaffNotifsPanel } from "../notifications-center";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, formatTime12, formatDateAR } from "@/lib/normalize";
 import { applyCenterBranding } from "../lib";
@@ -96,7 +97,7 @@ type ScheduleData = {
   empty: boolean;
 };
 
-type TabId = "home" | "schedule" | "message" | "money" | "attendance";
+type TabId = "home" | "schedule" | "message" | "money" | "attendance" | "notifs";
 
 // ============================= Helpers =============================
 
@@ -253,6 +254,8 @@ export function TeacherPortalApp() {
           {tab === "message" && <TeacherMessages teacherName={t.name} />}
           {tab === "money" && <TeacherMoney teacherName={t.name} />}
           {tab === "attendance" && <TeacherAttendance teacherName={t.name} />}
+          {/* بند ١١ (الجزء التاني): المدرس يشوف إشعاراته — بدل ما كانت بتتكتب ومحدش شايفها */}
+          {tab === "notifs" && <StaffNotifsPanel compact />}
         </div>
       </main>
 
@@ -262,6 +265,7 @@ export function TeacherPortalApp() {
           { id: "home", label: "الرئيسية", icon: <Home className="w-5 h-5" /> },
           { id: "schedule", label: "جدولي", icon: <CalendarDays className="w-5 h-5" /> },
           { id: "message", label: "رسالة", icon: <MessageSquareText className="w-5 h-5" /> },
+          { id: "notifs", label: "تنبيهاتي", icon: <Bell className="w-5 h-5" /> },
         ];
         if (home.capabilities?.attendance) tabs.push({ id: "attendance", label: "الحضور", icon: <ClipboardCheck className="w-5 h-5" /> });
         if (home.capabilities?.money) tabs.push({ id: "money", label: "فلوسي", icon: <Wallet className="w-5 h-5" /> });
