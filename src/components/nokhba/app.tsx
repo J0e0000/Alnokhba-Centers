@@ -193,11 +193,12 @@ export function App() {
         setUser(d.user);
         const u = d.user;
         if (!u) return;
-        // المرحلة ١: شاشة الهبوط للموظفين = كروت اليوم (نفس سير العمل — الكاشير يفتح على الحضور)،
-        // ولينك #today القديم بيفتح لوحة اليوم نفسها بالـhash (مش محتاج تحويل — شاشة بتاب حقيقي).
-        // المدرس زي ما هو (لوحة يومه هي الرئيسية بتاعته).
         const h = window.location.hash.replace("#", "");
-        if (!h && u.role !== "TEACHER") _setView("reception");
+        const known = Object.keys(NAV_LABELS) as ViewId[];
+        // اللينك المباشر يغلب شاشة الهبوط (مراجعة 30/12): أي #view جاي مع الجلسة بيتفتح
+        // حتى لو التحميل client-side من /login — والمدرس زي ما هو (لوحة يومه هي الرئيسية)
+        if (h && (known as string[]).includes(h)) _setView(h as ViewId);
+        else if (!h && u.role !== "TEACHER") _setView("reception");
       })
       .catch(() => setUser(null));
   }, []);
@@ -251,6 +252,20 @@ export function App() {
     }, 0);
     return () => clearTimeout(t);
   }, []);
+
+  // مراجعة 30/12 (اللينك المباشر بيفتح آخر شاشة): /login → /app تنقل client-side
+  // فإيفكت الاسترجاع فوق (mount-only) ما بيتنفذش خلاص في الجلسة — وأي تغيير #view
+  // وهو التطبيق مفتوح (بوكمارك/لينك إشعار من بره) بيتعامل كتنقل داخل-الصفحة،
+  // فلازم مستمع hashchange يقرا الشاشة لحظة تغيّرها
+  useEffect(() => {
+    const applyHash = () => {
+      const h = window.location.hash.replace("#", "");
+      const known = Object.keys(NAV_LABELS) as ViewId[];
+      if (h && (known as string[]).includes(h)) setView(h as ViewId);
+    };
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, [setView]);
 
   // قدرات المركز، الواجهات بتتكيف بيها (والسيرفر بيفرضها على الـ API)
   useEffect(() => {
