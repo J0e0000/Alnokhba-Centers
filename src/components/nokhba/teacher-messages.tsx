@@ -49,9 +49,14 @@ export function TeacherMessagesSection(_props: { user: SessionUser }) {
     setBusy(true);
     try {
       const r = await api<{ pendingCount: number; messages: TeacherMessageRow[] }>("/api/teacher-messages");
-      // أ-١: «المستني الأول» بترتيب صريح على قيمة الحالة (مش ترتيب نصي على العمود):
-      // PENDING الأول، وبعده APPROVING، وبعدهم الباقي — والأحدث requestedAt أولًا جوه كل حالة
-      const rank = (s: string) => (s === "PENDING" ? 0 : s === "APPROVING" ? 1 : 2);
+      // أ-٤: ترتيب صريح بالحالة ثم الأحدث جوه كل حالة:
+      // المستني → جاري الاعتماد → المعتمدة والمسلّمة → المرفوضة → الفاشلة وأي حالة تانية
+      const rank = (s: string) =>
+        s === "PENDING" ? 0
+        : s === "APPROVING" ? 1
+        : s === "APPROVED" || s === "DELIVERED" || s === "PARTIAL" ? 2
+        : s === "REJECTED" ? 3
+        : 4; // FAILED وأي حالة تانية
       const sorted = [...r.messages].sort((a, b) => {
         const d = rank(a.status) - rank(b.status);
         if (d !== 0) return d;
