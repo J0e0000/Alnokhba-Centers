@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Layers, Plus, Pencil, BookOpen, GraduationCap, Users, Loader2, Trash2, Banknote, KeyRound, MessageCircle, Search, GripVertical, Hash, Wand2,
@@ -103,6 +103,60 @@ export function GroupsView() {
   const [sort, setSort] = useState<(typeof GROUP_SORT_OPTIONS)[number]["id"]>("order");
   const [groups, setGroups] = useState<Academics["groups"]>([]);
   const [savedTick, setSavedTick] = useState(0); // بيزيد بعد أي حفظ عشان يعيد تحميل اللستتين
+
+  // ب-٢: عدّاد الحاجة المستنية لكل مدرس (رسايل مستنية + طلبات مفتوحة) — للمدير
+  // (شاشة المجموعات للمدير بس — /api/teacher-messages محمية بـrequireManager)
+  const [teacherPending, setTeacherPending] = useState<Record<string, { msgs: number; reqs: number }>>({});
+
+  const loadPendingCounts = useCallback(async () => {
+    try {
+      const [tm, tr] = await Promise.all([
+        api<{ messages: { teacherId: string; status: string }[] }>("/api/teacher-messages", { silent: true }),
+        api<{ requests: { teacherId: string }[] }>("/api/teacher-requests?status=PENDING&take=200", { silent: true }),
+      ]);
+      const map: Record<string, { msgs: number; reqs: number }> = {};
+      for (const m of tm.messages) {
+        if (m.status !== "PENDING") continue;
+        const e = map[m.teacherId] ?? { msgs: 0, reqs: 0 };
+        e.msgs += 1;
+        map[m.teacherId] = e;
+      }
+      for (const r of tr.requests ?? []) {
+        const e = map[r.teacherId] ?? { msgs: 0, reqs: 0 };
+        e.reqs += 1;
+        map[r.teacherId] = e;
+      }
+      setTeacherPending(map);
+    } catch { /* silent */ }
+  }, []);
+
+  useEffect(() => { void loadPendingCounts(); }, [loadPendingCounts]);
+  // التحديث لحظي مع أي حدث إشعارات — نفس نمط الجرس والعدّاد
+  useEffect(() => {
+    const onEvt = () => void loadPendingCounts();
+    window.addEventListener("nk-staff-notifs", onEvt);
+    window.addEventListener("focus", onEvt);
+    return () => {
+      window.removeEventListener("nk-staff-notifs", onEvt);
+      window.removeEventListener("focus", onEvt);
+    };
+  }, [loadPendingCounts]);
+
+  // ب-٢: الضغط على اسم المدرس في الكارت: رسايل مستنية → طابور رسائل المدرسين،
+  // طلبات مفتوحة → طلبات المدرسين، مفيش حاجة → حوار تعديل المجموعة (تعيين مدرس)
+  function openTeacherPending(g: Academics["groups"][number]) {
+    const p = g.teacherId ? teacherPending[g.teacherId] : undefined;
+    if (p && p.msgs > 0) {
+      try { sessionStorage.setItem("nk-msg-section", "teachers"); } catch { /* private mode */ }
+      window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "messages" } }));
+      return;
+    }
+    if (p && p.reqs > 0) {
+      window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "teachrequests" } }));
+      return;
+    }
+    setDialog({ mode: "group", editId: g.id });
+  }
 
   // السحب والإفلات — نفس نمط الجدول (HTML5 نايتف: dragId + dropTarget)
   const [dragId, setDragId] = useState<string | null>(null);
@@ -212,11 +266,18 @@ export function GroupsView() {
 
       {tab === "groups" && (
         <>
-          <button onClick={() => setDialog({ mode: "group" })}
-            data-tour="grp-add"
-            className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]">
-            <Plus className="w-4.5 h-4.5" /> مجموعة جديدة
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setDialog({ mode: "group" })}
+              data-tour="grp-add"
+              className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2 active:scale-[0.98]">
+              <Plus className="w-4.5 h-4.5" /> مجموعة جديدة
+            </button>
+            {/* ب-٢: إنشاء مدرس جديد كامل من شاشة المجموعات — نفس حوار المدرس بتاع تاب المدرسين بالحرف */}
+            <button onClick={() => setDialog({ mode: "teacher" })}
+              className="rounded-xl border-2 border-border bg-card font-extrabold text-sm px-4 py-2.5 flex items-center gap-2 hover:bg-muted transition active:scale-[0.98]">
+              <Plus className="w-4.5 h-4.5" /> مدرس جديد
+            </button>
+          </div>
 
           {/* بحث + فلاتر الحالة + الترتيب */}
           <div className="nk-card rounded-2xl p-3 space-y-3">
@@ -281,7 +342,23 @@ export function GroupsView() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="font-extrabold">{g.subject}، {g.grade}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">مجموعة {g.name}{g.teacher ? ` · ${g.teacher}` : " · بدون مدرس"}</p>
+                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">
+                        مجموعة {g.name}
+                        {g.teacher && g.teacherId ? (
+                          <> · <button
+                            onClick={() => openTeacherPending(g)}
+                            className="inline-flex items-center gap-1 font-extrabold nk-brand-text hover:underline align-baseline"
+                            title="المدرس — رسايل وطلبات مستنية أو تعيين مدرس تاني"
+                            aria-label={`إجراءات المدرس ${g.teacher}`}
+                          >
+                            {g.teacher}
+                            {((teacherPending[g.teacherId]?.msgs ?? 0) + (teacherPending[g.teacherId]?.reqs ?? 0)) > 0 && (
+                              <span className="inline-grid place-items-center w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-black"
+                                aria-label="فيه حاجة مستنية من المدرس ده">!</span>
+                            )}
+                          </button></>
+                        ) : " · بدون مدرس"}
+                      </p>
                     </div>
                     <Chip className="bg-muted border-border shrink-0"><Banknote className="w-3 h-3" /> {fmt(g.price)} ج</Chip>
                   </div>
@@ -316,6 +393,11 @@ export function GroupsView() {
                     <button onClick={() => setDialog({ mode: "group", editId: g.id })}
                       className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-muted-foreground hover:bg-muted transition">
                       <Pencil className="w-4 h-4" /> تعديل
+                    </button>
+                    {/* ب-٢: تعيين المدرس من الكارت — نفس حوار تعديل المجموعة (خانة المدرس) */}
+                    <button onClick={() => setDialog({ mode: "group", editId: g.id })}
+                      className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-muted-foreground hover:bg-muted transition">
+                      <Users className="w-4 h-4" /> عيّن مدرس
                     </button>
                   </div>
                 </div>
