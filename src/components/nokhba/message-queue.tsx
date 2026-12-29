@@ -97,13 +97,14 @@ export function MessagesView({ user }: { user: SessionUser }) {
     : [
         { id: "portal", label: "إعلانات البورتال", icon: <Megaphone className="w-4 h-4" aria-hidden="true" /> },
         { id: "whatsapp", label: "رسائل واتساب", icon: <MessageCircle className="w-4 h-4" aria-hidden="true" /> },
-        // فحص رسايل الأهل — سجل كل رسالة جهزها النظام بنصها وحالتها (بند ٥)
-        { id: "parents", label: "فحص رسايل الأهل", icon: <CheckCheck className="w-4 h-4" aria-hidden="true" /> },
         // رسائل المدرسين لأولياء الأمور — طابور موافقة المدير (المواصفة: مفيش إرسال مباشر من المدرس)
         // أ-٤: العدد مستني على التاب نفسه — مؤشر بصري إن فيه طابور محتاج قرار
+        // المرحلة ٣: الترتيب النهائي — رسايل المدرسين قبل فحص رسايل الأهل
         ...(user.role === "MANAGER"
           ? [{ id: "teachers" as MessagesSection, label: pendingTeacher > 0 ? `رسائل المدرسين (${pendingTeacher})` : "رسائل المدرسين", icon: <Inbox className="w-4 h-4" aria-hidden="true" /> }]
           : []),
+        // فحص رسايل الأهل — سجل كل رسالة جهزها النظام بنصها وحالتها (بند ٥)
+        { id: "parents", label: "فحص رسايل الأهل", icon: <CheckCheck className="w-4 h-4" aria-hidden="true" /> },
       ];
 
   return (

@@ -1,21 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import {
-  Wallet, Receipt, Users, BookOpen, Plus, Loader2, Scale, Banknote, DoorClosed, DoorOpen, RotateCcw,
+  Wallet, Receipt, Users, BookOpen, Loader2, Scale, Banknote, DoorClosed, DoorOpen, RotateCcw,
   CalendarClock, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatPhoneIntl } from "@/lib/normalize";
-import { api, fmt, fmtE, formatDateAR, EXPENSE_LABEL, PAY_METHOD_LABEL, todayStr, formatTimeISO12 } from "./lib";
+import { api, fmt, fmtE, formatDateAR, PAY_METHOD_LABEL, formatTimeISO12 } from "./lib";
 import { PageHeader, MoneyStat, Stat, Chip, Loading, SectionCard, EmptyState } from "./shared";
 import type { SessionUser } from "./lib";
 import { WalletDialog } from "./wallet-dialog";
 import { Field, inputCls } from "./students";
 import { RefundsSection } from "./refunds";
-import { DateInput } from "./date-input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+// المرحلة ٣ (REORG-V1): تنفيذ واحد لوظيفة المصروفات — الشاشة الكاملة (إضافة/تعديل/حذف/تقرير)
+// جوه تاب المصروفات في الحسابات، تحت كروت الإحصاء — والشاشة المستقلة #expenses زي ما هي
+const ExpensesView = dynamic(() => import("./expenses-view").then((m) => m.ExpensesView), { loading: () => <Loading label="جاري تحميل المصروفات..." /> });
 
 type AccountingData = {
   expenses: { id: string; category: string; amount: number; date: string; note: string | null }[];
@@ -57,7 +60,6 @@ export function AccountingView({ user }: { user: SessionUser }) {
     : TABS;
   const [tab, setTab] = useState<(typeof TABS_ALL)[number]["id"]>("cash");
   const [busy, setBusy] = useState(false);
-  const [expenseOpen, setExpenseOpen] = useState(false);
   const [openingCash, setOpeningCash] = useState("");
   const [countedCash, setCountedCash] = useState("");
 
@@ -175,38 +177,15 @@ export function AccountingView({ user }: { user: SessionUser }) {
         </div>
       )}
 
-      {/* ===== EXPENSES ===== */}
+      {/* ===== EXPENSES — المرحلة ٣: كروت الإحصاء من /api/accounting + الشاشة الكاملة ExpensesView
+          (إضافة/تعديل/حذف/تقرير) — تنفيذ واحد للوظيفة بدل النسختين القديمتين ===== */}
       {tab === "expenses" && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <MoneyStat label="مصروفات الشهر" piastres={data.monthTotal} tone="warning" icon={<Receipt className="w-4 h-4" />} />
             <Stat label="عدد العمليات" value={data.expenses.length} />
           </div>
-          <button onClick={() => setExpenseOpen(true)} className="nk-brand-bg text-white font-extrabold rounded-xl px-4 py-2.5 shadow flex items-center gap-2">
-            <Plus className="w-4.5 h-4.5" /> مصروف جديد
-          </button>
-          <SectionCard title="سجل المصروفات" icon={<Receipt className="w-4 h-4" />}>
-            {data.expenses.length === 0 ? (
-              <EmptyState title="مفيش مصروفات" />
-            ) : (
-              <ul className="divide-y max-h-96 overflow-y-auto nk-scroll">
-                {data.expenses.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 py-2.5">
-                    <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 grid place-items-center shrink-0 dark:bg-amber-950/40 dark:text-amber-300"><Receipt className="w-4.5 h-4.5" /></span>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm">{EXPENSE_LABEL[e.category] ?? e.category}{e.note ? `، ${e.note}` : ""}</p>
-                      <p className="text-[11px] text-muted-foreground font-semibold">{formatDateAR(e.date)}</p>
-                    </div>
-                    <span className="font-extrabold nk-num text-sm text-rose-600 shrink-0 dark:text-rose-400">−{fmt(e.amount)} ج</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-
-          {expenseOpen && (
-            <ExpenseDialog onClose={() => setExpenseOpen(false)} onSaved={() => { setExpenseOpen(false); load(); }} />
-          )}
+          <ExpensesView user={user} />
         </div>
       )}
 
@@ -262,65 +241,8 @@ export function AccountingView({ user }: { user: SessionUser }) {
   );
 }
 
-function ExpenseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ category: "RENT", amount: "", note: "", date: todayStr() });
-  const [busy, setBusy] = useState(false);
-
-  async function save() {
-    const val = parseFloat(form.amount);
-    if (!isFinite(val) || val <= 0) {
-      toast.error("اكتب مبلغ المصروف صح.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api("/api/accounting", { method: "POST", body: { action: "add-expense", ...form, amount: val } });
-      toast.success("تم تسجيل المصروف.");
-      onSaved();
-    } catch { /* toast */ } finally { setBusy(false); }
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>مصروف جديد</DialogTitle></DialogHeader>
-        <div className="space-y-3.5">
-          <div className="space-y-1.5">
-            <label className="text-sm font-bold">البند</label>
-            <div className="flex flex-wrap gap-1.5">
-              {Object.entries(EXPENSE_LABEL).map(([id, label]) => (
-                <button key={id} type="button" onClick={() => setForm({ ...form, category: id })}
-                  className={cn("rounded-xl border px-3.5 py-2 text-xs font-extrabold",
-                    form.category === id ? "nk-brand-bg text-white border-transparent" : "bg-card border-border")}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="المبلغ (جنيه)" required>
-              <input dir="ltr" inputMode="decimal" className={cn(inputCls(false), "text-center nk-num")} value={form.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder="1500" />
-            </Field>
-            <Field label="التاريخ">
-              <DateInput className={inputCls(false)} value={form.date} aria-label="تاريخ المصروف"
-                onChange={(d) => setForm({ ...form, date: d })} />
-            </Field>
-          </div>
-          <Field label="ملاحظة">
-            <input className={inputCls(false)} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="إيجار شهر كذا..." />
-          </Field>
-          <div className="flex gap-2">
-            <button onClick={save} disabled={busy} className="flex-1 nk-brand-bg text-white font-extrabold rounded-xl py-3.5 disabled:opacity-60 flex items-center justify-center gap-2">
-              {busy && <Loader2 className="w-4.5 h-4.5 animate-spin" />} حفظ
-            </button>
-            <button onClick={onClose} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
+// المرحلة ٣: ExpenseDialog القديم اتشال — الإضافة/التعديل/الحذف كلها من ExpensesView الكاملة
+// (تنفيذ واحد للوظيفة بدل نسختين) — والـAPI نفسه (/api/accounting add-expense) زي ما هو
 
 function TeacherSettlementCard({ teacher, recent, busy, onPay }: {
   teacher: { teacherId: string; name: string; phone: string | null; earned: number; paid: number; payable: number };
