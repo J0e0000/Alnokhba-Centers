@@ -683,7 +683,7 @@ export async function decideRequest(actor: TRActor, id: string, input: DecideInp
       type: "TEACHER_REQUEST_DECIDED",
       title: decision === "APPROVED" ? `✅ طلبك ${req.number} اتفق` : `❌ طلبك ${req.number} اترفض`,
       body: `${TR_TYPE_LABELS[type as TRType]}${snapshot?.subject ? ` — ${String(snapshot.subject)}` : ""}${note ? ` · رد الموظف: ${note}` : ""}`,
-      link: "myschedule",
+      link: "schedule", // ب-١: لينك عام للجدول بدل myschedule — بيشتغل لأي دور واصل له الإشعار
       refId: req.id,
     });
   }

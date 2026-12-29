@@ -17,7 +17,8 @@ export const STAFF_ROLE_ALLOWED: Record<StaffRoleLite, readonly string[]> = {
   MANAGER: [
     "reception", "scan", "private", "home",
     "students", "messages", "payments", "ledger", "accounting", "expenses", "books",
-    "groups", "schedule", "myschedule", "teachers", "teachrequests",
+    // ب-١: «جدولي» (myschedule) تاب خاص بالمدرس — اتشال من ناف المدير
+    "groups", "schedule", "teachers", "teachrequests",
     "settings", "approvals", "emergency", "reglink", "prefs", "help",
   ],
   RECEPTIONIST: ["reception", "scan", "private", "home", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests", "prefs"],
