@@ -5,6 +5,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { toPiastres, dayNameAR, formatTime12, todayStr } from "@/lib/normalize";
 import { recordUndo } from "@/lib/undo";
 import { notifyGroupStudents } from "@/lib/notify";
+import { notifyUser } from "@/lib/staff-notify";
 import { conflictsForSlot, loadDaySlots, overlaps, splitBlocking, type SlotConflict } from "@/lib/schedule-conflicts";
 import { bumpScheduleCache } from "@/lib/schedule-cache";
 
@@ -394,27 +395,66 @@ export const PATCH = handler(async (req: Request) => {
     });
   }
 
-  // إشعار تلقائي لطلاب المجموعة — نوع الإشعار حسب اللي اتغير فعلاً
+  // إشعار تلقائي — ب-٤: التغيير بيتحسب من المقارنة الفعلية (مش من مجرد وجود الحقل في الطلب —
+  // أي تعديل كان بيطلع «تغيير ميعاد»، و«تغيير مكان» عمره ما بيطلع)
   const changedGroup = await db.group.findUnique({
     where: { id: effectiveGroupId },
     include: { subject: { select: { name: true } } },
   });
   if (changedGroup) {
     const subjectName = changedGroup.subject.name;
-    const timeChanged = data.startTime !== undefined || data.endTime !== undefined || data.dayOfWeek !== undefined;
-    const roomChanged = body.room !== undefined && (body.room || null) !== slot.room;
-    if (timeChanged) {
-      await notifyGroupStudents(
-        user.centerId, changedGroup.id, "TIME_CHANGE",
-        "⏰ تغيير ميعاد حصة",
-        `حصة ${subjectName} اتنقلت من ${dayNameAR(slot.dayOfWeek)} ${formatTime12(slot.startTime)} إلى ${dayNameAR(finalDay)} ${formatTime12(finalStart)}.`,
-      );
-    } else if (roomChanged) {
-      await notifyGroupStudents(
-        user.centerId, changedGroup.id, "LOCATION_CHANGE",
-        "📍 تغيير مكان حصة",
-        `حصة ${subjectName} يوم ${dayNameAR(finalDay)} هتبقى في ${finalRoom || "القاعة الرئيسية"} بدل ${slot.room || "القاعة الرئيسية"}.`,
-      );
+    const timeChanged =
+      (data.startTime !== undefined && data.startTime !== slot.startTime) ||
+      (data.endTime !== undefined && data.endTime !== slot.endTime) ||
+      (data.dayOfWeek !== undefined && data.dayOfWeek !== slot.dayOfWeek);
+    const roomChanged = finalRoom !== slot.room;
+    if (timeChanged || roomChanged) {
+      // إشعار الطلاب — نوع واحد بس: ميعاد/يوم → TIME_CHANGE (ونصه فيه المكان الجديد لو اتغير كمان)،
+      // قاعة بس → LOCATION_CHANGE. مفتاح ثابت slot:<id>:<TYPE> → التغيير الجديد بيستبدل القديم
+      // بدل ما يتراكم إشعار لكل تعديل.
+      if (timeChanged) {
+        await notifyGroupStudents(
+          user.centerId, changedGroup.id, "TIME_CHANGE",
+          "⏰ تغيير ميعاد حصة",
+          `حصة ${subjectName} اتنقلت من ${dayNameAR(slot.dayOfWeek)} ${formatTime12(slot.startTime)} إلى ${dayNameAR(finalDay)} ${formatTime12(finalStart)}.${roomChanged ? ` والمكان: ${finalRoom || "القاعة الرئيسية"}.` : ""}`,
+          "/portal",
+          { fixedDedupeKey: `slot:${slot.id}:TIME_CHANGE` },
+        );
+      } else {
+        await notifyGroupStudents(
+          user.centerId, changedGroup.id, "LOCATION_CHANGE",
+          "📍 تغيير مكان حصة",
+          `حصة ${subjectName} يوم ${dayNameAR(finalDay)} هتبقى في ${finalRoom || "القاعة الرئيسية"} بدل ${slot.room || "القاعة الرئيسية"}.`,
+          "/portal",
+          { fixedDedupeKey: `slot:${slot.id}:LOCATION_CHANGE` },
+        );
+      }
+
+      // إشعار المدرس صاحب المجموعة — بيتأثر في الحالتين (ميعاد أو مكان):
+      // الاستبدال: القديم بيتشال قبل الكتابة — كل حصة ليها إشعار واحد بس مهما اتغيرت
+      try {
+        await db.staffNotification.deleteMany({
+          where: { centerId: user.centerId, type: "SCHEDULE_CHANGE", refId: slot.id },
+        });
+        const teacherUser = await db.user.findFirst({
+          where: { centerId: user.centerId, role: "TEACHER", teacherRefId: changedGroup.teacherId ?? "__none__" },
+          select: { id: true },
+        });
+        if (teacherUser) {
+          await notifyUser(teacherUser.id, user.centerId, {
+            type: "SCHEDULE_CHANGE",
+            title: timeChanged ? `⏰ اتعديل ميعاد حصة ${subjectName}` : `📍 اتعديل مكان حصة ${subjectName}`,
+            body: timeChanged
+              ? `الحصة اتنقلت من ${dayNameAR(slot.dayOfWeek)} ${formatTime12(slot.startTime)} إلى ${dayNameAR(finalDay)} ${formatTime12(finalStart)}${roomChanged ? ` — والمكان: ${finalRoom || "القاعة الرئيسية"}` : ""}.`
+              : `مكان الحصة بقى ${finalRoom || "القاعة الرئيسية"} بدل ${slot.room || "القاعة الرئيسية"}.`,
+            link: "schedule", // مسموح للمدرس في nav-roles — بيفتح جدول الحصص
+            refId: slot.id,
+          }, { exceptUserId: user.id });
+        }
+      } catch (e) {
+        // الإشعار best-effort — فشله عمره ما بيكسر الحفظ
+        console.error("schedule-change-teacher-notify-failed", e);
+      }
     }
   }
 

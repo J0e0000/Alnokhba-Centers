@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell, CheckCheck, ChevronDown, ClipboardCheck, UserPlus, Scale, UserCheck, Send,
-  GraduationCap, Inbox, CalendarCheck2, Loader2, Search, MessageCircle, RotateCcw,
+  GraduationCap, Inbox, CalendarCheck2, CalendarClock, Loader2, Search, MessageCircle, RotateCcw,
   Users, Megaphone, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -50,6 +50,7 @@ const STAFF_TYPE_LABEL: Record<string, string> = {
   ENROLLMENT: "تسجيل",
   TEACHER_REQUEST: "طلب مدرس",
   TEACHER_REQUEST_DECIDED: "قرار طلب مدرس",
+  SCHEDULE_CHANGE: "تغيير حصة",
   SYSTEM: "النظام",
 };
 
@@ -86,6 +87,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   ENROLLMENT: <GraduationCap className="w-4 h-4" />,
   TEACHER_REQUEST: <Inbox className="w-4 h-4" />,
   TEACHER_REQUEST_DECIDED: <CalendarCheck2 className="w-4 h-4" />,
+  SCHEDULE_CHANGE: <CalendarClock className="w-4 h-4" />,
   SYSTEM: <Bell className="w-4 h-4" />,
 };
 
@@ -162,7 +164,14 @@ function LoadMore({ loaded, total, busy, onClick }: { loaded: number; total: num
 
 /* ─────────────────────────── تبويب إشعاراتي ─────────────────────────── */
 
-export function StaffNotifsPanel({ compact = false }: { compact?: boolean }) {
+export function StaffNotifsPanel({ compact = false, endpoint, onNavigate }: {
+  compact?: boolean;
+  /** ب-٤: مصدر البيانات — بورتال المدرس بيسحب من /api/teacher-portal/notifications (كوكي مدرس) */
+  endpoint?: string;
+  /** ب-٤: التعامل مع الضغط على لينك الإشعار — البورتال بيفتح تابه الداخلي بدل nk-navigate */
+  onNavigate?: (link: string) => void;
+}) {
+  const notifEndpoint = endpoint ?? "/api/notifications/staff";
   const [items, setItems] = useState<StaffNotif[]>([]);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -180,12 +189,12 @@ export function StaffNotifsPanel({ compact = false }: { compact?: boolean }) {
     if (fl.from) ps.set("from", fl.from);
     if (fl.to) ps.set("to", fl.to);
     try {
-      const d = await api<{ total: number; unread: number; notifications: StaffNotif[] }>(`/api/notifications/staff?${ps}`, { silent: true });
+      const d = await api<{ total: number; unread: number; notifications: StaffNotif[] }>(`${notifEndpoint}?${ps}`, { silent: true });
       setItems((cur) => (append ? [...cur, ...d.notifications] : d.notifications));
       setTotal(d.total);
       setUnread(d.unread);
     } catch { /* silent */ }
-  }, [pageSize]);
+  }, [pageSize, notifEndpoint]);
 
   // التحميل الأول + إعادة التحميل مع أي تغيير فلتر (من معالج الحدث مش من الإيفكت مباشرة)
   useEffect(() => {
@@ -195,7 +204,7 @@ export function StaffNotifsPanel({ compact = false }: { compact?: boolean }) {
 
   async function mark(id: string, action: "read" | "unread") {
     try {
-      await api("/api/notifications/staff", { method: "POST", body: { action, id }, silent: true });
+      await api(notifEndpoint, { method: "POST", body: { action, id }, silent: true });
       setItems((list) => list.map((n) => (n.id === id ? { ...n, read: action === "read" } : n)));
       setUnread((u) => Math.max(0, Math.min(total, u + (action === "read" ? -1 : 1))));
       notifyBellRefresh();
@@ -204,7 +213,7 @@ export function StaffNotifsPanel({ compact = false }: { compact?: boolean }) {
 
   async function markAll() {
     try {
-      await api("/api/notifications/staff", { method: "POST", body: { action: "readAll" }, silent: true });
+      await api(notifEndpoint, { method: "POST", body: { action: "readAll" }, silent: true });
       setItems((list) => list.map((n) => ({ ...n, read: true })));
       setUnread(0);
       notifyBellRefresh();
@@ -214,6 +223,8 @@ export function StaffNotifsPanel({ compact = false }: { compact?: boolean }) {
   function onPick(n: StaffNotif) {
     if (!n.read) void mark(n.id, "read");
     if (!n.link) return;
+    // ب-٤: البورتال بيفتح تابه الداخلي بنفسه — شاشة /app مش موجودة في سياق /teacher
+    if (onNavigate) { onNavigate(n.link); return; }
     if (typeof window !== "undefined") {
       const admin = new URLSearchParams(window.location.search).get("view") === undefined && window.location.pathname.includes("/admin");
       window.dispatchEvent(new CustomEvent(admin ? "nk-navigate-admin" : "nk-navigate", { detail: { view: n.link } }));

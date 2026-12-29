@@ -254,8 +254,17 @@ export function TeacherPortalApp() {
           {tab === "message" && <TeacherMessages teacherName={t.name} />}
           {tab === "money" && <TeacherMoney teacherName={t.name} />}
           {tab === "attendance" && <TeacherAttendance teacherName={t.name} />}
-          {/* بند ١١ (الجزء التاني): المدرس يشوف إشعاراته — بدل ما كانت بتتكتب ومحدش شايفها */}
-          {tab === "notifs" && <StaffNotifsPanel compact />}
+          {/* بند ١١ (الجزء التاني): المدرس يشوف إشعاراته — بدل ما كانت بتتكتب ومحدش شايفها
+              ب-٤ (٦): السحب من كوكي المدرس (/api/teacher-portal/notifications) — الراوت القديم
+              كان بيرجع 401 لأنه بيعتمد على جلسة staff، والفشل صامت فالتاب كان فاضي دايمًا.
+              لينك schedule بيفتح تاب «جدولي» جوه البورتال نفسه */}
+          {tab === "notifs" && (
+            <StaffNotifsPanel
+              compact
+              endpoint="/api/teacher-portal/notifications"
+              onNavigate={(link) => (link === "schedule" ? setTab("schedule") : undefined)}
+            />
+          )}
         </div>
       </main>
 

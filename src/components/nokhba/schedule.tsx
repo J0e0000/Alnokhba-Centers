@@ -1291,6 +1291,8 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
   const [busy, setBusy] = useState(false);
   const [serverConflicts, setServerConflicts] = useState<ConflictDTO[]>([]);
   const [overrideReason, setOverrideReason] = useState("");
+  // ب-٤: تأكيد قبل الحفظ — التغيير هيبعت إشعار للمدرس والطلاب مرة واحدة
+  const [notifConfirm, setNotifConfirm] = useState(false);
   const [form, setForm] = useState(() => ({
     day: seed?.day ?? slot.dayOfWeek,
     room: seed?.room ?? (slot.room ?? ""),
@@ -1323,11 +1325,15 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
   }, [days, form.day, form.room, effStart, effEnd, slot]);
 
   function requestClose() {
+    setNotifConfirm(false);
     onClose();
   }
 
   async function save(confirmed = false) {
     if (busy) return;
+    // ب-٤: أول ضغط مع تغيير فعلي (ميعاد/يوم/قاعة) → تأكيد الإشعار، الضغط التانية تحفظ.
+    // مفيش تأكيد لو مفيش تغيير أصلًا (الزرار متقفل لما moved = false)
+    if (!notifConfirm) { setNotifConfirm(true); return; }
     setBusy(true);
     try {
       const body: Record<string, unknown> = {
@@ -1423,12 +1429,18 @@ function MoveDialog({ slot, seed, days, rooms, onClose, onSaved, onStale }: {
             </div>
           )}
 
+          {notifConfirm && (
+            <p className="text-[11px] font-extrabold rounded-xl border-2 border-sky-300 bg-sky-50 px-3 py-2 text-sky-800 dark:bg-sky-950/40 dark:border-sky-800 dark:text-sky-300" role="alert">
+              هيتبعت إشعار للمدرس والطلاب مرة واحدة — والتعديل الجديد بيستبدل الإشعار القديم. تأكد؟
+            </p>
+          )}
+
           <div className="flex gap-2">
             <button onClick={() => save(serverConflicts.length > 0)}
               disabled={busy || !moved || (serverConflicts.length > 0 && !overrideReason.trim())}
               className={cn("flex-1 font-extrabold rounded-xl py-3.5 shadow active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-50",
                 showingConflicts ? "bg-amber-500 text-white" : "nk-brand-bg text-white")}>
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} تأكيد النقل
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null} {notifConfirm ? "موافق — احفظ وابعت الإشعار" : "تأكيد النقل"}
             </button>
             <button onClick={requestClose} disabled={busy} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
           </div>

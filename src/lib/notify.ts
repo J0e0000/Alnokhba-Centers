@@ -43,7 +43,9 @@ async function insertNotificationsDeduped(
 
 /** إشعار لطلاب مجموعة معينة — بيتستخدم عند تغيير الجدول/الميعاد/المكان.
  *  أنواع محدودة عمدًا (مفيش سبام): SCHEDULE_CHANGE | TIME_CHANGE | LOCATION_CHANGE
- *  url = deep-link جوّه البورتال (مثال: /portal?tab=schedule) — بتفتح التاب الصح لما الطالب يدوس على الإشعار */
+ *  url = deep-link جوّه البورتال (مثال: /portal?tab=schedule) — بتفتح التاب الصح لما الطالب يدوس على الإشعار
+ *  ب-٤: opts.fixedDedupeKey — مفتاح ثابت (مثال slot:<slotId>:TIME_CHANGE) → القديم بيتشال
+ *  قبل الكتابة عشان التعديل الجديد يستبدل الإشعار القديم بدل ما يتراكم إشعار لكل تعديل. */
 export async function notifyGroupStudents(
   centerId: string,
   groupId: string,
@@ -51,6 +53,7 @@ export async function notifyGroupStudents(
   title: string,
   body: string,
   url = "/portal",
+  opts?: { fixedDedupeKey?: string },
 ): Promise<number> {
   const regs = await db.studentGroup.findMany({
     where: { groupId, status: "ACTIVE", student: { status: "ACTIVE" } },
@@ -59,7 +62,10 @@ export async function notifyGroupStudents(
   const studentIds = regs.map((r) => r.studentId);
   if (studentIds.length === 0) return 0;
 
-  const dedupeKey = notificationDedupeKey(type, title, body);
+  const dedupeKey = opts?.fixedDedupeKey ?? notificationDedupeKey(type, title, body);
+  if (opts?.fixedDedupeKey) {
+    await db.studentNotification.deleteMany({ where: { centerId, type, dedupeKey } });
+  }
   await insertNotificationsDeduped(
     studentIds.map((studentId) => ({ centerId, studentId, type, title, body, dedupeKey })),
   );
