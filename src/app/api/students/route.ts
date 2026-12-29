@@ -26,7 +26,8 @@ export const GET = handler(async (req: Request) => {
     throw new ApiError("عرض الطلاب محتاج صلاحية «عرض الطلاب» — كلّم المدير يوزّها لك.", 403);
   }
   const url = new URL(req.url);
-  const q = cleanRaw(url.searchParams.get("q") ?? "").trim();
+  const rawQ = url.searchParams.get("q") ?? "";
+  const q = cleanRaw(rawQ).trim();
   const status = url.searchParams.get("status") ?? "";
   const groupId = url.searchParams.get("groupId") ?? "";
   const gradeId = url.searchParams.get("gradeId") ?? "";
@@ -36,10 +37,15 @@ export const GET = handler(async (req: Request) => {
   const where: Prisma.StudentWhereInput = { centerId: user.centerId };
   if (status) where.status = status;
   if (q) {
-    // Arabic-Indic normalized: match code/phone by digits, name by contains
+    // Arabic-Indic normalized: match code/external code/phone by digits, name by contains
+    // بنود المالك 28/12 الجزء التاني بند ١٠: البحث بيلمق الكود الخارجي كمان — بصيغته
+    // بالشرطة (زي 2024-078) وبصيغة الأرقام بس (2024078) عشان أي طريقة كتابة توصل
+    const extQ = rawQ.trim().replace(/\s+/g, "");
     where.OR = [
       { code: { contains: q } },
-      { name: { contains: url.searchParams.get("q") ?? "" } },
+      { externalCode: { contains: q } },
+      ...(extQ && extQ !== q ? [{ externalCode: { contains: extQ } }] : []),
+      { name: { contains: rawQ } },
       { phone: { contains: q } },
       { parentPhone: { contains: q } },
     ];
@@ -80,6 +86,7 @@ export const GET = handler(async (req: Request) => {
       return {
         id: s.id,
         code: s.code,
+        externalCode: s.externalCode,
         name: s.name,
         phone: s.phone,
         parentPhone: s.parentPhone,
@@ -99,6 +106,8 @@ export const GET = handler(async (req: Request) => {
 type CreateBody = {
   name?: string; phone?: string; parentName?: string; parentPhone?: string;
   gradeId?: string; school?: string; groupIds?: string[]; status?: string; notes?: string; code?: string;
+  // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — المدير بس (نفس قاعدة الكود اليدوي)
+  externalCode?: string;
   subjects?: unknown; // §1 مواد الطالب (array أسماء) — اختياري
   // Batch 2: شعبة/مسار الطالب (إجباري في الواجهة لصفوف الثانوي — سيرفريًا بيتحقق إنه من الصف)
   streamId?: string;
@@ -195,6 +204,28 @@ export const POST = handler(async (req: Request) => {
     manualCode = raw;
   }
 
+  // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — عمود منفصل عن الكود الداخلي.
+  // ده الكود اللي الطالب جاي بيه من سنتر تاني أو من الورق: حروف وأرقام وشرطة مقبولة،
+  // فريد جوه السنتر، وللكتابة المدير بس. الرفض لو متكرر بيقول اسم الطالب اللي أخده.
+  let externalCodeNorm: string | null = null;
+  if (body.externalCode && cleanRaw(String(body.externalCode))) {
+    if (user.role !== "MANAGER") {
+      throw new ApiError("الكود الخارجي للمدير بس — الكود الداخلي بيتولد أوتوماتيك.", 403);
+    }
+    const extRaw = normalizeDigits(String(body.externalCode)).replace(/\s+/g, "").trim();
+    if (!/^[0-9A-Za-z-]{2,20}$/.test(extRaw)) {
+      throw new ApiError("الكود الخارجي لازم من 2 لـ 20 خانة (حروف إنجليزي وأرقام وشرطة بس) — زي: 2024-078.");
+    }
+    const extExists = await db.student.findFirst({
+      where: { centerId: user.centerId, externalCode: extRaw },
+      select: { name: true, code: true },
+    });
+    if (extExists) {
+      throw new ApiError(`الكود الخارجي ${extRaw} مستخدم بالفعل للطالب «${extExists.name}» (كود داخلي ${extExists.code}) — مش ممكن تتكرر.`);
+    }
+    externalCodeNorm = extRaw;
+  }
+
   // التسجيل جوه معاملة — التوليد الهرمي بنفس المعاملة (عدّاد ذرّي) + إعادة محاولة على سباق الكود
   const isP2002 = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
   // فحص القدرة بره المعاملة (قراءة الكاش ممكن تعمل بذر أول مرة — nested write جوه tx = deadlock SQLite)
@@ -215,6 +246,7 @@ export const POST = handler(async (req: Request) => {
       data: {
         centerId: user.centerId,
         code,
+        ...(externalCodeNorm ? { externalCode: externalCodeNorm } : {}),
         qrToken: generateQrToken(),
         name,
         phone: phoneNorm,
@@ -349,7 +381,7 @@ export const POST = handler(async (req: Request) => {
   });
 
   return ok({
-    student: { id: student.id, code: student.code, name: student.name, qrToken: student.qrToken, hierarchical },
+    student: { id: student.id, code: student.code, externalCode: student.externalCode, name: student.name, qrToken: student.qrToken, hierarchical },
     warnings: dupWarnings,
     // بنود المالك 28/12 (الجزء التاني بند ١-٢): الأرقام النهائية من السيرفر — الشاشة تعرضها زي ما هي
     totals: { due: groups.reduce((s, g) => s + g.sessionPrice, 0), paidNowPi: Math.round(paidNowEgp * 100) },

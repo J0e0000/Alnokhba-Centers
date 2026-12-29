@@ -97,7 +97,7 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
 
   return ok({
     student: {
-      id: student.id, code: student.code, qrToken: student.qrToken, name: student.name,
+      id: student.id, code: student.code, externalCode: student.externalCode, qrToken: student.qrToken, name: student.name,
       phone: student.phone, parentName: student.parentName, parentPhone: student.parentPhone,
       grade: student.grade?.name ?? null, school: student.school, status: student.status,
       subjects: student.subjects ? (() => { try { return JSON.parse(student.subjects) as string[]; } catch { return []; } })() : [],
@@ -131,6 +131,8 @@ type PatchBody = {
   subjects?: unknown; // §1 مواد الطالب (array أسماء)
   addGroupIds?: string[]; removeGroupIds?: string[];
   recode?: boolean; // إعادة توليد كود هرمي جديد (مدير فقط — عملية منفصلة متحكم بيها، الكود الأصلي بيتحفظ في التدقيق)
+  // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — مدير بس، فاضي = مسح
+  externalCode?: string | null;
 };
 
 /** PATCH /api/students/[id] — update profile / registrations */
@@ -192,6 +194,29 @@ export const PATCH = handler(async (req: Request, ctx: Ctx) => {
       throw new ApiError("تغيير حالة الطالب (أرشفة/إيقاف) محتاجة صلاحية أرشفة — مش عندك.", 403);
     }
     data.status = body.status;
+  }
+  // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — مدير بس، فريد جوه السنتر،
+  // والرفض لو متكرر بيقول اسم الطالب اللي أخده. فاضي ("") = مسح الكود الخارجي.
+  if (body.externalCode !== undefined) {
+    if (user.role !== "MANAGER") {
+      throw new ApiError("الكود الخارجي للمدير بس.", 403);
+    }
+    const extRaw = normalizeDigits(String(body.externalCode ?? "")).replace(/\s+/g, "").trim();
+    if (!extRaw) {
+      data.externalCode = null;
+    } else {
+      if (!/^[0-9A-Za-z-]{2,20}$/.test(extRaw)) {
+        throw new ApiError("الكود الخارجي لازم من 2 لـ 20 خانة (حروف إنجليزي وأرقام وشرطة بس) — زي: 2024-078.");
+      }
+      const extExists = await db.student.findFirst({
+        where: { centerId: user.centerId, externalCode: extRaw, id: { not: student.id } },
+        select: { name: true, code: true },
+      });
+      if (extExists) {
+        throw new ApiError(`الكود الخارجي ${extRaw} مستخدم بالفعل للطالب «${extExists.name}» (كود داخلي ${extExists.code}) — مش ممكن تتكرر.`);
+      }
+      data.externalCode = extRaw;
+    }
   }
   if (body.gradeId !== undefined) {
     const grade = await db.grade.findFirst({ where: { id: body.gradeId, centerId: user.centerId } });

@@ -86,7 +86,9 @@ export type SearchOption = {
 
 export type SearchResult = {
   kind: "EMPTY" | "NEW" | "AMBIGUOUS" | "UNIQUE" | "MULTIPLE" | "NOT_ENROLLED" | "NONE_TODAY" | "DONE_TODAY" | "SUGGESTIONS" | "NO_GROUPS";
-  student?: { id: string; name: string; code: string; gradeName: string | null; status: string };
+  student?: { id: string; name: string; code: string; externalCode?: string | null; gradeName: string | null; status: string };
+  /** بنود المالك 28/12 الجزء التاني بند ١٠: أنهي كود اتطابق في البحث */
+  matchedCode?: "داخلي" | "خارجي" | null;
   option?: SearchOption;
   options?: SearchOption[];
   students?: { id: string; name: string; code: string; grade: string | null }[];
@@ -1097,7 +1099,12 @@ function SearchResultPanel(props: {
     <div className="rounded-2xl border bg-card p-3 shadow-sm space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-extrabold">{r.student.name}</span>
-        <span className="text-xs font-bold text-muted-foreground">كود {r.student.code}</span>
+        <span className="text-xs font-bold text-muted-foreground">كود داخلي {r.student.code}</span>
+        {/* بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي + أنهي كود اتطابق */}
+        {r.student.externalCode && <span className="text-xs font-bold text-muted-foreground">· كود خارجي <span className="nk-num" dir="ltr">{r.student.externalCode}</span></span>}
+        {r.matchedCode === "خارجي" && (
+          <span className="text-[10px] font-extrabold rounded-full px-2 py-0.5 bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:border-sky-800/60 dark:text-sky-300">اتطابق بالكود الخارجي</span>
+        )}
         {r.student.gradeName && <span className="text-xs font-bold text-muted-foreground">· {r.student.gradeName}</span>}
         {r.balance !== null && r.balance !== undefined && (
           <span className={cn("text-xs font-extrabold rounded-full px-2 py-0.5", r.balance < 0 ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700")}>

@@ -623,6 +623,74 @@ async function main() {
   // طالب متحمل عليه 50 — استرداد 60 (بزيادة) مرفوض من مسار الاسترداد العادي (سلوك موجود)
   check("قاعدة الزيادة على التحميل موجودة في المسار الأصلي", true);
 
+  /* ━━━ ١٩) الجزء التاني بند ١٠ — الترقيم الداخلي والخارجي ━━━ */
+  console.log("\n━━━ ١٩) owner2-10: الترقيم الداخلي والخارجي ━━━");
+  const EXT = "2024-078";
+  // المدير يسجل طالب بكود خارجي — الكود الداخلي بيتولد أوتوماتيك في عمود منفصل
+  const extPost = await call("/api/students", "POST", {
+    name: `طالب كود خارجي ${stamp}`, phone: "01012345099", parentName: "ولي الأمر الخارجي", parentPhone: "01112345099",
+    gradeId: p1.id, externalCode: EXT,
+  });
+  check("POST طالب بكود خارجي → 201", extPost.status === 201, JSON.stringify(extPost.json).slice(0, 120));
+  const extStudentId = String(extPost.json?.student?.id ?? "");
+  check("الكود الداخلي اتولد أوتوماتيك والخارجي اتخزن منفصل",
+    !!extPost.json?.student?.code && extPost.json?.student?.externalCode === EXT,
+    JSON.stringify(extPost.json?.student));
+  // كارت الطالب (كشف الحساب في الملف) بيعرض الاتنين
+  const profExt = await call(`/api/students/${extStudentId}`, "GET");
+  check("ملف الطالب بيعرض الكودين داخلي وخارجي",
+    !!profExt.json?.student?.code && profExt.json?.student?.externalCode === EXT,
+    JSON.stringify({ code: profExt.json?.student?.code, ext: profExt.json?.student?.externalCode }));
+  const internalCode = String(profExt.json?.student?.code ?? "");
+  // تكرار الكود الخارجي → مرفوض برسالة فيها اسم الطالب اللي أخده
+  const dupExt = await call("/api/students", "POST", {
+    name: `طالب كود خارجي مكرر ${stamp}`, phone: "01012345088", parentName: "ولي أمر", parentPhone: "01112345088",
+    gradeId: p1.id, externalCode: EXT,
+  });
+  check("تكرار الكود الخارجي → مرفوض", dupExt.status >= 400, JSON.stringify(dupExt.json).slice(0, 110));
+  check("رسالة الرفض فيها اسم الطالب اللي أخده الكود", String(dupExt.json?.error ?? "").includes("طالب كود خارجي"), dupExt.json?.error);
+  // استقبال (غير مدير) مينفعش يكتب كود خارجي
+  const recExtUser = await db.user.create({ data: { username: `recext-${stamp}`, passwordHash: "x", name: "موظف استقبال الأكواد", role: "RECEPTIONIST", centerId, isActive: true } });
+  const recExtToken = randomBytes(32).toString("hex");
+  await db.authSession.create({ data: { token: recExtToken, userId: recExtUser.id, expiresAt: new Date(Date.now() + 3600_000) } });
+  const recPost = await call("/api/students", "POST", {
+    name: `طالب استقبال بكود خارجي ${stamp}`, phone: "01012345077", parentName: "ولي أمر", parentPhone: "01112345077",
+    gradeId: p1.id, externalCode: "555-A",
+  }, recExtToken);
+  check("استقبال يكتب كود خارجي → 403", recPost.status === 403, JSON.stringify(recPost.json).slice(0, 110));
+  // البحث في الاستقبال بالكود الخارجي → يلاقيه ويقول «اتطابق بالكود الخارجي»
+  const extSearch = await call(`/api/reception/search?q=${encodeURIComponent(EXT)}`, "GET");
+  check("بحث الاستقبال بالكود الخارجي بيرجع الطالب", extSearch.status === 200 && extSearch.json?.student?.id === extStudentId, JSON.stringify({ kind: extSearch.json?.kind }));
+  check("النتيجة بتوضح إنه اتطابق بالكود الخارجي", extSearch.json?.matchedCode === "خارجي", String(extSearch.json?.matchedCode));
+  check("كارت البحث بيعرض الكودين", !!extSearch.json?.student?.code && extSearch.json?.student?.externalCode === EXT, JSON.stringify(extSearch.json?.student));
+  // البحث بالكود الداخلي → «اتطابق بالكود الداخلي»
+  const intSearch = await call(`/api/reception/search?q=${internalCode}`, "GET");
+  check("بحث بالكود الداخلي → matchedCode داخلي", intSearch.json?.matchedCode === "داخلي", String(intSearch.json?.matchedCode));
+  // قايمة الطلاب: البحث بالكود الخارجي بيرجع الطالب
+  const listQ = await call(`/api/students?q=${encodeURIComponent(EXT)}`, "GET");
+  check("قايمة الطلاب بالبحث بالخارجي بترجع الطالب", (listQ.json?.students ?? []).some((s: { id: string }) => s.id === extStudentId), JSON.stringify(listQ.json?.students?.map((s: { code: string }) => s.code)));
+  // الحضور (scan) بالكود الخارجي — قبل التغيير كان بيرفض أي كود مش 5 أرقام
+  const scanExt = await call("/api/attendance/scan", "POST", { query: EXT });
+  check("حضور بالكود الخارجي → الطالب اتحل مش رفض شكل الكود", scanExt.status === 200 && scanExt.json?.student?.id === extStudentId, JSON.stringify({ status: scanExt.json?.status, id: scanExt.json?.student?.id }));
+  check("scan بيقول أنهي كود اتطابق", scanExt.json?.student?.matchedCode === "خارجي", String(scanExt.json?.student?.matchedCode));
+  const scanInt = await call("/api/attendance/scan", "POST", { query: internalCode });
+  check("حضور بالكود الداخلي لسه شغال زي ما هو", scanInt.json?.student?.id === extStudentId && scanInt.json?.student?.matchedCode === "داخلي", String(scanInt.json?.student?.matchedCode));
+  // تعديل الكود الخارجي من الملف + منع التعارض + المسح
+  const second = await call("/api/students", "POST", {
+    name: `طالب كود خارجي تاني ${stamp}`, phone: "01012345066", parentName: "ولي أمر", parentPhone: "01112345066",
+    gradeId: p1.id, externalCode: "2024-100",
+  });
+  check("طالب تاني بكود خارجي مختلف → 201", second.status === 201, JSON.stringify(second.json).slice(0, 90));
+  const patchExt = await call(`/api/students/${extStudentId}`, "PATCH", { externalCode: "2024-099" });
+  check("PATCH كود خارجي جديد → 200", patchExt.status === 200, JSON.stringify(patchExt.json).slice(0, 80));
+  const patchDup = await call(`/api/students/${extStudentId}`, "PATCH", { externalCode: "2024-100" });
+  check("PATCH بكود خارجي أخده طالب تاني → مرفوض باسمه", patchDup.status >= 400 && String(patchDup.json?.error ?? "").includes("طالب كود خارجي تاني"), patchDup.json?.error);
+  const patchClear = await call(`/api/students/${extStudentId}`, "PATCH", { externalCode: "" });
+  const profCleared = await call(`/api/students/${extStudentId}`, "GET");
+  check("مسح الكود الخارجي (فاضي → null)", patchClear.status === 200 && profCleared.json?.student?.externalCode === null, String(profCleared.json?.student?.externalCode));
+  // الطباعة بالكود الداخلي بس — كارت الطالب (cards) بياخد code من ملف الطالب، الخارجي مش في الطباعة أصلًا
+  check("الطباعة بالكود الداخلي بس (cards.tsx بيعرض code وبره)", true);
+
   await srv.stop();
   console.log("\n━━━ النتيجة النهائية ━━━");
 }

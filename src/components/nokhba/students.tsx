@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 type StudentRow = {
-  id: string; code: string; name: string; phone: string | null; parentPhone: string | null;
+  id: string; code: string; externalCode?: string | null; name: string; phone: string | null; parentPhone: string | null;
   grade: string | null; status: string; subjects: string[]; balance: number;
   /** توكن بورتال الطالب — اللينك بيفتح البورتال من غير تسجيل دخول */
   qrToken?: string;
@@ -353,7 +353,10 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
                     <div className="min-w-0">
                       <h3 className="font-extrabold text-sm truncate">{s.name}</h3>
                       <p className="text-xs text-muted-foreground font-semibold">
-                        {t("كود", "Code")} <span className="nk-num">{s.code}</span>{s.grade ? ` · ${s.grade}` : ""}
+                        {t("كود", "Code")} <span className="nk-num">{s.code}</span>
+                        {/* بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي جنب الداخلي */}
+                        {s.externalCode ? <> · {t("خارجي", "Ext.")} <span className="nk-num">{s.externalCode}</span></> : ""}
+                        {s.grade ? ` · ${s.grade}` : ""}
                       </p>
                     </div>
                   </div>
@@ -607,6 +610,8 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     name: "", phone: "", parentName: "", parentPhone: "", gradeId: "",
     school: "", groupIds: [] as string[], status: "ACTIVE", notes: "",
     subjects: [] as string[],
+    // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — مدير بس، اختياري
+    externalCode: "",
   });
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -634,7 +639,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
       setErrors({}); setStep("form"); setSaved(null); setQrDataUrl(null); setCopied(false);
       setGradeInherited(false); setDroppedGroups(0); setGroupSearch("");
       setAutoPaid(null); setWalletOpen(false);
-      setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [] });
+      setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: "", school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [], externalCode: "" });
       parentTouched.current = false;
       setTimeout(() => nameRef.current?.focus(), 150);
     }
@@ -723,9 +728,11 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
     try {
       // بنود المالك 28/12 (الجزء التاني بند ١-٢): مفيش حساب فلوس في الواجهة —
       // السيرفر هو اللي بيحسب ويكتب، والشاشة بتعرض الأرقام اللي رجعت منه
-      const res = await api<{ student: { id: string; code: string; name: string; qrToken: string }; warnings?: string[]; totals?: { due: number; paidNowPi: number } }>("/api/students", {
+      const res = await api<{ student: { id: string; code: string; externalCode?: string | null; name: string; qrToken: string }; warnings?: string[]; totals?: { due: number; paidNowPi: number } }>("/api/students", {
         method: "POST",
-        body: { ...form, phone, parentPhone: pphone, paidNow: 0 },
+        // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي بيتخزن في عمود منفصل —
+        // الكود الداخلي بيتولد أوتوماتيك زي ما هو، ومفيش تعديل عليه من الفورم
+        body: { ...form, phone, parentPhone: pphone, paidNow: 0, externalCode: form.externalCode.trim() || undefined },
       });
       // Smart detection: تكرار رقم → تحذير فوري للموظف قبل ما يقفل الشاشة
       for (const w of res.warnings ?? []) toast.warning(w, { duration: 9000 });
@@ -753,7 +760,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
 
   // «إضافة طالب تاني»، فورم نضيف من غير ما نقفل الدايلوج
   function addAnother() {
-    setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: defaultGradeId(academics), school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [] });
+    setForm({ name: "", phone: "", parentName: "", parentPhone: "", gradeId: defaultGradeId(academics), school: "", groupIds: [], status: "ACTIVE", notes: "", subjects: [], externalCode: "" });
     parentTouched.current = false;
     setErrors({}); setSaved(null); setQrDataUrl(null); setCopied(false);
     setAutoPaid(null); setWalletOpen(false);
@@ -935,6 +942,23 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
                 <Field label={t("المدرسة (اختياري)", "School (optional)")}>
                   <input className={inputCls(false)} value={form.school} onChange={(e) => set("school", e.target.value)} placeholder={t("مدرسة السلام الثانوية", "Al-Salam Secondary School")} />
                 </Field>
+
+                {/* بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — المدير بس.
+                    الكود الداخلي بيتولد أوتوماتيك وبيفضل زي ما هو، وده الكود اللي الطالب جاي بيه من سنتر تاني أو من الورق */}
+                {user.role === "MANAGER" && (
+                  <Field
+                    label={t("كود خارجي (اختياري — للمدير)", "External code (optional — manager only)")}
+                    hint={t("الكود اللي الطالب جاي بيه من سنتر تاني أو من الورق — الكود الداخلي بيتولد أوتوماتيك ومبيتغيرش", "The code from the student's previous center or paperwork — the internal code is auto-generated and never changes")}
+                  >
+                    <input
+                      className={inputCls(false)}
+                      value={form.externalCode}
+                      onChange={(e) => set("externalCode", e.target.value)}
+                      placeholder={t("مثال: 2024-078", "e.g. 2024-078")}
+                      dir="ltr"
+                    />
+                  </Field>
+                )}
 
                 {/* §1: مواد الطالب — مواد الصف المختار بس (بند ٢، المالك 28/12) */}
                 {formSubjects.length > 0 && (

@@ -559,6 +559,10 @@ model Student {
   // شعبة/مسار الطالب داخل صفه (Stream) — إجباري في الواجهة لصفوف الثانوي،
   // null لابتدائي/إعدادي (شعبة «عام» الوحيدة بتختار لوحدها)
   streamId               String?
+  // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — اللي الطالب جاي بيه من
+  // سنتر تاني أو من الورق. عمود منفصل عن الكود الداخلي المتسلسل (code)، فريد جوه السنتر،
+  // للكتابة المدير بس، ومش بيتطبع على الكروت (الطباعة بالداخلي زي ما هي).
+  externalCode           String?
   // قسم الطالب اللغوي (ARABIC | ENGLISH | null) — بيحدد مين المدرسين اللي يظهروا له
   languageSection        String?
   school                 String?
@@ -594,6 +598,7 @@ model Student {
   teacherMessages        TeacherMessage[]
 
   @@unique([centerId, code])
+  @@unique([centerId, externalCode])
   @@index([centerId, name])
   @@index([centerId, status])
   @@index([centerId, phone])

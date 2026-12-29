@@ -27,7 +27,7 @@ import {
 
 type Profile = {
   student: {
-    id: string; code: string; qrToken: string; name: string; phone: string | null; parentName: string | null;
+    id: string; code: string; externalCode: string | null; qrToken: string; name: string; phone: string | null; parentName: string | null;
     parentPhone: string | null; grade: string | null; school: string | null; status: string;
     notes: string | null; createdAt: string;
   };
@@ -91,7 +91,9 @@ export function StudentProfileView({ user, studentId, onBack }: {
 
       <PageHeader
         title={s.name}
-        subtitle={`كود الطالب: ${s.code} · ${s.grade ?? "بدون مرحلة"}`}
+        subtitle={s.externalCode
+          ? `كود داخلي: ${s.code} · كود خارجي: ${s.externalCode} · ${s.grade ?? "بدون مرحلة"}`
+          : `كود داخلي: ${s.code} · ${s.grade ?? "بدون مرحلة"}`}
         action={
           <div className="flex items-center gap-2 flex-wrap justify-end">
             <ContactActions target={s} size="md" showLabels />
@@ -137,6 +139,9 @@ export function StudentProfileView({ user, studentId, onBack }: {
               <InfoRow label="ولي الأمر" value={s.parentName ?? "—"} />
               <InfoRow label="موبايل ولي الأمر" value={s.parentPhone ? <a href={`tel:${s.parentPhone}`} className="nk-brand-text nk-num" dir="ltr">{formatPhoneIntl(s.parentPhone)}</a> : "—"} />
               <InfoRow label="المدرسة" value={s.school ?? "—"} />
+              {/* بنود المالك 28/12 الجزء التاني بند ١٠: الكودين مع بعض — الداخلي المتسلسل والخارجي */}
+              <InfoRow label="كود داخلي" value={<span className="nk-num">{s.code}</span>} />
+              <InfoRow label="كود خارجي" value={s.externalCode ? <span className="nk-num" dir="ltr">{s.externalCode}</span> : "—"} />
               <InfoRow label="الحالة" value={<span className={cn("text-xs font-bold rounded-full border px-2 py-0.5", STUDENT_STATUS[s.status]?.cls)}>{STUDENT_STATUS[s.status]?.label}</span>} />
               <InfoRow label="مسجل من" value={formatDateAR(s.createdAt.slice(0, 10))} />
             </div>
@@ -571,6 +576,8 @@ function StudentEditDialog({ open, onClose, profile, user, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     name: "", phone: "", parentName: "", parentPhone: "", school: "", notes: "", status: "ACTIVE",
+    // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي — مدير بس
+    externalCode: "",
   });
   // ===== §5 مجموعات الطالب: إضافة/إزالة من نفس الدايلوج (إعدادات الطلاب) =====
   // PATCH /api/students/[id] بيدعم addGroupIds/removeGroupIds أصلاً — الفيص في الواجهة كان الناقص.
@@ -593,6 +600,7 @@ function StudentEditDialog({ open, onClose, profile, user, onSaved }: {
       school: profile.student.school ?? "",
       notes: profile.student.notes ?? "",
       status: profile.student.status,
+      externalCode: profile.student.externalCode ?? "",
     });
     setPicked(new Set(baseGroupIds));
     setGroupSearch("");
@@ -612,6 +620,8 @@ function StudentEditDialog({ open, onClose, profile, user, onSaved }: {
     setBusy(true);
     try {
       const body: Record<string, unknown> = { ...form };
+      // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي مدير بس — بيتتبعت دايمًا عشان المسح يعمل لو فاضي
+      if (user.role !== "MANAGER") delete body.externalCode;
       if (added.length) body.addGroupIds = added;
       if (removed.length) body.removeGroupIds = removed;
       await api(`/api/students/${profile.student.id}`, { method: "PATCH", body });
@@ -636,6 +646,18 @@ function StudentEditDialog({ open, onClose, profile, user, onSaved }: {
             <SmartPhoneInput value={form.parentPhone} onChange={(v) => setForm({ ...form, parentPhone: v })} placeholder="موبايل ولي الأمر" />
             <input className="w-full h-11 rounded-xl border-2 border-input bg-card px-3.5 font-semibold text-sm" value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} placeholder="المدرسة" />
           </div>
+          {user.role === "MANAGER" && (
+            <div>
+              <label className="text-sm font-bold">كود خارجي (اختياري)</label>
+              <input
+                className="w-full h-11 rounded-xl border-2 border-input bg-card px-3.5 font-semibold text-sm mt-1"
+                value={form.externalCode}
+                onChange={(e) => setForm({ ...form, externalCode: e.target.value })}
+                placeholder="مثال: 2024-078 — الكود اللي جاي من سنتر تاني (فاضي = مسح)"
+                dir="ltr"
+              />
+            </div>
+          )}
           <select className="w-full h-11 rounded-xl border-2 border-input bg-card px-3.5 font-semibold text-sm" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
             <option value="ACTIVE">شغال</option>
             <option value="PAUSED">متوقف مؤقتاً</option>

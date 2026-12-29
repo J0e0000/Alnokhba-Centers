@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
 import { requireCenterUser, rateLimit } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
-import { extractStudentQrToken, cairoDateStr } from "@/lib/normalize";
+import { extractStudentQrToken, cairoDateStr, normalizeDigits } from "@/lib/normalize";
 import { studentBalance, effectivePrice, amountDueToday } from "@/lib/finance";
 import { hasCapability } from "@/lib/center-capabilities";
 import { logAudit, AUDIT } from "@/lib/audit";
@@ -65,9 +65,16 @@ export const POST = handler(async (req: Request) => {
   }
 
   // Resolve: QR token (long hex) → exact, else 5-digit code → exact
+  // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي (حروف/أرقام/شرطة زي 2024-078)
+  // — حضور بيكتب الكود الخارجي بيلمق الطالب كمان بعد الكود الداخلي.
   const isToken = q.length >= 16 && /^[0-9a-f]+$/i.test(q);
   const isCode = q.length === 5 && /^\d+$/.test(q);
-  if (!isToken && !isCode) {
+  const extQ = normalizeDigits(q).replace(/\s+/g, "");
+  const extLike = !isToken && /^[0-9A-Za-z-]{2,20}$/.test(extQ) && /\d/.test(extQ);
+  // بنود المالك 28/12 الجزء التاني بند ١٠: صيغ الكود الخارجي — extractStudentQrToken بيشيل
+  // الشرطة، فبنجرب الصيغة الأصلية (بالشرطة) كمان عشان أي طريقة كتابة توصل
+  const extVariants = [...new Set([extQ, normalizeDigits(String(body.query ?? "")).replace(/\s+/g, "")].filter((v) => v && v.length >= 2 && v.length <= 20))];
+  if (!isToken && !isCode && !extLike) {
     if (/^\d+$/.test(q)) {
       return ok({
         status: "RED",
@@ -77,7 +84,7 @@ export const POST = handler(async (req: Request) => {
     return ok({ status: "RED", message: "الكود ده مش شكله كود طالب — امسح الـ QR أو اكتب 5 أرقام." });
   }
 
-  const student = await db.student.findFirst({
+  let student = await db.student.findFirst({
     where: isToken ? { centerId: user.centerId, qrToken: q } : { centerId: user.centerId, code: q },
     include: {
       grade: { select: { name: true } },
@@ -87,6 +94,27 @@ export const POST = handler(async (req: Request) => {
       },
     },
   });
+  // بنود المالك 28/12 الجزء التاني بند ١٠: مفيش طالب بالكود الداخلي → نجرب الكود الخارجي بالظبط
+  let matchedCode: "داخلي" | "خارجي" = "داخلي";
+  if (!student && !isToken) {
+    for (const v of extVariants) {
+      const ext = await db.student.findFirst({
+        where: { centerId: user.centerId, externalCode: v },
+        include: {
+          grade: { select: { name: true } },
+          registrations: {
+            where: { status: "ACTIVE" },
+            include: { group: { include: { subject: true, teacher: true, grade: true } } },
+          },
+        },
+      });
+      if (ext) {
+        student = ext;
+        matchedCode = "خارجي";
+        break;
+      }
+    }
+  }
 
   if (!student || student.status === "ARCHIVED") {
     return ok({
@@ -389,6 +417,9 @@ export const POST = handler(async (req: Request) => {
       id: student.id,
       name: student.name,
       code: student.code,
+      externalCode: student.externalCode,
+      // بنود المالك 28/12 الجزء التاني بند ١٠: أنهي كود اتطابق (داخلي/خارجي)
+      matchedCode,
       phone: student.phone,
       parentName: student.parentName,
       parentPhone: student.parentPhone,

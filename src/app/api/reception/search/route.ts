@@ -51,6 +51,8 @@ export const GET = handler(async (req: Request) => {
     const digits = smartPhoneDigits(suggQ);
     const ors: Record<string, unknown>[] = [{ name: { contains: raw.replace(/\s+/g, " ").trim() } }];
     if (isCode5) ors.unshift({ code: suggQ });
+    // بنود المالك 28/12 الجزء التاني بند ١٠: الاقتراحات بيلمق الكود الخارجي كمان
+    if (suggQ.length >= 2) ors.push({ externalCode: { contains: suggQ } });
     if (digits && digits.length >= 8) ors.push({ phone: { contains: digits } }, { parentPhone: { contains: digits } });
     const pool = await db.student.findMany({
       where: { centerId: user.centerId, status: { not: "ARCHIVED" }, OR: ors },
@@ -61,8 +63,8 @@ export const GET = handler(async (req: Request) => {
     // التقييم بالاسم الخام بمسافاته — cleanRaw بيشيل المسافات فيكسر المطابقة العربية
     const nq = normalizeAr(raw.replace(/\s+/g, " ").trim());
     const ranked = pool
-      .map((p) => ({ p, score: nameMatchScore(nq, normalizeAr(p.name)) + (p.code === suggQ ? 100 : 0) }))
-      .filter((x) => x.score >= 60 || x.p.code === suggQ)
+      .map((p) => ({ p, score: nameMatchScore(nq, normalizeAr(p.name)) + (p.code === suggQ ? 100 : 0) + (p.externalCode === suggQ ? 100 : 0) }))
+      .filter((x) => x.score >= 60 || x.p.code === suggQ || x.p.externalCode === suggQ)
       .sort((a, b) => b.score - a.score)
       .slice(0, 6)
       .map((x) => ({ id: x.p.id, name: x.p.name, code: x.p.code, grade: x.p.grade?.name ?? null }));
@@ -71,10 +73,12 @@ export const GET = handler(async (req: Request) => {
 
   // ───────────────────────── تحديد الطالب ─────────────────────────
   let student: {
-    id: string; name: string; code: string; phone: string | null; parentPhone: string | null;
+    id: string; name: string; code: string; externalCode: string | null; phone: string | null; parentPhone: string | null;
     parentName: string | null; status: string; gradeId: string | null; gradeName: string | null;
   } | null = null;
   let ambiguous: { id: string; name: string; code: string; grade: string | null }[] | null = null;
+  // بنود المالك 28/12 الجزء التاني بند ١٠: النتيجة بتوضح أنهي كود اللي اتطابق (داخلي/خارجي)
+  let matchedCode: "داخلي" | "خارجي" | null = null;
 
   if (studentIdParam) {
     const s = await db.student.findFirst({
@@ -87,6 +91,9 @@ export const GET = handler(async (req: Request) => {
     const isToken = /^[0-9a-f]{16,}$/i.test(q);
     const isCode = /^\d{5}$/.test(q);
     const digits = smartPhoneDigits(q);
+    // بنود المالك 28/12 الجزء التاني بند ١٠: صيغ الكود الخارجي — بالشرطة وبغيرها
+    // (extractStudentQrToken بيشيل الشرطة، فالبحث بيجرب الصيغتين عشان أي طريقة كتابة توصل)
+    const extVariants = [...new Set([raw.replace(/\s+/g, ""), q].filter((v) => v.length >= 2 && v.length <= 20))];
 
     if (!q) {
       return ok({ kind: "EMPTY", canRegister, message: "اكتب اسم الطالب أو كوده أو رقم موبايله، أو امسح الكارت." });
@@ -97,8 +104,21 @@ export const GET = handler(async (req: Request) => {
       student = s ? shapeStudent(s) : null;
       if (!student) return ok({ kind: "NEW", canRegister, message: "الكارت ده مش مربوط بأي طالب — سجّل طالب جديد.", scanned: "TOKEN" });
     } else if (isCode) {
+      // الكود الداخلي الأول (5 أرقام)، ولو مفيش طالب بيه بنجرب الكود الخارجي بنفس الرقم
       const s = await db.student.findFirst({ where: { centerId: user.centerId, code: q }, include: { grade: { select: { name: true } } } });
-      student = s ? shapeStudent(s) : null;
+      if (s) {
+        student = shapeStudent(s);
+        matchedCode = "داخلي";
+      } else {
+        for (const v of extVariants) {
+          const ext = await db.student.findFirst({ where: { centerId: user.centerId, externalCode: v }, include: { grade: { select: { name: true } } } });
+          if (ext) {
+            student = shapeStudent(ext);
+            matchedCode = "خارجي";
+            break;
+          }
+        }
+      }
       if (!student) return ok({ kind: "NEW", canRegister, message: "مفيش طالب بالكود ده — سجّل طالب جديد.", scanned: "CODE" });
     } else if (digits && digits.length >= 8) {
       const matches = await db.student.findMany({
@@ -155,6 +175,22 @@ export const GET = handler(async (req: Request) => {
             students: candidates.slice(0, 8).map((c) => ({ id: c.id, name: c.name, code: c.code, grade: c.grade?.name ?? null })),
             message: `لقينا ${candidates.length} طلاب شبه الاسم ده — اختار الطالب الصح.`,
           });
+        }
+      }
+    }
+
+    // بنود المالك 28/12 الجزء التاني بند ١٠: الكود الخارجي (زي 2024-078) — مطابقة بالظبط
+    // بعد الاسم والفون، عشان الكود اللي جاي من سنتر تاني أو من الورق يوصل لصاحبه.
+    if (!student && !ambiguous) {
+      for (const v of extVariants) {
+        const ext = await db.student.findFirst({
+          where: { centerId: user.centerId, status: { not: "ARCHIVED" }, externalCode: v },
+          include: { grade: { select: { name: true } } },
+        });
+        if (ext) {
+          student = shapeStudent(ext);
+          matchedCode = "خارجي";
+          break;
         }
       }
     }
@@ -250,6 +286,7 @@ export const GET = handler(async (req: Request) => {
       kind: "NO_GROUPS" as const,
       canRegister,
       student,
+      matchedCode,
       balance,
       paidToday,
       gradeName: student.gradeName,
@@ -373,6 +410,8 @@ export const GET = handler(async (req: Request) => {
   return ok({
     kind,
     student,
+    // بنود المالك 28/12 الجزء التاني بند ١٠: أنهي كود اتطابق (داخلي/خارجي)
+    matchedCode,
     balance,
     paidToday,
     // مجموعات الطالب النشطة — الواجهة بتشتق منها «حصص استثنائية» للمجموعات
@@ -398,11 +437,11 @@ export const GET = handler(async (req: Request) => {
 });
 
 function shapeStudent(s: {
-  id: string; name: string; code: string; phone: string | null; parentPhone: string | null;
+  id: string; name: string; code: string; externalCode: string | null; phone: string | null; parentPhone: string | null;
   parentName: string | null; status: string; gradeId: string | null; grade: { name: string } | null;
 }) {
   return {
-    id: s.id, name: s.name, code: s.code, phone: s.phone, parentPhone: s.parentPhone,
+    id: s.id, name: s.name, code: s.code, externalCode: s.externalCode, phone: s.phone, parentPhone: s.parentPhone,
     parentName: s.parentName, status: s.status, gradeId: s.gradeId, gradeName: s.grade?.name ?? null,
   };
 }
