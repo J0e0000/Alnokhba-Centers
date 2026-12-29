@@ -43,13 +43,15 @@ const VIEW_PREFETCH: Record<string, string> = {
   accounting: "/api/accounting",
   teachrequests: "/api/teacher-requests?status=PENDING",
   myschedule: "/api/teacher-requests",
+  reports: "/api/reports",
 };
 
 /* ============================================================
-   Tabs Workflow، تبسيط الواجهة:
-   - «المالية» تاب واحد فيه كل الفلوس (تحصيل/خزنة/كتب/تقارير)
-   - «المدرسين» تاب جديد: حصته الجاية + عدد الطلاب + رسالة + مستحقاته
-   - «القاعات والتشغيل» اتبلعت: القاعات جوه الجداول، والطوارئ جوه «اليوم»
+   Tabs Workflow، تبسيط الواجهة (إعادة التنظيم لـ ٥ تابات — برومبت REORG-V1):
+   - ٥ تابات: الرئيسية · الطلاب · المالية · المجموعات · الإعدادات والتقارير
+   - «الرئيسية» فيها لوحة التحكم + كروت اليوم + لوحة اليوم + المسح + الجلسات الخاصة
+   - «المجموعات» بتضم المدرسين وطلباتهم وجدولي (للمدرس)
+   - «التقارير» شاشة مستقلة جديدة جوه الإعدادات والتقارير (ViewId reports)
 ============================================================ */
 
 export type ViewId =
@@ -59,22 +61,17 @@ export type ViewId =
   | "emergency" | "approvals" | "teachers"
   | "teachrequests" | "myschedule"
   | "expenses" | "private" | "reglink"
+  | "reports"
   | "prefs"
   | "help";
 
 /* ============================================================
-   HUBS — بنية التنقل المدموجة (جولة تبسيط القايمة 2026-12):
-   ٦ أيقونات في الريل بدل ٢٧ صف، وكل أيقونة بتفتح شاشة رئيسية
-   بشرائط تابات داخلية (نفس نمط الشاشات المدموجة FinanceTabsView
-   و ScheduleTabsView اللي جوه app.tsx):
-   - «استقبال الحضور» هي الرئيسية: فيها الاستقبال + المسح + الجلسات
-     الخاصة + لوحة اليوم (الرئيسية القديمة كمكوّن، مش كتاب مستقل)
-   - «المالية» تاب واحد وجوه ٤ تابات: الدفع/الحسابات/المصروفات/الأكواد
-   - «حصص اليوم» اتبلعت في استقبال الحضور — أي لينك قديم #today
-     بيتحوّل لوحده (VIEW_REDIRECT تحت)
+   HUBS — بنية التنقل النهائية (٥ تابات — برومبت REORG-V1 §٣.١):
+   أسماء ViewId كلها محفوظة زي ما هي (لينكات الإشعارات والـhash) —
+   إعادة التنظيم في HUBS والترتيب بس، وreports هي الإضافة الجديدة الوحيدة.
 ============================================================ */
 
-export type HubId = "home" | "reception" | "people" | "finance" | "classes" | "teachers" | "settings";
+export type HubId = "home" | "people" | "finance" | "classes" | "settings";
 
 export type StaffRole = "MANAGER" | "RECEPTIONIST" | "TEACHER";
 
@@ -93,23 +90,22 @@ export type HubDef = {
 };
 
 export const HUBS: HubDef[] = [
-  /* جولة «حضور اليوم» (مراجعة 28/12 بند ٢٩): تبويب واحد بس — كل اللي كان في
-     الأربعة (كروت اليوم · الحضور · الجلسات الخاصة · لوحة اليوم) أقسام جوه
-     شاشة واحدة ReceptionTodayView، ولينكات scan/private/home القديمة شغالة
-     زي ما هي (deep links) بس مش تابات فوق */
+  /* ١ الرئيسية: لوحة التحكم أول تاب — وبعدها كروت اليوم ولوحة اليوم والمسح والجلسات الخاصة.
+     `today` رجعت شاشة بتاب حقيقي (التحويل VIEW_REDIRECT اتنشال)، والمدرس بيشوف «home» بس
+     لما الفلترة بتاعته تفضّل الباقي (نفس المنطق السابق). */
   {
-    id: "reception", label: "حضور اليوم", en: "Today's attendance", short: "الحضور", enShort: "Attendance",
-    icon: <ConciergeBell className="w-5 h-5" />, roles: ["MANAGER", "RECEPTIONIST"],
-    subs: ["reception"],
+    id: "home", label: "الرئيسية", en: "Home", short: "الرئيسية", enShort: "Home",
+    icon: <LayoutDashboard className="w-5 h-5" />,
+    subs: ["home", "reception", "today", "scan", "private"],
   },
-  // ب-٥: «الأكواد والكتب» اتنقلت من المالية تحت «الطلاب والتواصل» — مفيش إعادة تسمية ولا حذف شاشة
-  { id: "people", label: "الطلاب والتواصل", en: "People", short: "الطلاب", enShort: "People", icon: <Users className="w-5 h-5" />, subs: ["students", "messages", "books"] },
-  { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "ledger", "accounting", "expenses"] },
-  { id: "classes", label: "مجموعات وجداول", en: "Groups & schedules", short: "المجموعات", enShort: "Groups", icon: <Layers className="w-5 h-5" />, subs: ["groups", "schedule", "myschedule"] },
-  { id: "teachers", label: "المدرسين", en: "Teachers", short: "المدرسين", enShort: "Teachers", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachrequests"] },
-  { id: "settings", label: "الإعدادات وإدارة المركز", en: "Settings & management", short: "الإعدادات", enShort: "Settings", icon: <Settings className="w-5 h-5" />, subs: ["settings", "approvals", "emergency", "reglink"] },
-  // المدرس: الرئيسية بتاعته لوحدها (مش له استقبال حضور) — التاب ده للمدرس بس
-  { id: "home", label: "الرئيسية", en: "Home", short: "الرئيسية", enShort: "Home", icon: <LayoutDashboard className="w-5 h-5" />, roles: ["TEACHER"], subs: ["home"] },
+  // ٢ الطلاب: ب-٥ محفوظة — «الأكواد والكتب» تحت الطلاب — + التسجيل الإلكتروني انتقل هنا من الإعدادات
+  { id: "people", label: "الطلاب", en: "People", short: "الطلاب", enShort: "People", icon: <Users className="w-5 h-5" />, subs: ["students", "messages", "books", "reglink"] },
+  // ٣ المالية: التحصيل · الحسابات · الدفتر المالي · المصروفات
+  { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "accounting", "ledger", "expenses"] },
+  // ٤ المجموعات: التنظيم الدراسي · الجداول والقاعات · المدرسون · طلبات المدرسين · جدولي (للمدرس)
+  { id: "classes", label: "المجموعات", en: "Groups", short: "المجموعات", enShort: "Groups", icon: <Layers className="w-5 h-5" />, subs: ["groups", "schedule", "teachers", "teachrequests", "myschedule"] },
+  // ٥ الإعدادات والتقارير: إعدادات المركز · التقارير (شاشة مستقلة جديدة) · الموافقات · النظام والأمان
+  { id: "settings", label: "الإعدادات والتقارير", en: "Settings & reports", short: "الإعدادات", enShort: "Settings", icon: <Settings className="w-5 h-5" />, subs: ["settings", "reports", "approvals", "emergency"] },
 ];
 
 export const NAV_ICONS: Record<ViewId, ReactNode> = {
@@ -134,6 +130,7 @@ export const NAV_ICONS: Record<ViewId, ReactNode> = {
   expenses: <Receipt className="w-5 h-5" />,
   private: <DoorOpen className="w-5 h-5" />,
   reglink: <Link2 className="w-5 h-5" />,
+  reports: <BarChart3 className="w-5 h-5" />,
   prefs: <SlidersHorizontal className="w-5 h-5" />,
   help: <BookOpenCheck className="w-5 h-5" />,
 };
@@ -147,6 +144,7 @@ const EN_NAV: Record<ViewId, string> = {
   emergency: "Emergency", approvals: "Approvals", teachers: "Teachers",
   teachrequests: "Teacher requests", myschedule: "My schedule",
   expenses: "Expenses", private: "Private sessions", reglink: "Self registration",
+  reports: "Reports",
   prefs: "My preferences",
   help: "Guide & FAQ",
 };
@@ -190,6 +188,7 @@ export const NAV_LABELS: Record<ViewId, string> = {
   expenses: "المصروفات",
   private: "الجلسات الخاصة",
   reglink: "التسجيل الذاتي",
+  reports: "التقارير",
   prefs: "تفضيلاتي",
   help: "الدليل والأسئلة",
 };
@@ -213,9 +212,7 @@ const ADMIN_SHORT_LABELS: Partial<Record<AdminViewId, string>> = {
 
 /** الوظائف المسموحة لكل دور — القايمة نفسها في src/lib/nav-roles.ts (مصدر واحد
  *  مشترك مع السيرفر: staff-notify.ts بيتحقق من لينك الإشعار قبل الكتابة، بند ١١-٦)
- *  الاستقبال: «التقارير» مش في القائمة تاريخيًا، بس كانت متاحة بالرابط المباشر
- *  للي عنده VIEW_REPORTS (الافتراضي)، دلوقتي الناف بيعكس الصلاحية الفعلية بدل ما يحجبها جامد
- *  (المدير بياخد كل شاشات الـHUBS — الطوارئ والموافقات بقوا جوه تاب الإعدادات وإدارة المركز) */
+ *  (المدير بياخد كل شاشات الـHUBS الخمسة — التقارير للمدير بس زي ما هي تاريخيًا) */
 const ROLE_ALLOWED = STAFF_ROLE_ALLOWED as unknown as Record<StaffRole, ViewId[]>;
 
 /** مُصدّرة كمان لواجهة Nova، نفس قواعد الأدوار بالظبط بدون تكرار المنطق */
@@ -231,10 +228,10 @@ export function hubOfView(view: ViewId, role: StaffRole): HubDef | null {
   return tabsForRole(role).find((h) => h.subs.includes(view)) ?? null;
 }
 
-/** لينكات قديمة/عميقة بعد الدمج — «حصص اليوم» بقت جزء من استقبال الحضور */
-export const VIEW_REDIRECT: Partial<Record<ViewId, ViewId>> = {
-  today: "reception",
-};
+/** لينكات قديمة/عميقة بعد الدمج — المرحلة ١ (REORG-V1): تحويل `today` اتشال
+ *  لأنها بقت شاشة ليها تاب حقيقي جوه «الرئيسية» — أي إشعار قديم لينكه today
+ *  بيفتح لوحة اليوم نفسها (شاشة موجودة وشغالة) فمفيش فقدان وظيفة */
+export const VIEW_REDIRECT: Partial<Record<ViewId, ViewId>> = {};
 
 /** ليفل التاب للعرض: لو التاب فيه شاشة واحدة بس بعد فلترة الدور، اسم الشاشة نفسه أوضح */
 export function hubTitle(hub: HubDef): string {
@@ -262,12 +259,14 @@ export const VIEW_TO_MODULE: Partial<Record<ViewId, import("@/lib/modules").Modu
 
 /** خريطة الشاشة ← الصلاحية الدقيقة المطلوبة عشان تتعرض في الناف أصلًا.
  *  السيرفر بيفحص دايمًا، ده بس عشان الناف ميوعدش بلينك هيترفض منه.
- *  المدير عنده كل الصلاحيات فمايتأثرش، والاستقبال الافتراضي فيه VIEW_REPORTS أصلاً.
- *  التقارير ادمجت جوه شاشة الحسابات — نفس صلاحية VIEW_REPORTS بتفحص على مستوى التاب. */
+ *  المدير عنده كل الصلاحيات فمايتأثرش، والاستقبال الافتراضي فيه VIEW_REPORTS أصلاً. */
 export const VIEW_TO_PERM: Partial<Record<ViewId, string>> = {
   // عرض فقط — الفحص الفعلي على السيرفر دايمًا
   expenses: "VIEW_REPORTS", // إضافة المصروف بصلاحية ADD_EXPENSE — العرض للجميع بصلاحية التقارير
   private: "START_SESSION", // فتح/قفل الجلسات الخاصة — العرض للمدرس مش موجود أصلًا في الناف
+  // المرحلة ١: التقارير بقوا تاب مستقل — نفس صلاحية VIEW_REPORTS بنفس نمط expenses،
+  // والناف بيخفيها لو المدير مش عنده الصلاحية (والاستقبال مش متضيفها أصلًا في nav-roles)
+  reports: "VIEW_REPORTS",
 };
 // ============================= Admin shell =============================
 

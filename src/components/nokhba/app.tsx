@@ -231,11 +231,10 @@ export function App() {
   // مزامنة الشاشة مع الـ hash، الريفرش أو الـ undo (اللي بيعمل reload) ما يرميكش على الرئيسية
   // وتضيع مكانك في وسط شغل (مدفوعات/ملف طالب/مراجعة حصة)
   const setView = useCallback((v: ViewId) => {
-    // جولة تبسيط القايمة: «حصص اليوم» ادمجت في استقبال الحضور — أي استدعاء قديم بيتحول لوحده
-    const target: ViewId = v === "today" ? "reception" : v;
-    _setView(target);
+    // المرحلة ١ (REORG-V1): تحويل `today` اتشال — بقت شاشة بتاب حقيقي جوه «الرئيسية»
+    _setView(v);
     try {
-      const url = target === "home" ? window.location.pathname + window.location.search : `#${target}`;
+      const url = v === "home" ? window.location.pathname + window.location.search : `#${v}`;
       history.replaceState(null, "", url);
     } catch { /* ignore */ }
   }, []);
@@ -262,11 +261,11 @@ export function App() {
         setUser(d.user);
         const u = d.user;
         if (!u) return;
-        // الرئيسية الجديدة للموظفين = استقبال الحضور (جولة تبسيط القايمة):
-        // أول فتحة من غير hash → استقبال، ولينك #today القديم → استقبال برضه.
+        // المرحلة ١: شاشة الهبوط للموظفين = كروت اليوم (نفس سير العمل — الكاشير يفتح على الحضور)،
+        // ولينك #today القديم بيفتح لوحة اليوم نفسها بالـhash (مش محتاج تحويل — شاشة بتاب حقيقي).
         // المدرس زي ما هو (لوحة يومه هي الرئيسية بتاعته).
         const h = window.location.hash.replace("#", "");
-        if (h === "today" || (!h && u.role !== "TEACHER")) _setView("reception");
+        if (!h && u.role !== "TEACHER") _setView("reception");
       })
       .catch(() => setUser(null));
   }, []);
@@ -544,6 +543,11 @@ export function App() {
         break;
       case "expenses":
         content = <ExpensesView user={user} />;
+        break;
+      // المرحلة ١: التقارير بقت شاشة مستقلة جوه «الإعدادات والتقارير» — نفس ReportsView
+      // اللي كانت شريحة جوه FinanceTabsView (الشريط بيتشال في المرحلة ٢)
+      case "reports":
+        content = <ReportsView user={user} />;
         break;
       case "private":
         content = <PrivateSessionsView />;

@@ -12,25 +12,25 @@
 export type StaffRoleLite = "MANAGER" | "RECEPTIONIST" | "TEACHER";
 
 export const STAFF_ROLE_ALLOWED: Record<StaffRoleLite, readonly string[]> = {
-  // المدير: كل الشاشات — بالاسم الصريح بعد دمج الاستقبال (الحضور/الجلسات/لوحة اليوم
-  // مش تابات فوق بعد كده، بس لينكاتها المباشرة لسه شغالة)
+  // المدير: كل الشاشات — المرحلة ١ (REORG-V1): `today` رجعت شاشة بتاب حقيقي
+  // و`reports` بقت تاب مستقل جوه «الإعدادات والتقارير» (للمدير بس — قرار صلاحيات مش تنظيم واجهة)
   MANAGER: [
-    "reception", "scan", "private", "home",
+    "home", "reception", "today", "scan", "private",
     "students", "messages", "payments", "ledger", "accounting", "expenses", "books",
     // ب-١: «جدولي» (myschedule) تاب خاص بالمدرس — اتشال من ناف المدير
     "groups", "schedule", "teachers", "teachrequests",
-    "settings", "approvals", "emergency", "reglink", "prefs", "help",
+    "settings", "reports", "approvals", "emergency", "reglink", "prefs", "help",
   ],
-  RECEPTIONIST: ["reception", "scan", "private", "home", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests", "prefs"],
+  // الاستقبال: «التقارير» مش في القائمة تاريخيًا وفضل كده — فتحها له قرار صلاحيات مش تنظيم واجهة
+  RECEPTIONIST: ["home", "reception", "today", "scan", "private", "students", "messages", "payments", "books", "expenses", "schedule", "teachers", "teachrequests", "prefs"],
   // المدرس: home + رسايله + الجداول + جدولي (السيرفر بيفرض ملكية كل حاجة)
   TEACHER: ["home", "messages", "schedule", "myschedule", "prefs"],
 };
 
 /** لينكات قديمة/عميقة في مولّدات الإشعارات — بنطبعّها للشاشة الحقيقية قبل التحقق
- *  (نفس خريطة VIEW_REDIRECT في shell.tsx — «حصص اليوم» بقت جزء من استقبال الحضور) */
-const LINK_REDIRECT: Record<string, string> = {
-  today: "reception",
-};
+ *  (نفس خريطة VIEW_REDIRECT في shell.tsx — المرحلة ١: تحويل `today` اتشال
+ *  لأنها بقت شاشة بتاب حقيقي جوه «الرئيسية»، فاللينك بيفتح الشاشة نفسها) */
+const LINK_REDIRECT: Record<string, string> = {};
 
 /** هل اللينك بيفتح شاشة موجودة فعلًا للدور ده؟
  *  الأدمن المنصة مش في القايمة — له ناف خاص (طلبات الانضمام، السناتر...) فبنقبل لينكه زي ما هو.

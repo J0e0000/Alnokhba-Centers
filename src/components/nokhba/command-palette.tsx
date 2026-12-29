@@ -34,10 +34,11 @@ export function CommandPalette({ user, setView, onOpenStudent }: {
   const listRef = useRef<HTMLDivElement>(null);
 
   const navIds: ViewId[] = user.role === "MANAGER"
-    ? ["reception", "home", "scan", "approvals", "schedule", "groups", "students", "teachers", "payments", "messages", "books", "accounting", "emergency", "settings", "help"]
+    // المرحلة ١: بالبنية الجديدة ٥ تابات — نفس ترتيب HUBS + التقارير والشاشات اللي مكانها اتغير
+    ? ["home", "reception", "today", "scan", "private", "students", "messages", "books", "reglink", "payments", "accounting", "ledger", "expenses", "groups", "schedule", "teachers", "teachrequests", "settings", "reports", "approvals", "emergency", "help"]
     : user.role === "TEACHER"
-      ? ["home", "schedule", "messages"]
-      : ["reception", "home", "scan", "students", "payments", "books", "messages", "schedule", "teachers", "help"];
+      ? ["home", "messages", "schedule", "myschedule"]
+      : ["home", "reception", "today", "scan", "private", "students", "messages", "books", "payments", "expenses", "schedule", "teachers", "teachrequests", "help"];
 
   // فتح/قفل بـ Ctrl+K أو ⌘K
   useEffect(() => {

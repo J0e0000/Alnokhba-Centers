@@ -56,6 +56,15 @@ const VIEW_PREFETCH: Record<string, string> = {
   approvals: "/api/approvals",
   teachers: "/api/teachers",
   accounting: "/api/accounting",
+  reports: "/api/reports",
+};
+
+/** ليفلات التابات الداخلية — لما الاسم العام يكون غامض جوه التاب الجامع (المرحلة ١) */
+const INNER_TAB_LABEL: Partial<Record<ViewId, [string, string]>> = {
+  home: ["لوحة التحكم", "Dashboard"],
+  reception: ["كروت اليوم", "Today's cards"],
+  today: ["لوحة اليوم", "Today board"],
+  scan: ["مسح QR", "Scan QR"],
 };
 
 export function NovaShell({
@@ -298,9 +307,10 @@ export function NovaShell({
     window.dispatchEvent(new CustomEvent("nk-sessions-changed"));
   }, []);
 
-  /* الشريط السفلي: أول 4 تابات من نفس بنية الريل + «المزيد» بالباقي (لو فيه) */
-  const mobileTabs = useMemo(() => groups.slice(0, 4), [groups]);
-  const moreTabs = useMemo(() => groups.slice(4), [groups]);
+  /* الشريط السفلي: الخمسة تابات كلهم لو عدد الأقسام ≤ ٥ (البنية الجديدة)،
+     ولو ظهر قسم سادس (حالة المدرس أو فلترة مستقبلية) أول ٤ + «المزيد» بالباقي */
+  const mobileTabs = useMemo(() => (groups.length <= 5 ? groups : groups.slice(0, 4)), [groups]);
+  const moreTabs = useMemo(() => (groups.length <= 5 ? [] : groups.slice(4)), [groups]);
   const mobileCols = mobileTabs.length + (moreTabs.length > 0 ? 1 : 0);
 
   const initials = useMemo(() => user.name.split(" ").slice(0, 2).map((w) => w[0]).join(""), [user.name]);
@@ -512,11 +522,10 @@ export function NovaShell({
               {hubTitle(activeHub)}
             </span>
             {activeHub.subs.map((v) => {
-              const tabText = v === "reception" && activeHub.id === "reception"
-                ? t("كروت اليوم", "Today's cards")
-                : v === "home" && activeHub.id === "reception"
-                  ? t("لوحة اليوم", "Dashboard")
-                  : navLabel(v);
+              // المرحلة ١: ليفلات التابات الداخلية للـخمسة تابات — «الرئيسية» جوه تاب الرئيسية
+              // بتتسمى «لوحة التحكم» عشان ما تتلخبطش مع اسم التاب نفسه، وtoday بتابها الحقيقي
+              const inner = INNER_TAB_LABEL[v];
+              const tabText = inner ? t(inner[0], inner[1]) : navLabel(v);
               return (
                 <button
                   key={v}
