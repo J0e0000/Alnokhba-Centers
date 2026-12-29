@@ -123,7 +123,7 @@ export const POST = handler(async (req: Request) => {
     type: "TEACHER_REQUEST",
     title: `رسالة مدرس بانتظار الموافقة — ${teacher.name}`,
     body: `رسالة لأولياء الأمور جاهزة من المدرس ${teacher.name} — تحتاج اعتمادك قبل الإرسال.`,
-    link: "messages",
+    link: "messages:teachers", // ب-٣: القسم مع اللينك — الضغطة بتفتح تاب رسائل المدرسين مباشرة
     refId: created.id,
   });
 

@@ -30,7 +30,20 @@ import {
 type MessagesSection = "portal" | "whatsapp" | "parents" | "teachers";
 
 export function MessagesView({ user }: { user: SessionUser }) {
-  const [section, setSection] = useState<MessagesSection>("portal");
+  const [section, setSection] = useState<MessagesSection>(() => {
+    // ب-٣: الضغط على إشعار «messages:teachers» بيحط القسم في sessionStorage —
+    // نقراه كقيمة ابتدائية (لو من ضمن الأقسام) ونمسحه، عشان الفتح العادي من غير إشعار يرجع للافتراضي
+    try {
+      const saved = sessionStorage.getItem("nk-msg-section") as MessagesSection | null;
+      if (saved === "portal" || saved === "whatsapp" || saved === "parents" || saved === "teachers") return saved;
+    } catch { /* private mode */ }
+    return "portal";
+  });
+
+  // امسح مفتاح القسم بعد أول قراءة — الاستخدام مرة واحدة لكل إشعار
+  useEffect(() => {
+    try { sessionStorage.removeItem("nk-msg-section"); } catch { /* private mode */ }
+  }, []);
 
   // المدرس: إعلانات مجموعاته هو بس، طابور واتساب أولياء الأمور مش من صلاحياته
   const isTeacher = user.role === "TEACHER";

@@ -100,11 +100,17 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
     if (!n.read) void markOne(n.id);
     setOpen(false);
     if (!n.link) return;
+    // ب-٣: اللينك ممكن يحمل قسم "messages:teachers" — القسم يتخزن في sessionStorage
+    // و شاشة الرسائل بتقراه وتفتح على التاب المطلوب، والـview هو الجزء الأول
+    const [view, sub] = n.link.split(":");
+    if (sub) {
+      try { sessionStorage.setItem("nk-msg-section", sub); } catch { /* private mode */ }
+    }
     // center: "approvals" | "payments"، admin: "requests" | "centers" ...
     if (variant === "admin") {
-      window.dispatchEvent(new CustomEvent("nk-navigate-admin", { detail: { view: n.link } }));
+      window.dispatchEvent(new CustomEvent("nk-navigate-admin", { detail: { view } }));
     } else {
-      window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: n.link } }));
+      window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view } }));
     }
   }
 

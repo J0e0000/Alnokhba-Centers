@@ -81,6 +81,8 @@ export function TeacherMessagesSection(_props: { user: SessionUser }) {
           ? "الرسالة اتاعتمدت واتحطت في طابور واتساب أولياء الأمور."
           : "الرسالة اترفض — السبب هيوصّل للمدرس في بورتاله.",
       );
+      // ب-٣: حدث فوري للجرس والعدّاد بعد القرار — من غير ما نستنى البولينج ١٥ ثانية
+      window.dispatchEvent(new CustomEvent("nk-staff-notifs"));
       setDecide(null);
       setNote("");
       load();

@@ -28,9 +28,8 @@ export const POST = handler(async (req: Request) => {
       type: "SYSTEM",
       title: `رسالة من المدرس ${teacher.name}`,
       body: text,
-      // بند ١١-٦ + أ-٣: مفيش refId ثابت للمدرس هنا — المنع بـ(type+refId) كان بيسكّت
-      // الجرس بعد أول رسالة من كل مدرس («أول رسالة بس»). كل رسالة = إشعار جديد بنصها.
-      link: "messages",
+      // بند ١١-٦ + ب-٣: اللينك يحمل القسم — الضغطة بتفتح تاب رسائل المدرسين على طول
+      link: "messages:teachers",
     },
     { roles: ["MANAGER", "RECEPTIONIST"] },
   );
