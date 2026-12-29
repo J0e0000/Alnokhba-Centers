@@ -4,8 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Megaphone, Users, Loader2, Send, CheckCircle2, Target, Trash2, ImagePlus, Clock, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, timeAgoAR, type SessionUser } from "./lib";
+import { api, timeAgoAR, formatDateOf, formatTimeISO12, type SessionUser } from "./lib";
 import { PageHeader, SectionCard, EmptyState, Loading } from "./shared";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
 
 type AnnouncementImageMeta = {
   id: string; byteSize: number; mimeType: string; expired: boolean;
@@ -42,6 +45,10 @@ const TTL_OPTIONS = [
   { h: 72, label: "3 أيام" },
   { h: 24, label: "24 ساعة" },
 ] as const;
+
+/** حدود النص — بنود لوحة الإعلانات ٣ (السيرفر بيفرض نفس الأرقام) */
+const TITLE_MAX = 80;
+const BODY_MAX = 500;
 
 const MAX_IMAGES = 3;
 
@@ -93,6 +100,10 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
   // الصور المؤقتة، الاختيار محلي + معاينة، والرفع بيحصل مع النشر نفسه
   const [picked, setPicked] = useState<{ file: File; url: string }[]>([]);
   const [ttlHours, setTtlHours] = useState<number>(2160);
+  // بنود لوحة الإعلانات ٢ — تأكيد قبل الإرسال
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  // بنود لوحة الإعلانات ١ — عدّاد المستلمين الحي من نفس منطق النشر (resolveAnnouncementAudience)
+  const [audienceCount, setAudienceCount] = useState<{ count: number; label: string } | null>(null);
 
   const teacherOnly = data?.publisherScope === "OWN_GROUPS";
 
@@ -106,6 +117,18 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
   useEffect(() => {
     if (teacherOnly) setAudienceType("GROUP");
   }, [teacherOnly]);
+
+  // بنود لوحة الإعلانات ١ — العدّاد بيتحدث مع تغيير الجمهور، من نفس المصدر اللي النشر بيستخدمه
+  useEffect(() => {
+    if (audienceType !== "ALL" && !audienceId) { setAudienceCount(null); return; }
+    const ps = new URLSearchParams({ type: audienceType });
+    if (audienceType !== "ALL") ps.set("id", audienceId);
+    let alive = true;
+    api<{ count: number; label: string }>(`/api/announcements/audience?${ps}`, { silent: true })
+      .then((d) => { if (alive) setAudienceCount(d); })
+      .catch(() => { if (alive) setAudienceCount(null); });
+    return () => { alive = false; };
+  }, [audienceType, audienceId]);
 
   // تحرير معاينات الصور عند الخروج
   useEffect(() => () => {
@@ -142,10 +165,16 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
     });
   }
 
-  async function publish() {
+  /** فتح حوار التأكيد بعد التحقق المحلي — النشر الفعلي بيبقى من الحوار (بنود ٢) */
+  function publish() {
     if (title.trim().length < 3) { toast.error("اكتب عنوان واضح للإعلان."); return; }
     if (body.trim().length < 3) { toast.error("اكتب نص الإعلان."); return; }
     if (audienceType !== "ALL" && !audienceId) { toast.error(`اختار ${audienceType === "GRADE" ? "المرحلة" : audienceType === "GROUP" ? "المجموعة" : "المادة"}.`); return; }
+    setConfirmOpen(true);
+  }
+
+  async function doPublish() {
+    if (busy) return;
     setBusy(true);
     try {
       // ضغط محلي قبل الرفع، فشل الضغط لصورة واحدة بيوقف النشر برسالة واضحة
@@ -173,9 +202,11 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
       setAudienceId("");
       setPicked((ps) => { ps.forEach((p) => URL.revokeObjectURL(p.url)); return []; });
       setTtlHours(24);
+      setConfirmOpen(false);
       load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "النشر ماعملش، جرب تاني.");
+      setConfirmOpen(false); // الحوار بيقفل عشان يقدر يعدّل ويعيد — السبب ظاهر في التوست
     } finally { setBusy(false); }
   }
 
@@ -217,10 +248,19 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
       <SectionCard title="إعلان جديد" icon={<Megaphone className="w-4 h-4" />}>
         <div className="space-y-3.5">
           <div>
-            <label className="text-sm font-bold mb-1.5 block">العنوان</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-sm font-bold">العنوان</label>
+              {/* بنود لوحة الإعلانات ٣ — عدّاد حروف ظاهر */}
+              <span className={cn(
+                "text-[10px] font-extrabold tabular-nums",
+                title.length >= TITLE_MAX ? "text-rose-600" : title.length >= TITLE_MAX * 0.85 ? "text-amber-600" : "text-muted-foreground/70",
+              )}>
+                {title.length}/{TITLE_MAX}
+              </span>
+            </div>
             <input
               value={title}
-              onChange={(e) => setTitle(e.target.value.slice(0, 120))}
+              onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
               placeholder="مثلاً: تغيير موعد حصة التاريخ"
               className="w-full h-12 rounded-xl border-2 border-input bg-card px-3.5 font-bold text-sm focus-visible:outline-none focus-visible:border-[color:var(--c-primary)]"
               disabled={busy}
@@ -228,10 +268,18 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
           </div>
 
           <div>
-            <label className="text-sm font-bold mb-1.5 block">نص الإعلان</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-sm font-bold">نص الإعلان</label>
+              <span className={cn(
+                "text-[10px] font-extrabold tabular-nums",
+                body.length >= BODY_MAX ? "text-rose-600" : body.length >= BODY_MAX * 0.85 ? "text-amber-600" : "text-muted-foreground/70",
+              )}>
+                {body.length}/{BODY_MAX}
+              </span>
+            </div>
             <textarea
               value={body}
-              onChange={(e) => setBody(e.target.value.slice(0, 600))}
+              onChange={(e) => setBody(e.target.value.slice(0, BODY_MAX))}
               placeholder="اكتب الإعلان ببساطة، الطالب هيقرأه على موبايله"
               className="w-full min-h-[90px] rounded-xl border-2 border-input bg-card px-3.5 py-2.5 font-semibold text-sm resize-none focus-visible:outline-none focus-visible:border-[color:var(--c-primary)]"
               disabled={busy}
@@ -290,6 +338,16 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
                 مفيش مجموعات مرتبطة بحسابك، كلم الإدارة تربط حسابك بمجموعاتك من الجداول.
               </p>
             )}
+            {/* بنود لوحة الإعلانات ١ — عدّاد المستلمين قبل الإرسال، بيتحدث مع تغيير الجمهور */}
+            <p className="text-[11px] font-extrabold text-muted-foreground flex items-center gap-1.5 mt-1">
+              <Users className="w-3.5 h-3.5" />
+              {audienceType !== "ALL" && !audienceId
+                ? "اختار الجمهور عشان نشوف عدد المستلمين."
+                : audienceCount
+                  ? <>سيتم الإرسال إلى <span className="nk-brand-text">{audienceCount.count}</span> طالب{audienceCount.label ? ` — ${audienceCount.label}` : ""}</>
+                  : <>بحسب عدد المستلمين…</>
+              }
+            </p>
           </div>
 
           {/* ===== صور مرفقة (مؤقتة) ===== */}
@@ -421,7 +479,12 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
                     <p className="text-[10px] font-bold text-muted-foreground mt-1.5 flex items-center gap-1.5 flex-wrap">
                       <span className="nk-brand-bg-soft nk-brand-text rounded-full px-2 py-0.5">{a.audienceName}</span>
                       <span className="inline-flex items-center gap-1"><Users className="w-3 h-3" /> {a.recipients} طالب</span>
+                      {/* بنود لوحة الإعلانات ٥ — شارة «تم الإرسال» + التاريخ الفعلي + اللي نشر */}
+                      <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 px-2 py-0.5 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300">
+                        <CheckCircle2 className="w-3 h-3" /> تم الإرسال
+                      </span>
                       <span>· {a.createdByName}</span>
+                      <span>· {formatDateOf(a.createdAt)} {formatTimeISO12(a.createdAt)}</span>
                       <span>· {timeAgoAR(a.createdAt)}</span>
                     </p>
                   </div>
@@ -452,6 +515,53 @@ export function AnnouncementsView({ user, embedded }: { user: SessionUser; embed
           </ul>
         )}
       </SectionCard>
+
+      {/* ===== بنود لوحة الإعلانات ٢ — تأكيد قبل الإرسال: الجمهور + العدد + التراجع ===== */}
+      <Dialog open={confirmOpen} onOpenChange={(o) => !o && setConfirmOpen(false)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Send className="w-4 h-4" /> تأكيد النشر؟
+            </DialogTitle>
+            <DialogDescription className="text-[11px]">
+              راجع الجمهور والعدد قبل الإرسال — الإعلان بيوصلكم فورًا.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2.5">
+            <div className="rounded-xl border border-border bg-muted/40 px-3 py-2.5 space-y-1">
+              <p className="text-[12px] font-extrabold">
+                الجمهور: {audienceCount?.label ?? (audienceType === "ALL" ? "كل الطلاب" : "—")}
+              </p>
+              <p className="text-[12px] font-extrabold">
+                سيتم الإرسال إلى <span className="nk-brand-text">{audienceCount ? audienceCount.count : "…"}</span> طالب
+              </p>
+              {audienceType === "ALL" && (
+                <p className="text-[10.5px] font-bold text-amber-700 dark:text-amber-400">
+                  ده بثّ لكل الطلاب النشطين في السنتر — اتأكد قبل الإرسال.
+                </p>
+              )}
+            </div>
+            <p className="text-[10.5px] font-bold text-muted-foreground leading-relaxed">
+              النشر فوري — بيوصلكم إشعارات البورتال وتنبيهات الموبايل على طول، ومش هيرجع غير بالتراجع من شريط التراجع بعد النشر.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setConfirmOpen(false)}
+                className="flex-1 rounded-xl border border-border py-2.5 text-xs font-extrabold hover:bg-muted"
+              >
+                رجوع
+              </button>
+              <button
+                onClick={doPublish}
+                disabled={busy}
+                className="flex-1 rounded-xl nk-brand-bg text-white py-2.5 text-xs font-extrabold disabled:opacity-60 flex items-center justify-center gap-1.5"
+              >
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} انشر الآن
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

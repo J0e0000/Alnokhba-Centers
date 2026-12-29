@@ -5,7 +5,7 @@ import { logAudit, AUDIT } from "@/lib/audit";
 import { resolveAnnouncementAudience, sendPushToStudents } from "@/lib/push";
 import { recordUndo } from "@/lib/undo";
 import {
-  ANNOUNCEMENT_IMAGE_LIMITS, ALLOWED_IMAGE_MIME,
+  ANNOUNCEMENT_IMAGE_LIMITS, ANNOUNCEMENT_TEXT_LIMITS, ALLOWED_IMAGE_MIME,
   imageExpired, sweepExpiredAnnouncementImages,
 } from "@/lib/announcements";
 
@@ -73,10 +73,11 @@ export const GET = handler(async () => {
     })),
     audienceOptions: {
       grades: grades.map((g) => ({ id: g.id, name: g.name })),
+      // العدّاد الحي بيجي من /api/announcements/audience مع تغيير الجمهور (بند ١) —
+      // studentCount المتثبّت بـ 0 اتشال
       groups: groups.map((g) => ({
         id: g.id,
         name: `${g.grade.name} — ${g.subject.name} (مجموعة ${g.name})`,
-        studentCount: 0,
       })),
       subjects: subjects.map((s) => ({ id: s.id, name: s.name })),
     },
@@ -142,10 +143,11 @@ export const POST = handler(async (req: Request) => {
   }
 
   const titleLen = title.length, textLen = text.length;
-  if (titleLen < 3) throw new ApiError("اكتب عنوان واضح للإعلان (3 حروف على الأقل).");
-  if (textLen < 3) throw new ApiError("اكتب نص الإعلان (3 حروف على الأقل).");
-  if (titleLen > 120) throw new ApiError("العنوان طويل أوي — اختصره.");
-  if (textLen > 600) throw new ApiError("نص الإعلان طويل أوي — اختصره.");
+  const TL = ANNOUNCEMENT_TEXT_LIMITS;
+  if (titleLen < TL.TITLE_MIN) throw new ApiError("اكتب عنوان واضح للإعلان (3 حروف على الأقل).");
+  if (textLen < TL.BODY_MIN) throw new ApiError("اكتب نص الإعلان (3 حروف على الأقل).");
+  if (titleLen > TL.TITLE_MAX) throw new ApiError(`العنوان طويل أوي — الحد ${TL.TITLE_MAX} حرف.`);
+  if (textLen > TL.BODY_MAX) throw new ApiError(`نص الإعلان طويل أوي — الحد ${TL.BODY_MAX} حرف.`);
 
   const audienceType: "ALL" | "GRADE" | "GROUP" | "SUBJECT" | "STUDENT" =
     rawType === "GRADE" || rawType === "GROUP" || rawType === "SUBJECT" || rawType === "STUDENT" ? rawType : "ALL";
@@ -194,6 +196,23 @@ export const POST = handler(async (req: Request) => {
     if (!g || g.teacherId !== user.teacherRefId) {
       throw new ApiError("المجموعة دي مش من مجموعاتك.", 403);
     }
+  }
+
+  // بنود لوحة الإعلانات ٤ — منع التكرار: نفس الإعلان (سنتر + عنوان + نص + جمهور)
+  // في آخر 60 ثانية = داسة مزدوجة → بيرجع بدل ما ينشئ نسخة تانية
+  const recentDuplicate = await db.announcement.findFirst({
+    where: {
+      centerId: user.centerId,
+      title,
+      body: text,
+      audienceType,
+      audienceId: audienceType === "ALL" ? null : audienceIdRaw,
+      createdAt: { gte: new Date(Date.now() - 60_000) },
+    },
+    select: { id: true },
+  });
+  if (recentDuplicate) {
+    throw new ApiError("نفس الإعلان اتنشر من ثواني — مش هيتكرر، لو متأكد إنه جديد غيّر النص شوية.", 409);
   }
 
   const announcement = await db.announcement.create({
