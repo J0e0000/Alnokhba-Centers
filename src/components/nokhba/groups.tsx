@@ -904,17 +904,22 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
                   </select>
                 </Field>
               )}
-              {/* Batch 2: موعد المجموعة الإجباري — المجموعة من غير وقت مش بتتحفظ أصلًا */}
-              <Field label="موعد الحصة" required hint="الجدول بيتحدث لوحده بمجرد الحفظ — لو المدرس أو القاعة محجوزين بنفس الوقت هيترد عليك باسم المجموعة المتعارضة">
+              {/* Batch 2: موعد المجموعة الإجباري — المجموعة من غير وقت مش بتتحفظ أصلًا.
+                  أ-٧ (مراجعة اللايف 29/12 22:05): في التعديل الخانة دي مش بتتحفظ أصلًا
+                  (المواعيد بتتعدل من شاشة الجداول بس) — فبتتعرض مقفولة عشان ما تضلّلش. */}
+              <Field label="موعد الحصة" required={!editId}
+                hint={editId
+                  ? "مواعيد الحصص بتتعدل من تاب «الجداول» (بلوك الحصة في الجدول) — التعديل هنا للبيانات والسعر والمدرس بس"
+                  : "الجدول بيتحدث لوحده بمجرد الحفظ — لو المدرس أو القاعة محجوزين بنفس الوقت هيترد عليك باسم المجموعة المتعارضة"}>
                 <div className="grid grid-cols-3 gap-2">
-                  <select className={inputCls(false)} value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })}>
+                  <select className={inputCls(false)} value={form.day} disabled={!!editId} onChange={(e) => setForm({ ...form, day: e.target.value })}>
                     {[["0", "الأحد"], ["1", "الإتنين"], ["2", "التلات"], ["3", "الأربع"], ["4", "الخميس"], ["5", "الجمعة"], ["6", "السبت"]].map(([v, l]) => (
                       <option key={v} value={v}>{l}</option>
                     ))}
                   </select>
-                  <input dir="ltr" type="time" className={cn(inputCls(false), "text-center nk-num")} value={form.start}
+                  <input dir="ltr" type="time" className={cn(inputCls(false), "text-center nk-num")} value={form.start} disabled={!!editId}
                     onChange={(e) => setForm({ ...form, start: e.target.value })} />
-                  <input dir="ltr" type="time" className={cn(inputCls(false), "text-center nk-num")} value={form.end}
+                  <input dir="ltr" type="time" className={cn(inputCls(false), "text-center nk-num")} value={form.end} disabled={!!editId}
                     onChange={(e) => setForm({ ...form, end: e.target.value })} />
                 </div>
               </Field>
