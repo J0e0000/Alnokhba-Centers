@@ -107,9 +107,15 @@ self.addEventListener("push", (event) => {
     requireInteraction: false,
   };
   event.waitUntil((async () => {
-    // لو فيه صفحة بورتال ظاهرة وفوكسة دلوقتي → اعرضها جوّه الصفحة (بوب-أب + صوت من المتصفح)
+    // لو فيه صفحة بورتال طالب ظاهرة وفوكسة دلوقتي → اعرضها جوّه الصفحة (بوب-أب + صوت من المتصفح)
+    // برومبت V2: صفحات /app و /teacher (الموظفين والمدرسين) عمرها ما بتاخد postMessage —
+    // مفيش مستمع للبانر هناك، فبتاخد إشعار النظام الحقيقي دايمًا.
     const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const visible = clientList.find((c) => c.visibilityState === "visible" && c.focused);
+    const visible = clientList.find((c) => {
+      try {
+        return c.visibilityState === "visible" && c.focused && new URL(c.url).pathname.startsWith("/portal");
+      } catch { return false; }
+    });
     if (visible && "postMessage" in visible) {
       visible.postMessage({ type: "nk-push", payload });
       return;

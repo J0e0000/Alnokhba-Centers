@@ -14,8 +14,9 @@
 ============================================================ */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
-  Bell, CheckCheck, ChevronDown, ClipboardCheck, UserPlus, Scale, UserCheck, Send,
+  Bell, BellOff, BellRing, CheckCheck, ChevronDown, ClipboardCheck, UserPlus, Scale, UserCheck, Send,
   GraduationCap, Inbox, CalendarCheck2, CalendarClock, Loader2, Search, MessageCircle, RotateCcw,
   Users, Megaphone, X,
 } from "lucide-react";
@@ -101,6 +102,170 @@ function waLink(phone: string, body: string): string {
 
 function notifyBellRefresh() {
   window.dispatchEvent(new CustomEvent("nk-staff-notifs"));
+}
+
+/* ─────────────── برومبت V2: إشعارات النظام (Push) للموظف ─────────────── */
+
+type PushPerm = "granted" | "default" | "denied" | "unsupported" | "ios-browser";
+
+function pushIsIOS(): boolean {
+  if (typeof navigator === "undefined") return false;
+  // آيفون؟ (الآيباد بيتنكر إنه ماك، بنكشفه باللمس — نفس منطق البورتال)
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function pushIsStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(display-mode: standalone)").matches
+    || (navigator as unknown as { standalone?: boolean }).standalone === true;
+}
+
+function pushPermission(): PushPerm {
+  if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
+    if (pushIsIOS() && !pushIsStandalone()) return "ios-browser";
+    return "unsupported";
+  }
+  const p = Notification.permission;
+  return p === "granted" ? "granted" : p === "denied" ? "denied" : "default";
+}
+
+/** مفتاح الـVAPID العام من base64url → Uint8Array (نفس منطق بورتال الطالب) */
+function pushKeyToUint8(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+  return output;
+}
+
+/**
+ * برومبت V2 بند ٤: زرار «فعّل الإشعارات» للموظف — بحالات واضحة:
+ * مفعّل / مش مفعّل / مرفوض من المتصفح (مع خطوات فتح إعدادات الموقع) / مش مدعوم.
+ * الصلاحية بتتطلب من ضغطة مستخدم — مفيش طلب أوتوماتيك. نفس منطق البورتال بالظبط
+ * بس على /api/notifications/push (جلسة موظف أو بورتال مدرس).
+ */
+export function PushNotifyCard({ compact = false }: { compact?: boolean }) {
+  const [perm, setPerm] = useState<PushPerm>("default");
+  const [subscribed, setSubscribed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const p = pushPermission();
+      if (!alive) return;
+      setPerm(p);
+      if (p === "granted") {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = reg ? await reg.pushManager.getSubscription() : null;
+          if (alive) setSubscribed(!!sub);
+        } catch { /* ignore */ }
+      }
+      if (alive) setReady(true);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  /** تفعيل — الصلاحية بتتطلب هنا من الضغطة نفسها (user gesture) */
+  async function enable() {
+    if (busy) return;
+    const p = pushPermission();
+    if (p === "ios-browser") {
+      toast.info("على الآيفون: زرار المشاركة ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة وفعّل التنبيهات من هنا.", { duration: 9000 });
+      return;
+    }
+    if (p === "unsupported") { toast.info("المتصفح ده مش بيدعم الإشعارات، النظام شغال عادي من غيرها."); return; }
+    setBusy(true);
+    try {
+      const asked = p === "default" ? await Notification.requestPermission() : Notification.permission;
+      if (asked !== "granted") {
+        setPerm("denied");
+        toast.info("تمام — النظام شغال عادي، والإشعارات جوه التطبيق زي ما هي.");
+        return;
+      }
+      setPerm("granted");
+      const keys = await api<{ publicKey: string | null; linked?: boolean }>("/api/notifications/push", { silent: true });
+      if (!keys.publicKey) throw new Error("no key");
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: pushKeyToUint8(keys.publicKey) as unknown as BufferSource,
+      });
+      await api("/api/notifications/push", { method: "POST", body: { subscription: sub.toJSON() }, silent: true });
+      setSubscribed(true);
+      toast.success("تم تفعيل الإشعارات — هتوصلك حتى لو الموقع مقفول.");
+    } catch {
+      toast.error("حصلت مشكلة في تفعيل الإشعارات، جرب تاني.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** إيقاف — إلغاء الاشتراك المحلي + المسح من السيرفر (best-effort) */
+  async function disable() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      const endpoint = sub?.endpoint;
+      if (sub) await sub.unsubscribe();
+      if (endpoint) {
+        await api(`/api/notifications/push?endpoint=${encodeURIComponent(endpoint)}`, { method: "DELETE", silent: true });
+      }
+      setSubscribed(false);
+      toast.info("الإشعارات اتقفلت على الجهاز ده.");
+    } catch { /* best-effort */ }
+    finally { setBusy(false); }
+  }
+
+  if (!ready) return null;
+
+  const line: Record<PushPerm, string> = {
+    granted: "الإشعارات مفعّلة على الجهاز ده — توصلك حتى لو الموقع مقفول.",
+    default: "فعّل الإشعارات عشان توصلك كإشعار نظام فوري (ويندوز/موبايل) حتى لو الموقع مقفول.",
+    denied: "الإشعارات مرفوضة من المتصفح — افتح إعدادات الموقع (أيقونة القفل جنب عنوان الموقع) وفعّل «الإشعارات»، وبعدها حدّث الصفحة.",
+    unsupported: "المتصفح ده مش بيدعم إشعارات النظام — النظام شغال عادي والإشعارات جوه التطبيق.",
+    "ios-browser": "على الآيفون: زرار المشاركة ← «إضافة إلى الشاشة الرئيسية» ← افتح التطبيق من الأيقونة وفعّل التنبيهات من هنا.",
+  };
+
+  return (
+    <div className={cn(
+      "rounded-xl border border-border bg-card px-3 py-2.5 flex items-center gap-2.5",
+      compact && "px-2.5 py-2",
+    )}>
+      <span className={cn(
+        "w-8 h-8 rounded-xl grid place-items-center shrink-0",
+        perm === "granted" && subscribed ? "nk-brand-grad text-white" : "bg-muted text-muted-foreground",
+      )}>
+        {perm === "denied" ? <BellOff className="w-4 h-4" /> : <BellRing className="w-4 h-4" />}
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-[12px] font-extrabold leading-snug">
+          {perm === "granted" && subscribed ? "إشعارات النظام مفعّلة" : "إشعارات النظام (Push)"}
+        </p>
+        <p className="text-[10.5px] font-bold text-muted-foreground leading-relaxed">{line[perm]}</p>
+      </div>
+      {perm === "granted" && subscribed && (
+        <button onClick={disable} disabled={busy} className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-extrabold text-muted-foreground hover:bg-muted disabled:opacity-60 flex items-center gap-1">
+          {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} إيقاف
+        </button>
+      )}
+      {(perm === "granted" && !subscribed) || perm === "default" ? (
+        <button onClick={enable} disabled={busy} className="shrink-0 rounded-lg nk-brand-bg text-white px-3 py-1.5 text-[11px] font-extrabold disabled:opacity-60 flex items-center gap-1">
+          {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} فعّل الإشعارات
+        </button>
+      ) : null}
+      {perm === "denied" && (
+        <button onClick={() => window.location.reload()} className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-extrabold hover:bg-muted">
+          حدّث الصفحة
+        </button>
+      )}
+    </div>
+  );
 }
 
 /* ─────────────────────────── الفلاتر ─────────────────────────── */
@@ -558,7 +723,13 @@ export function NotificationsCenter({ open, onClose, user }: {
             </button>
           ))}
         </div>
-        {tab === "staff" && <StaffNotifsPanel userRole={user.role} />}
+        {tab === "staff" && (
+          <div className="space-y-2.5">
+            {/* برومبت V2 بند ٤: زرار التفعيل ظاهر وواضح فوق «إشعاراتي» */}
+            <PushNotifyCard />
+            <StaffNotifsPanel userRole={user.role} />
+          </div>
+        )}
         {tab === "parents" && <ParentMessagesPanel />}
         {tab === "students" && <StudentAnnouncementsPanel />}
       </DialogContent>

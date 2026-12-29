@@ -8,7 +8,7 @@ import {
   KeyRound, MessageSquareText, DoorClosed, Users2, CheckCheck, Hourglass, XCircle,
   Wallet, ClipboardCheck, CheckCircle2, CircleMinus, Banknote, TrendingUp, UserPlus, Bell,
 } from "lucide-react";
-import { StaffNotifsPanel } from "../notifications-center";
+import { StaffNotifsPanel, PushNotifyCard } from "../notifications-center";
 import { cn } from "@/lib/utils";
 import { normalizeDigits, formatTime12, formatDateAR } from "@/lib/normalize";
 import { applyCenterBranding } from "../lib";
@@ -259,16 +259,20 @@ export function TeacherPortalApp() {
               كان بيرجع 401 لأنه بيعتمد على جلسة staff، والفشل صامت فالتاب كان فاضي دايمًا.
               لينك schedule بيفتح تاب «جدولي» جوه البورتال نفسه */}
           {tab === "notifs" && (
-            <StaffNotifsPanel
-              compact
-              endpoint="/api/teacher-portal/notifications"
-              onNavigate={(link) => {
-                // أ-٥: قرار الرسالة بيفتح تاب «رسالة» في البورتال نفسه — لينك schedule بيفتح «جدولي»
-                if (link.startsWith("messages")) return setTab("message");
-                if (link === "schedule") return setTab("schedule");
-                return undefined;
-              }}
-            />
+            <div className="space-y-2.5">
+              {/* برومبت V2 بند ٤: المدرس يفعّل إشعارات النظام من بورتاله — الاشتراك بيرتبط بحسابه المربوط */}
+              <PushNotifyCard compact />
+              <StaffNotifsPanel
+                compact
+                endpoint="/api/teacher-portal/notifications"
+                onNavigate={(link) => {
+                  // أ-٥: قرار الرسالة بيفتح تاب «رسالة» في البورتال نفسه — لينك schedule بيفتح «جدولي»
+                  if (link.startsWith("messages")) return setTab("message");
+                  if (link === "schedule") return setTab("schedule");
+                  return undefined;
+                }}
+              />
+            </div>
           )}
         </div>
       </main>

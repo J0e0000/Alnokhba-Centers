@@ -168,6 +168,7 @@ model User {
   approvalRequested     ApprovalRequest[]   @relation("ApprovalRequester")
   approvalDecided       ApprovalRequest[]   @relation("ApprovalDecider")
   staffNotifications    StaffNotification[]
+  pushSubscriptions     PushSubscription[]
   preference            UserPreference?
   undoEntries           UndoEntry[]         @relation("UndoEntries")
   agentTasks            AgentTask[]
@@ -1249,19 +1250,24 @@ model StudentNotification {
 }
 
 // ============================= WEB PUSH =============================
-// اشتراكات Push للبورتال (اختيارية تمامًا — الرفض مش بيمنع أي حاجة)
+// اشتراكات Push — برومبت V2: للطالب (البورتال) وللموظفين (مركز التنبيهات/بورتال المدرس)
+// (اختيارية تمامًا — الرفض مش بيمنع أي حاجة). الطالب زي ما هو: studentId متملي و userId null.
 
 model PushSubscription {
   id        String   @id @default(cuid())
   centerId  String
-  studentId String
+  studentId String?  // اشتراك الطالب — null لاشتراك الموظف
+  userId    String?  // اشتراك موظف (مدير/استقبال/مدرس بحساب مربوط) — null لاشتراك الطالب
+  role      String?  // دور صاحب الاشتراك للتشخيص (MANAGER | RECEPTIONIST | TEACHER)
   endpoint  String   @unique
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student   Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([centerId, studentId])
+  @@index([centerId, userId])
 }
 
 // مفاتيح VAPID لكل سنتر — بتتولد مرة واحدة عند أول استخدام

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { sendPushToStaff } from "@/lib/push";
 import { staffLinkAllowed, staffLinkNormalized } from "@/lib/nav-roles";
 
 /* ============================================================
@@ -63,6 +64,26 @@ async function buildRows(
 }
 
 /**
+ * برومبت V2: توست إشعار النظام بعد كتابة الصف — best-effort في الخلفية
+ * (فشل الـpush عمره ما بيكسر العملية — نفس العنوان والنص اللي اتكتبوا).
+ * اللينك المخزّن (messages:teachers) بيتحول لمسار يفتح الشاشة الصح من إشعار النظام (/app#messages)،
+ * و tag ثابت لكل حدث (type + refId) — التكرار بيستبدل الإشعار بدل ما يتراكم.
+ */
+function pushToast(centerId: string, rows: { userId: string; link: string | null }[], n: StaffNotifInput): void {
+  const tag = `staff-${n.type}${n.refId ? `-${n.refId}` : ""}`;
+  for (const r of rows) {
+    if (!r.userId) continue;
+    const view = r.link ? r.link.split(":")[0] : "";
+    void sendPushToStaff(centerId, [r.userId], {
+      title: n.title,
+      body: n.body,
+      url: view ? `/app#${view}` : "/app",
+      tag,
+    }).catch(() => {});
+  }
+}
+
+/**
  * إشعار لكل موظفين السنتر الشغالين (مدير + استقبال + مدرس) — "الإشعار يوصل لأي حد بيشتغل".
  * opts.roles: تحديد أدوار معينة (افتراضي: الكل). opts.exceptUserId: استثناء الموظف اللي عمل الحدث بنفسه.
  */
@@ -90,6 +111,8 @@ export async function notifyStaff(
         link: r.link, refId: n.refId ?? null,
       })),
     });
+    // برومبت V2: توست فوري للمستلمين — في الخلفية، مش بيأخر الرد ولا بيكسر أي حاجة
+    pushToast(centerId, rows, n);
     return rows.length;
   } catch (e) {
     console.error("staff-notify-failed", e);
@@ -118,6 +141,8 @@ export async function notifyManagers(
         link: r.link, refId: n.refId ?? null,
       })),
     });
+    // برومبت V2: توست فوري للمديرين — في الخلفية (رسالة مدرس مستنية مثلاً)
+    pushToast(centerId, rows, n);
     return rows.length;
   } catch (e) {
     console.error("staff-notify-failed", e);
@@ -168,6 +193,8 @@ export async function notifyUser(
         link: rows[0].link, refId: n.refId ?? null,
       },
     });
+    // برومبت V2: توست لصاحب الإشعار (قرار المدير للمدرس / تغيير ميعاد حصة) — في الخلفية
+    if (centerId) pushToast(centerId, rows, n);
   } catch (e) {
     console.error("staff-notify-failed", e);
   }

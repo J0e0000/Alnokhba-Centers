@@ -18,16 +18,12 @@ export async function getVapidKeys(centerId: string): Promise<{ publicKey: strin
   }
 }
 
-/** ابعت إشعار Push لطلاب محددين — best-effort (الفشل مش بيكسر حاجة، والاشتراك الميت بيتشال) */
-export async function sendPushToStudents(
+/** الإرسال الفعلي على اشتراكات جاهزة — مشترك بين الطلاب والموظفين (نفس معالجة 404/410) */
+async function deliverToSubs(
   centerId: string,
-  studentIds: string[],
+  subs: { endpoint: string; p256dh: string; auth: string }[],
   payload: { title: string; body: string; url?: string; tag?: string },
 ): Promise<{ sent: number; failed: number }> {
-  if (studentIds.length === 0) return { sent: 0, failed: 0 };
-  const subs = await db.pushSubscription.findMany({
-    where: { centerId, studentId: { in: studentIds } },
-  });
   if (subs.length === 0) return { sent: 0, failed: 0 };
   const keys = await getVapidKeys(centerId);
   webpush.setVapidDetails("mailto:admin@nokhba.app", keys.publicKey, keys.privateKey);
@@ -39,7 +35,7 @@ export async function sendPushToStudents(
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ ...payload, url: payload.url ?? "/portal" }),
+          JSON.stringify(payload),
           { TTL: 24 * 3600, urgency: "normal" },
         );
         sent++;
@@ -54,6 +50,37 @@ export async function sendPushToStudents(
     }),
   );
   return { sent, failed };
+}
+
+/** ابعت إشعار Push لطلاب محددين — best-effort (الفشل مش بيكسر حاجة، والاشتراك الميت بيتشال) */
+export async function sendPushToStudents(
+  centerId: string,
+  studentIds: string[],
+  payload: { title: string; body: string; url?: string; tag?: string },
+): Promise<{ sent: number; failed: number }> {
+  if (studentIds.length === 0) return { sent: 0, failed: 0 };
+  const subs = await db.pushSubscription.findMany({
+    where: { centerId, studentId: { in: studentIds } },
+  });
+  // الطالب: اللينك الافتراضي البورتال — سلوكه زي ما هو (برومبت V2 مش بيغيّر حاجة)
+  return deliverToSubs(centerId, subs, { ...payload, url: payload.url ?? "/portal" });
+}
+
+/**
+ * برومبت V2: ابعت إشعار نظام (توست) لموظفين محددين (مدير/استقبال/مدرس بحساب مربوط)
+ * — نفس منطق sendPushToStudents بالظبط بس على userId، best-effort والاشتراك الميت بيتشال.
+ * اللينك الافتراضي /app — إشعار النظام بيفتح شاشة الموظفين.
+ */
+export async function sendPushToStaff(
+  centerId: string,
+  userIds: string[],
+  payload: { title: string; body: string; url?: string; tag?: string },
+): Promise<{ sent: number; failed: number }> {
+  if (userIds.length === 0) return { sent: 0, failed: 0 };
+  const subs = await db.pushSubscription.findMany({
+    where: { centerId, userId: { in: userIds } },
+  });
+  return deliverToSubs(centerId, subs, { ...payload, url: payload.url ?? "/app" });
 }
 
 // ============================= جمهور الإعلان =============================
