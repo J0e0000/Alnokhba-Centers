@@ -102,8 +102,9 @@ export const HUBS: HubDef[] = [
     icon: <ConciergeBell className="w-5 h-5" />, roles: ["MANAGER", "RECEPTIONIST"],
     subs: ["reception"],
   },
-  { id: "people", label: "الطلاب والتواصل", en: "People", short: "الطلاب", enShort: "People", icon: <Users className="w-5 h-5" />, subs: ["students", "messages"] },
-  { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "ledger", "accounting", "expenses", "books"] },
+  // ب-٥: «الأكواد والكتب» اتنقلت من المالية تحت «الطلاب والتواصل» — مفيش إعادة تسمية ولا حذف شاشة
+  { id: "people", label: "الطلاب والتواصل", en: "People", short: "الطلاب", enShort: "People", icon: <Users className="w-5 h-5" />, subs: ["students", "messages", "books"] },
+  { id: "finance", label: "المالية", en: "Finance", short: "المالية", enShort: "Finance", icon: <Wallet className="w-5 h-5" />, subs: ["payments", "ledger", "accounting", "expenses"] },
   { id: "classes", label: "مجموعات وجداول", en: "Groups & schedules", short: "المجموعات", enShort: "Groups", icon: <Layers className="w-5 h-5" />, subs: ["groups", "schedule", "myschedule"] },
   { id: "teachers", label: "المدرسين", en: "Teachers", short: "المدرسين", enShort: "Teachers", icon: <Presentation className="w-5 h-5" />, subs: ["teachers", "teachrequests"] },
   { id: "settings", label: "الإعدادات وإدارة المركز", en: "Settings & management", short: "الإعدادات", enShort: "Settings", icon: <Settings className="w-5 h-5" />, subs: ["settings", "approvals", "emergency", "reglink"] },
