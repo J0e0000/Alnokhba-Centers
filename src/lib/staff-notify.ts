@@ -18,7 +18,8 @@ import { staffLinkAllowed, staffLinkNormalized } from "@/lib/nav-roles";
 
 export type StaffNotifInput = {
   // ب-٤: SCHEDULE_CHANGE — إشعار تغيير ميعاد/مكان الحصة للمدرس صاحب المجموعة
-  type: "APPROVAL_REQUEST" | "APPROVAL_DECIDED" | "SIGNUP_REQUEST" | "ATTENDANCE" | "PUBLISH" | "ENROLLMENT" | "SYSTEM" | "TEACHER_REQUEST" | "TEACHER_REQUEST_DECIDED" | "SCHEDULE_CHANGE";
+  // أ-٥: TEACHER_MESSAGE — قرار المدير على رسالة مدرس (اعتماد/رفض) يوصله في بورتاله
+  type: "APPROVAL_REQUEST" | "APPROVAL_DECIDED" | "SIGNUP_REQUEST" | "ATTENDANCE" | "PUBLISH" | "ENROLLMENT" | "SYSTEM" | "TEACHER_REQUEST" | "TEACHER_REQUEST_DECIDED" | "SCHEDULE_CHANGE" | "TEACHER_MESSAGE";
   title: string;
   body: string;
   link?: string;

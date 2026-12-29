@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap, Inbox, CalendarCheck2, LayoutList } from "lucide-react";
+import { Bell, CheckCheck, ClipboardCheck, UserPlus, Scale, Loader2, UserCheck, Send, ChevronDown, GraduationCap, Inbox, CalendarCheck2, LayoutList, MessageSquareText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, formatDateTimeAR } from "./lib";
 import { t } from "@/lib/lang";
@@ -40,6 +40,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   ENROLLMENT: <GraduationCap className="w-4 h-4" />,
   TEACHER_REQUEST: <Inbox className="w-4 h-4" />,
   TEACHER_REQUEST_DECIDED: <CalendarCheck2 className="w-4 h-4" />,
+  TEACHER_MESSAGE: <MessageSquareText className="w-4 h-4" />,
   SYSTEM: <Bell className="w-4 h-4" />,
 };
 

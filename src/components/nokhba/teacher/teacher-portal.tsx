@@ -262,7 +262,12 @@ export function TeacherPortalApp() {
             <StaffNotifsPanel
               compact
               endpoint="/api/teacher-portal/notifications"
-              onNavigate={(link) => (link === "schedule" ? setTab("schedule") : undefined)}
+              onNavigate={(link) => {
+                // أ-٥: قرار الرسالة بيفتح تاب «رسالة» في البورتال نفسه — لينك schedule بيفتح «جدولي»
+                if (link.startsWith("messages")) return setTab("message");
+                if (link === "schedule") return setTab("schedule");
+                return undefined;
+              }}
             />
           )}
         </div>

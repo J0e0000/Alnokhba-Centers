@@ -3,6 +3,7 @@ import { ok, handler, readJson } from "@/lib/api";
 import { requireManager, ApiError } from "@/lib/auth";
 import { logAudit, AUDIT } from "@/lib/audit";
 import { cleanRaw } from "@/lib/normalize";
+import { notifyUser } from "@/lib/staff-notify";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,44 @@ async function refreshDelivery(centerId: string, msgId: string, batchId: string 
     data: { deliveredCount: sent, status, ...(deliveredAt ? { deliveredAt } : {}) },
     select: { status: true, deliveredCount: true },
   });
+}
+
+/** أ-٥: القرار بيوصل المدرس صاحب الرسالة في «تنبيهاتي» فورًا — best-effort، فشله عمره ما بيكسر القرار.
+ *  القديم بيتمسح الأول — كل رسالة ليها إشعار واحد بس (نفس نمط schedule/route.ts للإشعار المستبدل) */
+async function notifyTeacherOfDecision(
+  centerId: string,
+  msg: { id: string; teacherId: string },
+  decision: "approve" | "reject",
+  note: string,
+  recipients?: number,
+) {
+  try {
+    await db.staffNotification.deleteMany({
+      where: { centerId, type: "TEACHER_MESSAGE", refId: msg.id },
+    });
+    const teacherUser = await db.user.findFirst({
+      where: { centerId, role: "TEACHER", teacherRefId: msg.teacherId },
+      select: { id: true },
+    });
+    if (!teacherUser) return;
+    await notifyUser(teacherUser.id, centerId, decision === "reject"
+      ? {
+        type: "TEACHER_MESSAGE",
+        title: "اترفضت رسالتك",
+        body: `سبب الرفض: ${note}`,
+        link: "messages:teachers",
+        refId: msg.id,
+      }
+      : {
+        type: "TEACHER_MESSAGE",
+        title: "اتعتمدت رسالتك",
+        body: `${note ? `ملاحظة المدير: ${note}. ` : ""}رسالتك اتحطت في طابور واتساب أولياء الأمور${recipients != null ? ` (${recipients} مستلم)` : ""}.`,
+        link: "messages:teachers",
+        refId: msg.id,
+      });
+  } catch (e) {
+    console.error("teacher-message-decision-notify-failed", e);
+  }
 }
 
 export const GET = handler(async (req: Request) => {
@@ -123,6 +162,8 @@ export const PATCH = handler(async (req: Request) => {
       user, action: AUDIT.TM_REJECTED, entity: "TEACHER_MESSAGE", entityId: msg.id,
       reason: note, after: { teacher: msg.teacherName, chars: msg.messageText.length },
     });
+    // أ-٥: الرفض بيوصل المدرس فورًا بالسبب — في «تنبيهاتي» وبورتاله
+    await notifyTeacherOfDecision(user.centerId, { id: msg.id, teacherId: msg.teacherId }, "reject", note);
     return ok({ ok: true, status: "REJECTED" });
   }
 
@@ -224,6 +265,15 @@ export const PATCH = handler(async (req: Request) => {
     user, action: AUDIT.TM_APPROVED, entity: "TEACHER_MESSAGE", entityId: msg.id,
     after: { teacher: msg.teacherName, recipients: result.valid, batchId: result.batchId, queueCreated: result.created, deduped: result.deduped },
   });
+
+  // أ-٥: الاعتماد بيوصل المدرس فورًا — مع ملاحظة المدير لو كتبها
+  await notifyTeacherOfDecision(
+    user.centerId,
+    { id: msg.id, teacherId: msg.teacherId },
+    "approve",
+    String(body.note ?? "").trim().slice(0, 300),
+    result.valid,
+  );
 
   return ok({ ok: true, status: "APPROVED", recipients: result.valid, queued: result.created, deduped: result.deduped, batchId: result.batchId });
 });
