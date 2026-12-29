@@ -50,7 +50,9 @@ export const GET = handler(async (req: Request) => {
 
   const messages = await db.teacherMessage.findMany({
     where: { centerId: user.centerId, ...(statusFilter ? { status: statusFilter } : {}) },
-    orderBy: [{ status: "desc" }, { requestedAt: "desc" }], // PENDING أولًا (ترتيب نصي — P < A < R < D)
+    // أ-١: الترتيب بالأحدث أولًا — الترتيب النصي على status كان بيرتب أبجديًا
+    // (REJECTED فوق وPENDING متدفنة) — «المستني الأول» بيتحقق في الكلاينت بترتيب صريح
+    orderBy: { requestedAt: "desc" },
     take: 100,
     include: {
       teacher: { select: { id: true, name: true } },

@@ -49,7 +49,15 @@ export function TeacherMessagesSection(_props: { user: SessionUser }) {
     setBusy(true);
     try {
       const r = await api<{ pendingCount: number; messages: TeacherMessageRow[] }>("/api/teacher-messages");
-      setMessages(r.messages);
+      // أ-١: «المستني الأول» بترتيب صريح على قيمة الحالة (مش ترتيب نصي على العمود):
+      // PENDING الأول، وبعده APPROVING، وبعدهم الباقي — والأحدث requestedAt أولًا جوه كل حالة
+      const rank = (s: string) => (s === "PENDING" ? 0 : s === "APPROVING" ? 1 : 2);
+      const sorted = [...r.messages].sort((a, b) => {
+        const d = rank(a.status) - rank(b.status);
+        if (d !== 0) return d;
+        return b.requestedAt.localeCompare(a.requestedAt);
+      });
+      setMessages(sorted);
       setPendingCount(r.pendingCount);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "حصل خطأ في تحميل رسائل المدرسين.");
