@@ -793,6 +793,129 @@ async function main() {
   const teachGet = await call("/api/notifications/staff?tab=staff", "GET", undefined, teachToken);
   check("المدرس بيشوف إشعاراته في نفس النداء", teachGet.status === 200 && (teachGet.json.notifications as unknown[]).length >= 1, String(teachGet.json.notifications?.length));
 
+  /* ━━━ ٢١) أ-١ + أ-٣ + ب-٣: ترتيب الطابور + كل رسالة إشعار + اللينك بالقسم ━━━ */
+  console.log("\n━━━ ٢١) أ-١/أ-٣/ب-٣: طابور رسايل المدرسين ━━━");
+  const { staffLinkNormalized } = await import("../../src/lib/nav-roles");
+  const tMsg = await db.teacher.create({ data: { centerId, name: `أ/ مدرس الرسايل ${stamp}`, isActive: true } });
+  const tSessToken = randomBytes(24).toString("hex");
+  await db.teacherPortalSession.create({ data: { token: tSessToken, teacherId: tMsg.id, expiresAt: new Date(Date.now() + 3600_000) } });
+  const tcall = async (p: string, method: string, body?: unknown) => {
+    const res = await fetch(`${baseUrl}${p}`, {
+      method,
+      headers: { "content-type": "application/json", cookie: `nokhba_teacher=${tSessToken}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => null);
+    return { status: res.status, json };
+  };
+  // أ-٣: ٣ رسايل نصية ورا بعض من نفس المدرس → ٣ إشعارات (كان الأول بس بسبب refId الثابت)
+  for (let i = 1; i <= 3; i++) {
+    const m = await tcall("/api/teacher-portal/message", "POST", { text: `رسالة نصية تجريبية ${i} ${stamp}` });
+    check(`رسالة نصية ${i} من نفس المدرس → 201`, m.status === 201 || m.status === 200, String(m.status));
+  }
+  await new Promise((r) => setTimeout(r, 600)); // fire-and-forget
+  const sysNotifs = await db.staffNotification.findMany({ where: { centerId, type: "SYSTEM", title: { contains: `رسالة من المدرس` } } });
+  // الرسالة بتوصل لكل موظفي الإدارة (مدير + استقبال) — فالحساب على عدد الرسايل المميزة بالنص
+  const distinctMsgs = new Set(sysNotifs.filter((n) => n.body.includes(stamp)).map((n) => n.body));
+  check("أ-٣: ٣ رسايل نصية → ٣ إشعارات مميزة في الجرس (مش أول رسالة بس)", distinctMsgs.size === 3, String(distinctMsgs.size));
+  check("ب-٣: لينك الرسالة النصية محفوظ بالقسم messages:teachers", sysNotifs.filter((n) => n.body.includes(stamp)).every((n) => n.link === "messages:teachers"));
+
+  // ب-٣: رسالة لأولياء الأمور → إشعار TEACHER_REQUEST باللينك الكامل
+  // (الراوت بيسمح بس لمجموعات المدرس المخصصة ليه — منخصص له مجموعة تجريبية)
+  const gMsg = await db.group.create({ data: { centerId, name: "م٢١", gradeId: p1.id, subjectId: subjMath!.id, teacherId: tMsg.id, sessionPrice: 5000, isActive: true } });
+  const ms = await tcall("/api/teacher-portal/message-students", "POST", { targetType: "group", groupId: gMsg.id, text: `رسالة لأولياء الأمور ${stamp}` });
+  check("رسالة لأولياء الأمور → 201", ms.status === 201 || ms.status === 200, JSON.stringify({ s: ms.status, e: ms.json?.error }));
+  await new Promise((r) => setTimeout(r, 600));
+  const trNotif = await db.staffNotification.findFirst({ where: { centerId, type: "TEACHER_REQUEST", refId: String(ms.json?.message?.id ?? "-") } });
+  check("ب-٣: إشعار طابور الأولياء لينكه messages:teachers", trNotif?.link === "messages:teachers", String(trNotif?.link));
+
+  // أ-١: الترتيب بالأحدث في الـAPI — مرفوضة قديمة ومستنية جديدة
+  const oldSeq = (await db.teacherMessage.findFirst({ where: { centerId }, orderBy: { seq: "desc" }, select: { seq: true } }))?.seq ?? 0;
+  await db.teacherMessage.create({ data: { centerId, seq: oldSeq + 1, teacherId: tMsg.id, teacherName: tMsg.name, messageText: `مرفوضة قديمة ${stamp}`, status: "REJECTED", requestedAt: new Date(Date.now() - 7200_000), dedupeKey: `t21-old-${stamp}` } });
+  await db.teacherMessage.create({ data: { centerId, seq: oldSeq + 2, teacherId: tMsg.id, teacherName: tMsg.name, messageText: `مستنية جديدة ${stamp}`, status: "PENDING", requestedAt: new Date(), dedupeKey: `t21-new-${stamp}` } });
+  const queue = await call("/api/teacher-messages", "GET");
+  const qRows = (queue.json?.messages ?? []) as { text: string; requestedAt: string; status: string }[];
+  check("أ-١: القايمة بالأحدث أولًا (requestedAt desc)", qRows.length >= 2 && new Date(qRows[0].requestedAt).getTime() >= new Date(qRows[qRows.length - 1].requestedAt).getTime());
+  check("أ-١: المرفوضة القديمة مش فوق — المستنية الجديدة أولًا", qRows[0]?.text === `مستنية جديدة ${stamp}`, qRows[0]?.text);
+  check("أ-١: pendingCount بيرجع من الـAPI", (queue.json?.pendingCount ?? 0) >= 1, String(queue.json?.pendingCount));
+
+  // ب-٣: تطبيع اللينكات — التحقق على الجزء الأول والتخزين بالكامل
+  check("ب-٣: staffLinkNormalized بيحفظ اللينك كامل", staffLinkNormalized("messages:teachers") === "messages:teachers", staffLinkNormalized("messages:teachers"));
+  check("ب-١: myschedule مش مسموح للمدير — وschedule مسموح", staffLinkAllowed("MANAGER", "myschedule") === false && staffLinkAllowed("MANAGER", "schedule") === true);
+  check("ب-٧: books موجودة للمدير والاستقبال — ومفيهاش myschedule", staffLinkAllowed("MANAGER", "books") === true && staffLinkAllowed("RECEPTIONIST", "books") === true);
+  check("ب-٧: المدرس ليه myschedule وجدول ورسايل", staffLinkAllowed("TEACHER", "myschedule") === true && staffLinkAllowed("TEACHER", "schedule") === true && staffLinkAllowed("TEACHER", "messages") === true);
+  check("ب-٧: لينك messages:teachers بيتقبل لأي موظف (التحقق على الجزء الأول)", staffLinkAllowed("MANAGER", "messages:teachers") === true && staffLinkAllowed("RECEPTIONIST", "messages:teachers") === true);
+  check("ب-١: لينك قرار الطلب schedule بيوصل للمدرس", staffLinkAllowed("TEACHER", "schedule") === true);
+
+  /* ━━━ ٢٢) ب-٤: تغيير ميعاد/مكان — إشعار واحد للطرفين + استبدال ━━━ */
+  console.log("\n━━━ ٢٢) ب-٤: تأكيد الميعاد + إشعار المدرس والطلاب + استبدال ━━━");
+  const tB4 = await db.teacher.create({ data: { centerId, name: `أ/ مدرس المواعيد ${stamp}`, isActive: true } });
+  const uB4 = await db.user.create({ data: { centerId, username: `tchb4-${stamp}`, passwordHash: "x", name: "مدرس المواعيد", role: "TEACHER", isActive: true, teacherRefId: tB4.id } });
+  const gB4 = await db.group.create({ data: { centerId, name: "م٤", gradeId: p1.id, subjectId: subjMath!.id, teacherId: tB4.id, sessionPrice: 5000, isActive: true } });
+  await db.studentGroup.create({ data: { centerId, studentId: student.id, groupId: gB4.id, status: "ACTIVE" } });
+  const slotB4 = await db.scheduleSlot.create({ data: { centerId, groupId: gB4.id, dayOfWeek: 6, startTime: "16:00", endTime: "17:30", startMin: 960, endMin: 1050, isActive: true } });
+
+  const patchSlot = async (patch: Record<string, unknown>) => {
+    const fresh = await db.scheduleSlot.findUnique({ where: { id: slotB4.id }, select: { updatedAt: true } });
+    return call("/api/schedule", "PATCH", { id: slotB4.id, updatedAt: fresh?.updatedAt.toISOString(), ...patch });
+  };
+  const p1s = await patchSlot({ startTime: "17:00", endTime: "18:30", room: null });
+  check("ب-٤: تعديل الميعاد → 200", p1s.status === 200, JSON.stringify({ s: p1s.status, e: p1s.json?.error }));
+  await new Promise((r) => setTimeout(r, 700));
+  const tNotif1 = await db.staffNotification.findMany({ where: { centerId, type: "SCHEDULE_CHANGE", refId: slotB4.id } });
+  check("ب-٤: إشعار واحد للمدرس بعد أول تغيير", tNotif1.length === 1, String(tNotif1.length));
+  check("ب-٤: إشعار المدرس لينكه schedule وموجه ليه هو", tNotif1[0]?.link === "schedule" && tNotif1[0]?.userId === uB4.id, JSON.stringify({ link: tNotif1[0]?.link }));
+  const stTime1 = await db.studentNotification.findMany({ where: { centerId, studentId: student.id, type: "TIME_CHANGE", dedupeKey: `slot:${slotB4.id}:TIME_CHANGE` } });
+  check("ب-٤: الطالب وصلله TIME_CHANGE بمفتاح ثابت — واحد بس", stTime1.length === 1, String(stTime1.length));
+
+  // تعديل تاني بنص مختلف → الإشعار القديم اتبدل مش اتضاف
+  const p2s = await patchSlot({ startTime: "18:00", endTime: "19:30" });
+  check("ب-٤: تعديل ميعاد تاني → 200", p2s.status === 200, JSON.stringify({ s: p2s.status }));
+  await new Promise((r) => setTimeout(r, 700));
+  const tNotif2 = await db.staffNotification.findMany({ where: { centerId, type: "SCHEDULE_CHANGE", refId: slotB4.id } });
+  check("ب-٤: بعد تعديلين — إشعار المدرس لسه واحد (القديم اتبدل)", tNotif2.length === 1, String(tNotif2.length));
+  const stTime2 = await db.studentNotification.findMany({ where: { centerId, studentId: student.id, type: "TIME_CHANGE", dedupeKey: `slot:${slotB4.id}:TIME_CHANGE` } });
+  check("ب-٤: بعد تعديلين — TIME_CHANGE للطالب لسه واحد", stTime2.length === 1, String(stTime2.length));
+
+  // تغيير القاعة بس → LOCATION_CHANGE للطلاب + إشعار للمدرس، ومن غير «تغيير ميعاد»
+  const p3s = await patchSlot({ room: "قاعة 5" });
+  check("ب-٤: تغيير القاعة بس → 200", p3s.status === 200, JSON.stringify({ s: p3s.status }));
+  await new Promise((r) => setTimeout(r, 700));
+  const stLoc = await db.studentNotification.findMany({ where: { centerId, studentId: student.id, type: "LOCATION_CHANGE", dedupeKey: `slot:${slotB4.id}:LOCATION_CHANGE` } });
+  check("ب-٤: قاعة بس → LOCATION_CHANGE مكان TIME_CHANGE", stLoc.length === 1 && stTime2.length === 1, JSON.stringify({ loc: stLoc.length, time: stTime2.length }));
+  const tNotif3 = await db.staffNotification.findMany({ where: { centerId, type: "SCHEDULE_CHANGE", refId: slotB4.id } });
+  check("ب-٤: قاعة بس → إشعار المدرس اتحدّث ولسه واحد", tNotif3.length === 1 && (tNotif3[0]?.body ?? "").includes("قاعة 5"), JSON.stringify({ n: tNotif3.length }));
+
+  /* ━━━ ٢٣) ب-٤ (٦): إشعارات المدرس جوه بورتال /teacher ━━━ */
+  console.log("\n━━━ ٢٣) ب-٤: راوت إشعارات بورتال المدرس ━━━");
+  // جلسة بورتال لصاحب إشعار الميعاد (tB4) — مش tMsg
+  const tSessB4 = randomBytes(24).toString("hex");
+  await db.teacherPortalSession.create({ data: { token: tSessB4, teacherId: tB4.id, expiresAt: new Date(Date.now() + 3600_000) } });
+  const tcallB4 = async (p: string, method: string, body?: unknown) => {
+    const res = await fetch(`${baseUrl}${p}`, {
+      method,
+      headers: { "content-type": "application/json", cookie: `nokhba_teacher=${tSessB4}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => null);
+    return { status: res.status, json };
+  };
+  const tpNotifs = await tcallB4("/api/teacher-portal/notifications?pageSize=25", "GET");
+  check("ب-٤: GET إشعارات البورتال → 200 بنفس شكل staff", tpNotifs.status === 200 && Array.isArray(tpNotifs.json?.notifications), JSON.stringify({ s: tpNotifs.status }));
+  const schedRow = (tpNotifs.json?.notifications ?? []).find((n: { type: string; refId: string }) => n.type === "SCHEDULE_CHANGE" && n.refId === slotB4.id);
+  check("ب-٤: المدرس شايف إشعار تغيير الحصة في بورتاله", !!schedRow, JSON.stringify(schedRow ?? null));
+  check("ب-٤: السطر غير مقروء وunread محسوب", schedRow?.read === false && (tpNotifs.json?.unread ?? 0) >= 1);
+  if (schedRow) {
+    const marked = await tcallB4("/api/teacher-portal/notifications", "POST", { action: "read", id: schedRow.id });
+    check("ب-٤: تعليم مقروء من البورتال → marked 1", marked.json?.marked === 1, JSON.stringify(marked.json));
+    const afterRead = await tcallB4("/api/teacher-portal/notifications?pageSize=25", "GET");
+    const rowAfter = (afterRead.json?.notifications ?? []).find((n: { id: string }) => n.id === schedRow.id);
+    check("ب-٤: بعد التعليم السطر مقروء", rowAfter?.read === true);
+  }
+  // كوكي مفيش جلسة → 401
+  const noAuth = await fetch(`${baseUrl}/api/teacher-portal/notifications`, { method: "GET", headers: { "content-type": "application/json" } });
+  check("ب-٤: من غير كوكي مدرس → 401", noAuth.status === 401, String(noAuth.status));
+
   await srv.stop();
 }
 
