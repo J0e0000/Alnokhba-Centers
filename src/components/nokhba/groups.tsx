@@ -581,6 +581,11 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
   // بند ٢ (المالك 28/12): مرحلة الصف بتتشتق من الاسم تلقائيًا — ولو المستخدم عدلها بإيده بنسيب تعديله
   const stageManual = useRef(false);
   const existing = useMemoExisting(mode, editId, data, groupsList);
+  // أ-١: المدرس الحالي للمجموعة اللي بنتعدّل — الحفظ من غير تغييره بيمشي فيه زي ما هو،
+  // ومفيش null بيتبعت لمجموعة عندها مدرس (القايمة الفاضية كانت بتوفّق المجموعة من مدرسها بالغلط)
+  const origGroupTeacherId = mode === "group" && editId && existing
+    ? ((existing as Academics["groups"][number]).teacherId ?? "")
+    : "";
   // initial state computed once on mount، dialog is conditionally rendered so it remounts
   const [form, setForm] = useState(() => {
     const base = {
@@ -641,7 +646,9 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
       const body: Record<string, unknown> = { type: mode, name: form.name.trim() };
       if (mode === "group") {
         Object.assign(body, {
-          gradeId: form.gradeId, subjectId: form.subjectId, teacherId: form.teacherId || null,
+          gradeId: form.gradeId, subjectId: form.subjectId,
+          // أ-١: التعديل من غير تغيير المدرس بيمشي بالمدرس الأصلي — مفيش null بيوفّق مجموعة عندها مدرس
+          teacherId: form.teacherId || origGroupTeacherId || null,
           price: parseFloat(form.price), teacherPercent: parseInt(form.teacherPercent, 10), room: form.room,
           whatsapp: form.whatsapp.trim(),
           // §8 السعة — فاضية = بدون حد (null)، رقم = حد
@@ -744,15 +751,29 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
   const subjectOptions = gradeMatrix.length > 0
     ? data.subjects.filter((s) => gradeMatrix.some((r) => r.subjectId === s.id))
     : data.subjects;
-  // المدرسين: لو فيه نطاق مدخل للمدرسين خالص → مدرسين المادة في الصف ده بس؛
-  // سنتر مدرسينه لسه من غير نطاق → القايمة كلها (والسيرفر بيتحقق برضه)
+  // المدرسين: أ-١ — القايمة كل المدرسين النشطين مش بيتقفلعو عند نطاق ضيق.
+  // الترتيب: اللي في نطاق المادة/الصف الأول، وبعدهم اللي بره النطاق بعلامة توضيحية في نفس الـoption،
+  // والمدرس الحالي بتاع المجموعة بيفضل موجود حتى لو غير نشط عشان التعديل ما يفكّهوش بالغلط.
   const effectiveSubjectId = subjectOptions.some((s) => s.id === form.subjectId) ? form.subjectId : (subjectOptions[0]?.id ?? "");
   const anyScope = data.teacherScopes && Object.keys(data.teacherScopes).length > 0;
-  const teacherOptions = anyScope && effectiveSubjectId
-    ? data.teachers.filter((t) => t.isActive
-        && (data.teacherScopes?.[t.id]?.includes(form.gradeId) ?? false)
-        && (data.teacherSubjectScopes?.[t.id]?.includes(effectiveSubjectId) ?? false))
-    : data.teachers.filter((t) => t.isActive);
+  const scopedMode = !!(anyScope && effectiveSubjectId);
+  const teacherInScope = (id: string) =>
+    !scopedMode
+    || ((data.teacherScopes?.[id]?.includes(form.gradeId) ?? false)
+      && (data.teacherSubjectScopes?.[id]?.includes(effectiveSubjectId) ?? false));
+  const activeTeachers = data.teachers.filter((t) => t.isActive);
+  const teacherOptions = [
+    ...activeTeachers.filter((t) => teacherInScope(t.id)),
+    ...activeTeachers.filter((t) => !teacherInScope(t.id)),
+  ];
+  const currentTeacherRow = data.teachers.find((t) => t.id === form.teacherId) ?? null;
+  if (currentTeacherRow && !currentTeacherRow.isActive && !teacherOptions.some((t) => t.id === currentTeacherRow.id)) {
+    teacherOptions.unshift(currentTeacherRow);
+  }
+  // التحذير عند اختيار مدرس جديد بره النطاق (السيرفر بيرفض للمجموعة الجديدة) —
+  // تعديل من غير تغيير المدرس بيتقبل من السيرفر حتى لو بره النطاق فمش بنحذّر عليه
+  const selectedTeacherOutOfScope = !!form.teacherId && !teacherInScope(form.teacherId);
+  const teacherChangedToOutOfScope = selectedTeacherOutOfScope && (!editId || form.teacherId !== origGroupTeacherId);
   // شعب الصفوف الثانوية المختارة في نطاق المدرس — قايمة الشيبس
   const teacherStreamOptions = (data.streamsByGrade ?? {});
   const chosenSecondaryStreams = Object.fromEntries(
@@ -844,12 +865,33 @@ function AcademicDialog({ mode, editId, data, groupsList, onClose, onSaved }: {
               )}
               {step === 1 && (
               <>
-              <Field label="المدرس" required hint={teacherOptions.length !== data.teachers.length ? "مدرسين المادة دي في الصف ده بس — من نطاق المدرسين" : undefined}>
+              <Field label="المدرس" required hint={scopedMode ? "كل المدرسين النشطين — اللي بره نطاق المادة معلّم عليهم" : undefined}>
                 <select className={inputCls(false)} value={teacherOptions.some((t) => t.id === form.teacherId) ? form.teacherId : ""}
                   onChange={(e) => setForm({ ...form, teacherId: e.target.value })}>
                   <option value="">— اختار المدرس —</option>
-                  {teacherOptions.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  {teacherOptions.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}{t.isActive && !teacherInScope(t.id) ? " — مش في نطاق المادة" : !t.isActive ? " — موقوف حاليًا" : ""}
+                    </option>
+                  ))}
                 </select>
+                {/* أ-١: مدرس جديد بره نطاق المادة — السيرفر بيرفض الحفظ للمجموعة الجديدة، بنوجّه لنطاقه */}
+                {teacherChangedToOutOfScope && (
+                  <div className="mt-1 text-[11px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5 dark:text-amber-300 dark:bg-amber-500/10 dark:border-amber-500/40 flex items-center justify-between gap-2">
+                    <span>المدرس ده مش في نطاق المادة، السيرفر هيرفض الحفظ. عدّل نطاقه من تاب المدرسين</span>
+                    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "teachers" } }))} className="underline underline-offset-2 shrink-0">
+                      افتح تاب المدرسين
+                    </button>
+                  </div>
+                )}
+                {activeTeachers.length === 0 && (
+                  <div className="mt-1 text-[11px] font-extrabold text-muted-foreground bg-muted/60 border border-border rounded-lg px-2 py-1.5 flex items-center justify-between gap-2">
+                    <span>مفيش مدرسين نشطين في السنتر</span>
+                    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "teachers" } }))} className="underline underline-offset-2 shrink-0 nk-brand-text">
+                      روح لتاب المدرسين
+                    </button>
+                  </div>
+                )}
               </Field>
               {/* شعبة المجموعة — بتظهر بس للصفوف المقيدة بالشعب/المسارات */}
               {gradeStreams.length > 1 && (
