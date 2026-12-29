@@ -51,6 +51,7 @@ const STAFF_TYPE_LABEL: Record<string, string> = {
   TEACHER_REQUEST: "طلب مدرس",
   TEACHER_REQUEST_DECIDED: "قرار طلب مدرس",
   SCHEDULE_CHANGE: "تغيير حصة",
+  TEACHER_MESSAGE: "رسالة مدرس",
   SYSTEM: "النظام",
 };
 
@@ -88,6 +89,7 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   TEACHER_REQUEST: <Inbox className="w-4 h-4" />,
   TEACHER_REQUEST_DECIDED: <CalendarCheck2 className="w-4 h-4" />,
   SCHEDULE_CHANGE: <CalendarClock className="w-4 h-4" />,
+  TEACHER_MESSAGE: <MessageCircle className="w-4 h-4" />,
   SYSTEM: <Bell className="w-4 h-4" />,
 };
 
@@ -164,12 +166,14 @@ function LoadMore({ loaded, total, busy, onClick }: { loaded: number; total: num
 
 /* ─────────────────────────── تبويب إشعاراتي ─────────────────────────── */
 
-export function StaffNotifsPanel({ compact = false, endpoint, onNavigate }: {
+export function StaffNotifsPanel({ compact = false, endpoint, onNavigate, userRole }: {
   compact?: boolean;
   /** ب-٤: مصدر البيانات — بورتال المدرس بيسحب من /api/teacher-portal/notifications (كوكي مدرس) */
   endpoint?: string;
   /** ب-٤: التعامل مع الضغط على لينك الإشعار — البورتال بيفتح تابه الداخلي بدل nk-navigate */
   onNavigate?: (link: string) => void;
+  /** أ-٣: دور اللي بيشوف اللوحة — من مركز التنبيهات؛ بيتساقط على viewerRole من الراوت */
+  userRole?: string;
 }) {
   const notifEndpoint = endpoint ?? "/api/notifications/staff";
   const [items, setItems] = useState<StaffNotif[]>([]);
@@ -177,6 +181,7 @@ export function StaffNotifsPanel({ compact = false, endpoint, onNavigate }: {
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [viewerRole, setViewerRole] = useState(userRole ?? "");
   const [f, setF] = useState<Filters>({ ...EMPTY_FILTERS });
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const pageSize = compact ? 15 : 25;
@@ -189,10 +194,11 @@ export function StaffNotifsPanel({ compact = false, endpoint, onNavigate }: {
     if (fl.from) ps.set("from", fl.from);
     if (fl.to) ps.set("to", fl.to);
     try {
-      const d = await api<{ total: number; unread: number; notifications: StaffNotif[] }>(`${notifEndpoint}?${ps}`, { silent: true });
+      const d = await api<{ total: number; unread: number; notifications: StaffNotif[]; viewerRole?: string }>(`${notifEndpoint}?${ps}`, { silent: true });
       setItems((cur) => (append ? [...cur, ...d.notifications] : d.notifications));
       setTotal(d.total);
       setUnread(d.unread);
+      if (d.viewerRole) setViewerRole(d.viewerRole);
     } catch { /* silent */ }
   }, [pageSize, notifEndpoint]);
 
@@ -220,15 +226,33 @@ export function StaffNotifsPanel({ compact = false, endpoint, onNavigate }: {
     } catch { /* silent */ }
   }
 
-  function onPick(n: StaffNotif) {
+  async function onPick(n: StaffNotif) {
     if (!n.read) void mark(n.id, "read");
     if (!n.link) return;
     // ب-٤: البورتال بيفتح تابه الداخلي بنفسه — شاشة /app مش موجودة في سياق /teacher
     if (onNavigate) { onNavigate(n.link); return; }
-    if (typeof window !== "undefined") {
-      const admin = new URLSearchParams(window.location.search).get("view") === undefined && window.location.pathname.includes("/admin");
-      window.dispatchEvent(new CustomEvent(admin ? "nk-navigate-admin" : "nk-navigate", { detail: { view: n.link } }));
+    if (typeof window === "undefined") return;
+    // أ-٢: نفس منطق الجرس بالحرف — اللينك ممكن يحمل قسم "messages:teachers"؛
+    // القسم يتخزن ويتبعت فورًا للشاشة لو مفتوحة، والـview هو الجزء الأول بس
+    const [view, sub] = n.link.split(":");
+    if (!sub && view === "messages") {
+      // أ-٣: لينكات قديمة من غير قسم — للمدير بس: لو فيه رسالة مدرس مستنية نفتح على رسائل المدرسين،
+      // والنداء فشل أو مفيش مستني → القسم الافتراضي (إعلانات البورتال) زي النهاردة
+      if ((userRole || viewerRole) === "MANAGER") {
+        try {
+          const d = await api<{ pendingCount: number }>("/api/teacher-messages", { silent: true });
+          if (d.pendingCount > 0) {
+            try { sessionStorage.setItem("nk-msg-section", "teachers"); } catch { /* private mode */ }
+            window.dispatchEvent(new CustomEvent("nk-msg-section-changed", { detail: { section: "teachers" } }));
+          }
+        } catch { /* فشل النداء → القسم الافتراضي */ }
+      }
+    } else if (sub) {
+      try { sessionStorage.setItem("nk-msg-section", sub); } catch { /* private mode */ }
+      window.dispatchEvent(new CustomEvent("nk-msg-section-changed", { detail: { section: sub } }));
     }
+    const admin = new URLSearchParams(window.location.search).get("view") === undefined && window.location.pathname.includes("/admin");
+    window.dispatchEvent(new CustomEvent(admin ? "nk-navigate-admin" : "nk-navigate", { detail: { view } }));
   }
 
   return (
@@ -534,7 +558,7 @@ export function NotificationsCenter({ open, onClose, user }: {
             </button>
           ))}
         </div>
-        {tab === "staff" && <StaffNotifsPanel />}
+        {tab === "staff" && <StaffNotifsPanel userRole={user.role} />}
         {tab === "parents" && <ParentMessagesPanel />}
         {tab === "students" && <StudentAnnouncementsPanel />}
       </DialogContent>

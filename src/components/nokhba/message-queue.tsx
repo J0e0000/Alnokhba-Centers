@@ -45,6 +45,20 @@ export function MessagesView({ user }: { user: SessionUser }) {
     try { sessionStorage.removeItem("nk-msg-section"); } catch { /* private mode */ }
   }, []);
 
+  // أ-٢: الضغط على إشعار وانت واقف على شاشة الرسايل — الحدث بيغيّر القسم فورًا
+  // ويستهلك المفتاح عشان ما يفضلش يفتح نفس القسم في الفتحات العادية اللي بعدها
+  useEffect(() => {
+    const onSection = (e: Event) => {
+      const s = (e as CustomEvent<{ section?: string }>).detail?.section;
+      if (s === "portal" || s === "whatsapp" || s === "parents" || s === "teachers") {
+        setSection(s);
+        try { sessionStorage.removeItem("nk-msg-section"); } catch { /* private mode */ }
+      }
+    };
+    window.addEventListener("nk-msg-section-changed", onSection);
+    return () => window.removeEventListener("nk-msg-section-changed", onSection);
+  }, []);
+
   // المدرس: إعلانات مجموعاته هو بس، طابور واتساب أولياء الأمور مش من صلاحياته
   const isTeacher = user.role === "TEACHER";
 
