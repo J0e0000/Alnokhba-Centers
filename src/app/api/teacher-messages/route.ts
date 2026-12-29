@@ -61,6 +61,9 @@ async function notifyTeacherOfDecision(
       where: { centerId, role: "TEACHER", teacherRefId: msg.teacherId },
       select: { id: true },
     });
+    // تشخيص: مدرس من غير حساب مربوط معناه مفيش StaffNotification يتكتب —
+    // البورتال بيغطي الحالة دي بإشعارات مشتقة من TeacherMessage (شوف route بورتال المدرس)
+    if (!teacherUser) console.warn(`teacher-message-decision: مفيش User مربوط بالمدرس ${msg.teacherId} — القرار هيتشاف من الإشعارات المشتقة في البورتال`);
     if (!teacherUser) return;
     await notifyUser(teacherUser.id, centerId, decision === "reject"
       ? {

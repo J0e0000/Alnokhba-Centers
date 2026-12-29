@@ -35,7 +35,33 @@ export const GET = handler(async (req: Request) => {
 
   const user = await portalStaffUser(teacher.id, teacher.centerId);
   if (!user) {
-    return ok({ tab: "staff", total: 0, unread: 0, page, pageSize, notifications: [] });
+    // أ-٥: مدرس من غير حساب User مربوط — مفيش مكان نكتب فيه StaffNotification،
+    // فقرارات الرسايل بتظهر كإشعارات مشتقة (قراءة فقط) من TeacherMessage نفسها —
+    // من غير سكيما ولا كتابة. الحساب المربوط بياخد إشعارات حقيقية بعدم مقروء من راوت القرار.
+    const decided = await db.teacherMessage.findMany({
+      where: {
+        centerId: teacher.centerId, teacherId: teacher.id,
+        status: { in: ["REJECTED", "APPROVED", "DELIVERED", "PARTIAL", "FAILED"] },
+        reviewedAt: { not: null },
+      },
+      orderBy: { reviewedAt: "desc" },
+      take: 30,
+      select: { id: true, status: true, reviewNote: true, reviewedAt: true },
+    });
+    const notifications = decided.map((m) => ({
+      id: `tm-synth-${m.id}`,
+      type: "TEACHER_MESSAGE",
+      title: m.status === "REJECTED" ? "اترفضت رسالتك" : "اتعتمدت رسالتك",
+      body: m.status === "REJECTED"
+        ? `سبب الرفض: ${m.reviewNote ?? "—"}`
+        : `${m.reviewNote ? `ملاحظة المدير: ${m.reviewNote}. ` : ""}رسالتك اتحطت في طابور واتساب أولياء الأمور.`,
+      link: "messages:teachers",
+      refId: m.id,
+      // مشتقة من القرار المحفوظ نفسه — مش بتتعلم مقروء (الحساب المربوط هو اللي بياخد بعدم مقروء)
+      read: true,
+      createdAt: m.reviewedAt!.toISOString(),
+    }));
+    return ok({ tab: "staff", total: notifications.length, unread: 0, page, pageSize, notifications });
   }
 
   // نفس الفلاتر والسلوك: type/read/from/to/q + الأقدم من 45 يوم بيبقى مقروء تلقائيًا
