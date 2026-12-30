@@ -150,7 +150,10 @@ export const GET = handler(async (req: Request) => {
   const regsByGroup = new Map<string, { studentId: string; name: string; code: string; studentStatus: string }[]>();
   if (groupIds.length) {
     const regs = await db.studentGroup.findMany({
-      where: { groupId: { in: groupIds }, status: "ACTIVE", student: { status: { not: "ARCHIVED" } } },
+      // بند ٢ من برومبت الإصلاح — العدّاد الموحد: تسجيل ACTIVE لطالب ACTIVE —
+      // نفس معيار كارت المجموعة في شاشة المجموعات (academics) عشان الأرقام تتساوى
+      // في كارت الطالب وكارت المجموعة (120 ≠ 119 كان طالب موقوف مؤقتاً بيتعد هنا بس).
+      where: { groupId: { in: groupIds }, status: "ACTIVE", student: { status: "ACTIVE" } },
       include: { student: { select: { id: true, name: true, code: true, status: true } } },
       orderBy: { student: { name: "asc" } },
     });
