@@ -285,7 +285,7 @@ export const POST = handler(async (req: Request) => {
       void notifyStaff(qr.centerId, {
         type: "ATTENDANCE", title: "محاولة حضور مرفوضة",
         body: `${matchedStudent.name} (كود ${matchedStudent.code}) حاول يسجّل حضوره في ${session.group?.subject.name} من كود الحصة العام وهو مش مسجل في المجموعة.`,
-        link: "today",
+        link: `today:${session.id}`, // بند ٩
       }).catch(() => {});
       return ok({ ok: false, reason: "NOT_REGISTERED", message: "انت مش مسجل في مجموعة الحصة دي — كلّم الاستقبال يسجلّك الأول." });
     }
@@ -380,7 +380,7 @@ export const POST = handler(async (req: Request) => {
     void notifyStaff(qr.centerId, {
       type: "ATTENDANCE", title: "⚠️ جهاز حاول يسجّل طالبين",
       body: `في ${sessionLabel}: جهاز اتسجل بيه حضور قبل كده حاول يسجّل ${rawName || `كود ${code}`} — اترفض تلقائيًا.`,
-      link: "today", refId: session.id,
+      link: `today:${session.id}`, refId: session.id, // بند ٩: الإشعار بفتح الحصة نفسها
     }).catch(() => {});
     return ok({
       ok: false, reason: "DEVICE_LOCKED",
@@ -417,7 +417,7 @@ export const POST = handler(async (req: Request) => {
       void notifyStaff(qr.centerId, {
         type: "ATTENDANCE", title: "⚠️ محاولة تسجيل من متصفح متسجل قبل كده",
         body: `في ${sessionLabel}: متصفح نفس البصمة اتسجل بيه حضور قبل كده حاول يسجّل ${rawName || `كود ${code}`} — اترفض تلقائيًا.`,
-        link: "today", refId: session.id,
+        link: `today:${session.id}`, refId: session.id, // بند ٩: الإشعار بفتح الحصة نفسها
       }).catch(() => {});
       return ok({
         ok: false, reason: "DEVICE_LOCKED",
@@ -444,7 +444,7 @@ export const POST = handler(async (req: Request) => {
       void notifyStaff(qr.centerId, {
         type: "ATTENDANCE", title: "⚠️ كود طالب اتسجل مرتين من جهازين",
         body: `في ${sessionLabel}: كود ${code.slice(0, 12)} اتسجل بيه حضور قبل كده من جهاز تاني، وحاول ${rawName || "حد تاني"} يسجّل بيه — اترفض. (لو الطالب نفسه، سجّله يدويًا من شاشة الحصة)`,
-        link: "today", refId: session.id,
+        link: `today:${session.id}`, refId: session.id, // بند ٩: الإشعار بفتح الحصة نفسها
       }).catch(() => {});
       return ok({
         ok: false, reason: "CODE_ALREADY_USED",
@@ -476,7 +476,7 @@ export const POST = handler(async (req: Request) => {
       void notifyStaff(qr.centerId, {
         type: "ATTENDANCE", title: "⚠️ محاولة حضور من جهاز غير موثوق",
         body: `${matchedStudent!.name} (كود ${matchedStudent!.code}) حاول يسجّل حضور في ${sessionLabel} من جهاز مش مربوط بحسابه — اترفض. لو موبايله اتغير، اعملوا استرجاع من إعدادات الحضور.`,
-        link: "today", refId: session.id,
+        link: `today:${session.id}`, refId: session.id, // بند ٩: الإشعار بفتح الحصة نفسها
       }).catch(() => {});
       return ok({
         ok: false, reason: "DEVICE_BINDING",
@@ -619,7 +619,7 @@ export const POST = handler(async (req: Request) => {
       void notifyStaff(qr.centerId, {
         type: "ATTENDANCE", title: "حضور ذاتي — QR الحصة",
         body: `${displayName} سجّل حضوره بنفسه في ${sessionLabel}.`,
-        link: "today", refId: session.id,
+        link: `today:${session.id}`, refId: session.id, // بند ٩: الإشعار بفتح الحصة نفسها
       }).catch(() => {});
     }
     // الحضور المفتوح: مفيش إشعارات لكل طالب (فصل كامل = سبام) — العداد الحي على شاشة الحصة كفاية

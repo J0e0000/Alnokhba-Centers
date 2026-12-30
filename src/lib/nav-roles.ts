@@ -35,12 +35,16 @@ const LINK_REDIRECT: Record<string, string> = {};
 /** هل اللينك بيفتح شاشة موجودة فعلًا للدور ده؟
  *  الأدمن المنصة مش في القايمة — له ناف خاص (طلبات الانضمام، السناتر...) فبنقبل لينكه زي ما هو.
  *  ب-٣: اللينك ممكن يحمل قسم: "messages:teachers" — التحقق على الجزء الأول بس (الشاشة)،
- *  والقسم بيتحفظ مع اللينك عشان الشاشة تفتح على التاب الصح. */
+ *  والقسم بيتحفظ مع اللينك عشان الشاشة تفتح على التاب الصح.
+ *  بند ٩ (برومبت الإصلاح): لينك حصة بالتحديد "today:<sessionId>" مسموح لكل الأدوار —
+ *  الضغطة على الإشعار بتفح الحصة نفسها مباشرة (مش شاشة عامة)، والسيرفر بيفرض ملكية/صلاحيات كل عملية جوّه الحصة.
+ */
 export function staffLinkAllowed(role: string, link: string): boolean {
   if (role === "ADMIN") return true;
+  const [view, sub] = link.split(":");
+  if (view === "today" && sub) return true; // بند ٩: فتح حصة بالتحديد من الإشعار
   const allowed = STAFF_ROLE_ALLOWED[role as StaffRoleLite];
   if (!allowed) return false;
-  const [view] = link.split(":");
   const normalized = LINK_REDIRECT[view] ?? view;
   return allowed.includes(normalized);
 }

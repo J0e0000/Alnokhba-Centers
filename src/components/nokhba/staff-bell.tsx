@@ -101,9 +101,13 @@ export function StaffNotificationsBell({ variant = "center" }: { variant?: "cent
     if (!n.read) void markOne(n.id);
     setOpen(false);
     if (!n.link) return;
-    // ب-٣: اللينك ممكن يحمل قسم "messages:teachers" — القسم يتخزن في sessionStorage
-    // و شاشة الرسائل بتقراه وتفتح على التاب المطلوب، والـview هو الجزء الأول
+    // بند ٩ (برومبت الإصلاح): لينك حصة "today:<sessionId>" → فتح الحصة نفسها على طول
+    // (نفس فعالية «افتح الحصة الشغالة» — مش مجرد نقل لشاشة حصص اليوم)
     const [view, sub] = n.link.split(":");
+    if (view === "today" && sub) {
+      window.dispatchEvent(new CustomEvent("nk-open-session", { detail: { id: sub } }));
+      return;
+    }
     if (sub) {
       try { sessionStorage.setItem("nk-msg-section", sub); } catch { /* private mode */ }
     } else if (view === "messages") {

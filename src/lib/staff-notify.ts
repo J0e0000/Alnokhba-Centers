@@ -66,18 +66,26 @@ async function buildRows(
 /**
  * برومبت V2: توست إشعار النظام بعد كتابة الصف — best-effort في الخلفية
  * (فشل الـpush عمره ما بيكسر العملية — نفس العنوان والنص اللي اتكتبوا).
- * اللينك المخزّن (messages:teachers) بيتحول لمسار يفتح الشاشة الصح من إشعار النظام (/app#messages)،
+ * بند ٩ (برومبت الإصلاح): الإشعار بفتح الهدف نفسه مش الصفحة الرئيسية:
+ *  - لينك حصة "today:<sessionId>" → /app#session:<sessionId> — الضغطة بتفح الحصة نفسها على طول.
+ *  - أي لينك تاني → /app#<view>:<section> كامل (مش الشاشة بس).
  * و tag ثابت لكل حدث (type + refId) — التكرار بيستبدل الإشعار بدل ما يتراكم.
  */
 function pushToast(centerId: string, rows: { userId: string; link: string | null }[], n: StaffNotifInput): void {
   const tag = `staff-${n.type}${n.refId ? `-${n.refId}` : ""}`;
   for (const r of rows) {
     if (!r.userId) continue;
-    const view = r.link ? r.link.split(":")[0] : "";
+    const link = r.link ?? "";
+    const [view, sub] = link.split(":");
+    const url = view === "today" && sub
+      ? `/app#session:${sub}` // بند ٩: فتح الحصة نفسها — مش الرئيسية
+      : link
+        ? `/app#${link}`
+        : "/app";
     void sendPushToStaff(centerId, [r.userId], {
       title: n.title,
       body: n.body,
-      url: view ? `/app#${view}` : "/app",
+      url,
       tag,
     }).catch(() => {});
   }

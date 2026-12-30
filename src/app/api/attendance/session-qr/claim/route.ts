@@ -124,7 +124,7 @@ export const POST = handler(async (req: Request) => {
       type: "ATTENDANCE",
       title: "محاولة حضور مرفوضة",
       body: `${student.name} (كود ${student.code}) حاول يسجّل حضوره في ${session.group?.subject.name ?? ""} وهو مش مسجل في المجموعة — راجعوا الحالة.`,
-      link: "today",
+      link: `today:${session.id}`, // بند ٩: الإشعار بفتح الحصة نفسها
     }).catch(() => {});
     return ok({
       ok: false, reason: "NOT_REGISTERED",
@@ -213,7 +213,7 @@ export const POST = handler(async (req: Request) => {
       type: "ATTENDANCE",
       title: "حضور ذاتي — QR الحصة",
       body: `${student.name} سجّل حضوره بنفسه في ${session.group?.subject.name ?? ""} (${qr.sessionLabel}).`,
-      link: "today",
+      link: `today:${session.id}`, // بند ٩: الإشعار بفتح الحصة نفسها
       refId: session.id,
     }).catch(() => {});
   }

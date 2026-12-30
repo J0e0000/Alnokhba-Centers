@@ -195,6 +195,11 @@ export function App() {
         if (!u) return;
         const h = window.location.hash.replace("#", "");
         const known = Object.keys(NAV_LABELS) as ViewId[];
+        // بند ٩ (برومبت الإصلاح): لينك إشعار Push بصيغة session:<id> — بفتح الحصة نفسها على طول
+        if (h.startsWith("session:")) {
+          const sid = h.slice("session:".length);
+          if (sid) { setSessionId(sid); _setView("home"); return; }
+        }
         // اللينك المباشر يغلب شاشة الهبوط (مراجعة 30/12): أي #view جاي مع الجلسة بيتفتح
         // حتى لو التحميل client-side من /login — والمدرس زي ما هو (لوحة يومه هي الرئيسية)
         if (h && (known as string[]).includes(h)) _setView(h as ViewId);
@@ -260,11 +265,41 @@ export function App() {
   useEffect(() => {
     const applyHash = () => {
       const h = window.location.hash.replace("#", "");
+      // بند ٩: session:<id> من لينك إشعار Push → فتح الحصة نفسها مباشرة
+      if (h.startsWith("session:")) {
+        const sid = h.slice("session:".length);
+        if (sid) { setView("home"); setStudentId(null); setSessionId(sid); }
+        return;
+      }
       const known = Object.keys(NAV_LABELS) as ViewId[];
       if (h && (known as string[]).includes(h)) setView(h as ViewId);
     };
     window.addEventListener("hashchange", applyHash);
     return () => window.removeEventListener("hashchange", applyHash);
+  }, [setView]);
+
+  // بند ٩ (برومبت الإصلاح): ضغطة على إشعار Web Push والصفحة مفتوحة —
+  // الـservice worker بيبعت nk-navigate بالـurl كامل، والصفحة بتفتح الحصة نفسها لو الهدف session:<id>
+  useEffect(() => {
+    const onSWMessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      if (!d || (d.type !== "nk-navigate" && d.type !== "nk-sw-navigate")) return;
+      const raw = String(d.url ?? "");
+      try {
+        const u = new URL(raw, window.location.origin);
+        const h = u.hash.replace("#", "");
+        if (h.startsWith("session:")) {
+          const sid = h.slice("session:".length);
+          if (sid) { setView("home"); setStudentId(null); setSessionId(sid); }
+          return;
+        }
+        if (h) history.replaceState(null, "", `#${h}`);
+        const known = Object.keys(NAV_LABELS) as ViewId[];
+        if (h && (known as string[]).includes(h)) setView(h as ViewId);
+      } catch { /* ignore */ }
+    };
+    window.addEventListener("message", onSWMessage);
+    return () => window.removeEventListener("message", onSWMessage);
   }, [setView]);
 
   // قدرات المركز، الواجهات بتتكيف بيها (والسيرفر بيفرضها على الـ API)
