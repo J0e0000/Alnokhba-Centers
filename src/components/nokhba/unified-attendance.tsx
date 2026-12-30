@@ -6,7 +6,7 @@ import {
   Keyboard, ScanLine, ListChecks, Loader2, Zap, CameraOff, CheckCircle2,
   AlertTriangle, XCircle, Clock3, Undo2, Search, Pin, PinOff, LayoutGrid,
   Wallet, UserPlus, ArrowLeftRight, Banknote, HandCoins, Navigation, X, ArrowDown,
-  ChevronDown, ChevronUp, Users, Wifi, WifiOff, RefreshCw,
+  ChevronDown, ChevronUp, Users, Wifi, WifiOff, RefreshCw, LockOpen, Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, fmt, normalizeDigits, formatTime12, ATTENDANCE_LABEL, type SessionUser, formatTimeISO12 } from "./lib";
@@ -60,7 +60,7 @@ type UARes = {
   alreadyAttended?: boolean;
   attendanceStatus?: string | null;
   sessionClosed?: boolean;
-  autoHint?: { kind: string; message: string; sessions: { subject: string; groupName: string; grade: string; status: string; startTime: string }[] } | null;
+  autoHint?: { kind: string; message: string; sessions: { subject: string; groupName: string; grade: string; status: string; startTime: string }[]; openable?: boolean } | null;
   // حصص الطالب النهارده اللي اتفتحت لوحدها وقت المسح (حصته مجدولة النهارده ومتفتحتش)
   autoOpened?: { subject: string; groupName: string; grade: string; startTime: string }[];
   // بند ١ (برومبت الإصلاح): الطالب مؤرشف — بياناته ترجع عشان زرار «رجّعه من الأرشيف» يشتغل
@@ -1110,6 +1110,12 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
               onClose={() => setRes(null)}
               onRetry={(code) => resolve(code)}
               onRestoreArchived={(code) => resolve(code, true)}
+              onOpenSession={() => {
+                // بند ٣: زرار «افتح حصة» جوه البوكس — بيرحّك لشاشة حصص اليوم (فيها «ابدأ» على الحصص المجدولة + «حصة جديدة»)
+                setRes(null);
+                toast.info("افتح حصته من «حصص النهاردة» — دوس «ابدأ» على الحصة المجدولة، أو اعمل حصة جديدة.", { duration: 6000 });
+                window.dispatchEvent(new CustomEvent("nk-navigate", { detail: { view: "today" } }));
+              }}
             />
           )}
         </div>
@@ -1682,13 +1688,15 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
 }
 
 /* ==================== كارت النتيجة، للحالات المحتاجة قرار ==================== */
-function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate, onClose, onRetry, onRestoreArchived }: {
+function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate, onClose, onRetry, onRestoreArchived, onOpenSession }: {
   res: UARes; busy: boolean; lateCap: boolean; canRegister: boolean;
   onMark: (status: "PRESENT" | "LATE") => void;
   onPickCandidate: (c: CandidateInfo) => void;
   onClose: () => void; onRetry: (code: string) => void;
   /** بند ١: الطالب مؤرشف — زرار «رجّعه من الأرشيف» بيرجّعه ويسجل حضوره في نفس الخطوة */
   onRestoreArchived: (code: string) => void;
+  /** بند ٣: زرار «افتح حصة» جوه نفس البوكس لما مفيش حصة مجدولة تتفتح تلقائيًا */
+  onOpenSession: () => void;
 }) {
   if (res.status === "RED" || !res.student) {
     const archived = res.archived;
@@ -1792,16 +1800,26 @@ function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate
       )}
 
       {!sess && res.autoHint && (
-        <p className={cn("text-[12.5px] font-extrabold mt-2.5 mb-0 flex items-start gap-1.5",
-          res.autoHint.kind === "NONE_TODAY" ? "text-[var(--nk-warn-strong)]" : "text-[var(--nk-danger-strong)]")} data-testid="ua-hint">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          {res.autoHint.message}
-          {res.autoHint.sessions.length > 0 && (
-            <span className="block w-full text-[11px] font-bold opacity-80">
-              حصصه النهاردة: {res.autoHint.sessions.map((x) => `${x.subject} ${x.grade} ${x.groupName} (${formatTime12(x.startTime)})`).join(" · ")}
-            </span>
+        <div className={cn("mt-2.5 rounded-xl px-3 py-2.5",
+          res.autoHint.kind === "NONE_TODAY" ? "bg-[var(--nk-warn-bg)]" : "bg-[var(--nk-danger-bg)]")} data-testid="ua-hint">
+          <p className={cn("text-[12.5px] font-extrabold m-0 flex items-start gap-1.5",
+            res.autoHint.kind === "NONE_TODAY" ? "text-[var(--nk-warn-strong)]" : "text-[var(--nk-danger-strong)]")}>
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            {res.autoHint.message}
+            {res.autoHint.sessions.length > 0 && (
+              <span className="block w-full text-[11px] font-bold opacity-80">
+                حصصه النهاردة: {res.autoHint.sessions.map((x) => `${x.subject} ${x.grade} ${x.groupName} (${formatTime12(x.startTime)})`).join(" · ")}
+              </span>
+            )}
+          </p>
+          {res.autoHint.openable && (
+            <button type="button" data-testid="ua-open-session-hint"
+              onClick={onOpenSession}
+              className="mt-2 rounded-xl nk-brand-grad text-white font-extrabold py-2.5 px-4 text-[12.5px] shadow active:scale-[0.98] transition inline-flex items-center justify-center gap-1.5 min-h-[44px] w-full">
+              <LockOpen className="w-4 h-4" /> افتح حصة
+            </button>
           )}
-        </p>
+        </div>
       )}
 
       {(sess || (res.candidates && res.candidates.length > 0)) && res.balance != null && (

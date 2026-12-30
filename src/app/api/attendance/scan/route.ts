@@ -31,6 +31,8 @@ type AutoHint = {
   kind: "CLOSED" | "CANCELLED" | "NONE_TODAY";
   message: string;
   sessions: { subject: string; groupName: string; grade: string; status: string; startTime: string }[];
+  /** بند ٣ من برومبت الإصلاح: الزرار بيتعرض في البوكس للي معاه صلاحية فتح الحصص */
+  openable?: boolean;
 };
 
 /**
@@ -401,17 +403,20 @@ export const POST = handler(async (req: Request) => {
           subject: s.group?.subject.name ?? s.name ?? "حصة", groupName: s.group?.name ?? "—",
           grade: s.group?.grade.name ?? "—", status: s.status, startTime: s.startTime,
         })),
+        openable: canStart && !cancelled,
       };
     } else {
       autoHint = {
         kind: "NONE_TODAY",
+        // بند ٣ من برومبت الإصلاح — رسالة واضحة + زرار «افتح حصة» في نفس البوكس
         message: regGroupIds.length > 0 || sameGradeGroupIds.length > 0
           ? (canStart
             // وصل هنا مع صلاحية الفتح = مفيش slot مجدول النهارده أصلاً، أو التعارض منع الفتح
-            ? "حصته النهاردة لسه متفتحتش ومقدرناش نفتحها لوحدها — افتحها من الجدول فوق."
+            ? "مفيش حصة مجدولة النهارده لحصته تتفتح تلقائيًا — دوس «افتح حصة» هنا وهروحلك لشاشة حصص اليوم تفتحها يدوي أو تعمل حصة جديدة."
             : "حصته النهاردة لسه متفتحتش — وانت مش عندك صلاحية فتح حصص. كلّم المدير أو اللي عنده الصلاحية يفتحها.")
           : "الطالب ده مش مسجل في أي مجموعة أصلًا — سجّله في مجموعة الأول.",
         sessions: [],
+        openable: canStart,
       };
     }
   }
