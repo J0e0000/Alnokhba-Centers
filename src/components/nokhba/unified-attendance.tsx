@@ -404,7 +404,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
     // fetch واحد مع timeout، يفرّق بين رفض صريح (4xx) ونتيجة غير مؤكدة (شبكة/timeout):
     // الانقطاع مش دليل رفض، السجل ممكن يكون اتكتب، فإعادة المحاولة بنفس المفتاح آمنة.
     const attempt = async (): Promise<
-      { ok: true; m: { alreadyAttended: boolean; charged: number | null; balance: number; amountDue: number; attendanceId?: string; walletDeducted?: number } } |
+      { ok: true; m: { alreadyAttended: boolean; charged: number | null; balance: number; amountDue: number; attendanceId?: string; walletDeducted?: number; overLimit?: boolean; overLimitPi?: number } } |
       { ok: false; kind: "ERR" | "PENDING"; msg: string }
     > => {
       const ac = new AbortController();
@@ -440,10 +440,14 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       const note = m.alreadyAttended
         ? "متسجل من قبل"
         : `${opts.status === "LATE" ? "متأخر" : "حاضر"} · ${opts.sessLabel}${m.charged ? ` · اتحسب ${fmt(m.charged)} ج` : ""}${m.walletDeducted ? ` · محفظة ${fmt(m.walletDeducted)} ج` : ""}`;
+      // بند ٢ (٣٠ ديسمبر): المستحق فوق الحد المسموح — تنبيه أحمر مش رفض، والحضور محفوظ عادي
+      const warn = m.overLimit
+        ? `مسجل حضور — عليه مستحق فوق الحد المسموح ${fmt(m.overLimitPi ?? 0)} ج`
+        : (m.amountDue ?? 0) > 0 ? `عليه مستحقات ${fmt(m.amountDue)} ج، الرصيد ${fmt(m.balance)} ج` : undefined;
       pushReceipt({
         kind: m.alreadyAttended ? "DUP" : opts.status === "LATE" ? "LATE" : "OK",
         name: opts.display, code: opts.code, line: note,
-        warnLine: (m.amountDue ?? 0) > 0 ? `عليه مستحقات ${fmt(m.amountDue)} ج، الرصيد ${fmt(m.balance)} ج` : undefined,
+        warnLine: warn,
         attId: m.alreadyAttended ? null : (m.attendanceId ?? null),
         studentId: opts.studentId, sessionId: opts.sessionId,
         undoable: !m.alreadyAttended,
@@ -521,11 +525,13 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         return;
       }
       setReceipts((rs) => rs.filter((x) => x.id !== rc.id));
-      const m = j as { alreadyAttended?: boolean; charged?: number | null; amountDue?: number; attendanceId?: string };
+      const m = j as { alreadyAttended?: boolean; charged?: number | null; amountDue?: number; attendanceId?: string; overLimit?: boolean; overLimitPi?: number };
       pushReceipt({
         kind: m.alreadyAttended ? "DUP" : "OK", name: rc.name, code: rc.code,
         line: m.alreadyAttended ? "تأكيد من السيرفر: متسجل من قبل" : "تأكيد من السيرفر ✓",
-        warnLine: (m.amountDue ?? 0) > 0 ? `مستحقات ${fmt(m.amountDue!)} ج` : undefined,
+        warnLine: m.overLimit
+          ? `مسجل حضور — عليه مستحق فوق الحد المسموح ${fmt(m.overLimitPi ?? 0)} ج`
+          : (m.amountDue ?? 0) > 0 ? `مستحقات ${fmt(m.amountDue!)} ج` : undefined,
         attId: m.alreadyAttended ? null : (m.attendanceId ?? null),
         studentId: rc.studentId, sessionId: rc.sessionId, undoable: !m.alreadyAttended,
       });

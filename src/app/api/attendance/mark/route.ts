@@ -8,7 +8,7 @@ import { hasPermission } from "@/lib/permissions";
 import { notifyStudentsAttendance } from "@/lib/notify";
 import { queueParentMessage } from "@/lib/parent-notify";
 import { assertAttendanceMethodAllowed, assertAttendanceStatusAllowed, recordAttendanceEvent, unifiedMethodFromTableMethod } from "@/lib/attendance-core";
-import { getNegativeLimitPi, negativeLimitMessage } from "@/lib/wallet-limits";
+import { getNegativeLimitPi } from "@/lib/wallet-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -262,19 +262,12 @@ export const POST = handler(async (req: Request) => {
   }
   if (walletWanted > charge) throw new ApiError("مبلغ المحفظة أكبر من سعر الحصة — اقلّله.");
 
-  // بند ٨: حد السالب المسموح — بيتطبق على الخصم التلقائي (بند ٧) كمان:
-  // رصيد الطالب مينزلش تحت سالب الحد — لو التحميل هيعدي الحد، التسجيل بيتوقف
-  // برسالة «وصل لحد السالب المسموح» (مفيش خصم ولا سحب زيادة).
+  // بند ٢ (٣٠ ديسمبر): الحضور مايتوقفش أبدًا عشان فلوس — اللي بيتحكم فيه حد السالب
+  // هو العرض والخصم بس: المستحق فوق الحد بيتحسب من الرصيد بعد التسجيل وبيظهر أحمر
+  // في كشف الطالب وآخر العمليات، وبيتقاص أول ما الرصيد يتشحن.
   const negativeLimitPi = charge > 0 ? await getNegativeLimitPi(user.centerId) : 0;
 
   const result = await db.$transaction(async (tx) => {
-    if (charge > 0) {
-      const agg0 = await tx.studentTransaction.aggregate({ where: { studentId }, _sum: { amount: true } });
-      const balBefore = agg0._sum.amount ?? 0;
-      if (balBefore - charge < -negativeLimitPi) {
-        throw new ApiError(negativeLimitMessage(negativeLimitPi), 422);
-      }
-    }
     // idemKey (مزامنة أوفلاين): نفس المفتاح = نفس الحضور من غير خصم تاني
     if (body.idemKey) {
       const byKey = await tx.attendance.findUnique({ where: { idemKey: String(body.idemKey) } });
@@ -396,6 +389,9 @@ export const POST = handler(async (req: Request) => {
   }
 
   const balance = await studentBalance(studentId);
+  // بند ٢: المستحق فوق الحد المسموح — الفرق اللي عدّى حد السالب بعد تسجيل الحضور.
+  // قيمة محسوبة من الرصيد لحظة بلحظة (مش قيد مخزّن) — أول ما الرصيد يتشحن بتقل لحد ما تتصفر.
+  const overLimitPi = Math.max(-balance - negativeLimitPi, 0);
   return ok({
     alreadyAttended: result.alreadyAttended,
     charged: result.charged,
@@ -403,6 +399,10 @@ export const POST = handler(async (req: Request) => {
     walletDeducted: result.walletDeducted ?? 0,
     balance,
     amountDue: Math.max(-balance, 0),
+    // بند ٢: «مستحق فوق الحد» — بيوصل للشاشات عشان الرسالة تتبدل من الرفض لتنبيه
+    overLimitPi,
+    overLimit: overLimitPi > 0,
+    negativeLimitPi,
     studentName: student.name,
     status: result.attendance.status,
     // id سجل الحضور — عشان زرار التراجع في «سجل الطابور» يشتغل من أي شاشة (حتى من غير كشف مفتوح)

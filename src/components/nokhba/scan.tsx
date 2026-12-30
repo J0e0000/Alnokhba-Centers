@@ -345,15 +345,18 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
     try {
       let attended = r.alreadyAttended ?? false;
       let balance = r.balance ?? 0;
+      // بند ٢ (٣٠ ديسمبر): الحضور مايتوقفش على حد السالب — لو عدّى الحد بنرجّع الفرق
+      let overLimitPi = 0;
 
       // 1) attendance first (charge happens here) unless already marked
       if (!attended) {
-        const m = await api<{ alreadyAttended: boolean; charged: number; balance: number; amountDue: number; status: string }>("/api/attendance/mark", {
+        const m = await api<{ alreadyAttended: boolean; charged: number; balance: number; amountDue: number; status: string; overLimitPi?: number }>('/api/attendance/mark', {
           method: "POST",
           body: { studentId: r.student.id, sessionId: activeSessionId, status: "PRESENT", registerGroup: opts.register, method: "QR_SCAN" },
         });
         attended = m.alreadyAttended;
         balance = m.balance;
+        overLimitPi = m.overLimitPi ?? 0;
       }
 
       // 2) payment (if any)
@@ -393,7 +396,10 @@ export function ScanView({ user, sessionOverride, clearSessionOverride, embedded
 
       let msg = payMsg;
       if (!msg) {
-        if (opts.fromBalance) {
+        if (overLimitPi > 0) {
+          // بند ٢: الرسالة المطلوبة — تنبيه مش رفض، والحضور متسجل عادي
+          msg = `مسجل حضور — عليه مستحق فوق الحد المسموح (${fmt(Math.round(overLimitPi))} ج)`;
+        } else if (opts.fromBalance) {
           msg = balance >= 0
             ? `حضور + اتخصم سعر الحصة من رصيده، باقٍ له ${fmt(balance)} ج`
             : `حضور + استخدمنا رصيده، الباقي عليه ${fmt(-balance)} ج`;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Wallet, Plus, BanknoteArrowDown, Scale, CheckCircle2, XCircle, X, HelpCircle } from "lucide-react";
+import { Loader2, Wallet, Plus, BanknoteArrowDown, Scale, CheckCircle2, XCircle, X, HelpCircle, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { api, formatDateTimeAR } from "./lib";
@@ -34,6 +34,8 @@ type WalletData = {
   /** بند ٦: شارات المجموعات النشطة للهيدر */
   groups?: string[];
   balance: number; // قرش
+  /** بند ٢ (٣٠ ديسمبر): المستحق فوق الحد المسموح (قرش) — محسوب من الرصيد وبيتقاص أول ما يتشحن */
+  overLimitPi?: number;
   recent: { id: string; type: string; amount: number; method: string | null; reason: string | null; createdAt: string }[];
 };
 
@@ -151,7 +153,8 @@ export function WalletDialog(props: {
           </button>
         </div>
 
-        {/* ===== كارت الرصيد: رقم كبير 32px + تسمية + تاريخ آخر حركة جنبه ===== */}
+        {/* ===== كارت الرصيد: رقم كبير 32px + تسمية + تاريخ آخر حركة جنبه =====
+            بند ٢: لو المستحق عدّى حد السالب — سطر أحمر «مستحق فوق الحد» بيوضّح الفرق ===== */}
         <div className="px-6 py-6 border-b border-border" data-testid="wallet-balance">
           <div className="flex items-end justify-between gap-3 flex-wrap">
             <div>
@@ -174,6 +177,12 @@ export function WalletDialog(props: {
               </span>
             )}
           </div>
+          {(data?.overLimitPi ?? 0) > 0 && (
+            <p className="mt-4 m-0 rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-900 px-3.5 py-2.5 text-[14px] font-extrabold text-rose-700 dark:text-rose-300 flex items-center gap-2" data-testid="wallet-over-limit">
+              <AlertTriangle className="w-4.5 h-4.5 shrink-0" />
+              مستحق فوق الحد المسموح: <span className="nk-num">{fmtEGP(data?.overLimitPi)}</span> ج.م — بيتقاص أول ما الرصيد يتشحن
+            </p>
+          )}
         </div>
 
         {/* ===== ٤ أزرار بنفس المقاس — سداد الحصة أساسي كحلي والباقي أوتلاين ===== */}
@@ -350,11 +359,19 @@ export function WalletDialog(props: {
               </button>
             )}
           </div>
-          {!data || data.recent.length === 0 ? (
+          {!data || (data.recent.length === 0 && (data.overLimitPi ?? 0) <= 0) ? (
             <p className="text-[14px] font-bold text-muted-foreground m-0">مفيش حركات على المحفظة لسه.</p>
           ) : (
             <ul className="divide-y divide-border m-0 p-0 list-none">
-              {data.recent.slice(0, 3).map((t) => (
+              {/* بند ٢: المستحق فوق الحد — أول سطر في آخر العمليات بلون أحمر لحد ما يتقاص بالشحن */}
+              {(data?.overLimitPi ?? 0) > 0 && (
+                <li className="py-2.5 flex items-center gap-3 min-w-0" data-testid="wallet-recent-over-limit">
+                  <span className="text-[12px] font-bold text-rose-600 shrink-0">الآن</span>
+                  <span className="text-[14px] font-extrabold text-rose-600 truncate flex-1">مستحق فوق الحد المسموح</span>
+                  <span className="text-[14px] font-extrabold nk-num text-rose-600 shrink-0" dir="ltr">−{fmtEGP(data?.overLimitPi)} ج.م</span>
+                </li>
+              )}
+              {data?.recent.slice(0, 3).map((t) => (
                 <li key={t.id} className="py-2.5 flex items-center gap-3 min-w-0">
                   <span className="text-[12px] font-bold text-muted-foreground nk-num shrink-0">{formatDateTimeAR(t.createdAt)}</span>
                   <span className="text-[14px] font-extrabold truncate flex-1">{TXN_LABEL[t.type] ?? t.type}{t.reason ? <span className="font-bold text-muted-foreground"> · {t.reason}</span> : null}</span>

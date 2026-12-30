@@ -118,6 +118,11 @@ export const GET = handler(async (req: Request) => {
   });
   if (!student) throw new ApiError("الطالب مش موجود.", 404);
   const balance = await db.studentTransaction.aggregate({ _sum: { amount: true }, where: { studentId } });
+  // بند ٢ (٣٠ ديسمبر): «مستحق فوق الحد» — الفرق اللي عدّى حد السالب المسموح.
+  // قيمة محسوبة من الرصيد (مش قيد مخزّن): أول ما الرصيد يتشحن بتقل وتتصفر تلقائيًا.
+  const negativeLimitPi = await getNegativeLimitPi(user.centerId);
+  const balPi = balance._sum.amount ?? 0;
+  const overLimitPi = Math.max(-balPi - negativeLimitPi, 0);
   const recent = await db.studentTransaction.findMany({
     where: { studentId, type: { in: ["PAYMENT", "REFUND", "ADJUSTMENT"] } },
     orderBy: { createdAt: "desc" },
@@ -128,7 +133,10 @@ export const GET = handler(async (req: Request) => {
     student: { id: student.id, name: student.name, code: student.code },
     // بند ٦: شارة المجموعة في الهيدر — «مادة — مجموعة» لكل مجموعة نشطة
     groups: student.registrations.map((r) => `${r.group.subject.name} — ${r.group.name}`),
-    balance: balance._sum.amount ?? 0,
+    balance: balPi,
+    // بند ٢: المستحق فوق الحد — يظهر أحمر في كشف الطالب وآخر العمليات
+    negativeLimitPi,
+    overLimitPi,
     recent,
   });
 });
