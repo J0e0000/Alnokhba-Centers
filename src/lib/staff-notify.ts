@@ -82,12 +82,18 @@ function pushToast(centerId: string, rows: { userId: string; link: string | null
       : link
         ? `/app#${link}`
         : "/app";
+    // بند ٣ (٣٠ ديسمبر): نتيجة الـPush بيتسجل (sent/failed) — لو فشل نعرف السبب من لوج deliverToSubs
     void sendPushToStaff(centerId, [r.userId], {
       title: n.title,
       body: n.body,
       url,
       tag,
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res.failed > 0) console.warn(`push-toast: FAILED-ALL type=${n.type} userId=${r.userId} sent=${res.sent} failed=${res.failed}`);
+        else if (res.sent > 0) console.info(`push-toast: SENT type=${n.type} userId=${r.userId}`);
+      })
+      .catch((e) => console.warn(`push-toast: ERROR type=${n.type} userId=${r.userId} reason=${e instanceof Error ? e.message : "unknown"}`));
   }
 }
 

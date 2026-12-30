@@ -18,7 +18,9 @@ export async function getVapidKeys(centerId: string): Promise<{ publicKey: strin
   }
 }
 
-/** الإرسال الفعلي على اشتراكات جاهزة — مشترك بين الطلاب والموظفين (نفس معالجة 404/410) */
+/** الإرسال الفعلي على اشتراكات جاهزة — مشترك بين الطلاب والموظفين (نفس معالجة 404/410)
+ *  بند ٣ (٣٠ ديسمبر): أي فشل بيتسجل بالسبب (كود الرد + مستضيف الاشتراك)
+ *  والملخص (sent/failed) بيرجع للمستدعي + بيتكتب في اللاوج عشان نعرف ليه الإشعار موصّلش. */
 async function deliverToSubs(
   centerId: string,
   subs: { endpoint: string; p256dh: string; auth: string }[],
@@ -32,6 +34,7 @@ async function deliverToSubs(
   let failed = 0;
   await Promise.all(
     subs.map(async (s) => {
+      const host = (() => { try { return new URL(s.endpoint).host; } catch { return "bad-endpoint"; } })();
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
@@ -42,6 +45,9 @@ async function deliverToSubs(
       } catch (err: unknown) {
         failed++;
         const status = (err as { statusCode?: number }).statusCode;
+        const reason = (err as { message?: string }).message ?? "unknown";
+        // بند ٣: سبب الفشل بيتسجل — 404/410 = اشتراك ميت، 403/401 = مفاتيح/صلاحيات، شبكة = انقطاع
+        console.warn(`push-deliver: FAILED ${status ?? "no-status"} host=${host} tag=${payload.tag ?? "-"} reason=${reason.slice(0, 180)}`);
         // 404/410 = الاشتراك مات — نشيله من غير وجع دماغ
         if (status === 404 || status === 410) {
           await db.pushSubscription.deleteMany({ where: { endpoint: s.endpoint } }).catch(() => {});
@@ -49,6 +55,7 @@ async function deliverToSubs(
       }
     }),
   );
+  console.info(`push-deliver: summary sent=${sent} failed=${failed} subs=${subs.length} tag=${payload.tag ?? "-"}`);
   return { sent, failed };
 }
 
@@ -80,6 +87,12 @@ export async function sendPushToStaff(
   const subs = await db.pushSubscription.findMany({
     where: { centerId, userId: { in: userIds } },
   });
+  // بند ٣: أشهر سبب لـ«الإشعار موصّلش» — الموظف مفعلش الإشعارات أصلاً
+  // (مفيش صف اشتراك باسمه) — بيتسجل بدل ما يتمرّ صامت
+  if (subs.length === 0) {
+    console.warn(`push-staff: NO-SUBS center=${centerId} userIds=${userIds.join(",")} tag=${payload.tag ?? "-"} — الموظف مفعلش «إشعارات النظام» على أي جهاز`);
+    return { sent: 0, failed: 0 };
+  }
   return deliverToSubs(centerId, subs, { ...payload, url: payload.url ?? "/app" });
 }
 
