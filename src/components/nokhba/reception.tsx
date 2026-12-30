@@ -15,7 +15,6 @@ import { WalletDialog } from "./wallet-dialog";
 import { useOnlineStatus } from "./pwa";
 import { QrCameraScanner } from "./qr-scanner";
 import { QuickRegisterDialog } from "./quick-register";
-import { ReceptionQuickFlow } from "./reception-quick-flow";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -212,18 +211,15 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   const [searchQ, setSearchQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<SearchResult | null>(null);
-  // شاشة «تسجيل الحضور» (بند ٣٠): زرار كبير فوق بيفتح الشاشة — جواها ٣ طرق
+  // شاشة «تسجيل الحضور» (بند ٣٠ + إعادة تصميم ٣٠ ديسمبر): بانل من فوق — خانة واحدة بس
   const [regOpen, setRegOpen] = useState(false);
-  const [regMethod, setRegMethod] = useState<"name" | "code">("name");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [multiOpen, setMultiOpen] = useState<SearchResult | null>(null);
   const [multiChecked, setMultiChecked] = useState<Set<string>>(new Set());
   const [chosenStatus, setChosenStatus] = useState<ReceptionStatus>("PRESENT");
   const [quickReg, setQuickReg] = useState<{ preset?: { name?: string; gradeId?: string; groupId?: string }; target?: { sessionId?: string; scheduleSlotId?: string; label?: string } } | null>(null);
-  // «بداية التسجيل» — الوضع المبسط: الشاشة dim وكروت الحصص ورا مقبولة بالنقر لتحديد «داخل فين»
-  const [quickFlowOpen, setQuickFlowOpen] = useState(false);
-  const [quickFlowTarget, setQuickFlowTarget] = useState<Card | null>(null);
+  // «بداية التسجيل» — اتشالت مع سطر المدخل القديم (بند ٣٠ ديسمبر: خانة واحدة بس)
   const [notEnrolled, setNotEnrolled] = useState<SearchResult | null>(null);
   const [lastDone, setLastDone] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -238,8 +234,8 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const lastClickRef = useRef<{ id: string; at: number }>({ id: "", at: 0 });
   const [drawerCard, setDrawerCard] = useState<Card | null>(null);
-  // ─── الاقتراحات أثناء الكتابة (§10) + مساعد الاختصارات (§11) ───
-  const [suggestions, setSuggestions] = useState<{ id: string; name: string; code: string; grade: string | null }[]>([]);
+  // ─── الاقتراحات أثناء الكتابة (§10 + بند ٣٠ ديسمبر: شارة رصيد وزرار حاضر في السطر) ───
+  const [suggestions, setSuggestions] = useState<{ id: string; name: string; code: string; grade: string | null; balance: number | null }[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
   // ─── مسودة الدفع المدموج (حضور + دفعة = عملية واحدة) — مشتركة بين نتيجة البحث وحوار الزائر ───
   // المبلغ بالجنيه كنص مكتوب + «محفظة أولاً»: السيرفر بيقتط من المحفظة بالرصيد المتاح
@@ -310,11 +306,12 @@ export function ReceptionView({ user }: { user: SessionUser }) {
   }, [loadCards, online, busy.size]);
 
   // ── الاقتراحات أثناء الكتابة (§10): نتايمة خفيفة debounce 200ms — وبتتخفي لما النتيجة الكاملة تظهر
+  //    بند ٣٠ ديسمبر: الكود الكامل ٥ أرقام بيفتح الطالب على طول — مفيش قايمة اقتراحات خالص
   useEffect(() => {
     const q = searchQ.trim();
-    if (!features?.smartSuggest || q.length < 2 || result || searching) { setSuggestions([]); return; }
+    if (!features?.smartSuggest || q.length < 2 || /^\d{5}$/.test(q) || result || searching) { setSuggestions([]); return; }
     const t = setTimeout(() => {
-      api<{ students?: { id: string; name: string; code: string; grade: string | null }[] }>(`/api/reception/search?suggest=1&q=${encodeURIComponent(q)}&date=${date}`, { silent: true })
+      api<{ students?: { id: string; name: string; code: string; grade: string | null; balance: number | null }[] }>(`/api/reception/search?suggest=1&q=${encodeURIComponent(q)}&date=${date}`, { silent: true })
         .then((res) => setSuggestions(res.students ?? []))
         .catch(() => setSuggestions([]));
     }, 200);
@@ -403,8 +400,6 @@ export function ReceptionView({ user }: { user: SessionUser }) {
 
   // ── فتح الحصة بحماية نقرتين (§5): أول نقرة تحدد الكارت — الثانية خلال 3.5 ثانية تفتح التفاصيل
   const onCardClick = useCallback((c: Card) => {
-    // وضع «بداية التسجيل» شغال؟ النقرة على أي كارت حصة = بقت هي مكان تسجيل الطالب
-    if (quickFlowOpen) { setQuickFlowTarget(c); return; }
     const now = Date.now();
     if (lastClickRef.current.id === c.id && now - lastClickRef.current.at < 3500) {
       setSelectedId(c.id);
@@ -414,7 +409,7 @@ export function ReceptionView({ user }: { user: SessionUser }) {
       lastClickRef.current = { id: c.id, at: now };
       setSelectedId(c.id);
     }
-  }, [quickFlowOpen]);
+  }, []);
 
   // الدروب يفضل محدث مع الكروت (بعد أي عملية أو polling)
   useEffect(() => {
@@ -499,6 +494,29 @@ export function ReceptionView({ user }: { user: SessionUser }) {
       } catch { /* توست الخطأ ظهر — الكشف مااتلمسش والبحث متاح للمحاولة */ }
     });
   }, [busy, withBusy, refreshCard, clearSearch, online]);
+
+  /** بند ٣٠ ديسمبر — زرار «حاضر» جوه سطر الاقتراح: حضور مباشر من غير خطوتين.
+   *  لو حصته واضحة (واحدة بس) يتسجل فورًا بحالة حاضر — ولو محتاج اختيار (أكتر من حصة /
+   *  خلص حصصه / مش مسجل) بنفتح النتيجة الكاملة تحت على طول وهي اللي بترشدك. */
+  const attendSuggestion = useCallback(async (s: { id: string; name: string }) => {
+    if (!online) { toast.error("أنت أوفلاين — التسجيل مش هيتأكد لحد رجوع الاتصال."); return; }
+    try {
+      const res = await api<SearchResult>(`/api/reception/search?studentId=${s.id}&date=${date}`);
+      const o = res.kind === "UNIQUE" ? res.option : undefined;
+      if (o && !o.alreadyAttended) {
+        setSuggestions([]);
+        await doAttend({
+          key: `sugg:${s.id}`, studentId: s.id,
+          targets: [o.sessionId ? { sessionId: o.sessionId } : { scheduleSlotId: o.scheduleSlotId! }],
+          status: "PRESENT", payMode: "NONE",
+        });
+      } else {
+        setSuggestions([]);
+        setResult(res.kind === "EMPTY" ? null : res);
+        if (res.kind === "MULTIPLE") toast.info(`${s.name} له أكتر من حصة — اختار الحصة من القايمة اللي تحت.`);
+      }
+    } catch { /* توست الخطأ ظهر */ }
+  }, [date, doAttend, online]);
 
   /** تسجيل طالب جديد + حضوره — لو فيه هدف محدد يتسجلوا في معاملة واحدة على السيرفر */
   const quickRegisterFor = useCallback((st: { id: string; code: string; name: string }, hadTarget: boolean) => {
@@ -668,110 +686,107 @@ export function ReceptionView({ user }: { user: SessionUser }) {
       {/* ============ ③ب الجلسات الخاصة — جنب الحصص في نفس الشاشة (2026-12) ============ */}
       <PrivateSessionsStrip sessions={privateSessions} onChanged={() => void loadCards(true)} />
 
-      {/* ============ شاشة «تسجيل الحضور» — ٣ طرق والمدفوعات تحت كل طالب (بند ٣٠) ============ */}
+      {/* ============ نافذة «تسجيل الحضور» — بانل من فوق وخانة واحدة بس (بند ٣٠ ديسمبر) ============
+          التلات كروت اتشالوا خالص: خانة واحدة تفهم الاسم والكود (٥ أرقام بيفتح على طول)
+          والموبايل ببادئة + — أيقونة بحث على اليمين وزرار «مسح» كحلي على الشمال بيفتح الكاميرا.
+          النتايج قايمة مضغوطة تحت الخانة: دايرة الحرف + الاسم + الكود والصف + شارة الرصيد + «حاضر». */}
       {regOpen && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/55 p-0 sm:p-4" onClick={() => setRegOpen(false)}>
+        <div className="fixed inset-0 z-50 bg-black/55 flex items-start justify-center" onClick={() => setRegOpen(false)}>
           <div
-            className="w-full sm:max-w-2xl h-full sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-2xl border bg-card shadow-xl flex flex-col"
+            className="w-full bg-card shadow-2xl rounded-b-3xl max-h-[92vh] overflow-y-auto nk-scroll"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
-            aria-label="شاشة تسجيل الحضور"
+            aria-label="نافذة تسجيل الحضور"
           >
-            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border">
               <h2 className="font-extrabold text-base flex items-center gap-2 m-0">
                 <UserPlus className="w-4.5 h-4.5 nk-brand-text" /> تسجيل الحضور
               </h2>
-              <button onClick={() => setRegOpen(false)} className="rounded-full hover:bg-muted p-1.5" aria-label="قفل شاشة تسجيل الحضور">
+              <button onClick={() => setRegOpen(false)} className="rounded-full hover:bg-muted p-1.5" aria-label="قفل نافذة تسجيل الحضور">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-3 space-y-3 overflow-y-auto nk-scroll flex-1">
-              {/* الطرق التلاتة — كل طريقة بتوجه نفس البحث الواحد */}
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label="طرق تسجيل الحضور">
-                <button
-                  type="button"
-                  onClick={() => setScannerOpen(true)}
-                  className="rounded-xl border-2 border-border bg-card px-2 py-3 font-extrabold text-xs flex flex-col items-center gap-1.5 hover:bg-muted transition active:scale-[0.98]"
-                  aria-label="طريقة مسح كود الطالب بالكاميرا"
-                >
-                  <Camera className="w-5 h-5 nk-brand-text" />
-                  <span className="leading-tight">مسح QR</span>
-                  <span className="text-[10px] font-bold text-muted-foreground leading-tight">كاميرا كود الطالب</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setRegMethod("code"); setTimeout(() => searchRef.current?.focus(), 40); }}
-                  className={cn("rounded-xl border-2 px-2 py-3 font-extrabold text-xs flex flex-col items-center gap-1.5 transition active:scale-[0.98]",
-                    regMethod === "code" ? "nk-brand-bg text-white border-transparent shadow" : "border-border bg-card hover:bg-muted")}
-                  aria-pressed={regMethod === "code"}
-                  aria-label="طريقة كتابة كود الطالب"
-                >
-                  <Banknote className={cn("w-5 h-5", regMethod === "code" ? "text-white" : "nk-brand-text")} />
-                  <span className="leading-tight">كود الطالب</span>
-                  <span className={cn("text-[10px] font-bold leading-tight", regMethod === "code" ? "text-white/80" : "text-muted-foreground")}>٥ أرقام — مثال 12345</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setRegMethod("name"); setTimeout(() => searchRef.current?.focus(), 40); }}
-                  className={cn("rounded-xl border-2 px-2 py-3 font-extrabold text-xs flex flex-col items-center gap-1.5 transition active:scale-[0.98]",
-                    regMethod === "name" ? "nk-brand-bg text-white border-transparent shadow" : "border-border bg-card hover:bg-muted")}
-                  aria-pressed={regMethod === "name"}
-                  aria-label="طريقة كتابة اسم الطالب"
-                >
-                  <Search className={cn("w-5 h-5", regMethod === "name" ? "text-white" : "nk-brand-text")} />
-                  <span className="leading-tight">اسم الطالب</span>
-                  <span className={cn("text-[10px] font-bold leading-tight", regMethod === "name" ? "text-white/80" : "text-muted-foreground")}>أو رقم موبايله</span>
-                </button>
-              </div>
-
-              {/* خانة الكود/الاسم — نفس البحث الواحد، الطريقة بتحدد اللابل والكيبورد */}
+            <div className="p-4 space-y-3">
+              {/* خانة واحدة بس — الاسم أو الكود أو الموبايل (+)، وأيقونة بحث يمين و«مسح» كحلي شمال */}
               <form className="relative" onSubmit={(e) => { e.preventDefault(); void runSearch(searchQ); }}>
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
+                <Search className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
                 <input
                   ref={searchRef}
                   data-tour="rec-search"
-                  className="w-full h-13 rounded-2xl border-2 border-input bg-card pr-10 pl-24 py-3.5 text-base font-bold shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-[color:var(--c-primary)]"
-                  placeholder={regMethod === "code" ? "اكتب كود الطالب (٥ أرقام)…" : "اكتب اسم الطالب أو رقم موبايله…"}
-                  inputMode={regMethod === "code" ? "numeric" : "text"}
+                  className="w-full h-14 rounded-2xl border-2 border-input bg-card pr-12 pl-32 py-3.5 text-base font-bold shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-[color:var(--c-primary)]"
+                  placeholder="اسم الطالب، كوده (٥ أرقام)، أو موبايله (+)…"
+                  inputMode="text"
+                  autoComplete="off"
                   value={searchQ}
                   onChange={(e) => setSearchQ(e.target.value)}
-                  aria-label={regMethod === "code" ? "كود الطالب" : "اسم الطالب أو رقم موبايله"}
+                  aria-label="بحث بالاسم أو الكود أو رقم الموبايل"
                 />
-                {searching && <Loader2 className="absolute left-20 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-muted-foreground" />}
-                {searchQ && (
-                  <button type="button" onClick={clearSearch} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full hover:bg-muted p-1.5" aria-label="مسح البحث">
+                {searching ? (
+                  <Loader2 className="absolute left-24 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-muted-foreground" />
+                ) : searchQ ? (
+                  <button type="button" onClick={clearSearch} className="absolute left-24 top-1/2 -translate-y-1/2 rounded-full hover:bg-muted p-1.5" aria-label="مسح البحث">
                     <XCircle className="w-5 h-5 text-muted-foreground" />
                   </button>
-                )}
-                {/* الاقتراحات أثناء الكتابة (§10) */}
-                {suggestions.length > 0 && !result && (
-                  <ul className="absolute z-40 top-full mt-1 inset-x-0 rounded-2xl border bg-card shadow-lg overflow-hidden max-h-72 overflow-y-auto nk-scroll" role="listbox" aria-label="اقتراحات الطلاب">
-                    {suggestions.map((s, i) => (
-                      <li key={s.id} role="option" aria-selected={false}>
-                        <button
-                          type="button"
-                          onClick={() => { setSuggestions([]); void runSearch("", { studentId: s.id }); }}
-                          className={cn("w-full text-right px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-muted", i === 0 && "bg-muted/40")}
-                        >
-                          <span className="text-sm font-extrabold truncate">{s.name}</span>
-                          <span className="text-[11px] font-bold text-muted-foreground whitespace-nowrap">كود {s.code}{s.grade ? ` · ${s.grade}` : ""}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 h-10 rounded-xl nk-brand-bg text-white px-3 font-extrabold text-sm flex items-center gap-1.5 shadow active:scale-[0.97] transition"
+                  aria-label="مسح كود الطالب بالكاميرا"
+                >
+                  <Camera className="w-4 h-4" /> مسح
+                </button>
               </form>
-
-              <p className="text-[11px] font-bold text-muted-foreground px-1 m-0">
-                الطالب مش موجود؟ <button type="button" onClick={() => { setQuickFlowTarget(null); setQuickFlowOpen(true); }} className="nk-brand-text underline font-extrabold">بداية التسجيل السريع</button> — وبيسجل حضوره بعد كده من نفس الشاشة.
-              </p>
 
               {scopedTarget && (
                 <div className="flex items-center justify-between rounded-xl border border-sky-200 bg-sky-50 text-sky-800 px-3 py-2 text-xs font-extrabold">
                   <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5" />البحث والتسجيل الجايين موجّهين لحصة: {scopedTarget.label}</span>
                   <button onClick={() => setScopedTarget(null)} className="underline">إلغاء التوجيه</button>
                 </div>
+              )}
+
+              {/* النتايج تحت الخانة على طول — سطر مضغوط لكل طالب: دايرة الحرف + الاسم + كود·صف + رصيد + «حاضر» */}
+              {suggestions.length > 0 && !result && (
+                <ul className="rounded-2xl border bg-card shadow-sm overflow-hidden divide-y divide-border" role="listbox" aria-label="نتايج البحث">
+                  {suggestions.map((s) => (
+                    <li key={s.id} role="option" aria-selected={false}>
+                      <div className="flex items-center gap-2 px-3 py-2.5 hover:bg-muted/40">
+                        <button
+                          type="button"
+                          onClick={() => { setSuggestions([]); void runSearch("", { studentId: s.id }); }}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-right"
+                          aria-label={`فتح ${s.name} — كود ${s.code}`}
+                        >
+                          <span className="w-10 h-10 rounded-full bg-muted nk-brand-text font-extrabold text-base flex items-center justify-center shrink-0" aria-hidden>
+                            {s.name.trim().charAt(0)}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-extrabold truncate">{s.name}</span>
+                            <span className="block text-[12px] font-bold text-muted-foreground nk-num">كود {s.code}{s.grade ? ` · ${s.grade}` : ""}</span>
+                          </span>
+                        </button>
+                        <span className="flex items-center gap-2 shrink-0">
+                          {s.balance != null && (
+                            <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap", s.balance < 0 ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300")}>
+                              رصيد {fmtEGP(s.balance)}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy.has(`sugg:${s.id}`)}
+                            onClick={() => void attendSuggestion(s)}
+                            className="nk-brand-bg text-white rounded-lg px-3 py-2 text-xs font-extrabold flex items-center gap-1 disabled:opacity-60 active:scale-[0.97] transition"
+                            aria-label={`تسجيل حضور ${s.name} الآن`}
+                          >
+                            {busy.has(`sugg:${s.id}`) ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                            حاضر
+                          </button>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
 
               {/* نتيجة البحث — والمدفوعات ظاهرة تحت اسم الطالب قبل التسجيل */}
@@ -980,18 +995,6 @@ export function ReceptionView({ user }: { user: SessionUser }) {
           }}
         />
       )}
-
-      {/* «بداية التسجيل» — الوضع المبسط لأي حد يستخدمه: اسم → داخل فين → دفع كام → الباقي فين */}
-      <ReceptionQuickFlow
-        open={quickFlowOpen}
-        onClose={() => { setQuickFlowOpen(false); setQuickFlowTarget(null); }}
-        user={user}
-        features={features}
-        targetCard={quickFlowTarget}
-        onConsumeTargetCard={() => setQuickFlowTarget(null)}
-        onAfterAttend={(sids) => { for (const sid of sids) void refreshCard(sid); }}
-        onOpenQuickRegister={(name) => setQuickReg(name ? { preset: { name } } : null)}
-      />
 
       {/* تفاصيل الحصة (§6) — بتتفتح بنقرة ثانية متعمدة أو زر «فتح الحصة» */}
       {drawerCard && (

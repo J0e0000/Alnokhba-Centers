@@ -6,7 +6,7 @@ import { getCenterCapabilities } from "@/lib/center-capabilities";
 import { extractStudentQrToken, smartPhoneDigits, todayStr, normalizeDigits, cairoDayBounds } from "@/lib/normalize";
 import { normalizeAr, nameMatchScore } from "@/lib/arabic";
 import { classifyOptions, markOverlaps, windowsFromConfig, slotPhase } from "@/lib/reception-core";
-import { studentBalance } from "@/lib/finance";
+import { studentBalance, manyBalances } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
 
@@ -62,12 +62,18 @@ export const GET = handler(async (req: Request) => {
     });
     // التقييم بالاسم الخام بمسافاته — cleanRaw بيشيل المسافات فيكسر المطابقة العربية
     const nq = normalizeAr(raw.replace(/\s+/g, " ").trim());
-    const ranked = pool
+    const rankedRaw = pool
       .map((p) => ({ p, score: nameMatchScore(nq, normalizeAr(p.name)) + (p.code === suggQ ? 100 : 0) + (p.externalCode === suggQ ? 100 : 0) }))
       .filter((x) => x.score >= 60 || x.p.code === suggQ || x.p.externalCode === suggQ)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 6)
-      .map((x) => ({ id: x.p.id, name: x.p.name, code: x.p.code, grade: x.p.grade?.name ?? null }));
+      .slice(0, 6);
+    // بند ٣٠ ديسمبر: شارة الرصيد جوه سطر الاقتراح — استعلام واحد لكل الطلاب الظاهرين
+    const finVisible = hasPermission(user, "VIEW_STUDENT_FINANCIAL_STATUS");
+    const balMap = finVisible ? await manyBalances(user.centerId, rankedRaw.map((x) => x.p.id)) : new Map<string, number>();
+    const ranked = rankedRaw.map((x) => ({
+      id: x.p.id, name: x.p.name, code: x.p.code, grade: x.p.grade?.name ?? null,
+      balance: finVisible ? (balMap.get(x.p.id) ?? 0) : null,
+    }));
     return ok({ kind: "SUGGESTIONS", students: ranked });
   }
 
