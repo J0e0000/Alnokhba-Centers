@@ -449,17 +449,19 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
         undoable: !m.alreadyAttended,
       });
       if (!m.alreadyAttended) { feedback("green"); if (camOn) setScanPulse(Date.now()); } else feedback("orange");
-      // ===== التحصيل الفوري: حضور جديد عليه تحميل → لوحة التحصيل تظهر فورًا في نفس مكان النتيجة
+      // ===== التحصيل الفوري: حضور جديد فيه متبقٍ بعد الخصم التلقائي من المحفظة (بند ٧) →
+      // لوحة التحصيل تظهر فورًا في نفس مكان النتيجة — على المتبقي فقط (المستحق = charged − المخصوم).
       // (المستحق والرصيد من ردّ السيرفر — مش من الواجهة). تخطيها/قفلها مش بيلغي الحضور.
-      if (!m.alreadyAttended && (m.charged ?? 0) > 0 && caps.rec_instant_pay.enabled) {
+      const dueAfterWallet = (m.charged ?? 0) - (m.walletDeducted ?? 0);
+      if (!m.alreadyAttended && dueAfterWallet > 0 && caps.rec_instant_pay.enabled) {
         setInstantPay({
           studentId: opts.studentId, studentName: opts.display, studentCode: opts.code ?? "",
           sessionId: opts.sessionId, sessionLabel: opts.sessLabel,
-          duePi: m.charged ?? 0,
-          // رصيد الطالب بعد الحضور (الرد السيرفر هو المصدر — لو طلب العرض: سعر الحصة + عليه/ليه)
+          duePi: dueAfterWallet,
+          // رصيد الطالب بعد الحضور والخصم التلقائي (الرد السيرفر هو المصدر)
           balancePi: m.balance ?? 0,
-          // المحفظة المتاحة للحصة = الرصيد + المستحق (نفس معادلة mark الموثقة)
-          walletPi: Math.max((m.balance ?? 0) + (m.charged ?? 0), 0),
+          // المحفظة المتاحة للحصة = الرصيد الموجب بعد الخصم التلقائي
+          walletPi: Math.max(m.balance ?? 0, 0),
         });
       }
       // تحديث الكارت لو هو نفس الطالب، التسجيل نجح فهو بقى «متسجل» في الحالتين
@@ -1267,8 +1269,9 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
 /* ============================================================
    طابور الدفع، الطلاب اللي سجلوا حضور وعليهم مستحقات
    ------------------------------------------------------------
-   - C Wallet تحكم أساسي ظاهر: رصيد المحفظة + خصم صريح، مش مدفون ولا مخفي.
-   - كاش هو الافتراضي، والمحفظة/انستاباي اختيار صريح، مفيش خصم تلقائي أبداً.
+   - بند ٧ (برومبت الإصلاح): تمن الحصة بيتخصم تلقائيًا من المحفظة عند التسجيل —
+     اللي بيجي هنا هو المتبقي فقط (الرصيد مش كفاي أو مفيش رصيد).
+   - كاش هو الافتراضي للتحصيل، والمحفظة/انستاباي اختيار صريح.
    - زيادة عن المطلوب → سؤال صريح: الفرق يرجّع كاش ولا يتحول لمحفظة الطالب؟
    - كل عملية idempotent (idemKey)، ومينفعش يتحصّل مرتين بالغلط.
 ============================================================ */

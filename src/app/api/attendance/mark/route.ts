@@ -253,7 +253,8 @@ export const POST = handler(async (req: Request) => {
   });
   const charge = status === "EXCUSED" ? 0 : applyExemption(price, exemption); // excused attendance is not charged
 
-  // C Wallet: الخصم الصريح — بيتقص على (الرصيد المتاح) و(سعر الحصة) جوه الـ tx نفسه
+  // C Wallet الصريح (زرار محفظة اختياري) — لو مش موجود، بند ٧ من برومبت الإصلاح شغال:
+  // تمن الحصة بيتخصم أوتوماتيك من المحفظة أول ما الحضور يتسجل، من غير تأكيد ولا بوب-أب.
   const walletWanted = Math.max(0, Math.floor(Number(body.walletAmount ?? 0)));
   if (walletWanted > 0 && charge <= 0) {
     throw new ApiError("مفيش تحميل على الحصة دي — مفيش حاجة تتخصم من المحفظة.");
@@ -296,37 +297,49 @@ export const POST = handler(async (req: Request) => {
         },
       });
     }
-    // ===== خصم C Wallet — نمط تحويل صريح بقيدين:
-    //  ① PAYMENT(+W) على الحصة = سداد جزئي متسجل (الطابور بيحسبه)
-    //  ② ADJUSTMENT(−W) = سحب القيمة من الرصيد القديم (المحفظة)
-    //  الصافي على الرصيد: −charge بس — مفيش مضاعفة، والتاريخ واضح. =====
+    // ===== خصم المحفظة (بند ٧ من برومبت الإصلاح — تلقائي) أو C Wallet الصريح:
+    // ① الصريح (walletWanted) = نمط السداد القديم زي ما هو.
+    // ② التلقائي (بند ٧): أول ما الحضور يتسجل وتبقى للطالب حصة مستحقة، تمن الحصة
+    //    بيتخصم من رصيد المحفظة الموجب على طول — من غير تأكيد ولا بوب-أب —
+    //    ومش بيتحسب كاش في خزنة اليوم (قيود method WALLET).
+    //    الرصيد مش كافي؟ بيتخصم المتاح والباقي بيفضل CHARGE معلق = «مستحق عليه».
+    // نمط القيدين المثبت للدفتر: PAYMENT(+W) سداد متسجل + ADJUSTMENT(−W) خصم من الرصيد —
+    // الصافي على الرصيد: −W بس — مفيش مضاعفة، والتاريخ واضح. =====
     let walletDeducted = 0;
-    if (walletWanted > 0) {
+    if (charge > 0) {
       const agg = await tx.studentTransaction.aggregate({
         where: { studentId }, _sum: { amount: true },
       });
       // المجموع بيضم CHARGE الحصة اللي كتبناه فوق — الرصيد المتاح للمحفظة
-      // هو الرصيد القديم قبل الحصة = المجموع + التحميل (وبنفس الترتيب السباق
-      // بيتأمّن: الجهاز التاني بيشوف قيود الأول كاملة فبيترفض صح)
+      // هو الرصيد القديم قبل الحصة = المجموع + التحميل (سباق جهازين بيتأمّن بالترتيب)
       const available = Math.max((agg._sum.amount ?? 0) + charge, 0);
-      if (walletWanted > available) {
+      // الصريح: لازم رصيد كافي زي القديم بالحرف (الرفض جوه نفس الـtx عشان سباق جهازين ميتخدعوش)
+      if (walletWanted > 0 && walletWanted > available) {
         throw new ApiError(`رصيد المحفظة ${fmtPi(available)} ج بس — مش كفاية لخصم ${fmtPi(walletWanted)} ج.`, 409);
       }
-      walletDeducted = walletWanted;
-      await tx.studentTransaction.create({
-        data: {
-          centerId: user.centerId, studentId, sessionId, type: "PAYMENT",
-          amount: walletDeducted, method: "WALLET",
-          reason: `سداد جزئي من محفظة C — حصة ${session.group?.subject.name ?? ""}`, createdBy: user.id,
-        },
-      });
-      await tx.studentTransaction.create({
-        data: {
-          centerId: user.centerId, studentId, sessionId: null, type: "ADJUSTMENT",
-          amount: -walletDeducted, method: "WALLET",
-          reason: `خصم من محفظة C (رصيد سابق) — حصة ${session.group?.subject.name ?? ""}`, createdBy: user.id,
-        },
-      });
+      walletDeducted = walletWanted > 0
+        ? walletWanted // الصريح: زي ما الموظف طلب بالحرف
+        : Math.min(available, charge); // التلقائي: المتاح أو تمن الحصة، الأقل
+      if (walletDeducted > 0) {
+        await tx.studentTransaction.create({
+          data: {
+            centerId: user.centerId, studentId, sessionId, type: "PAYMENT",
+            amount: walletDeducted, method: "WALLET",
+            reason: walletWanted > 0
+              ? `سداد جزئي من محفظة C — حصة ${session.group?.subject.name ?? ""}`
+              : `سداد تلقائي من المحفظة — حصة ${session.group?.subject.name ?? ""}`, createdBy: user.id,
+          },
+        });
+        await tx.studentTransaction.create({
+          data: {
+            centerId: user.centerId, studentId, sessionId: null, type: "ADJUSTMENT",
+            amount: -walletDeducted, method: "WALLET",
+            reason: walletWanted > 0
+              ? `خصم من محفظة C (رصيد سابق) — حصة ${session.group?.subject.name ?? ""}`
+              : `خصم تمن الحصة من المحفظة (تلقائي) — حصة ${session.group?.subject.name ?? ""}`, createdBy: user.id,
+          },
+        });
+      }
     }
     return { alreadyAttended: false, attendance, charged: charge, walletDeducted };
   }, { timeout: 15000, maxWait: 10000 });
@@ -413,6 +426,12 @@ export const DELETE = handler(async (req: Request) => {
   if (att.session.status === "CANCELLED") throw new ApiError("الحصة دي ملغاة.", 400);
 
   const wasCharged = att.charged ?? 0;
+  // بند ٧: سداد المحفظة التلقائي/الصريح اللي اتحصّل على الحصة دي — المبلغ بيرجع للمحفظة تلقائيًا في نفس اللحظة
+  const walletTxns = await db.studentTransaction.findMany({
+    where: { studentId: att.studentId ?? "", sessionId: att.sessionId, type: "PAYMENT", method: "WALLET", amount: { gt: 0 } },
+    select: { amount: true },
+  });
+  const walletPaid = walletTxns.reduce((s, t) => s + t.amount, 0);
   await db.$transaction(async (tx) => {
     await tx.attendance.delete({ where: { id } });
     if (wasCharged > 0 && att.studentId) {
@@ -422,6 +441,25 @@ export const DELETE = handler(async (req: Request) => {
           type: "CHARGE", amount: wasCharged, // عكس التحميل — قيد موجب بيرجّع الرصيد
           reason: `مسح رصد حصة (${att.session.group?.subject.name ?? ""})`,
           createdBy: user.id,
+        },
+      });
+    }
+    // بند ٧: عكس خصم المحفظة بقيدين معاكسين (صافيهما صفر على الرصيد مع عكس التحميل فوق —
+    // والنتيجة النهائية: رصيد الطالب بيرجع بالحرف لقيمته قبل الحضور):
+    // ① PAYMENT سالب = إلغاء السداد المتسجل على الحصة دي · ② ADJUSTMENT موجب = رجوع الفلوس للمحفظة
+    if (walletPaid > 0 && att.studentId) {
+      await tx.studentTransaction.create({
+        data: {
+          centerId: user.centerId, studentId: att.studentId, sessionId: att.sessionId,
+          type: "PAYMENT", amount: -walletPaid, method: "WALLET",
+          reason: `إلغاء سداد المحفظة — مسح رصد حصة (${att.session.group?.subject.name ?? ""})`, createdBy: user.id,
+        },
+      });
+      await tx.studentTransaction.create({
+        data: {
+          centerId: user.centerId, studentId: att.studentId, sessionId: null,
+          type: "ADJUSTMENT", amount: walletPaid, method: "WALLET",
+          reason: `رجوع رصيد للمحفظة — مسح رصد حصة (${att.session.group?.subject.name ?? ""})`, createdBy: user.id,
         },
       });
     }
@@ -437,7 +475,7 @@ export const DELETE = handler(async (req: Request) => {
     reason: `مسح رصد — ${att.student?.name ?? att.studentName ?? ""}`,
   });
 
-  return ok({ ok: true, reversed: wasCharged });
+  return ok({ ok: true, reversed: wasCharged, walletRestored: walletPaid });
 });
 
 /** PATCH /api/attendance/mark — update attendance status (manager, or before session close) */
@@ -487,6 +525,14 @@ export const PATCH = handler(async (req: Request) => {
     }
   }
 
+  // بند ٧: عكس خصم المحفظة (لما الحصة تبقى اعتذار) أو خصم جديد (لما التحميل يرجع)
+  const walletRestored = reversal && reversal > 0 && att.studentId
+    ? (await db.studentTransaction.findMany({
+        where: { studentId: att.studentId, sessionId: att.sessionId, type: "PAYMENT", method: "WALLET", amount: { gt: 0 } },
+        select: { amount: true },
+      })).reduce((s, t) => s + t.amount, 0)
+    : 0;
+
   await db.$transaction(async (tx) => {
     await tx.attendance.update({ where: { id }, data: { status, charged: newCharged } });
     if (reversal && reversal > 0 && att.studentId) {
@@ -499,6 +545,23 @@ export const PATCH = handler(async (req: Request) => {
         },
       });
     }
+    // بند ٧: اعتذار = المبلغ بيرجع للمحفظة في نفس اللحظة (بنفس نمط عكس المسح)
+    if (walletRestored > 0 && att.studentId) {
+      await tx.studentTransaction.create({
+        data: {
+          centerId: user.centerId, studentId: att.studentId, sessionId: att.sessionId,
+          type: "PAYMENT", amount: -walletRestored, method: "WALLET",
+          reason: `إلغاء سداد المحفظة — تحويل الحصة لاعتذار (${att.session.group?.subject.name ?? ""})`, createdBy: user.id,
+        },
+      });
+      await tx.studentTransaction.create({
+        data: {
+          centerId: user.centerId, studentId: att.studentId, sessionId: null,
+          type: "ADJUSTMENT", amount: walletRestored, method: "WALLET",
+          reason: `رجوع رصيد للمحفظة — تحويل الحصة لاعتذار (${att.session.group?.subject.name ?? ""})`, createdBy: user.id,
+        },
+      });
+    }
     if (recharge && recharge > 0 && att.studentId) {
       await tx.studentTransaction.create({
         data: {
@@ -508,6 +571,26 @@ export const PATCH = handler(async (req: Request) => {
           createdBy: user.id,
         },
       });
+      // بند ٧: التحميل رجع → الخصم التلقائي من المحفظة شغال برضه بنفس القاعدة
+      const agg = await tx.studentTransaction.aggregate({ where: { studentId: att.studentId }, _sum: { amount: true } });
+      const available = Math.max((agg._sum.amount ?? 0) + recharge, 0);
+      const deduct = Math.min(available, recharge);
+      if (deduct > 0) {
+        await tx.studentTransaction.create({
+          data: {
+            centerId: user.centerId, studentId: att.studentId, sessionId: att.sessionId,
+            type: "PAYMENT", amount: deduct, method: "WALLET",
+            reason: `سداد تلقائي من المحفظة — حصة ${att.session.group?.subject.name ?? ""} (بعد تعديل الحضور)`, createdBy: user.id,
+          },
+        });
+        await tx.studentTransaction.create({
+          data: {
+            centerId: user.centerId, studentId: att.studentId, sessionId: null,
+            type: "ADJUSTMENT", amount: -deduct, method: "WALLET",
+            reason: `خصم تمن الحصة من المحفظة (تلقائي) — حصة ${att.session.group?.subject.name ?? ""}`, createdBy: user.id,
+          },
+        });
+      }
     }
   });
 
