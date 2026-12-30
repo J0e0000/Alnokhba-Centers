@@ -74,6 +74,8 @@ export const GET = handler(async (_req: Request, ctx: Ctx) => {
       unregistered: a.studentId === null,
       status: a.status, charged: a.charged, at: a.createdAt,
       method: a.method,
+      // بند ١ من برومبت الإصلاح: حالة الطالب مع الصف — المؤرشف يظهر بشارة «مؤرشف» وزراراته مقفولة
+      studentStatus: a.student?.status ?? null,
       // الخروج (check-out): وقت الخروج الفعلي + مين سجّله + المصدر — null = لسه جوه
       checkoutAt: a.checkoutAt,
       checkedOutByName: a.checkedOutBy ? checkerNameById.get(a.checkedOutBy) ?? null : null,

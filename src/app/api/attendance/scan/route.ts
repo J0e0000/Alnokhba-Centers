@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ok, handler, readJson } from "@/lib/api";
-import { requireCenterUser, rateLimit } from "@/lib/auth";
+import { requireCenterUser, rateLimit, canRegisterStudents } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { extractStudentQrToken, cairoDateStr, normalizeDigits } from "@/lib/normalize";
 import { studentBalance, effectivePrice, amountDueToday } from "@/lib/finance";
@@ -10,7 +10,7 @@ import { assertNoSessionConflicts, autoTeacherAttendance } from "@/lib/sessions-
 
 export const dynamic = "force-dynamic";
 
-type ScanBody = { query?: string; sessionId?: string; autoRoute?: boolean };
+type ScanBody = { query?: string; sessionId?: string; autoRoute?: boolean; restoreArchived?: boolean };
 
 /** الدقايق من منتصف الليل بتوقيت القاهرة — عشان نختار الحصة المفتوحة الجارية دلوقتي */
 function cairoNowMin(): number {
@@ -116,11 +116,40 @@ export const POST = handler(async (req: Request) => {
     }
   }
 
-  if (!student || student.status === "ARCHIVED") {
+  // بنود المالك (برومبت إصلاح بند ١): المسح بيلمق الطالب المؤرشف — الرسالة بقت «الطالب مؤرشف»
+  // مع بياناته، ولو النداء جاي بـrestoreArchived (زرار «رجّعه من الأرشيف») بيرجع طالب نشط
+  // في نفس النداء ويكمل مسار الحضور عادي — نفس الخطوة بالظبط زي ما المالك طلب.
+  if (!student || (student.status === "ARCHIVED" && body.restoreArchived !== true)) {
     return ok({
       status: "RED",
-      message: "الطالب مش موجود في النظام",
-      hint: student?.status === "ARCHIVED" ? "الطالب ده مؤرشف — راجع المدير." : undefined,
+      message: student?.status === "ARCHIVED" ? "الطالب مؤرشف" : "الطالب مش موجود في النظام",
+      hint: student?.status === "ARCHIVED"
+        ? "الطالب ده مؤرشف من النظام — زرار «رجّعه من الأرشيف» بيرجّعه ويسجل حضوره في نفس الخطوة."
+        : undefined,
+      archived: student?.status === "ARCHIVED"
+        ? { id: student.id, name: student.name, code: student.code, externalCode: student.externalCode }
+        : undefined,
+    });
+  }
+  // فك الأرشفة داخل نفس النداء — بعدها كل المنطق تحت يشتغل عادي (توجيه + فتح تلقائي + تسجيل)
+  if (student.status === "ARCHIVED") {
+    if (!canRegisterStudents(user)) {
+      return ok({
+        status: "RED",
+        message: "الطالب مؤرشف — الرجوع من الأرشيف محتاج صلاحية «تسجيل طلاب». كلّم المدير.",
+        archived: { id: student.id, name: student.name, code: student.code, externalCode: student.externalCode },
+      });
+    }
+    await db.student.update({ where: { id: student.id }, data: { status: "ACTIVE" } });
+    student.status = "ACTIVE";
+    await logAudit({
+      user,
+      action: AUDIT.STUDENT_STATUS_CHANGED,
+      entity: "STUDENT",
+      entityId: student.id,
+      before: { status: "ARCHIVED" },
+      after: { status: "ACTIVE" },
+      reason: `رجّعه من الأرشيف من شاشة الحضور (كود ${student.code}) — الحضور بيتسجل في نفس الخطوة`,
     });
   }
 

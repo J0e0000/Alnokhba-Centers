@@ -42,6 +42,7 @@ type PanelSess = {
 type UARes = {
   status: "GREEN" | "ORANGE" | "RED";
   message?: string;
+  hint?: string | null;
   route?: "UNIQUE" | "MULTIPLE" | "HINT";
   candidates?: CandidateInfo[];
   student?: {
@@ -62,6 +63,8 @@ type UARes = {
   autoHint?: { kind: string; message: string; sessions: { subject: string; groupName: string; grade: string; status: string; startTime: string }[] } | null;
   // حصص الطالب النهارده اللي اتفتحت لوحدها وقت المسح (حصته مجدولة النهارده ومتفتحتش)
   autoOpened?: { subject: string; groupName: string; grade: string; startTime: string }[];
+  // بند ١ (برومبت الإصلاح): الطالب مؤرشف — بياناته ترجع عشان زرار «رجّعه من الأرشيف» يشتغل
+  archived?: { id: string; name: string; code: string; externalCode?: string | null } | null;
   canRegister?: boolean;
 };
 
@@ -86,6 +89,8 @@ type RosterRow = {
   studentId: string; name: string; code: string;
   status: "PRESENT" | "LATE" | "EXCUSED" | null;
   attId: string | null; charged: number | null;
+  // بند ١: الطالب مؤرشف — يظهر بشارة «مؤرشف» وزراراته مقفولة في الكشف
+  archived?: boolean;
   // خروج الطالب (check-out): ISO من السيرفر — null = لسه جوه
   checkoutAt: string | null;
   checkedOutByName: string | null; // مين سجّل الخروج (للعرض)
@@ -614,12 +619,12 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
     if (rosters[sid] || rosterLoading[sid]) return;
     setRosterLoading((s) => ({ ...s, [sid]: true }));
     try {
-      const d = await api<{ attendance: { id: string; studentId: string | null; name: string; code: string; status: string | null; charged: number | null; checkoutAt: string | null; checkedOutByName: string | null }[]; absent: { studentId: string; name: string; code: string }[] }>(`/api/sessions/${sid}`);
+      const d = await api<{ attendance: { id: string; studentId: string | null; name: string; code: string; status: string | null; charged: number | null; checkoutAt: string | null; checkedOutByName: string | null; studentStatus?: string | null }[]; absent: { studentId: string; name: string; code: string }[] }>(`/api/sessions/${sid}`);
       const rows: RosterRow[] = [
         ...d.attendance
           .filter((a) => a.studentId)
-          .map((a) => ({ studentId: a.studentId!, name: a.name, code: a.code, status: (a.status as RosterRow["status"]) ?? "PRESENT", attId: a.id, charged: a.charged, checkoutAt: a.checkoutAt ?? null, checkedOutByName: a.checkedOutByName ?? null })),
-        ...d.absent.map((a) => ({ studentId: a.studentId, name: a.name, code: a.code, status: null, attId: null, charged: null, checkoutAt: null, checkedOutByName: null })),
+          .map((a) => ({ studentId: a.studentId!, name: a.name, code: a.code, status: (a.status as RosterRow["status"]) ?? "PRESENT", attId: a.id, charged: a.charged, archived: a.studentStatus === "ARCHIVED", checkoutAt: a.checkoutAt ?? null, checkedOutByName: a.checkedOutByName ?? null })),
+        ...d.absent.map((a) => ({ studentId: a.studentId, name: a.name, code: a.code, status: null, attId: null, charged: null, archived: false, checkoutAt: null, checkedOutByName: null })),
       ];
       setRosters((rs) => ({ ...rs, [sid]: rows }));
     } catch { /* ignore */ }
@@ -729,7 +734,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
     }
   }, [sessions, pushReceipt, loadSessions, loadPayQueue]);
 
-  const resolve = useCallback(async (raw: string) => {
+  const resolve = useCallback(async (raw: string, restoreArchived = false) => {
     if (!raw.trim()) return;
     setBusy(true);
     setShowSuggest(false);
@@ -741,11 +746,14 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
       }
       const r = await api<UARes>("/api/attendance/scan", {
         method: "POST",
-        body: { query: raw, autoRoute: true },
+        // بند ١: زرار «رجّعه من الأرشيف» بيرجّع الطالب ويسجل حضوره في نفس النداء (نفس الكود مرة تانية بشرط الاسترجاع)
+        body: { query: raw, autoRoute: true, ...(restoreArchived ? { restoreArchived: true } : {}) },
       });
       setQuery("");
       inputRef.current?.focus();
       await handleResolved(r);
+      // بند ١: الطالب رجع نشط — كاش الكشوف بينضف عشان شارة «مؤرشف» تختفي من أول تحميل
+      if (restoreArchived && r.student) setRosters({});
     } catch (e) {
       feedback("red");
       toast.error(e instanceof Error ? e.message : "المسح مش معروف، جرب تاني.");
@@ -1101,6 +1109,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
               onPickCandidate={(c) => pickCandidate(res, c)}
               onClose={() => setRes(null)}
               onRetry={(code) => resolve(code)}
+              onRestoreArchived={(code) => resolve(code, true)}
             />
           )}
         </div>
@@ -1582,13 +1591,19 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
         <div className="grid gap-1 p-1.5 max-h-[340px] lg:max-h-[430px] overflow-y-auto nk-scroll">
           {filtered.map((r) => {
             const isMarking = !!marking[`${s.id}:${r.studentId}`];
+            // بند ١: الطالب مؤرشف — شارة «مؤرشف» وزراراته مقفولة كلها في الكشف
+            const locked = r.archived === true;
             return (
-              <div key={r.studentId} className={cn("nk-att-row !py-2", r.status && r.status !== "EXCUSED" && "nk-att-row--present")}>
+              <div key={r.studentId} className={cn("nk-att-row !py-2", r.status && r.status !== "EXCUSED" && "nk-att-row--present", locked && "opacity-70")}>
                 <span className="nk-att-row__name">
                   <b className="truncate">{r.name}</b>
                   <small><span className="nk-num" dir="ltr">{r.code}</span>{r.charged ? ` · ${fmt(r.charged)} ج` : ""}{r.status ? ` · ${ATTENDANCE_LABEL[r.status] ?? r.status}` : ""}{r.checkoutAt && r.checkedOutByName ? ` · سجّل الخروج: ${r.checkedOutByName}` : ""}</small>
                 </span>
-                {r.status ? (
+                {locked ? (
+                  <span className="shrink-0 rounded-lg px-2 py-1.5 text-[10.5px] font-extrabold bg-[var(--nk-danger-bg)] text-[var(--nk-danger-strong)] border border-[var(--nk-danger-border)]" title="الطالب مؤرشف — زراراته مقفولة. الرجوع من الأرشيف من خانة الكود فوق.">
+                    مؤرشف
+                  </span>
+                ) : r.status ? (
                   <span className="flex items-center gap-1.5 shrink-0">
                     <span className={cn("nk-pill", r.status === "LATE" ? "nk-pill-pending" : "nk-pill-live")}>{ATTENDANCE_LABEL[r.status] ?? r.status}</span>
                     {/* خروج الطالب (check-out): شارة «خرج HH:MM» لو سجل، وزرار «خروج» لو لسه جوه */}
@@ -1667,20 +1682,40 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
 }
 
 /* ==================== كارت النتيجة، للحالات المحتاجة قرار ==================== */
-function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate, onClose, onRetry }: {
+function ResultCardUA({ res, busy, lateCap, canRegister, onMark, onPickCandidate, onClose, onRetry, onRestoreArchived }: {
   res: UARes; busy: boolean; lateCap: boolean; canRegister: boolean;
   onMark: (status: "PRESENT" | "LATE") => void;
   onPickCandidate: (c: CandidateInfo) => void;
   onClose: () => void; onRetry: (code: string) => void;
+  /** بند ١: الطالب مؤرشف — زرار «رجّعه من الأرشيف» بيرجّعه ويسجل حضوره في نفس الخطوة */
+  onRestoreArchived: (code: string) => void;
 }) {
   if (res.status === "RED" || !res.student) {
+    const archived = res.archived;
     return (
       <div className="mt-3.5 rounded-2xl border-2 border-[var(--nk-danger-border)] bg-[var(--nk-danger-bg)] p-3.5" data-testid="ua-result-red">
         <div className="flex items-start gap-2.5">
           <XCircle className="w-5 h-5 text-[var(--nk-danger-strong)] shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <b className="block text-[13.5px] font-extrabold text-[var(--nk-danger-strong)]">الكود ده مش معروف</b>
-            <p className="text-[12px] font-bold text-[var(--nk-danger-strong)] opacity-85 mt-0.5 mb-0">{res.message ?? "جرب تاني أو امسح الـ QR."}</p>
+            <b className="block text-[13.5px] font-extrabold text-[var(--nk-danger-strong)]">
+              {archived ? "الطالب مؤرشف" : "الكود ده مش معروف"}
+            </b>
+            <p className="text-[12px] font-bold text-[var(--nk-danger-strong)] opacity-85 mt-0.5 mb-0">{res.message ?? res.hint ?? "جرب تاني أو امسح الـ QR."}</p>
+            {archived && (
+              <p className="text-[12px] font-extrabold text-[var(--nk-danger-strong)] mt-1 mb-0">
+                {archived.name}{archived.code ? <> · كود <span className="nk-num" dir="ltr">{archived.code}</span></> : null}
+              </p>
+            )}
+            {archived && (
+              <button
+                type="button"
+                data-testid="ua-restore-archived"
+                disabled={busy}
+                onClick={() => onRestoreArchived(archived.code || archived.id)}
+                className="mt-2.5 rounded-xl nk-brand-grad text-white font-extrabold py-2.5 px-4 text-[12.5px] shadow active:scale-[0.98] transition disabled:opacity-60 inline-flex items-center justify-center gap-1.5 min-h-[44px]">
+                <Undo2 className="w-4 h-4" /> رجّعه من الأرشيف وسجّل حضوره
+              </button>
+            )}
           </div>
           <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted-foreground hover:text-foreground" aria-label="إغلاق"><X className="w-4.5 h-4.5" /></button>
         </div>

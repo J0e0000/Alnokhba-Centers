@@ -57,9 +57,11 @@ export const GET = handler(async () => {
 
   const students = await db.student.findMany({
     where: { id: { in: studentIds } },
-    select: { id: true, name: true, code: true, phone: true },
+    select: { id: true, name: true, code: true, phone: true, status: true },
   });
-  const stMap = new Map(students.map((s) => [s.id, s]));
+  // بند ١ من برومبت الإصلاح: الطالب المؤرشف مش بيتحصّل من طابور المستحقين —
+  // المؤرشف يتشال من التلاتة معاً (كشف الحصة بشارة / المستحقين / المسح برسالة مؤرشف)
+  const stMap = new Map(students.filter((s) => s.status === "ACTIVE").map((s) => [s.id, s]));
 
   // مجموع دفعات كل (طالب، حصة) — PAYMENT دايمًا موجب (بيزيد الكريديت) حسب تعريف الدفتر
   const paidMap = new Map<string, number>();
@@ -68,10 +70,10 @@ export const GET = handler(async () => {
     paidMap.set(key, (paidMap.get(key) ?? 0) + p.amount);
   }
 
-  // المطلوب لكل (طالب، حصة) = charged − دفعاته على الحصة دي
+  // المطلوب لكل (طالب، حصة) = charged − دفعاته على الحصة دي — المؤرشف متفلتر خلاص (stMap من غيره)
   const owedMap = new Map<string, number>();
   for (const r of rows) {
-    if (!r.studentId) continue;
+    if (!r.studentId || !stMap.has(r.studentId)) continue;
     const key = `${r.studentId}:${r.sessionId}`;
     const paid = Math.max(paidMap.get(key) ?? 0, 0);
     const owed = Math.max((r.charged ?? 0) - paid, 0);
