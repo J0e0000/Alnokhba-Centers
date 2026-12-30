@@ -104,7 +104,17 @@ export const GET = handler(async (req: Request) => {
   }
   const studentId = String(url.searchParams.get("studentId") ?? "");
   if (!studentId) throw new ApiError("محتاج studentId.", 400);
-  const student = await db.student.findFirst({ where: { id: studentId, centerId: user.centerId }, select: { id: true, name: true, code: true } });
+  const student = await db.student.findFirst({
+    where: { id: studentId, centerId: user.centerId },
+    select: {
+      id: true, name: true, code: true,
+      // بند ٦ من برومبت الإصلاح: شارة المجموعة في هيدر البانل — مجموعاته النشطة
+      registrations: {
+        where: { status: "ACTIVE" },
+        select: { group: { select: { name: true, subject: { select: { name: true } } } } },
+      },
+    },
+  });
   if (!student) throw new ApiError("الطالب مش موجود.", 404);
   const balance = await db.studentTransaction.aggregate({ _sum: { amount: true }, where: { studentId } });
   const recent = await db.studentTransaction.findMany({
@@ -113,7 +123,13 @@ export const GET = handler(async (req: Request) => {
     take: 12,
     select: { id: true, type: true, amount: true, method: true, reason: true, createdAt: true, sessionId: true },
   });
-  return ok({ student: { id: student.id, name: student.name, code: student.code }, balance: balance._sum.amount ?? 0, recent });
+  return ok({
+    student: { id: student.id, name: student.name, code: student.code },
+    // بند ٦: شارة المجموعة في الهيدر — «مادة — مجموعة» لكل مجموعة نشطة
+    groups: student.registrations.map((r) => `${r.group.subject.name} — ${r.group.name}`),
+    balance: balance._sum.amount ?? 0,
+    recent,
+  });
 });
 
 export const POST = handler(async (req: Request) => {

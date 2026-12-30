@@ -491,6 +491,8 @@ export function StudentsView({ user, openNew, onOpenNewConsumed, onOpenProfile }
             canSettle={userCan(user, "ADJUST_BALANCE")}
             canAdd
             onBalanceChanged={() => setReloadKey((k) => k + 1)}
+            // بند ٦: «كل العمليات» — بفتح كشف حساب الطالب من البانل مباشرة
+            onViewAll={() => { setWalletStudent(null); onOpenProfile(walletStudent.id); }}
           />
         ) : (
           <CashCollectDialog
@@ -1174,6 +1176,7 @@ export function StudentFormDialog({ open, onClose, onCreated, onOpenProfile, use
           defaultWithdrawPi={autoPaid?.pi ?? null}
           canSettle={userCan(user, "ADJUST_BALANCE")}
           canAdd
+          onViewAll={() => { setWalletOpen(false); onOpenProfile(saved.id); }}
         />
       )}
     </Dialog>
