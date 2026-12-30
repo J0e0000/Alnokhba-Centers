@@ -9,7 +9,7 @@ import {
   ChevronDown, ChevronUp, Users, Wifi, WifiOff, RefreshCw, LockOpen, Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, fmt, normalizeDigits, formatTime12, ATTENDANCE_LABEL, type SessionUser, formatTimeISO12 } from "./lib";
+import { api, fmt, normalizeDigits, formatTime12, ATTENDANCE_LABEL, userCan, type SessionUser, formatTimeISO12 } from "./lib";
 import { useCaps } from "./caps";
 import { QrCameraScanner } from "./qr-scanner";
 import { feedback, unlockAudio, useWakeLock } from "./feedback";
@@ -180,6 +180,9 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   // ===== تصحيح: نقل حضور لحصة تانية + طالب جديد سريع =====
   const [moveTarget, setMoveTarget] = useState<{ sess: PanelSess; row: RosterRow } | null>(null);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  // ===== بند ٤: قفل الحصة من اللوحة الموحدة — نفس الفعل اللي في لوحة اليوم (نفس الـAPI، 409 = تأكيد) =====
+  const [closingSessId, setClosingSessId] = useState<string | null>(null);
+  const [closeConfirm, setCloseConfirm] = useState<{ sess: PanelSess; pending: number } | null>(null);
   // ===== التحصيل الفوري، لوحة التحصيل بتظهر في نفس مكان النتيجة لحظة نجاح الحضور =====
   const [instantPay, setInstantPay] = useState<InstantPayTarget | null>(null);
   const lastActivityRef = useRef(Date.now());
@@ -194,6 +197,8 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const lateCap = caps.late_checkin.enabled;
   const canRegisterStudents = user.role === "MANAGER" || !!user.canAddStudents; // نفس منطق سيرفر scan/mark
   const isManager = user.role === "MANAGER"; // التراجع عن الخروج للمدير بس (زي undo سيرفر checkout)
+  // بند ٤: قفل الحصة من اللوحة الموحدة — نفس صلاحية فحص السيرفر (END_SESSION)
+  const canEndSession = userCan(user, "END_SESSION");
 
   // ===== «تسجيل فوري»، محفوظ لكل جهاز (افتراضي: شغال) =====
   useEffect(() => {
@@ -784,6 +789,33 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
     doMark({ studentId: r.studentId, sessionId: s.id, status, display: r.name, sessLabel: `${s.subject} ${s.groupName}`, rosterSessionId: s.id, code: r.code });
   }, [doMark]);
 
+  // ===== بند ٤: قفل الحصة من اللوحة الموحدة — نفس الفعل بالحرف (نفس النداء، نفس 409 تأكيد الطلاب المش متسجلين،
+  // ونفس الإيصال) — مش زرار جديد بمنطق تاني. الصلاحية END_SESSION زي فحص السيرفر بالظبط. =====
+  const doCloseSession = useCallback(async (s: PanelSess, confirm = false) => {
+    if (closingSessId) return;
+    setClosingSessId(s.id);
+    try {
+      const res = await api<{ economics?: { presentCount?: number; totalRevenue?: number } }>(`/api/sessions/${s.id}`, {
+        method: "POST", body: confirm ? { action: "close", confirm: true } : { action: "close" }, silent: true,
+      });
+      const e = res?.economics;
+      toast.success(`الحصة اتقفلت${e ? ` — حاضر ${e.presentCount ?? 0} · إيراد ${((e.totalRevenue ?? 0) / 100).toLocaleString("en-EG")} ج` : ""}.`);
+      setCloseConfirm(null);
+      // الكشف اتقفل — الكاش بينضف والحصص تتحدّث
+      setRosters((rs) => { const n = { ...rs }; delete n[s.id]; return n; });
+      loadSessions();
+    } catch (err) {
+      const e = err as Error & { data?: { pendingCount?: number } };
+      if (e.data?.pendingCount != null) {
+        setCloseConfirm({ sess: s, pending: e.data.pendingCount });
+      } else if (e.message) {
+        toast.error(e.message);
+      }
+    } finally {
+      setClosingSessId(null);
+    }
+  }, [closingSessId, loadSessions]);
+
   const modeBtns: { k: typeof mode; label: string; icon: typeof Keyboard; ok: boolean; offMsg: string }[] = [
     { k: "code", label: "كتابة كود", icon: Keyboard, ok: nameCap, offMsg: "كتابة الكود مقفولة في المركز، كلّم المدير يفعّل «حضور بالاسم»." },
     { k: "scan", label: "سكان", icon: ScanLine, ok: qrCap, offMsg: "سكان كروت الطلاب مقفول في المركز، كلّم المدير." },
@@ -1017,7 +1049,11 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
                     <RosterCard key={s.id} s={s} rows={rosters[s.id]} loading={!!rosterLoading[s.id]}
                       marking={marking} lateCap={lateCap} onMark={markFromRoster} onDelete={deleteMark}
                       onMove={(sess, row) => setMoveTarget({ sess, row })}
-                      onCheckout={doCheckout} onUndoCheckout={undoCheckout} canUndoCheckout={isManager} />
+                      onCheckout={doCheckout} onUndoCheckout={undoCheckout} canUndoCheckout={isManager}
+                      // بند ٤: زرار قفل الحصة في اللوحة الموحدة — للي معاه END_SESSION زي لوحة اليوم
+                      canEnd={canEndSession}
+                      ending={closingSessId === s.id}
+                      onEndSession={(sess) => void doCloseSession(sess)} />
                   ))}
                 </div>
               </div>
@@ -1187,6 +1223,31 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
           onClose={() => setMoveTarget(null)}
           onConfirm={(toSessionId, reason, registerGroup) => doMove(moveTarget, toSessionId, reason, registerGroup)}
         />
+      )}
+
+      {/* ===== بند ٤: تأكيد القفل من اللوحة الموحدة — نفس نص لوحة اليوم (نفس الفعل) ===== */}
+      {closeConfirm && (
+        <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setCloseConfirm(null)}>
+          <div className="bg-card w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-3" onClick={(e) => e.stopPropagation()} data-testid="ua-close-confirm">
+            <h3 className="font-extrabold text-[15px] flex items-center gap-2 m-0">
+              <Lock className="w-5 h-5 text-rose-600" /> قفل الحصة من اللوحة
+            </h3>
+            <p className="text-sm font-bold">
+              «{closeConfirm.sess.subject}، {closeConfirm.sess.grade} {closeConfirm.sess.groupName}» فيها <b>{closeConfirm.pending}</b> طالب مسجل ومش متسجل لهم حضور.
+            </p>
+            <p className="text-xs font-bold text-muted-foreground bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2 leading-relaxed m-0">
+              لو قفلت دلوقتي: المش مسجل هيتحسب «مش متسجل» ومايتحملش تمن الحصة، والحسابات هتتقفل على اللي حضروا.
+            </p>
+            <div className="flex gap-2">
+              <button type="button" disabled={!!closingSessId}
+                onClick={() => void doCloseSession(closeConfirm.sess, true)}
+                className="flex-1 bg-rose-600 text-white font-extrabold rounded-xl py-3 text-sm disabled:opacity-60 flex items-center justify-center gap-2">
+                {closingSessId ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} أكّد القفل على أي حال
+              </button>
+              <button type="button" onClick={() => setCloseConfirm(null)} disabled={!!closingSessId} className="rounded-xl border border-border bg-card font-bold px-5">إلغاء</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -1544,7 +1605,7 @@ function MoveDialog({ target, openSessions, onClose, onConfirm }: {
 }
 
 /* ==================== كشف مجموعة داخل المساحة ==================== */
-function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMove, onCheckout, onUndoCheckout, canUndoCheckout }: {
+function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMove, onCheckout, onUndoCheckout, canUndoCheckout, canEnd, ending, onEndSession }: {
   s: PanelSess; rows?: RosterRow[]; loading: boolean;
   marking: Record<string, boolean>; lateCap: boolean;
   onMark: (s: PanelSess, r: RosterRow, status: "PRESENT" | "LATE") => void;
@@ -1553,6 +1614,9 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
   onCheckout: (s: PanelSess, r: RosterRow) => void;
   onUndoCheckout: (s: PanelSess, r: RosterRow) => void;
   canUndoCheckout: boolean;
+  /** بند ٤: قفل الحصة من اللوحة الموحدة — نفس الفعل زي لوحة اليوم */
+  canEnd: boolean; ending: boolean;
+  onEndSession: (s: PanelSess) => void;
 }) {
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
@@ -1569,7 +1633,18 @@ function RosterCard({ s, rows, loading, marking, lateCap, onMark, onDelete, onMo
       <div className="px-3.5 pt-3 pb-2.5 border-b border-border">
         <div className="flex items-center justify-between gap-2">
           <b className="text-[13.5px] font-extrabold truncate">{s.subject} · {s.grade} {s.groupName}</b>
-          <span className="nk-pill nk-pill-live shrink-0 nk-num">{presentN}{rows ? ` / ${rows.length}` : ""}</span>
+          <span className="flex items-center gap-1.5 shrink-0">
+            <span className="nk-pill nk-pill-live nk-num">{presentN}{rows ? ` / ${rows.length}` : ""}</span>
+            {/* بند ٤: قفل الحصة من هنا — نفس زرار لوحة اليوم بنفس المنطق (نفس النداء + تأكيد 409) */}
+            {canEnd && (
+              <button type="button" data-testid={`ua-close-${s.id}`} disabled={ending}
+                title="قفل الحصة من هنا — نفس فعل لوحة اليوم"
+                onClick={() => onEndSession(s)}
+                className="rounded-lg border border-border p-1.5 text-muted-foreground hover:text-foreground transition disabled:opacity-50 shrink-0">
+                {ending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+              </button>
+            )}
+          </span>
         </div>
         <p className="text-[11px] font-bold text-muted-foreground mt-0.5 mb-0 truncate">
           {formatTime12(s.startTime)}{s.room ? ` · ${s.room}` : ""}{s.teacher ? ` · ${s.teacher}` : ""}

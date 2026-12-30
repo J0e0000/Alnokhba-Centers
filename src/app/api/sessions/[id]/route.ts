@@ -149,6 +149,14 @@ export const POST = handler(async (req: Request, ctx: Ctx) => {
           centerShare: econ.centerShare,
         },
       });
+      // بند ٤ من برومبت الإصلاح: عند القفل لو المستخدم ما حطش فلوس في الصندوق
+      // (الخزنة مش مفتوحة) — رصيد البداية صفر تلقائيًا والعد يبدأ من صفر:
+      // مفيش منع ولا طلب إدخال رقم — يومية القاهرة بتتفتح لوحدها بصفر لو مش موجودة.
+      await tx.cashDay.upsert({
+        where: { centerId_date: { centerId: user.centerId, date: session.date } },
+        create: { centerId: user.centerId, date: session.date, openingCash: 0, openedBy: user.id },
+        update: {}, // موجودة؟ ميلمسش رصيدها المُدخل يدويًا
+      });
       // الحضور المفتوح: مفيش حسابات (سعر 0 → مفيش مستحقات/إيراد) — بنسجل القفل في التدقيق بس
       if (!open) {
         if (session.group?.teacherId && econ.teacherShare > 0) {
