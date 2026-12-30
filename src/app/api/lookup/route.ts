@@ -21,6 +21,10 @@ export const GET = handler(async (req: Request) => {
   const q = cleanRaw(raw);
   if (!raw) return ok({ students: [] });
 
+  // بند ٥ من برومبت الإصلاح: التليفون ببادئة + عشان يتفرّق عن الكود —
+  // بس التليفونات متخزنة بدون + فبنبّه البادئة قبل البحث (بحث واحد خانة واحدة)
+  const phoneQ = q.startsWith("+") ? q.slice(1) : q;
+
   const students = await db.student.findMany({
     where: {
       centerId: user.centerId,
@@ -28,7 +32,7 @@ export const GET = handler(async (req: Request) => {
         ...(q.length >= 8 && /^[0-9a-f]+$/i.test(q) ? [{ qrToken: q }] : []),
         ...(q.length === 5 && /^\d+$/.test(q) ? [{ code: q }] : []),
         { name: { contains: raw } },
-        ...(q.length >= 3 ? [{ phone: { contains: q } }, { parentPhone: { contains: q } }] : []),
+        ...(phoneQ.length >= 3 ? [{ phone: { contains: phoneQ } }, { parentPhone: { contains: phoneQ } }] : []),
       ],
     },
     take: 30,
@@ -38,11 +42,20 @@ export const GET = handler(async (req: Request) => {
     },
   });
 
-  // relevance order: exact code match first, then name starts-with, then name contains, then phone
+  // ترتيب الأدق الأول (بند ٥): مطابقة الكود → اسم يبدأ بالبحث → اسم فيه البحث
+  // → تليفون يبدأ بالبحث → تليفون فيه البحث
   const exactCode = q.length === 5 && /^\d+$/.test(q) ? q : null;
+  const isPhoneLike = phoneQ.length >= 3 && /^[+\d]/.test(q) && /^\d+$/.test(phoneQ);
   const ranked = students.sort((a, b) => {
-    const score = (s: typeof a) =>
-      exactCode && s.code === exactCode ? 0 : s.name.startsWith(raw) ? 1 : exactCode ? 2 : 3;
+    const score = (s: typeof a) => {
+      if (exactCode && s.code === exactCode) return 0;
+      if (!isPhoneLike && s.name.startsWith(raw)) return 1;
+      if (!isPhoneLike && s.name.includes(raw)) return 2;
+      if (isPhoneLike && (s.phone ?? "").startsWith(phoneQ)) return 3;
+      if (isPhoneLike && (s.parentPhone ?? "").startsWith(phoneQ)) return 3;
+      if (isPhoneLike && ((s.phone ?? "").includes(phoneQ) || (s.parentPhone ?? "").includes(phoneQ))) return 4;
+      return 5;
+    };
     return score(a) - score(b);
   });
 

@@ -162,7 +162,7 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [flash, setFlash] = useState<Receipt | null>(null);
   const [query, setQuery] = useState("");
-  const [nameMatches, setNameMatches] = useState<{ id: string; code: string; name: string; grade: string | null }[]>([]);
+  const [nameMatches, setNameMatches] = useState<{ id: string; code: string; name: string; phone: string | null; grade: string | null }[]>([]);
   const [showSuggest, setShowSuggest] = useState(false);
   const [camOn, setCamOn] = useState(false);
   const [rosters, setRosters] = useState<Record<string, RosterRow[]>>({});
@@ -259,14 +259,16 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
     return () => { window.removeEventListener("pointerdown", on); window.removeEventListener("keydown", on); };
   }, []);
 
-  // ===== البحث بالاسم (لغير الـ5 أرقام) =====
+  // ===== البحث الموحد (بند ٥) — خانة واحدة تفهم الاسم أو الكود أو التليفون (+) =====
+  // الكود الكامل (٥ أرقام) مابيدورش اقتراحات خلاص — بيتقدم للمسح على طول = قفل على الطالب ده
   useEffect(() => {
     const raw = query.trim();
     if (!raw || /^\d{5}$/.test(raw)) { setNameMatches([]); setShowSuggest(false); return; }
     const t = setTimeout(async () => {
       try {
-        const d = await api<{ students: { id: string; code: string; name: string; grade: string | null }[] }>(`/api/lookup?q=${encodeURIComponent(raw)}`);
-        setNameMatches(d.students.slice(0, 20));
+        const d = await api<{ students: { id: string; code: string; name: string; phone: string | null; grade: string | null }[] }>(`/api/lookup?q=${encodeURIComponent(raw)}`);
+        // الأدق الأول من السيرفر (اسم يبدأ → اسم فيه → تليفون يبدأ → تليفون فيه)
+        setNameMatches(d.students.slice(0, 8));
         setShowSuggest(true);
       } catch { /* ignore */ }
     }, 200);
@@ -930,29 +932,38 @@ export function UnifiedAttendancePanel({ user }: { user: SessionUser }) {
                 <div className="relative">
                   <input
                     ref={inputRef}
-                    dir="ltr"
-                    inputMode="numeric"
+                    dir="auto"
+                    inputMode="text"
                     autoComplete="off"
-                    placeholder="·····"
+                    placeholder="كود ٥ أرقام · اسم · تليفون +"
                     data-testid="ua-code-input"
-                    className="w-full rounded-2xl border-2 border-border bg-card py-3.5 px-3 text-center text-[25px] font-extrabold tracking-[6px] outline-none nk-num min-w-0 focus:border-[color:var(--c-primary)] focus-visible:ring-4 focus-visible:ring-[color-mix(in_srgb,var(--c-primary)_12%,transparent)] placeholder:text-muted-foreground/30"
+                    className={cn(
+                      "w-full rounded-2xl border-2 border-border bg-card py-3.5 px-3 text-center text-[22px] font-extrabold outline-none nk-num min-w-0 focus:border-[color:var(--c-primary)] focus-visible:ring-4 focus-visible:ring-[color-mix(in_srgb,var(--c-primary)_12%,transparent)] placeholder:text-muted-foreground/40 placeholder:text-[14px] placeholder:tracking-normal placeholder:font-bold",
+                      /^\d+$/.test(query.trim()) ? "tracking-[5px]" : "tracking-normal",
+                    )}
                     value={query}
                     onChange={(e) => setQuery(normalizeDigits(e.target.value))}
                     onKeyDown={(e) => { if (e.key === "Enter") resolve(query); }}
-                    aria-label="كود الطالب، ٥ أرقام"
+                    aria-label="بحث الحضور: كود ٥ أرقام أو اسم أو رقم تليفون"
                   />
                   {busy && <Loader2 className="w-5 h-5 animate-spin absolute end-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />}
+                  {/* بند ٥: الاقتراحات كبانل أنيق بينزل من فوق — مبيغطيش الشاشة (max-h + سكرول داخلي) */}
                   {showSuggest && nameMatches.length > 0 && (
-                    <div className="absolute z-30 top-[calc(100%+4px)] inset-x-0 bg-background border border-border rounded-2xl shadow-lg overflow-hidden max-h-72 overflow-y-auto nk-scroll">
+                    <div className="absolute z-30 top-[calc(100%+6px)] inset-x-0 bg-background border border-border rounded-2xl shadow-xl overflow-hidden max-h-[280px] overflow-y-auto nk-scroll" data-testid="ua-suggest">
+                      <p className="text-[10.5px] font-extrabold text-muted-foreground bg-muted/60 px-3.5 py-2 m-0 border-b border-border sticky top-0">
+                        نتايج البحث — الأدق الأول ({nameMatches.length})
+                      </p>
                       {nameMatches.map((m) => (
                         <button key={m.id} type="button" onClick={() => { setQuery(m.code); setShowSuggest(false); resolve(m.code); }}
                           className="w-full px-3.5 py-3 text-start hover:bg-muted/60 border-b last:border-0 flex items-center gap-2.5 transition">
                           <span className="w-9 h-9 rounded-lg nk-brand-bg-soft nk-brand-text grid place-items-center font-extrabold text-sm shrink-0">{m.name.trim()[0]}</span>
                           <div className="flex-1 min-w-0">
                             <p className="font-extrabold text-sm truncate">{m.name}</p>
-                            {m.grade && <p className="text-[11px] text-muted-foreground font-semibold">{m.grade}</p>}
+                            <p className="text-[11px] text-muted-foreground font-semibold truncate">
+                              {m.grade ?? "—"}{m.phone ? <> · <span dir="ltr">{m.phone}</span></> : null}
+                            </p>
                           </div>
-                          <span className="nk-num text-xs font-bold nk-brand-text shrink-0">{m.code}</span>
+                          <span className="nk-num text-xs font-bold nk-brand-text shrink-0" dir="ltr">{m.code}</span>
                         </button>
                       ))}
                     </div>
