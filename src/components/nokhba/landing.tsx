@@ -16,6 +16,7 @@ import { toWaNumber } from "@/lib/wa-number";
 import { BrandLockup } from "./shared";
 import { Voyage } from "./voyage";
 import { TrustMarquee } from "./trust-marquee";
+import { InstallAppButton } from "./pwa";
 
 /* روابط واتساب التواصل — الرقم من ثابت واحد في lib/seo، والرسائل جاهزة مكتوبة.
    (_external_) روابط خارجية تتفتح في تاب جديد مع noopener. */
@@ -262,6 +263,9 @@ export function LandingPage() {
                   <MessageCircle className="w-4.5 h-4.5 nk-brand-text" />
                   تواصل معنا
                 </a>
+                {/* بند ٤ (٣٠ ديسمبر): زرار «ثبّت التطبيق» — أندرويد بيفتح بوكس التثبيت الرسمي،
+                    آيفون بيطّر خطوات «شارك ← إضافة إلى الشاشة الرئيسية»، وبيختفي لو التطبيق متثبت */}
+                <InstallAppButton variant="hero" />
               </div>
 
               {/* بادجات الثقة */}

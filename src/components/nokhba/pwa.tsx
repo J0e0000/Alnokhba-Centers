@@ -223,8 +223,14 @@ export function OfflineStatusBar({ onSynced }: { onSynced?: () => void }) {
 }
 
 /* ============================================================
-   كارت تثبيت التطبيق (PWA Install)، بيظهر لما المتصفح يسمح
-   بالتثبيت، وبيختفي بعد التثبيت أو لو المستخدم رفض.
+   بند ٤ (٣٠ ديسمبر): زرار «ثبّت التطبيق» — واضح في اللاندنج و/app
+   ------------------------------------------------------------
+   - أندرويد/كروم: beforeinstallprompt — الزرار بيظهر لما يكون متاح،
+     والضغطة بتفتح بوكس تثبيت النظام الرسمي.
+   - آيفون/آيباد (Safari مفيش فيه beforeinstallprompt): بيطّر التعليمات
+     «شارك ← إضافة إلى الشاشة الرئيسية» جوه البانل نفسه.
+   - بيتخفي لو التطبيق متثبت (standalone أو حدث appinstalled).
+   - الـmanifest كامل (اسم/أيقونات 192+512+maskable/theme/standalone).
    ============================================================ */
 
 type InstallPromptEvent = Event & {
@@ -233,6 +239,7 @@ type InstallPromptEvent = Event & {
 };
 
 let deferredPrompt: InstallPromptEvent | null = null;
+let installedState = false;
 const installListeners = new Set<() => void>();
 
 function subscribeInstall(cb: () => void) {
@@ -240,20 +247,42 @@ function subscribeInstall(cb: () => void) {
   return () => installListeners.delete(cb);
 }
 
-function setDeferredPrompt(e: InstallPromptEvent | null) {
-  deferredPrompt = e;
+function notifyInstall() {
   installListeners.forEach((cb) => cb());
 }
 
+function setDeferredPrompt(e: InstallPromptEvent | null) {
+  deferredPrompt = e;
+  notifyInstall();
+}
+
+function setInstalled(v: boolean) {
+  if (installedState === v) return;
+  installedState = v;
+  notifyInstall();
+}
+
+/** آيفون/آيباد؟ — Safari مش بيبعت beforeinstallprompt فبنورّد التعليمات يدويًا */
+function isIOSDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
 if (typeof window !== "undefined") {
+  installedState = window.matchMedia("(display-mode: standalone)").matches
+    || (navigator as unknown as { standalone?: boolean }).standalone === true;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     setDeferredPrompt(e as InstallPromptEvent);
   });
-  window.addEventListener("appinstalled", () => setDeferredPrompt(null));
+  window.addEventListener("appinstalled", () => {
+    setDeferredPrompt(null);
+    setInstalled(true);
+  });
 }
 
-export function InstallCard() {
+export function InstallAppButton({ variant = "card" }: { variant?: "card" | "hero" }) {
   const available = useSyncExternalStore(
     subscribeInstall,
     () => deferredPrompt !== null,
@@ -261,11 +290,15 @@ export function InstallCard() {
   );
   const installed = useSyncExternalStore(
     subscribeInstall,
-    () => window.matchMedia("(display-mode: standalone)").matches,
+    () => installedState,
     () => true,
   );
+  const [ios, setIos] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
+  useEffect(() => { setIos(isIOSDevice()); }, []);
 
-  if (!available || installed) return null;
+  // متثبت؟ يختفي. ولا أندرويد بالتثبيت متاح ولا آيفون؟ مفيش حاجة نعرضها
+  if (installed || (!available && !ios)) return null;
 
   async function install() {
     if (!deferredPrompt) return;
@@ -274,19 +307,67 @@ export function InstallCard() {
     if (choice.outcome === "accepted") setDeferredPrompt(null);
   }
 
-  return (
-    <button
-      onClick={install}
-      className="w-full flex items-center gap-3 rounded-2xl border-2 nk-brand-border bg-card px-4 py-3 text-start hover:bg-muted/40 transition"
-    >
-      <span className="w-10 h-10 rounded-xl nk-brand-grad text-white grid place-items-center shrink-0">
-        <Download className="w-5 h-5" />
-      </span>
-      <span className="min-w-0">
-        <span className="block font-extrabold text-[13.5px] nk-brand-text">نزّل التطبيق على جهازك</span>
-        <span className="block text-[11.5px] font-bold text-muted-foreground">وصول أسرع + يشتغل من غير نت للحضور</span>
-      </span>
-      <span className="ms-auto text-[12px] font-extrabold nk-brand-text shrink-0">تثبيت</span>
-    </button>
+  const onIcon = (
+    <span className={cn(
+      "nk-brand-grad text-white grid place-items-center shrink-0",
+      variant === "hero" ? "w-5 h-5" : "w-10 h-10 rounded-xl",
+    )}>
+      <Download className={variant === "hero" ? "w-5 h-5" : "w-5 h-5"} />
+    </span>
   );
+
+  const iOSSteps = (
+    <ol className="rounded-2xl border border-border bg-muted/40 px-4 py-3 text-[12.5px] font-bold leading-relaxed text-muted-foreground list-decimal list-inside space-y-1 m-0">
+      <li>افتح الموقع في <b className="text-foreground">Safari</b> (لو مفتوح من تطبيق تاني انقله لـSafari الأول).</li>
+      <li>دوس زرار <b className="text-foreground">«شارك»</b> — المربع والسهم لفوق في الشريط اللي تحت.</li>
+      <li>انزل واختار <b className="text-foreground">«إضافة إلى الشاشة الرئيسية»</b> (Add to Home Screen).</li>
+      <li>دوس «إضافة» — افتح التطبيق من أيقونة AlNokhba وهيعمل زي التطبيقات تمامًا.</li>
+    </ol>
+  );
+
+  if (variant === "hero") {
+    return (
+      <div className="w-full sm:w-auto flex flex-col items-center sm:items-start gap-2">
+        <button
+          onClick={() => (ios ? setShowSteps((s) => !s) : void install())}
+          className="h-12 rounded-xl px-6 font-extrabold text-sm flex items-center gap-2 whitespace-nowrap border border-border bg-background hover:border-[color:var(--c-primary)]/50 hover:shadow-sm transition w-full sm:w-auto justify-center"
+          aria-label="ثبّت التطبيق على جهازك"
+        >
+          {onIcon}
+          {ios ? "ثبّت التطبيق (آيفون)" : "ثبّت التطبيق"}
+        </button>
+        {ios && showSteps && iOSSteps}
+      </div>
+    );
+  }
+
+  // كارت صف كامل — المستخدم في شاشات النظام (داشبورد/تابات)
+  return (
+    <div className={ios && showSteps ? "space-y-2" : ""}>
+      <button
+        onClick={() => (ios ? setShowSteps((s) => !s) : void install())}
+        className="w-full flex items-center gap-3 rounded-2xl border-2 nk-brand-border bg-card px-4 py-3 text-start hover:bg-muted/40 transition"
+        aria-label={ios ? "طريقة تثبيت التطبيق على الآيفون" : "ثبّت التطبيق على جهازك"}
+      >
+        {onIcon}
+        <span className="min-w-0">
+          <span className="block font-extrabold text-[13.5px] nk-brand-text">
+            {ios ? "ثبّت التطبيق على الآيفون" : "نزّل التطبيق على جهازك"}
+          </span>
+          <span className="block text-[11.5px] font-bold text-muted-foreground">
+            {ios ? "خطوتين من زرار «شارك» — يفتح زي التطبيقات" : "وصول أسرع + يشتغل من غير نت للحضور"}
+          </span>
+        </span>
+        <span className="ms-auto text-[12px] font-extrabold nk-brand-text shrink-0">
+          {ios ? "الطريقة" : "تثبيت"}
+        </span>
+      </button>
+      {ios && showSteps && iOSSteps}
+    </div>
+  );
+}
+
+/** اسم قديم متجمع عليه شاشات النظام — نفس المكوّن بستايل الكارت */
+export function InstallCard() {
+  return <InstallAppButton variant="card" />;
 }
