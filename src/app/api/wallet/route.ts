@@ -6,6 +6,7 @@ import { requireModule } from "@/lib/entitlements";
 import { toEGP, todayStr } from "@/lib/normalize";
 import { logAudit } from "@/lib/audit";
 import { sendPushToStudents } from "@/lib/push";
+import { getNegativeLimitPi, negativeLimitMessage } from "@/lib/wallet-limits";
 import type { Tx } from "@/lib/finance";
 
 export const dynamic = "force-dynamic";
@@ -197,6 +198,13 @@ export const POST = handler(async (req: Request) => {
     }
 
     const balanceBefore = await txBalance(tx, studentId);
+
+    // بند ٨: حد السالب المسموح — السحب والتسوية الدينية مينفعش يعديوا الحد
+    // برسالة «وصل لحد السالب المسموح» — من غير ما نمنع عملية الزيادة المشروعة.
+    const negativeLimitPi = await getNegativeLimitPi(user.centerId);
+    if (balanceBefore - amount < -negativeLimitPi) {
+      throw new ApiError(negativeLimitMessage(negativeLimitPi), 422);
+    }
 
     if (action === "add") {
       // PAYMENT موجب بدون حصة = فلوس داخلة الخزنة + رصيد الطالب بيزيد بنفس القيد

@@ -6,6 +6,7 @@ import {
   Palette, MessageCircle, Users, ScrollText, Loader2, Save, Plus, Pencil, Trash2,
   ShieldCheck, Eye, Upload, Variable, Smartphone, SlidersHorizontal, ScanLine,
   Sparkles, PlugZap, KeyRound, Trash, Grid3x3, Paintbrush, Check, Sun, Moon, Copy, Download,
+  Banknote,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, applyCenterBranding, BRAND_DEFAULTS, type SessionUser, formatDateTimeAR } from "./lib";
@@ -289,6 +290,8 @@ function AgentBrainTab() {
    و«أقسام المنتج» و«زكي» بقوا في صفحة «إعدادات متقدمة» واحدة في الآخر */
 const TABS = [
   { id: "identity", label: "هوية ورسايل", icon: <Palette className="w-4 h-4" /> },
+  // بند ٨ (برومبت الإصلاح): تاب المالية — «حد السالب المسموح للطالب» — للمدير بس
+  { id: "finance", label: "المالية", icon: <Banknote className="w-4 h-4" /> },
   { id: "attendance", label: "الحضور", icon: <ScanLine className="w-4 h-4" /> },
   { id: "staff", label: "الفريق", icon: <Users className="w-4 h-4" /> },
   { id: "audit", label: "سجل العمليات", icon: <ScrollText className="w-4 h-4" /> },
@@ -315,7 +318,7 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
 
       <div className="flex flex-wrap gap-1.5 pb-1">
         {TABS.filter((t) => {
-          if (user.role !== "MANAGER" && (t.id === "attendance" || t.id === "advanced")) return false;
+          if (user.role !== "MANAGER" && (t.id === "finance" || t.id === "attendance" || t.id === "advanced")) return false;
           if (t.id === "advanced" && !modulesTabVisible && !(user.role === "MANAGER" && zakiOn)) return false;
           return true;
         }).map((t) => (
@@ -335,7 +338,8 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
           <WhatsAppTab user={user} />
         </>
       )}
-      {/* الحضور (قدرات المركز) للمدير بس، السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
+      {/* المالية (بند ٨) والحضور (قدرات المركز) للمدير بس، السيرفر بيرفض أي تعديل من غيره فالتاب مالوش لازمة للموظف */}
+      {tab === "finance" && user.role === "MANAGER" && <FinanceTab />}
       {tab === "attendance" && user.role === "MANAGER" && <AttendanceTab />}
       {tab === "staff" && <StaffTab />}
       {tab === "audit" && <AuditTab />}
@@ -355,6 +359,100 @@ export function SettingsView({ user, userModules, singleTenant = false, onBrandi
         AlNokhba Management · build {process.env.NEXT_PUBLIC_BUILD_ID ?? "—"}
       </p>
     </div>
+  );
+}
+
+// ============================= FINANCE (بند ٨ — برومبت الإصلاح) =============================
+
+/** تاب المالية — «حد السالب المسموح للطالب»: افتراضي ٥٠٠ ج.م وقابل للتعديل.
+ *  الرصيد مينزلش تحت سالب الحد: أي خصم أو سحب زيادة بيتوقف برسالة
+ *  «وصل لحد السالب المسموح» — والحد بيتطبق على الخصم التلقائي (بند ٧) كمان. */
+function FinanceTab() {
+  const [limitEgp, setLimitEgp] = useState<number | null>(null);
+  const [isDefault, setIsDefault] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const d = await api<{ negativeLimit: { limitEgp: number; defaultEgp: number; isDefault: boolean } }>("/api/settings/finance", { silent: true });
+      setLimitEgp(d.negativeLimit.limitEgp);
+      setIsDefault(d.negativeLimit.isDefault);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر تحميل إعدادات المالية.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  async function save() {
+    if (saving) return;
+    const v = Number(limitEgp);
+    if (!Number.isFinite(v) || v < 0 || v > 100000) {
+      toast.error("اكتب قيمة صحيحة بين 0 و 100,000 ج.م.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api("/api/settings/finance", { method: "PATCH", body: { limitEgp: v } });
+      toast.success(`اتحفظ — حد السالب المسموح بقى ${v.toLocaleString("en-EG")} ج.م`);
+      void load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "الحفظ ماعملش، جرب تاني.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <SectionCard title="الإعدادات المالية" icon={<Banknote className="w-4 h-4" />}>
+      {loading ? (
+        <Loading label="جاري تحميل إعدادات المالية…" />
+      ) : (
+        <div className="space-y-4">
+          <div>
+            <label className="text-[14px] font-extrabold block">حد السالب المسموح للطالب</label>
+            <p className="text-[12px] font-bold text-muted-foreground mt-1 mb-3 leading-relaxed">
+              رصيد الطالب مينزلش تحت سالب الحد ده. لو وصل للحد، أي خصم أو سحب زيادة بيتوقف برسالة
+              «وصل لحد السالب المسموح» — والحد بيتطبق على الخصم التلقائي من المحفظة عند تسجيل الحضور كمان.
+            </p>
+            <div className="flex items-end gap-2 flex-wrap">
+              <div className="relative w-44">
+                <input
+                  inputMode="decimal"
+                  value={limitEgp ?? ""}
+                  onChange={(e) => setLimitEgp(Number(e.target.value) || 0)}
+                  className="w-full rounded-xl border-2 border-input bg-card px-4 pe-14 py-3 text-[16px] font-extrabold nk-num outline-none focus:border-[color:var(--c-primary)]"
+                  dir="ltr"
+                  data-testid="finance-negative-limit"
+                />
+                <span className="absolute end-4 top-1/2 -translate-y-1/2 text-[13px] font-extrabold text-muted-foreground pointer-events-none">ج.م</span>
+              </div>
+              <button
+                type="button"
+                onClick={save}
+                disabled={saving}
+                className="rounded-xl nk-brand-bg text-white font-extrabold px-5 py-3 text-[13px] disabled:opacity-60 flex items-center gap-2 active:scale-[0.98] transition"
+                data-testid="finance-negative-limit-save"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} حفظ
+              </button>
+              {isDefault && limitEgp != null && (
+                <span className="rounded-full bg-muted px-3 py-1.5 text-[11px] font-extrabold text-muted-foreground">
+                  الافتراضي 500 ج.م — عدّل الرقم لو حابب
+                </span>
+              )}
+            </div>
+          </div>
+          <p className="text-[12px] font-bold text-muted-foreground bg-muted/50 rounded-xl px-3.5 py-2.5 leading-relaxed m-0">
+            مثال: حد 500 ج.م → طالب عليه 500 ج.م مش هيتحمل عليه حصة جديدة ولا هتتسحب من محفظته
+            فلوس تزيد الدين، لحد ما يتسدد جزء.
+          </p>
+        </div>
+      )}
+    </SectionCard>
   );
 }
 

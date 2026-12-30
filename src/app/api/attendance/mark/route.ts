@@ -8,6 +8,7 @@ import { hasPermission } from "@/lib/permissions";
 import { notifyStudentsAttendance } from "@/lib/notify";
 import { queueParentMessage } from "@/lib/parent-notify";
 import { assertAttendanceMethodAllowed, assertAttendanceStatusAllowed, recordAttendanceEvent, unifiedMethodFromTableMethod } from "@/lib/attendance-core";
+import { getNegativeLimitPi, negativeLimitMessage } from "@/lib/wallet-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -261,7 +262,19 @@ export const POST = handler(async (req: Request) => {
   }
   if (walletWanted > charge) throw new ApiError("مبلغ المحفظة أكبر من سعر الحصة — اقلّله.");
 
+  // بند ٨: حد السالب المسموح — بيتطبق على الخصم التلقائي (بند ٧) كمان:
+  // رصيد الطالب مينزلش تحت سالب الحد — لو التحميل هيعدي الحد، التسجيل بيتوقف
+  // برسالة «وصل لحد السالب المسموح» (مفيش خصم ولا سحب زيادة).
+  const negativeLimitPi = charge > 0 ? await getNegativeLimitPi(user.centerId) : 0;
+
   const result = await db.$transaction(async (tx) => {
+    if (charge > 0) {
+      const agg0 = await tx.studentTransaction.aggregate({ where: { studentId }, _sum: { amount: true } });
+      const balBefore = agg0._sum.amount ?? 0;
+      if (balBefore - charge < -negativeLimitPi) {
+        throw new ApiError(negativeLimitMessage(negativeLimitPi), 422);
+      }
+    }
     // idemKey (مزامنة أوفلاين): نفس المفتاح = نفس الحضور من غير خصم تاني
     if (body.idemKey) {
       const byKey = await tx.attendance.findUnique({ where: { idemKey: String(body.idemKey) } });
